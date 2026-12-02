@@ -1,0 +1,199 @@
+import { Form, Link } from '@inertiajs/react';
+
+import { Badge, Button, Card, HashFingerprint, Page, TextArea, WordDiff } from '../../../ui';
+import type { Fingerprint, WordChange } from '../../../ui';
+
+type Status = 'open' | 'accepted' | 'rejected' | 'superseded';
+
+interface Suggestion {
+    id: string;
+    position: number;
+    kind: 'reword' | 'move' | 'delete';
+    section_id: string;
+    section: string | null;
+    rationale: string;
+    status: Status;
+    words: WordChange[];
+    moves_to: string | null;
+    removes: string[];
+    conflict: string | null;
+}
+
+interface Comment {
+    id: string;
+    author: string;
+    body: string;
+    created_at: string;
+}
+
+interface Cluster {
+    id: string;
+    reviewer: string;
+    client: string;
+    summary: string;
+    base_version: string;
+    created_at: string;
+    open_count: number;
+    suggestions: Suggestion[];
+    comments: Comment[];
+}
+
+interface Props {
+    agreement: { id: string; title: string; version: string };
+    clusters: Cluster[];
+    fingerprint: Fingerprint;
+}
+
+const kindLabel = { reword: 'Reword', move: 'Move', delete: 'Delete' };
+
+export default function Index({ agreement, clusters, fingerprint }: Props) {
+    const base = `/agreements/${agreement.id}`;
+
+    return (
+        <Page
+            eyebrow={`Suggestions · current version ${agreement.version}`}
+            title={agreement.title}
+            aside={<HashFingerprint fingerprint={fingerprint} showArt={false} />}
+        >
+            <p className="mb-6 text-sm text-stone-600">
+                AIs propose changes in clusters. Accept or reject each one, or a whole cluster; accepting saves a new
+                version. See also{' '}
+                <Link href={`${base}/reviews`} className="underline">
+                    AI reviews
+                </Link>
+                .
+            </p>
+
+            {clusters.length === 0 && (
+                <Card title="No suggestions yet" muted>
+                    <p className="text-sm text-stone-600">
+                        Ask Claude Code or Codex to suggest changes to this agreement. They use the{' '}
+                        <code className="font-mono text-xs">suggest_changes</code> tool, and each pass lands here as a
+                        cluster.
+                    </p>
+                </Card>
+            )}
+
+            <div className="space-y-6">
+                {clusters.map((cluster) => (
+                    <Card
+                        key={cluster.id}
+                        title={
+                            <span className="flex flex-wrap items-center gap-2">
+                                {cluster.reviewer}
+                                <span className="font-normal text-stone-500">
+                                    via {cluster.client} · written for version {cluster.base_version}
+                                </span>
+                                <Badge>{cluster.open_count} open</Badge>
+                            </span>
+                        }
+                    >
+                        <p>{cluster.summary}</p>
+
+                        {cluster.open_count > 0 && <Decide action={`${base}/clusters/${cluster.id}`} all />}
+
+                        <ol className="mt-4 divide-y divide-stone-200 border-t border-stone-200">
+                            {cluster.suggestions.map((suggestion) => (
+                                <SuggestionRow
+                                    key={suggestion.id}
+                                    suggestion={suggestion}
+                                    action={`${base}/suggestions/${suggestion.id}`}
+                                />
+                            ))}
+                        </ol>
+
+                        <Comments cluster={cluster} action={`${base}/clusters/${cluster.id}/comments`} />
+                    </Card>
+                ))}
+            </div>
+        </Page>
+    );
+}
+
+function SuggestionRow({ suggestion, action }: { suggestion: Suggestion; action: string }) {
+    const open = suggestion.status === 'open';
+
+    return (
+        <li className={`space-y-2 py-4 ${open ? '' : 'opacity-70'}`}>
+            <div className="flex flex-wrap items-center gap-2 text-sm">
+                <Badge>{kindLabel[suggestion.kind]}</Badge>
+                <span className="font-medium">{suggestion.section ?? suggestion.section_id}</span>
+                {!open && (
+                    <Badge tone={suggestion.status === 'accepted' ? 'info' : 'neutral'}>{suggestion.status}</Badge>
+                )}
+            </div>
+
+            {suggestion.kind === 'reword' && suggestion.words.length > 0 && <WordDiff words={suggestion.words} />}
+            {suggestion.kind === 'move' && suggestion.moves_to && (
+                <p className="text-sm">
+                    Moves {suggestion.section} with everything under it, to become {suggestion.moves_to}.
+                </p>
+            )}
+            {suggestion.kind === 'delete' && suggestion.removes.length > 0 && (
+                <p className="text-sm">Removes {suggestion.removes.join(', ')}.</p>
+            )}
+
+            <p className="text-sm text-stone-600">{suggestion.rationale}</p>
+
+            {open && suggestion.conflict && (
+                <p className="rounded-md bg-amber-50 px-3 py-2 text-sm text-amber-900 ring-1 ring-amber-300">
+                    {suggestion.conflict}
+                </p>
+            )}
+            {open && <Decide action={action} blocked={suggestion.conflict !== null} />}
+        </li>
+    );
+}
+
+/** (ai) Accept and Reject as two small forms, so each is a plain PUT with its decision. */
+function Decide({ action, all = false, blocked = false }: { action: string; all?: boolean; blocked?: boolean }) {
+    const what = all ? ' all open' : '';
+
+    return (
+        <div className="mt-3 flex flex-wrap gap-2">
+            {(['accept', 'reject'] as const).map((decision) => (
+                <Form key={decision} action={action} method="put" options={{ preserveScroll: true }}>
+                    {({ processing }) => (
+                        <>
+                            <input type="hidden" name="decision" value={decision} />
+                            <Button
+                                type="submit"
+                                variant={decision === 'reject' ? 'danger' : 'secondary'}
+                                disabled={processing || (decision === 'accept' && blocked)}
+                            >
+                                {decision === 'accept' ? `Accept${what}` : `Reject${what}`}
+                            </Button>
+                        </>
+                    )}
+                </Form>
+            ))}
+        </div>
+    );
+}
+
+function Comments({ cluster, action }: { cluster: Cluster; action: string }) {
+    return (
+        <div className="mt-4 border-t border-stone-200 pt-4">
+            {cluster.comments.length > 0 && (
+                <ul className="mb-4 space-y-3">
+                    {cluster.comments.map((comment) => (
+                        <li key={comment.id} className="text-sm">
+                            <span className="font-medium">{comment.author}</span>
+                            <p className="whitespace-pre-line text-stone-700">{comment.body}</p>
+                        </li>
+                    ))}
+                </ul>
+            )}
+            <Form action={action} method="post" resetOnSuccess options={{ preserveScroll: true }} className="space-y-2">
+                {({ errors, processing }) => (
+                    <>
+                        <TextArea label="Comment on this cluster" name="body" rows={2} error={errors.body} required />
+                        <Button type="submit" variant="secondary" disabled={processing}>
+                            Comment
+                        </Button>
+                    </>
+                )}
+            </Form>
+        </div>
+    );
+}

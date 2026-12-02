@@ -11,6 +11,10 @@ import {
     StatusBanner,
     Table,
     TextField,
+    LinkButton,
+    TextArea,
+    WordDiff,
+    Wordmark,
 } from '../../../ui';
 import type { Fingerprint, Section } from '../../../ui';
 
@@ -48,7 +52,8 @@ export default function Showcase({ fingerprint }: { fingerprint: Fingerprint }) 
         <Page eyebrow="Admin" title="Design language">
             <p className="max-w-2xl text-stone-600">
                 Components live in <code className="font-mono text-sm">resources/js/ui</code>. Add a component here when
-                you add it there.
+                you add it there. The rules behind them are in{' '}
+                <code className="font-mono text-sm">docs/design-playbook.md</code>.
             </p>
 
             <Entry name="Page" use="The frame for every screen: title, optional eyebrow, optional aside.">
@@ -62,6 +67,23 @@ export default function Showcase({ fingerprint }: { fingerprint: Fingerprint }) 
                     <Button>Save</Button>
                     <Button variant="secondary">Cancel</Button>
                     <Button variant="danger">Disable</Button>
+                </div>
+            </Entry>
+            <Entry name="LinkButton" use="A link styled as a Button, for actions that open another page.">
+                <div className="flex flex-wrap gap-2">
+                    <LinkButton href="/admin/ui">Create an account</LinkButton>
+                    <LinkButton href="/admin/ui" variant="secondary">
+                        Sign in
+                    </LinkButton>
+                </div>
+            </Entry>
+            <Entry
+                name="Wordmark"
+                use="The product name, linking home. Large on signed-out screens, small in the app bar."
+            >
+                <div className="flex flex-wrap items-center gap-6">
+                    <Wordmark size="large" />
+                    <Wordmark />
                 </div>
             </Entry>
             <Entry name="TextField" use="A labelled input with its validation error underneath.">
@@ -106,6 +128,21 @@ export default function Showcase({ fingerprint }: { fingerprint: Fingerprint }) 
                     <Badge tone="info">info</Badge>
                     <Badge tone="concern">concern</Badge>
                     <Badge tone="blocker">blocker</Badge>
+                </div>
+            </Entry>
+            <Entry name="WordDiff" use="A rewording: removed words struck through, added words underlined.">
+                <WordDiff
+                    words={[
+                        { change: 'same', text: 'Each party will' },
+                        { change: 'removed', text: 'use reasonable efforts to' },
+                        { change: 'added', text: 'take reasonable steps to' },
+                        { change: 'same', text: 'protect Confidential Information.' },
+                    ]}
+                />
+            </Entry>
+            <Entry name="TextArea" use="A labelled multi-line input, for comments.">
+                <div className="max-w-md">
+                    <TextArea label="Comment" name="sample_comment" defaultValue="Why move 4.2 before 4.1?" />
                 </div>
             </Entry>
             <Entry name="SectionRef" use="A reference to another clause. Stored by block id; the number is computed.">

@@ -6,7 +6,7 @@ use laravel::model::create;
 use crate::domains::teams;
 use crate::models::User;
 
-pub use agreements::{agreements, sample_blocks};
+pub use agreements::{agreements, sample_blocks, sample_cluster};
 
 #[seeder(default, without_events)]
 pub async fn database() -> laravel::Result<()> {

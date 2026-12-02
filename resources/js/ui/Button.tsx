@@ -1,4 +1,5 @@
-import type { ButtonHTMLAttributes } from 'react';
+import { Link } from '@inertiajs/react';
+import type { ButtonHTMLAttributes, ReactNode } from 'react';
 
 type Variant = 'primary' | 'secondary' | 'danger';
 
@@ -8,16 +9,30 @@ const variants: Record<Variant, string> = {
     danger: 'bg-white text-red-700 ring-1 ring-red-300 hover:bg-red-50',
 };
 
+const shape = 'inline-flex items-center justify-center rounded-md px-3 py-1.5 text-sm font-medium';
+
 /** (ai) The only button. Primary for the one main action on a screen; danger for anything destructive. */
 export function Button({
     variant = 'primary',
     className = '',
     ...props
 }: ButtonHTMLAttributes<HTMLButtonElement> & { variant?: Variant }) {
+    return <button {...props} className={`${shape} disabled:opacity-50 ${variants[variant]} ${className}`} />;
+}
+
+/** (ai) A link that looks like a Button, for actions that go to another page (sign up, sign in). */
+export function LinkButton({
+    href,
+    variant = 'primary',
+    children,
+}: {
+    href: string;
+    variant?: Exclude<Variant, 'danger'>;
+    children: ReactNode;
+}) {
     return (
-        <button
-            {...props}
-            className={`inline-flex items-center justify-center rounded-md px-3 py-1.5 text-sm font-medium disabled:opacity-50 ${variants[variant]} ${className}`}
-        />
+        <Link href={href} className={`${shape} ${variants[variant]}`}>
+            {children}
+        </Link>
     );
 }

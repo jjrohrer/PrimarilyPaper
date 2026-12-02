@@ -1,0 +1,170 @@
+use laravel::str::Uuid;
+
+use super::models::{ClusterComment, Suggestion, SuggestionCluster};
+use super::{ClusterViewDto, SuggestionStatus, SuggestionViewDto};
+use crate::domains::documents::blocks::{self, Block, CompiledDto};
+use crate::domains::documents::diff;
+use crate::domains::documents::edits::{self, Edit};
+use crate::domains::documents::{self, DocumentViewDto};
+use crate::domains::versioning;
+
+/// (ai) Every cluster on one of the team's agreements, newest first. Open suggestions are shown against the
+/// agreement as it reads now (with a conflict when they no longer apply); decided ones against the version they
+/// were written for, so the record of what was proposed never changes.
+pub async fn for_document(
+    team_id: Uuid,
+    document_id: Uuid,
+) -> laravel::Result<Option<(DocumentViewDto, Vec<ClusterViewDto>)>> {
+    let Some(current) = documents::status::current_in_team(team_id, document_id).await? else {
+        return Ok(None);
+    };
+    let current_blocks = documents::status::blocks_at(current.version_id)
+        .await?
+        .unwrap_or_default();
+
+    let mut views = Vec::new();
+    for (cluster, suggestions) in on_document(document_id).await?.into_iter().rev() {
+        let base_blocks = documents::status::blocks_at(cluster.base_version_id)
+            .await?
+            .unwrap_or_default();
+        let base_version = versioning::status::find(cluster.base_version_id)
+            .await?
+            .map(|version| version.number)
+            .unwrap_or_default();
+
+        let suggestions: Vec<SuggestionViewDto> = suggestions
+            .into_iter()
+            .map(|suggestion| {
+                let open = suggestion.status == SuggestionStatus::Open;
+                let changed_since = open
+                    && cluster.base_version_id != current.version_id
+                    && edits::find(&base_blocks, suggestion.edit.0.section_id())
+                        != edits::find(&current_blocks, suggestion.edit.0.section_id());
+                let against = if open { &current_blocks } else { &base_blocks };
+                view(suggestion, against, changed_since)
+            })
+            .collect();
+
+        let comments = ClusterComment::query()
+            .filter(ClusterComment::suggestion_cluster_id.eq(cluster.id))
+            .order_by(ClusterComment::created_at.asc())
+            .get()
+            .await?
+            .into_iter()
+            .map(ClusterComment::into_dto)
+            .collect();
+
+        views.push(ClusterViewDto {
+            id: cluster.id,
+            reviewer: cluster.reviewer,
+            client: cluster.client,
+            summary: cluster.summary,
+            base_version,
+            created_at: cluster.created_at,
+            open_count: suggestions
+                .iter()
+                .filter(|suggestion| suggestion.status == SuggestionStatus::Open)
+                .count(),
+            suggestions,
+            comments,
+        });
+    }
+
+    Ok(Some((current, views)))
+}
+
+/// (ai) Ids of the open suggestions in one cluster, for accepting or rejecting the whole cluster at once.
+pub async fn open_in_cluster(document_id: Uuid, cluster_id: Uuid) -> laravel::Result<Vec<Uuid>> {
+    Ok(on_document(document_id)
+        .await?
+        .into_iter()
+        .filter(|(cluster, _)| cluster.id == cluster_id)
+        .flat_map(|(_, suggestions)| suggestions)
+        .filter(|suggestion| suggestion.status == SuggestionStatus::Open)
+        .map(|suggestion| suggestion.id)
+        .collect())
+}
+
+pub(super) async fn on_document(document_id: Uuid) -> laravel::Result<Vec<(SuggestionCluster, Vec<Suggestion>)>> {
+    let clusters = SuggestionCluster::query()
+        .filter(SuggestionCluster::document_id.eq(document_id))
+        .order_by(SuggestionCluster::created_at.asc())
+        .get()
+        .await?;
+
+    let mut grouped = Vec::with_capacity(clusters.len());
+    for cluster in clusters {
+        let suggestions = Suggestion::query()
+            .filter(Suggestion::suggestion_cluster_id.eq(cluster.id))
+            .order_by(Suggestion::position.asc())
+            .get()
+            .await?;
+        grouped.push((cluster, suggestions));
+    }
+
+    Ok(grouped)
+}
+
+fn view(suggestion: Suggestion, against: &[Block], changed_since: bool) -> SuggestionViewDto {
+    let edit = suggestion.edit.0;
+    let before = blocks::compile(against).ok();
+    let reference = |compiled: &CompiledDto, id: &str| compiled.find(id).and_then(|section| section.reference.clone());
+    let section = before
+        .as_ref()
+        .and_then(|compiled| reference(compiled, edit.section_id()));
+
+    let mut words = Vec::new();
+    let mut moves_to = None;
+    let mut removes = Vec::new();
+    let mut conflict =
+        changed_since.then(|| "The section changed after this was suggested; accepting it is blocked.".to_string());
+
+    match edits::apply(against, &edit) {
+        Ok(after) => {
+            let after = blocks::compile(&after).ok();
+            let text = |compiled: &Option<CompiledDto>| {
+                compiled
+                    .as_ref()
+                    .and_then(|compiled| compiled.find(edit.section_id()))
+                    .map(|section| section.text.clone())
+                    .unwrap_or_default()
+            };
+            match &edit {
+                Edit::Reword { .. } => words = diff::words(&text(&before), &text(&after)),
+                Edit::Move { .. } => {
+                    moves_to = after
+                        .as_ref()
+                        .and_then(|compiled| reference(compiled, edit.section_id()));
+                }
+                Edit::Delete { section_id } => {
+                    if let Some(compiled) = &before {
+                        removes = compiled
+                            .subtree(section_id)
+                            .iter()
+                            .map(|section| section.reference.clone().unwrap_or_else(|| section.text.clone()))
+                            .collect();
+                    }
+                }
+            }
+        }
+        Err(problem) => conflict = conflict.or(Some(problem.to_string())),
+    }
+
+    SuggestionViewDto {
+        id: suggestion.id,
+        position: suggestion.position,
+        kind: match edit {
+            Edit::Reword { .. } => "reword",
+            Edit::Move { .. } => "move",
+            Edit::Delete { .. } => "delete",
+        },
+        section_id: edit.section_id().to_string(),
+        section,
+        rationale: suggestion.rationale,
+        status: suggestion.status,
+        words,
+        moves_to,
+        removes,
+        conflict,
+    }
+}
