@@ -3,6 +3,7 @@ import type { ReactNode } from 'react';
 
 import { StatusBanner } from './StatusBanner';
 import type { SharedProps } from './types';
+import { Wordmark } from './Wordmark';
 
 interface Props {
     title: string;
@@ -16,16 +17,14 @@ interface Props {
  * status banner, then one title with an optional line above it and an optional block beside it.
  */
 export function Page({ title, eyebrow, aside, children }: Props) {
-    const { name, status, viewer, current_team, teams } = usePage<SharedProps>().props;
+    const { status, viewer, current_team, teams } = usePage<SharedProps>().props;
 
     return (
         <div className="min-h-screen bg-stone-50 text-stone-900">
             {viewer && (
                 <nav className="border-b border-stone-200 bg-white">
                     <div className="mx-auto flex max-w-6xl flex-wrap items-center gap-x-5 gap-y-2 px-4 py-3 text-sm sm:px-6">
-                        <Link href="/agreements" className="font-semibold">
-                            {name}
-                        </Link>
+                        <Wordmark href="/agreements" />
                         <Link href="/agreements" className="text-stone-600 hover:text-stone-900">
                             Agreements
                         </Link>

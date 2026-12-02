@@ -55,5 +55,20 @@ New application code lives in a domain under `src/domains/<domain>/`, not in the
 - **Writes go in `ops.rs`, reads in `status.rs`.** Handlers, pages, tools and commands stay thin and call those.
 - **Data crossing a domain boundary is a `…Dto` type**, never a model or a loose `serde_json::Value`.
 - **Pages for a domain** render Inertia components under `resources/js/pages/domains/<kebab-domain>/`.
-- **Reusable UI** lives in `resources/js/ui` and is shown with sample data on `/admin/ui` (the design language page). Build screens from these components; add a component to the showcase when you add it to the kit.
+- **Reusable UI** lives in `resources/js/ui` and is shown with sample data on `/admin/ui` (the design language page). Build screens from these components; add a component to the showcase when you add it to the kit. The rules behind them are in `docs/design-playbook.md`.
 - **AI-authored tests** go in files ending `_ai.rs`; comments written by an AI start with `(ai)`.
+
+## Pull requests (GitHub: jjrohrer/PrimarilyPaper)
+
+Same rules as JJ's other projects (Jutly):
+
+- Work on a branch; never push to `main` directly. Commit and push only when JJ asks.
+- Before opening or updating a PR, run the gate `./_deployments/doTests_deep.sh`. It mirrors `.github/workflows/ci.yml`; keep the two in step.
+- Use `./_deployments/githubPr.sh` (`find`, `get`, `create-draft`, `update`, `checks`) rather than hand-rolled `gh` or `curl` calls. Write description files in the scratchpad.
+- PRs are always drafts. JJ promotes them to ready and merges.
+- The first line of every description is: `> 🤖 **Opened by Claude Code (AI).** Responsible human: **JJ Rohrer**. Please direct questions and approval to JJ.` Request JJ (`jjrohrer`) as reviewer.
+- After that line, every description has these sections: **Problem** (a clear problem statement), **Why this approach** (the rationale, including options rejected), **Assumptions** (stated explicitly), **How it's solved**, and **What we ran into** (surprises, dead ends and fixes along the way).
+- Stacked work: one PR per branch, each targeting the branch below it; every description states the merge order.
+  Merge from the bottom up: merge the PR into `main` first, then retarget the next one to `main` (GitHub does this automatically when the base branch is deleted on merge), and so on. Merging top-down folds everything into the bottom PR, and because a merge into a PR branch counts as a push by whoever merged, the "most recent push approved by someone else" rule then blocks that person's own approval until someone else pushes.
+- A change people can see needs before/after screenshots embedded in the description, one image per screen. See `docs/pr-screenshots/README.md`.
+- A change that brings code up to a rule starts with a commit adding a test that fails on the current shortcomings; later commits make it pass.

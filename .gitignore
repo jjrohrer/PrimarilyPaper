@@ -12,9 +12,26 @@
 # Vite SSR bundle
 /bootstrap/ssr
 
-# Local environment
+# Local environment (keep .env.example tracked)
 .env
+.env.*
+!.env.example
+.env.backup
+.env.production
+/storage/*.key
+/public/storage
 /.cargo/config.local.toml
 
 # Claude Code (machine-specific)
 .claude/settings.local.json
+
+# Editors and OS
+/.fleet
+/.idea
+/.nova
+/.vscode
+/.zed
+.DS_Store
+
+# Before/after screenshots for PRs
+/storage/screenshots

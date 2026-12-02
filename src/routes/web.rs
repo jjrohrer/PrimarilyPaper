@@ -2,7 +2,7 @@ use laravel::auth::{Authenticate, RedirectIfAuthenticated};
 use laravel::prelude::*;
 
 use crate::domains::users::{admin, auth_pages, profile};
-use crate::domains::{design_language, documents, reviews, teams};
+use crate::domains::{design_language, documents, reviews, suggestions, teams};
 use crate::http::handlers::welcome;
 
 pub fn routes(route: &mut Router) {
@@ -24,6 +24,19 @@ pub fn routes(route: &mut Router) {
 
         route.get("/agreements", documents::pages::index);
         route.get("/agreements/{agreement}/reviews", reviews::pages::index);
+        route.get("/agreements/{agreement}/suggestions", suggestions::pages::index);
+        route.put(
+            "/agreements/{agreement}/suggestions/{suggestion}",
+            suggestions::pages::update,
+        );
+        route.put(
+            "/agreements/{agreement}/clusters/{cluster}",
+            suggestions::cluster_pages::update,
+        );
+        route.post(
+            "/agreements/{agreement}/clusters/{cluster}/comments",
+            suggestions::comment_pages::store,
+        );
 
         route.get("/profile", profile::show);
         route.put("/profile", profile::update);

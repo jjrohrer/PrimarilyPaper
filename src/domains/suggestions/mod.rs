@@ -4,9 +4,12 @@
 //! one suggestion or the whole cluster, and comment on a cluster; an AI can read and answer those comments.
 //! Accepting saves the next draft version; competing suggestions for the same section are superseded.
 
+pub mod cluster_pages;
+pub mod comment_pages;
 mod models;
 pub mod ops;
 pub mod pages;
+
 pub mod status;
 
 use laravel::str::Uuid;
@@ -23,6 +26,14 @@ pub enum SuggestionStatus {
     Accepted,
     Rejected,
     Superseded,
+}
+
+/// (ai) What a person decided about one suggestion or a whole cluster.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize, laravel::prelude::Enum)]
+#[serde(rename_all = "snake_case")]
+pub enum Decision {
+    Accept,
+    Reject,
 }
 
 /// (ai) One proposed change as it arrives, before it is checked against the agreement.
@@ -80,7 +91,9 @@ pub struct ClusterViewDto {
 
 #[derive(Clone, Debug, PartialEq, thiserror::Error)]
 pub enum SuggestionRefusal {
-    #[error("The agreement changed since you read it: you read {reviewed}, the current version's hash is {current}. Read it again first.")]
+    #[error(
+        "The agreement changed since you read it: you read {reviewed}, the current version's hash is {current}. Read it again first."
+    )]
     StaleHash { reviewed: String, current: String },
     #[error("A cluster needs a summary and at least one suggestion.")]
     Empty,
@@ -92,6 +105,8 @@ pub enum SuggestionRefusal {
     ChangedSince { section: String },
     #[error("It no longer applies: {0}")]
     NoLongerApplies(String),
+    #[error("A comment needs some text.")]
+    EmptyComment,
     #[error("No such suggestion or cluster on this agreement.")]
     NotFound,
 }
