@@ -1,0 +1,338 @@
+//! (ai) The block compiler: a tree of blocks in, numbered sections, canonical legal text and its hash out.
+//! Numbers are computed here and never stored, so moving a block renumbers it and every reference to it.
+
+use std::collections::{HashMap, HashSet};
+
+use serde::{Deserialize, Serialize};
+
+use crate::domains::hashing;
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum BlockKind {
+    Title,
+    Clause,
+    Paragraph,
+}
+
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+pub struct Block {
+    pub id: String,
+    pub kind: BlockKind,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub heading: Option<String>,
+    #[serde(default)]
+    pub content: Vec<Span>,
+    #[serde(default)]
+    pub children: Vec<Block>,
+}
+
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[serde(tag = "type", rename_all = "snake_case")]
+pub enum Span {
+    Text { text: String },
+    Ref { target: String },
+}
+
+#[derive(Clone, Debug, PartialEq, Serialize)]
+#[serde(tag = "type", rename_all = "snake_case")]
+pub enum ResolvedSpan {
+    Text { text: String },
+    Ref { target: String, label: String },
+}
+
+#[derive(Clone, Debug, PartialEq, Serialize)]
+pub struct SectionDto {
+    pub id: String,
+    pub kind: BlockKind,
+    pub depth: usize,
+    pub parent_id: Option<String>,
+    pub label: Option<String>,
+    pub reference: Option<String>,
+    pub heading: Option<String>,
+    pub text: String,
+    pub spans: Vec<ResolvedSpan>,
+}
+
+#[derive(Clone, Debug)]
+pub struct CompiledDto {
+    pub sections: Vec<SectionDto>,
+    pub canonical_text: String,
+    pub content_hash: String,
+}
+
+#[derive(Clone, Debug, PartialEq, thiserror::Error)]
+pub enum Problem {
+    #[error("Block id `{0}` is used more than once.")]
+    DuplicateId(String),
+    #[error("Block `{from}` refers to `{target}`, which does not exist.")]
+    MissingTarget { from: String, target: String },
+    #[error("Block `{from}` refers to `{target}`, which is not a numbered clause.")]
+    UnnumberedTarget { from: String, target: String },
+    #[error("Block `{0}` is not a clause, so it cannot have sub-clauses.")]
+    ChildrenOutsideClause(String),
+}
+
+#[derive(Debug, thiserror::Error)]
+#[error("{}", .0.iter().map(ToString::to_string).collect::<Vec<_>>().join(" "))]
+pub struct Problems(pub Vec<Problem>);
+
+impl CompiledDto {
+    /// (ai) Finds a section by block id, number ("2.1", "2.1(a)") or reference ("Section 2.1").
+    pub fn find(&self, key: &str) -> Option<&SectionDto> {
+        let key = key.trim();
+        let number = key.strip_prefix("Section ").unwrap_or(key).trim_end_matches('.');
+
+        self.sections.iter().find(|section| {
+            section.id == key
+                || section
+                    .reference
+                    .as_deref()
+                    .and_then(|reference| reference.strip_prefix("Section "))
+                    .is_some_and(|reference| reference == number)
+        })
+    }
+
+    /// (ai) The section and everything nested under it, in document order.
+    pub fn subtree(&self, id: &str) -> Vec<&SectionDto> {
+        let mut inside = HashSet::from([id.to_string()]);
+
+        self.sections
+            .iter()
+            .filter(|section| {
+                let belongs =
+                    section.id == id || section.parent_id.as_ref().is_some_and(|parent| inside.contains(parent));
+                if belongs {
+                    inside.insert(section.id.clone());
+                }
+                belongs
+            })
+            .collect()
+    }
+}
+
+pub fn compile(blocks: &[Block]) -> Result<CompiledDto, Problems> {
+    let mut problems = Vec::new();
+    let mut outline = Vec::new();
+    walk(blocks, &[], None, 1, &mut outline, &mut HashSet::new(), &mut problems);
+
+    let references: HashMap<&str, Option<String>> = outline
+        .iter()
+        .map(|entry| (entry.block.id.as_str(), entry.path.as_deref().map(reference)))
+        .collect();
+
+    let sections: Vec<SectionDto> = outline
+        .iter()
+        .map(|entry| resolve(entry, &references, &mut problems))
+        .collect();
+
+    if !problems.is_empty() {
+        return Err(Problems(problems));
+    }
+
+    let canonical_text = hashing::canonical(&legal_text(&sections));
+    let content_hash = hashing::sha256(&canonical_text);
+
+    Ok(CompiledDto {
+        sections,
+        canonical_text,
+        content_hash,
+    })
+}
+
+struct Entry<'a> {
+    block: &'a Block,
+    depth: usize,
+    parent_id: Option<String>,
+    path: Option<Vec<usize>>,
+}
+
+fn walk<'a>(
+    blocks: &'a [Block],
+    parent_path: &[usize],
+    parent_id: Option<&str>,
+    depth: usize,
+    outline: &mut Vec<Entry<'a>>,
+    seen: &mut HashSet<String>,
+    problems: &mut Vec<Problem>,
+) {
+    let mut ordinal = 0;
+
+    for block in blocks {
+        if !seen.insert(block.id.clone()) {
+            problems.push(Problem::DuplicateId(block.id.clone()));
+        }
+
+        let path = (block.kind == BlockKind::Clause).then(|| {
+            ordinal += 1;
+            [parent_path, &[ordinal]].concat()
+        });
+
+        if path.is_none() && !block.children.is_empty() {
+            problems.push(Problem::ChildrenOutsideClause(block.id.clone()));
+        }
+
+        outline.push(Entry {
+            block,
+            depth,
+            parent_id: parent_id.map(str::to_string),
+            path: path.clone(),
+        });
+
+        if let Some(path) = &path {
+            walk(
+                &block.children,
+                path,
+                Some(&block.id),
+                depth + 1,
+                outline,
+                seen,
+                problems,
+            );
+        }
+    }
+}
+
+fn resolve(entry: &Entry, references: &HashMap<&str, Option<String>>, problems: &mut Vec<Problem>) -> SectionDto {
+    let spans: Vec<ResolvedSpan> = entry
+        .block
+        .content
+        .iter()
+        .map(|span| match span {
+            Span::Text { text } => ResolvedSpan::Text { text: text.clone() },
+            Span::Ref { target } => {
+                let from = entry.block.id.clone();
+                let label = match references.get(target.as_str()) {
+                    Some(Some(reference)) => reference.clone(),
+                    Some(None) => {
+                        problems.push(Problem::UnnumberedTarget {
+                            from,
+                            target: target.clone(),
+                        });
+                        String::new()
+                    }
+                    None => {
+                        problems.push(Problem::MissingTarget {
+                            from,
+                            target: target.clone(),
+                        });
+                        String::new()
+                    }
+                };
+                ResolvedSpan::Ref {
+                    target: target.clone(),
+                    label,
+                }
+            }
+        })
+        .collect();
+
+    let text = spans
+        .iter()
+        .map(|span| match span {
+            ResolvedSpan::Text { text } => text.as_str(),
+            ResolvedSpan::Ref { label, .. } => label.as_str(),
+        })
+        .collect();
+
+    SectionDto {
+        id: entry.block.id.clone(),
+        kind: entry.block.kind,
+        depth: entry.depth,
+        parent_id: entry.parent_id.clone(),
+        label: entry.path.as_deref().map(label),
+        reference: entry.path.as_deref().map(reference),
+        heading: entry.block.heading.clone(),
+        text,
+        spans,
+    }
+}
+
+/// (ai) Standard legal numbering: 1. / 1.1 / (a) / (i) / (A).
+fn label(path: &[usize]) -> String {
+    let last = path[path.len() - 1];
+
+    match path.len() {
+        1 => format!("{last}."),
+        2 => format!("{}.{last}", path[0]),
+        _ => format!("({})", marker(path.len(), last)),
+    }
+}
+
+/// (ai) How another clause cites this one: "Section 1", "Section 1.2", "Section 1.2(a)(i)".
+fn reference(path: &[usize]) -> String {
+    let mut reference = format!("Section {}", path[0]);
+
+    if let Some(second) = path.get(1) {
+        reference.push_str(&format!(".{second}"));
+    }
+
+    for (index, ordinal) in path.iter().enumerate().skip(2) {
+        reference.push_str(&format!("({})", marker(index + 1, *ordinal)));
+    }
+
+    reference
+}
+
+fn marker(depth: usize, ordinal: usize) -> String {
+    match depth {
+        3 => letters(ordinal),
+        4 => roman(ordinal),
+        _ => letters(ordinal).to_uppercase(),
+    }
+}
+
+/// (ai) a … z, then aa, bb, … as legal drafting does.
+fn letters(ordinal: usize) -> String {
+    let letter = (b'a' + ((ordinal - 1) % 26) as u8) as char;
+
+    letter.to_string().repeat((ordinal - 1) / 26 + 1)
+}
+
+fn roman(mut ordinal: usize) -> String {
+    const NUMERALS: [(usize, &str); 13] = [
+        (1000, "m"),
+        (900, "cm"),
+        (500, "d"),
+        (400, "cd"),
+        (100, "c"),
+        (90, "xc"),
+        (50, "l"),
+        (40, "xl"),
+        (10, "x"),
+        (9, "ix"),
+        (5, "v"),
+        (4, "iv"),
+        (1, "i"),
+    ];
+    let mut roman = String::new();
+
+    for (value, numeral) in NUMERALS {
+        while ordinal >= value {
+            roman.push_str(numeral);
+            ordinal -= value;
+        }
+    }
+
+    roman
+}
+
+/// (ai) One block per paragraph, a blank line between blocks, four spaces of indent per nesting level.
+fn legal_text(sections: &[SectionDto]) -> String {
+    sections
+        .iter()
+        .map(|section| {
+            let indent = "    ".repeat(section.depth - 1);
+            let text = section.text.split_whitespace().collect::<Vec<_>>().join(" ");
+            let line = match (section.kind, &section.label, &section.heading) {
+                (BlockKind::Title, _, _) => format!("# {text}"),
+                (_, Some(label), Some(heading)) if text.is_empty() => format!("{label} {heading}."),
+                (_, Some(label), Some(heading)) => format!("{label} {heading}. {text}"),
+                (_, Some(label), None) => format!("{label} {text}"),
+                (_, None, _) => text,
+            };
+            format!("{indent}{line}")
+        })
+        .collect::<Vec<_>>()
+        .join("\n\n")
+}

@@ -1,0 +1,42 @@
+import { Link, usePage } from '@inertiajs/react';
+
+import { Card, Page, Table } from '../../../ui';
+import type { SharedProps } from '../../../ui';
+
+interface Agreement {
+    id: string;
+    title: string;
+    version: string;
+    content_hash: string;
+}
+
+export default function AgreementsIndex({ agreements }: { agreements: Agreement[] }) {
+    const { current_team } = usePage<SharedProps>().props;
+
+    return (
+        <Page eyebrow={current_team?.name} title="Agreements">
+            {agreements.length === 0 ? (
+                <Card title="No agreements yet" muted>
+                    <p className="text-sm text-stone-600">Agreements this team owns will appear here.</p>
+                </Card>
+            ) : (
+                <Table head={['Title', 'Version', 'Hash', '']}>
+                    {agreements.map((agreement) => (
+                        <tr key={agreement.id}>
+                            <td className="px-3 py-2 font-medium">{agreement.title}</td>
+                            <td className="px-3 py-2 tabular-nums">{agreement.version}</td>
+                            <td className="px-3 py-2 font-mono text-xs text-stone-500">
+                                {agreement.content_hash.slice(0, 16)}…
+                            </td>
+                            <td className="px-3 py-2 text-right">
+                                <Link href={`/agreements/${agreement.id}/reviews`} className="underline">
+                                    AI reviews
+                                </Link>
+                            </td>
+                        </tr>
+                    ))}
+                </Table>
+            )}
+        </Page>
+    );
+}

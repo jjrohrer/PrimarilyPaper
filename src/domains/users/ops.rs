@@ -1,0 +1,44 @@
+use laravel::db;
+use laravel::hash::Password;
+use laravel::model::{create, update};
+
+use crate::domains::teams;
+use crate::models::User;
+
+/// (ai) Creates the account, its personal team, and any team memberships waiting for this email.
+pub async fn register(name: &str, email: &str, password: &Password) -> laravel::Result<User> {
+    db::transaction(async |_| {
+        let mut user = create!(User { name, email, password }).await?;
+        teams::ops::create_team(&mut user, &format!("{name}'s team"), true).await?;
+        teams::ops::claim_invitations(&user).await?;
+
+        Ok(user)
+    })
+    .await
+}
+
+pub async fn update_profile(user: &mut User, name: &str, email: &str) -> laravel::Result<()> {
+    update!(user { name, email }).await?;
+
+    Ok(())
+}
+
+/// (ai) Admins cannot disable or demote themselves, so there is always someone who can undo a mistake.
+pub async fn set_disabled(acting: &User, target: &mut User, disabled: bool) -> laravel::Result<bool> {
+    if acting.id == target.id {
+        return Ok(false);
+    }
+    let disabled_at = disabled.then(laravel::now);
+    update!(target { disabled_at }).await?;
+
+    Ok(true)
+}
+
+pub async fn set_admin(acting: &User, target: &mut User, is_admin: bool) -> laravel::Result<bool> {
+    if acting.id == target.id {
+        return Ok(false);
+    }
+    update!(target { is_admin }).await?;
+
+    Ok(true)
+}

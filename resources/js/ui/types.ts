@@ -1,0 +1,53 @@
+// (ai) Shapes the Rust domains send to pages. One definition each, shared by every page and component.
+
+export interface Swatch {
+    hex: string;
+    color: string;
+    dark: boolean;
+}
+
+export interface Fingerprint {
+    hash: string;
+    swatches: Swatch[];
+    randomart: string;
+}
+
+export type ResolvedSpan = { type: 'text'; text: string } | { type: 'ref'; target: string; label: string };
+
+export interface Section {
+    id: string;
+    kind: 'title' | 'clause' | 'paragraph';
+    depth: number;
+    parent_id: string | null;
+    label: string | null;
+    reference: string | null;
+    heading: string | null;
+    text: string;
+    spans: ResolvedSpan[];
+}
+
+export type Severity = 'info' | 'concern' | 'blocker';
+
+export interface Viewer {
+    id: number;
+    name: string;
+    email: string;
+    is_admin: boolean;
+}
+
+export interface Team {
+    id: string;
+    name: string;
+    personal: boolean;
+    role: 'owner' | 'member';
+}
+
+/** (ai) Props every page receives from HandleInertiaRequests::share. */
+export interface SharedProps {
+    name: string;
+    status: string | null;
+    viewer: Viewer | null;
+    current_team: Team | null;
+    teams: Team[];
+    [key: string]: unknown;
+}

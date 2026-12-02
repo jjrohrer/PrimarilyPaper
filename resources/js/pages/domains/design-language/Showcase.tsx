@@ -1,0 +1,124 @@
+import type { ReactNode } from 'react';
+
+import {
+    Badge,
+    Button,
+    Card,
+    ClauseText,
+    HashFingerprint,
+    Page,
+    SectionRef,
+    StatusBanner,
+    Table,
+    TextField,
+} from '../../../ui';
+import type { Fingerprint, Section } from '../../../ui';
+
+const sampleClause: Section = {
+    id: 'sample',
+    kind: 'clause',
+    depth: 2,
+    parent_id: null,
+    label: '2.2',
+    reference: 'Section 2.2',
+    heading: null,
+    text: 'AI Output is treated as Confidential Information under Section 3.',
+    spans: [
+        { type: 'text', text: 'AI Output is treated as Confidential Information under ' },
+        { type: 'ref', target: 'confidentiality', label: 'Section 3' },
+        { type: 'text', text: '.' },
+    ],
+};
+
+function Entry({ name, use, children }: { name: string; use: string; children: ReactNode }) {
+    return (
+        <div className="grid gap-4 border-b border-stone-200 py-6 md:grid-cols-[14rem_minmax(0,1fr)]">
+            <div>
+                <h2 className="font-mono text-sm font-semibold">{`<${name}>`}</h2>
+                <p className="mt-1 text-sm text-stone-600">{use}</p>
+            </div>
+            <div className="min-w-0">{children}</div>
+        </div>
+    );
+}
+
+/** (ai) Every reusable component with sample data. Screens are built from these, never from one-off styles. */
+export default function Showcase({ fingerprint }: { fingerprint: Fingerprint }) {
+    return (
+        <Page eyebrow="Admin" title="Design language">
+            <p className="max-w-2xl text-stone-600">
+                Components live in <code className="font-mono text-sm">resources/js/ui</code>. Add a component here when
+                you add it there.
+            </p>
+
+            <Entry name="Page" use="The frame for every screen: title, optional eyebrow, optional aside.">
+                <p className="text-sm text-stone-600">This page itself.</p>
+            </Entry>
+            <Entry
+                name="Button"
+                use="The only button. Primary for the one main action on a screen; danger for destructive ones."
+            >
+                <div className="flex flex-wrap gap-2">
+                    <Button>Save</Button>
+                    <Button variant="secondary">Cancel</Button>
+                    <Button variant="danger">Disable</Button>
+                </div>
+            </Entry>
+            <Entry name="TextField" use="A labelled input with its validation error underneath.">
+                <div className="grid max-w-md gap-3">
+                    <TextField label="Email" name="sample_email" defaultValue="taylor@example.com" />
+                    <TextField
+                        label="Password"
+                        name="sample_password"
+                        type="password"
+                        error="These credentials do not match our records."
+                    />
+                </div>
+            </Entry>
+            <Entry
+                name="StatusBanner"
+                use="A one-line confirmation after an action. Page and AuthCard show it automatically."
+            >
+                <StatusBanner message="Profile saved." />
+            </Entry>
+            <Entry name="Table" use="Plain data tables. Scrolls sideways on phones instead of squashing.">
+                <Table head={['Name', 'Role']}>
+                    <tr>
+                        <td className="px-3 py-2">Taylor</td>
+                        <td className="px-3 py-2">owner</td>
+                    </tr>
+                </Table>
+            </Entry>
+            <Entry name="AuthCard" use="The frame for signed-out screens (sign in, sign up, reset password).">
+                <p className="text-sm text-stone-600">See /login.</p>
+            </Entry>
+            <Entry name="Card" use="A bordered panel. Use muted for empty or secondary states.">
+                <div className="grid gap-3 sm:grid-cols-2">
+                    <Card title="claude-opus-5-5">Reasonable, but the retention limit is loose.</Card>
+                    <Card title="No reviews yet" muted>
+                        Ask an AI to review this agreement.
+                    </Card>
+                </div>
+            </Entry>
+            <Entry name="Badge" use="Small labels. Severity tones are the only colours with meaning.">
+                <div className="flex flex-wrap gap-2">
+                    <Badge>neutral</Badge>
+                    <Badge tone="info">info</Badge>
+                    <Badge tone="concern">concern</Badge>
+                    <Badge tone="blocker">blocker</Badge>
+                </div>
+            </Entry>
+            <Entry name="SectionRef" use="A reference to another clause. Stored by block id; the number is computed.">
+                <p>
+                    See <SectionRef target="confidentiality" label="Section 3" /> for details.
+                </p>
+            </Entry>
+            <Entry name="ClauseText" use="A clause as it reads on screen, with references as chips.">
+                <ClauseText section={sampleClause} />
+            </Entry>
+            <Entry name="HashFingerprint" use="A hash people can compare at a glance: colour strip and randomart.">
+                <HashFingerprint fingerprint={fingerprint} />
+            </Entry>
+        </Page>
+    );
+}
