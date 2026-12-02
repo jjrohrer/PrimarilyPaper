@@ -7,20 +7,23 @@
 #        ./_deployments/githubPr.sh get <pr>                               one PR: state, draft, title, reviewers, url
 #        ./_deployments/githubPr.sh create-draft <base> <title> <body-file>  open a PR from the current branch, always a draft
 #        ./_deployments/githubPr.sh update <pr> <body-file> [title]        change the description (and title) only
+#        ./_deployments/githubPr.sh request-review <pr>                    ask JJ (jjrohrer) to review it
 #        ./_deployments/githubPr.sh checks <pr>                            that PR's CI checks; waits until they finish
 #
 #      Exits: 0 ok · 1 GitHub refused or a check failed · 3 bad arguments or gh not installed or not logged in.
 #
 #      Scope: this repository only (REPO is fixed, never an argument); no merge, close, approve or ready-for-review.
-#      JJ promotes drafts to ready. Auth is whatever `gh auth login` set up; this script never prints a token.
+#      JJ promotes drafts to ready. The only reviewer it can request is JJ. Auth is whatever `gh auth login` set up
+#      (the bot account, jjAsAiHelper1); this script never prints a token.
 
 set -u
 
 readonly REPO='jjrohrer/PrimarilyPaper'
+readonly REVIEWER='jjrohrer'
 readonly FIELDS='number,title,state,isDraft,headRefName,baseRefName,reviewRequests,url'
 
 usage() {
-    sed -n '5,10p' "$0" | cut -c3- >&2
+    sed -n '6,12p' "$0" | cut -c3- >&2
     exit 3
 }
 
@@ -38,7 +41,7 @@ requireReadable() {
 }
 
 command -v gh >/dev/null 2>&1 || die 'missing gh (brew install gh, then gh auth login)'
-gh auth status >/dev/null 2>&1 || die 'gh is not logged in (run: gh auth login)'
+gh auth status --active --hostname github.com >/dev/null 2>&1 || die 'gh is not logged in (run: gh auth login)'
 
 case "${1:-}" in
     find)
@@ -62,6 +65,10 @@ case "${1:-}" in
         else
             gh pr edit "$2" --repo "${REPO}" --body-file "$3"
         fi
+        ;;
+    request-review)
+        requireNumber "${2:-}"
+        gh pr edit "$2" --repo "${REPO}" --add-reviewer "${REVIEWER}"
         ;;
     checks)
         requireNumber "${2:-}"
