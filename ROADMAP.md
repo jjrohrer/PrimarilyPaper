@@ -18,6 +18,7 @@
 | Admin | `/admin/users` (make admin, disable); admin-only design page |
 | On GitHub | [jjrohrer/PrimarilyPaper](https://github.com/jjrohrer/PrimarilyPaper), CI green; PR rules in `AGENTS.md`, gate `_deployments/doTests_deep.sh`, PR script `_deployments/githubPr.sh` |
 | Screenshot harness | `_deployments/screenshots/capture.mjs` and `combine.mjs` (Playwright): banners, every page, side-by-side pairs |
+| First screens and design playbook | Landing page with a live, `shasum`-checkable fingerprint; product name and wordmark on sign-in and the app bar; `docs/design-playbook.md` |
 
 ## In progress
 

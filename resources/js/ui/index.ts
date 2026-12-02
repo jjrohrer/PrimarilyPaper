@@ -1,6 +1,6 @@
 export { AuthCard } from './AuthCard';
 export { Badge } from './Badge';
-export { Button } from './Button';
+export { Button, LinkButton } from './Button';
 export { Card } from './Card';
 export { ClauseText } from './ClauseText';
 export { HashFingerprint } from './HashFingerprint';
@@ -9,4 +9,5 @@ export { SectionRef } from './SectionRef';
 export { StatusBanner } from './StatusBanner';
 export { Table } from './Table';
 export { TextField } from './TextField';
+export { Wordmark } from './Wordmark';
 export type * from './types';

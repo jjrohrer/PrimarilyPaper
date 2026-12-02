@@ -1,0 +1,72 @@
+# UI design playbook
+
+(ai) How PrimarilyPaper screens look and behave. The components live in `resources/js/ui` and are shown with sample data
+on `/admin/ui`. This page holds the rules behind them. When a rule changes, update this page and the showcase together.
+
+## Principles
+
+1. **The contract is the hero.** Screens are quiet: stone greys, white cards and one dark primary colour. Nothing
+   decorative competes with the clause text, the hash or a reviewer's comment.
+2. **Trust the printout, not us.** Anything a person might need to verify shows its evidence: hashes appear as a
+   `HashFingerprint` (colour strip, full hash, randomart), never as a shortened string alone, wherever the hash is the
+   point of the screen. Lists may abbreviate a hash, but the detail view must show the whole fingerprint.
+3. **Plain words.** Say what happened and what to do next ("Created Acme and switched to it."), not system words
+   ("Entity persisted"). Contract text itself follows Ken Adams, *A Manual of Style for Contract Drafting*.
+4. **One main action per screen.** At most one primary `Button` or `LinkButton`; everything else is secondary.
+   Destructive actions use the danger variant and say exactly what they destroy.
+5. **Build from the kit.** No one-off styles on screens. If a screen needs something new, add it to `resources/js/ui`
+   and to the showcase first, then use it.
+
+## Layout
+
+- Signed-in screens use `Page` (app bar, status banner, title, optional eyebrow and aside). Signed-out screens use
+  `AuthCard`. The welcome page is the only free-form page.
+- Content width is at most `max-w-6xl`; forms and prose at most `max-w-2xl`; auth cards `max-w-sm`.
+- Mobile first: everything works at 375px wide. Tables scroll sideways inside `Table` rather than squashing.
+- Spacing comes from Tailwind's scale; cards use `p-4`, sections are separated by `gap-4` or a border, not by
+  extra wrappers.
+
+## Colour and type
+
+| Use | Colour |
+|---|---|
+| Text | `stone-900`, secondary `stone-600`, hints `stone-500` |
+| Surfaces | page `stone-50`, cards `white` with a `stone-300` border, muted cards `stone-100` |
+| Primary action | `stone-900` (hover `stone-700`) |
+| Danger | `red-700` on white |
+| Success / status | `emerald` (the `StatusBanner`) |
+| Hash swatches | the hash's own colours only; never reuse them for meaning |
+
+- One font family (the app's sans). Monospace only for hashes, commands, tokens and code.
+- Sizes: page titles `text-3xl`, card titles `text-sm font-semibold`, body `text-sm` or `text-base`. No ALL CAPS
+  labels, because ALL CAPS is reserved for conspicuous contract provisions.
+
+## Contract text on screen
+
+- **Clauses** render through `ClauseText`, so numbering (1, 1.1, (a), (i)) and references come from the compiler, never
+  typed by hand.
+- **References** to other sections render as `SectionRef` chips that show the current number and follow the block when
+  it moves.
+- **Defined terms** are Initial Caps. On screen they are styled and clickable to show the definition; in the printout
+  and PDF they are plain text.
+- **Formatting is limited on purpose**: headings, numbering, indents, defined terms and references. No free bold,
+  italics, colours, links or tables inside contract text.
+
+## Forms
+
+- `TextField` for every input: a visible label, the error directly underneath, and the right `autoComplete`.
+- Passwords are cleared after a failed submit; other fields keep what the person typed.
+- Submit buttons are disabled while the form is processing.
+- After a successful action, redirect and confirm with a one-line `StatusBanner` message.
+
+## AI on screen
+
+- Always say which AI and model wrote something (for example "Claude Code · claude-opus-5-5") and which version and hash
+  it reviewed.
+- AI suggestions are proposals: a person accepts or rejects them. Show changes as a word diff (removed words struck
+  through, added words highlighted), never as silently replaced text.
+
+## Checking a UI change
+
+- Every PR that changes what people see carries before/after screenshots (see `docs/pr-screenshots/README.md`).
+- Check the screen at 375px and 1280px wide, signed in and signed out where both apply.

@@ -55,7 +55,7 @@ New application code lives in a domain under `src/domains/<domain>/`, not in the
 - **Writes go in `ops.rs`, reads in `status.rs`.** Handlers, pages, tools and commands stay thin and call those.
 - **Data crossing a domain boundary is a `…Dto` type**, never a model or a loose `serde_json::Value`.
 - **Pages for a domain** render Inertia components under `resources/js/pages/domains/<kebab-domain>/`.
-- **Reusable UI** lives in `resources/js/ui` and is shown with sample data on `/admin/ui` (the design language page). Build screens from these components; add a component to the showcase when you add it to the kit.
+- **Reusable UI** lives in `resources/js/ui` and is shown with sample data on `/admin/ui` (the design language page). Build screens from these components; add a component to the showcase when you add it to the kit. The rules behind them are in `docs/design-playbook.md`.
 - **AI-authored tests** go in files ending `_ai.rs`; comments written by an AI start with `(ai)`.
 
 ## Pull requests (GitHub: jjrohrer/PrimarilyPaper)
