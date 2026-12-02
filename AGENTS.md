@@ -57,3 +57,16 @@ New application code lives in a domain under `src/domains/<domain>/`, not in the
 - **Pages for a domain** render Inertia components under `resources/js/pages/domains/<kebab-domain>/`.
 - **Reusable UI** lives in `resources/js/ui` and is shown with sample data on `/admin/ui` (the design language page). Build screens from these components; add a component to the showcase when you add it to the kit.
 - **AI-authored tests** go in files ending `_ai.rs`; comments written by an AI start with `(ai)`.
+
+## Pull requests (GitHub: jjrohrer/PrimarilyPaper)
+
+Same rules as JJ's other projects (Jutly):
+
+- Work on a branch; never push to `main` directly. Commit and push only when JJ asks.
+- Before opening or updating a PR, run the gate `./_deployments/doTests_deep.sh`. It mirrors `.github/workflows/ci.yml`; keep the two in step.
+- Use `./_deployments/githubPr.sh` (`find`, `get`, `create-draft`, `update`, `checks`) rather than hand-rolled `gh` or `curl` calls. Write description files in the scratchpad.
+- PRs are always drafts. JJ promotes them to ready and merges.
+- The first line of every description is: `> 🤖 **Opened by Claude Code (AI).** Responsible human: **JJ Rohrer**. Please direct questions and approval to JJ.` Request JJ (`jjrohrer`) as reviewer.
+- Stacked work: one PR per branch, each targeting the branch below it; every description states the merge order.
+- A change people can see needs before/after screenshots embedded in the description, one image per screen. See `docs/pr-screenshots/README.md`.
+- A change that brings code up to a rule starts with a commit adding a test that fails on the current shortcomings; later commits make it pass.
