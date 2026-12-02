@@ -5,7 +5,7 @@
 #      Usage:
 #        ./_deployments/githubPr.sh find <branch>                          open PR(s) from that branch
 #        ./_deployments/githubPr.sh get <pr>                               one PR: state, draft, title, reviewers, url
-#        ./_deployments/githubPr.sh create-draft <base> <title> <body-file>  open a PR from the current branch, always a draft
+#        ./_deployments/githubPr.sh create-draft <base> <title> <body-file> [head]  open a PR (from head, or the current branch), always a draft
 #        ./_deployments/githubPr.sh update <pr> <body-file> [title]        change the description (and title) only
 #        ./_deployments/githubPr.sh request-review <pr>                    ask JJ (jjrohrer) to review it
 #        ./_deployments/githubPr.sh checks <pr>                            that PR's CI checks; waits until they finish
@@ -55,7 +55,7 @@ case "${1:-}" in
     create-draft)
         [[ -n "${2:-}" && -n "${3:-}" ]] || usage
         requireReadable "${4:-}"
-        gh pr create --repo "${REPO}" --draft --base "$2" --title "$3" --body-file "$4"
+        gh pr create --repo "${REPO}" --draft --base "$2" --head "${5:-$(git branch --show-current)}" --title "$3" --body-file "$4"
         ;;
     update)
         requireNumber "${2:-}"
