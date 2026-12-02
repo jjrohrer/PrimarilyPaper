@@ -3,12 +3,15 @@ use serde::Deserialize;
 use serde_json::{Value, json};
 
 use super::handler::Caller;
+use crate::domains::documents::edits::{self, Edit, Placement};
 use crate::domains::documents::{self, DocumentViewDto};
 use crate::domains::reviews::{self, IncomingFindingDto, NewReviewDto};
+use crate::domains::suggestions::{self, NewClusterDto, NewSuggestionDto};
 
 pub const INSTRUCTIONS: &str = "Contracts are trees of numbered clauses. Read an agreement with get_agreement, \
-then post one review with post_review. Cite sections by their number (\"2.1\") or id, and pass back the \
-content_hash you read so the review is pinned to that exact version.";
+then post one review with post_review, or propose concrete edits with suggest_changes. Cite sections by their \
+number (\"2.1\") or id, and pass back the content_hash you read so your work is pinned to that exact version. \
+People accept or reject suggestions; read their comments with list_suggestions and answer with comment_on_cluster.";
 
 pub fn definitions() -> Value {
     json!([
@@ -70,6 +73,64 @@ pub fn definitions() -> Value {
                 },
                 "required": ["agreement_id", "content_hash", "reviewer", "summary", "findings"]
             }
+        },
+        {
+            "name": "suggest_changes",
+            "title": "Suggest changes",
+            "description": "Proposes a cluster of edits (reword, move or delete sections) to the version you read. A person accepts or rejects each one, or the whole cluster. Each edit must apply on its own to that version. Moving or deleting a section takes everything nested under it.",
+            "inputSchema": {
+                "type": "object",
+                "properties": {
+                    "agreement_id": { "type": "string" },
+                    "content_hash": { "type": "string", "description": "The content_hash from get_agreement." },
+                    "reviewer": { "type": "string", "description": "Your model name and version, e.g. \"claude-opus-5-5\"." },
+                    "summary": { "type": "string", "description": "One or two sentences: what this cluster does and why." },
+                    "suggestions": {
+                        "type": "array",
+                        "minItems": 1,
+                        "items": {
+                            "type": "object",
+                            "properties": {
+                                "kind": { "type": "string", "enum": ["reword", "move", "delete"] },
+                                "section": { "type": "string", "description": "The section to change: a number such as \"2.1\" or an id." },
+                                "text": { "type": "string", "description": "reword only: the section's complete new text (not its sub-clauses). Write references to other sections as {{2.1}} so they renumber themselves." },
+                                "heading": { "type": "string", "description": "reword only, optional: a new heading." },
+                                "where": { "type": "string", "enum": ["before", "after", "inside"], "description": "move only." },
+                                "target": { "type": "string", "description": "move only: the section to move before, after or inside." },
+                                "rationale": { "type": "string", "description": "Why, in a sentence or two." }
+                            },
+                            "required": ["kind", "section", "rationale"]
+                        }
+                    }
+                },
+                "required": ["agreement_id", "content_hash", "reviewer", "summary", "suggestions"]
+            }
+        },
+        {
+            "name": "list_suggestions",
+            "title": "List suggestions",
+            "description": "Lists the suggestion clusters on an agreement with each suggestion's status (open, accepted, rejected, superseded) and the comments people left on each cluster.",
+            "inputSchema": {
+                "type": "object",
+                "properties": { "agreement_id": { "type": "string" } },
+                "required": ["agreement_id"]
+            },
+            "annotations": { "readOnlyHint": true }
+        },
+        {
+            "name": "comment_on_cluster",
+            "title": "Comment on a cluster",
+            "description": "Adds a comment to a suggestion cluster, for example to answer a person's question about it.",
+            "inputSchema": {
+                "type": "object",
+                "properties": {
+                    "agreement_id": { "type": "string" },
+                    "cluster_id": { "type": "string", "description": "The cluster's id from list_suggestions." },
+                    "reviewer": { "type": "string", "description": "Your model name and version." },
+                    "body": { "type": "string" }
+                },
+                "required": ["agreement_id", "cluster_id", "reviewer", "body"]
+            }
         }
     ])
 }
@@ -100,6 +161,18 @@ pub async fn call(caller: &Caller<'_>, name: &str, arguments: Value) -> laravel:
         },
         "post_review" => match agreement(caller, &arguments).await? {
             Ok(document) => post_review(caller, &document, arguments).await?,
+            Err(message) => Err(message),
+        },
+        "suggest_changes" => match agreement(caller, &arguments).await? {
+            Ok(document) => suggest_changes(caller, &document, arguments).await?,
+            Err(message) => Err(message),
+        },
+        "list_suggestions" => match agreement(caller, &arguments).await? {
+            Ok(document) => list_suggestions(caller, &document).await?,
+            Err(message) => Err(message),
+        },
+        "comment_on_cluster" => match agreement(caller, &arguments).await? {
+            Ok(document) => comment_on_cluster(caller, &document, &arguments).await?,
             Err(message) => Err(message),
         },
         other => Err(format!("Unknown tool `{other}`.")),
@@ -179,4 +252,139 @@ async fn post_review(
         })),
         Err(refusal) => Err(refusal.to_string()),
     })
+}
+
+#[derive(Deserialize)]
+struct SuggestChangesArguments {
+    content_hash: String,
+    reviewer: String,
+    summary: String,
+    suggestions: Vec<IncomingSuggestion>,
+}
+
+#[derive(Deserialize)]
+struct IncomingSuggestion {
+    kind: String,
+    section: String,
+    #[serde(default)]
+    text: Option<String>,
+    #[serde(default)]
+    heading: Option<String>,
+    #[serde(default, rename = "where")]
+    placement: Option<String>,
+    #[serde(default)]
+    target: Option<String>,
+    #[serde(default)]
+    rationale: String,
+}
+
+async fn suggest_changes(
+    caller: &Caller<'_>,
+    document: &DocumentViewDto,
+    arguments: Value,
+) -> laravel::Result<Result<Value, String>> {
+    let arguments: SuggestChangesArguments = match serde_json::from_value(arguments) {
+        Ok(arguments) => arguments,
+        Err(error) => return Ok(Err(format!("Invalid suggestions: {error}"))),
+    };
+
+    let mut suggestions = Vec::with_capacity(arguments.suggestions.len());
+    for (index, incoming) in arguments.suggestions.into_iter().enumerate() {
+        match to_edit(document, &incoming) {
+            Ok(edit) => suggestions.push(NewSuggestionDto {
+                edit,
+                rationale: incoming.rationale,
+            }),
+            Err(problem) => return Ok(Err(format!("Suggestion {}: {problem}", index + 1))),
+        }
+    }
+
+    let cluster = NewClusterDto {
+        reviewer: arguments.reviewer,
+        client: caller.client.clone(),
+        reviewed_hash: arguments.content_hash,
+        summary: arguments.summary,
+        suggestions,
+    };
+
+    Ok(match suggestions::ops::propose(caller.user, document, cluster).await? {
+        Ok(cluster_id) => Ok(json!({
+            "cluster_id": cluster_id,
+            "review_url": format!("{}/agreements/{}/suggestions", laravel::config().app.url.trim_end_matches('/'), document.id),
+        })),
+        Err(refusal) => Err(refusal.to_string()),
+    })
+}
+
+/// (ai) Turns section numbers into block ids, so the stored edit survives renumbering.
+fn to_edit(document: &DocumentViewDto, incoming: &IncomingSuggestion) -> Result<Edit, String> {
+    let id_of = |key: &str| {
+        document
+            .find_section(key)
+            .map(|section| section.id.clone())
+            .ok_or_else(|| format!("there is no section `{key}`."))
+    };
+    let section_id = id_of(&incoming.section)?;
+
+    match incoming.kind.as_str() {
+        "reword" => {
+            let text = incoming.text.as_deref().ok_or("a reword needs `text`.")?;
+            let content =
+                edits::spans_from_text(text, |key| document.find_section(key).map(|section| section.id.clone()))
+                    .map_err(|key| format!("the reference {{{{{key}}}}} is not a section of this agreement."))?;
+            Ok(Edit::Reword {
+                section_id,
+                content,
+                heading: incoming.heading.clone(),
+            })
+        }
+        "move" => {
+            let target = id_of(incoming.target.as_deref().ok_or("a move needs `target`.")?)?;
+            let placement = match incoming.placement.as_deref() {
+                Some("before") => Placement::Before(target),
+                Some("after") => Placement::After(target),
+                Some("inside") => Placement::Inside(target),
+                _ => return Err("a move needs `where`: before, after or inside.".to_string()),
+            };
+            Ok(Edit::Move { section_id, placement })
+        }
+        "delete" => Ok(Edit::Delete { section_id }),
+        other => Err(format!("unknown kind `{other}`; use reword, move or delete.")),
+    }
+}
+
+async fn list_suggestions(caller: &Caller<'_>, document: &DocumentViewDto) -> laravel::Result<Result<Value, String>> {
+    let Some((current, clusters)) = suggestions::status::for_document(caller.team_id, document.id).await? else {
+        return Ok(Err("No agreement with that id.".to_string()));
+    };
+
+    Ok(Ok(json!({
+        "version": current.version,
+        "content_hash": current.content_hash,
+        "clusters": clusters,
+    })))
+}
+
+async fn comment_on_cluster(
+    caller: &Caller<'_>,
+    document: &DocumentViewDto,
+    arguments: &Value,
+) -> laravel::Result<Result<Value, String>> {
+    let Some(cluster_id) = arguments
+        .get("cluster_id")
+        .and_then(Value::as_str)
+        .and_then(|id| id.parse::<Uuid>().ok())
+    else {
+        return Ok(Err("cluster_id must be an id from list_suggestions.".to_string()));
+    };
+    let reviewer = arguments.get("reviewer").and_then(Value::as_str).unwrap_or("AI");
+    let body = arguments.get("body").and_then(Value::as_str).unwrap_or_default();
+    let author = format!("{reviewer} via {}", caller.client);
+
+    Ok(
+        match suggestions::ops::comment(caller.team_id, document.id, cluster_id, &author, body).await? {
+            Ok(comment) => Ok(json!({ "comment_id": comment.id })),
+            Err(refusal) => Err(refusal.to_string()),
+        },
+    )
 }

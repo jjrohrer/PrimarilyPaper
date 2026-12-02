@@ -34,6 +34,11 @@ const pages = [
     { slug: 'forgot-password', title: 'Forgot password', path: '/forgot-password', guest: true },
     { slug: 'agreements', title: 'Agreements', path: '/agreements' },
     { slug: 'reviews', title: 'Reviews', find: { from: '/agreements', link: /\/agreements\/[^/]+\/reviews$/ } },
+    {
+        slug: 'suggestions',
+        title: 'Suggestions',
+        find: { from: '/agreements', link: /\/agreements\/[^/]+\/suggestions$/ },
+    },
     { slug: 'profile', title: 'Profile', path: '/profile' },
     { slug: 'teams', title: 'Teams', path: '/teams' },
     { slug: 'team', title: 'Team', find: { from: '/teams', link: /\/teams\/[0-9a-f-]{36}$/ } },

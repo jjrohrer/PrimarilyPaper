@@ -2,8 +2,10 @@ use laravel::db::seeder;
 use laravel::prelude::*;
 use serde_json::json;
 
-use crate::domains::documents::blocks::Block;
+use crate::domains::documents::blocks::{Block, Span};
+use crate::domains::documents::edits::{Edit, Placement};
 use crate::domains::documents::{self, DocumentKind};
+use crate::domains::suggestions::{self, NewClusterDto, NewSuggestionDto};
 use crate::domains::teams;
 use crate::models::User;
 
@@ -15,7 +17,7 @@ pub async fn agreements() -> laravel::Result<()> {
         .or_abort(500)?;
     let team = teams::status::current_team(&owner).await?.or_abort(500)?;
 
-    documents::ops::create(
+    let agreement = documents::ops::create(
         &owner,
         team.id,
         DocumentKind::Agreement,
@@ -23,8 +25,49 @@ pub async fn agreements() -> laravel::Result<()> {
         sample_blocks(),
     )
     .await?;
+    suggestions::ops::propose(&owner, &agreement, sample_cluster(&agreement.content_hash))
+        .await?
+        .map_err(|refusal| laravel::Error::msg(refusal.to_string()))?;
 
     Ok(())
+}
+
+/// (ai) One AI pass over the sample agreement: a reword, a move and a delete, as an MCP client would send it.
+pub fn sample_cluster(reviewed_hash: &str) -> NewClusterDto {
+    NewClusterDto {
+        reviewer: "claude-opus-5-5".to_string(),
+        client: "claude-code".to_string(),
+        reviewed_hash: reviewed_hash.to_string(),
+        summary: "Tightens the AI retention limit and puts the confidentiality rule next to the AI rules it supports."
+            .to_string(),
+        suggestions: vec![
+            NewSuggestionDto {
+                edit: Edit::Reword {
+                    section_id: "ai-permitted-retention".to_string(),
+                    content: vec![Span::Text {
+                        text: "the tool's provider deletes inputs within thirty days and does not use them for training; and"
+                            .to_string(),
+                    }],
+                    heading: None,
+                },
+                rationale: "\"Does not retain\" is hard to verify; a deletion duty plus a training ban is what providers actually offer."
+                    .to_string(),
+            },
+            NewSuggestionDto {
+                edit: Edit::Move {
+                    section_id: "confidentiality".to_string(),
+                    placement: Placement::Inside("ai-use".to_string()),
+                },
+                rationale: "The confidentiality rule only matters for AI use, so it belongs with the AI rules as a sub-clause.".to_string(),
+            },
+            NewSuggestionDto {
+                edit: Edit::Delete {
+                    section_id: "def-purpose".to_string(),
+                },
+                rationale: "The Standard Terms already define Purpose; a second definition invites conflict.".to_string(),
+            },
+        ],
+    }
 }
 
 pub fn sample_blocks() -> Vec<Block> {

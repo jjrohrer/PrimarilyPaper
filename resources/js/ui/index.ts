@@ -8,6 +8,8 @@ export { Page } from './Page';
 export { SectionRef } from './SectionRef';
 export { StatusBanner } from './StatusBanner';
 export { Table } from './Table';
+export { TextArea } from './TextArea';
 export { TextField } from './TextField';
+export { WordDiff } from './WordDiff';
 export { Wordmark } from './Wordmark';
 export type * from './types';
