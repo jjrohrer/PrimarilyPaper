@@ -1,5 +1,6 @@
 //! (ai) Word-level differences between two versions of a clause's text, for showing a rewording the way a
-//! person reads it: kept words, removed words, added words.
+//! person reads it: kept words, removed words, added words. Where both happen at one spot, the removed words come
+//! first, the way a marked-up draft reads.
 
 use serde::Serialize;
 
@@ -39,12 +40,12 @@ pub fn words(older: &str, newer: &str) -> Vec<WordChangeDto> {
             i += 1;
             j += 1;
             (Change::Same, old[i - 1])
-        } else if j < new.len() && (i == old.len() || longest[i][j + 1] >= longest[i + 1][j]) {
-            j += 1;
-            (Change::Added, new[j - 1])
-        } else {
+        } else if i < old.len() && (j == new.len() || longest[i + 1][j] >= longest[i][j + 1]) {
             i += 1;
             (Change::Removed, old[i - 1])
+        } else {
+            j += 1;
+            (Change::Added, new[j - 1])
         };
 
         match changes.last_mut() {

@@ -67,6 +67,7 @@ Same rules as JJ's other projects (Jutly):
 - Use `./_deployments/githubPr.sh` (`find`, `get`, `create-draft`, `update`, `checks`) rather than hand-rolled `gh` or `curl` calls. Write description files in the scratchpad.
 - PRs are always drafts. JJ promotes them to ready and merges.
 - The first line of every description is: `> 🤖 **Opened by Claude Code (AI).** Responsible human: **JJ Rohrer**. Please direct questions and approval to JJ.` Request JJ (`jjrohrer`) as reviewer.
+- After that line, every description has these sections: **Problem** (a clear problem statement), **Why this approach** (the rationale, including options rejected), **Assumptions** (stated explicitly), **How it's solved**, and **What we ran into** (surprises, dead ends and fixes along the way).
 - Stacked work: one PR per branch, each targeting the branch below it; every description states the merge order.
 - A change people can see needs before/after screenshots embedded in the description, one image per screen. See `docs/pr-screenshots/README.md`.
 - A change that brings code up to a rule starts with a commit adding a test that fails on the current shortcomings; later commits make it pass.

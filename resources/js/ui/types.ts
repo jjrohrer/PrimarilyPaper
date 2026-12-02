@@ -28,6 +28,11 @@ export interface Section {
 
 export type Severity = 'info' | 'concern' | 'blocker';
 
+export interface WordChange {
+    change: 'same' | 'added' | 'removed';
+    text: string;
+}
+
 export interface Viewer {
     id: number;
     name: string;
