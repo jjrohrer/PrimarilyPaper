@@ -69,5 +69,6 @@ Same rules as JJ's other projects (Jutly):
 - The first line of every description is: `> 🤖 **Opened by Claude Code (AI).** Responsible human: **JJ Rohrer**. Please direct questions and approval to JJ.` Request JJ (`jjrohrer`) as reviewer.
 - After that line, every description has these sections: **Problem** (a clear problem statement), **Why this approach** (the rationale, including options rejected), **Assumptions** (stated explicitly), **How it's solved**, and **What we ran into** (surprises, dead ends and fixes along the way).
 - Stacked work: one PR per branch, each targeting the branch below it; every description states the merge order.
+  Merge from the bottom up: merge the PR into `main` first, then retarget the next one to `main` (GitHub does this automatically when the base branch is deleted on merge), and so on. Merging top-down folds everything into the bottom PR, and because a merge into a PR branch counts as a push by whoever merged, the "most recent push approved by someone else" rule then blocks that person's own approval until someone else pushes.
 - A change people can see needs before/after screenshots embedded in the description, one image per screen. See `docs/pr-screenshots/README.md`.
 - A change that brings code up to a rule starts with a commit adding a test that fails on the current shortcomings; later commits make it pass.
