@@ -33,6 +33,7 @@
         "concurrently": "^10.0.6",
         "laravel-vite-plugin": "^3.2.0",
         "nodemon": "3.1.11",
+        "playwright": "^1.65.2",
         "vite-plus": "1.8.0"
     },
     "overrides": {

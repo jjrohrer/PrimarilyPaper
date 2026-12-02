@@ -32,3 +32,6 @@
 /.vscode
 /.zed
 .DS_Store
+
+# Before/after screenshots for PRs
+/storage/screenshots
