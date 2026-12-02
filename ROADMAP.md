@@ -17,18 +17,20 @@
 | Teams | Personal team on sign-up, more teams, invites by email, switching; teams own agreements and tokens |
 | Admin | `/admin/users` (make admin, disable); admin-only design page |
 | On GitHub | [jjrohrer/PrimarilyPaper](https://github.com/jjrohrer/PrimarilyPaper), CI green; PR rules in `AGENTS.md`, gate `_deployments/doTests_deep.sh`, PR script `_deployments/githubPr.sh` |
+| Screenshot harness | `_deployments/screenshots/capture.mjs` and `combine.mjs` (Playwright): banners, every page, side-by-side pairs |
+| AI suggestion clusters | AIs propose reword / move / delete clusters over MCP (`suggest_changes`, `list_suggestions`, `comment_on_cluster`); people accept or reject one or all, and comment; accepting saves a new version and supersedes competing suggestions; `/agreements/{id}/suggestions` |
+| First screens and design playbook | Landing page with a live, `shasum`-checkable fingerprint; product name and wordmark on sign-in and the app bar; `docs/design-playbook.md` |
 
 ## In progress
 
-| Item | Done so far | Still to do |
-|---|---|---|
-| Suggestion clusters from AIs (paused) | Edit engine (reword, move, delete), `{{2.1}}` references, word diff, models in `src/domains/suggestions` (not wired in; migration parked) | Propose / accept / reject / comment, MCP tools (`suggest_changes`, `list_suggestions`, `comment_on_cluster`), review page, tests, team scoping |
+| Item | Status |
+|---|---|
+| (nothing) | Pick the next item from Next |
 
 ## Next
 
 | Item | Why |
 |---|---|
-| Screenshot harness | Before/after images for PRs; no browser tooling yet |
 | Block editor mockups | Try the drag handle, `@`/`{{` references and defined-term chips cheaply first |
 | Email verification and sign-up / reset rate limits | Open sign-up needs both |
 | Lockfile | Each version records the exact versions and hashes it uses; the agreement hash covers it |
