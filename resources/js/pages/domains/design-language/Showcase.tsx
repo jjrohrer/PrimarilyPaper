@@ -1,3 +1,4 @@
+import { Link } from '@inertiajs/react';
 import type { ReactNode } from 'react';
 
 import {
@@ -53,7 +54,11 @@ export default function Showcase({ fingerprint }: { fingerprint: Fingerprint }) 
             <p className="max-w-2xl text-stone-600">
                 Components live in <code className="font-mono text-sm">resources/js/ui</code>. Add a component here when
                 you add it there. The rules behind them are in{' '}
-                <code className="font-mono text-sm">docs/design-playbook.md</code>.
+                <code className="font-mono text-sm">docs/design-playbook.md</code>. Try the{' '}
+                <Link href="/admin/ui/editor" className="underline">
+                    block editor mockup
+                </Link>
+                .
             </p>
 
             <Entry name="Page" use="The frame for every screen: title, optional eyebrow, optional aside.">

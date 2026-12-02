@@ -75,3 +75,21 @@ async fn only_admins_see_the_design_language_page(app: Application) -> laravel::
 
     Ok(())
 }
+
+#[laravel::test]
+async fn only_admins_see_the_block_editor_mockup(app: Application) -> laravel::Result<()> {
+    let admin = User::factory().admin().create().await?;
+    let member = User::factory().create().await?;
+
+    app.get("/admin/ui/editor")
+        .acting_as(&admin)
+        .await
+        .assert_ok()
+        .assert_inertia()
+        .component("domains/design-language/EditorMockup")
+        .equals("blocks.0.id", "title")
+        .equals("blocks.3.children.1.children.0.id", "ai-permitted-retention");
+    app.get("/admin/ui/editor").acting_as(&member).await.assert_forbidden();
+
+    Ok(())
+}

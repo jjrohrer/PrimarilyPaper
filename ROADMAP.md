@@ -18,6 +18,7 @@
 | Admin | `/admin/users` (make admin, disable); admin-only design page |
 | On GitHub | [jjrohrer/PrimarilyPaper](https://github.com/jjrohrer/PrimarilyPaper), CI green; PR rules in `AGENTS.md`, gate `_deployments/doTests_deep.sh`, PR script `_deployments/githubPr.sh` |
 | Screenshot harness | `_deployments/screenshots/capture.mjs` and `combine.mjs` (Playwright): banners, every page, side-by-side pairs |
+| Block editor mockup | `/admin/ui/editor`: clickable, non-saving; handle menu (moves carry sub-clauses), `@`/`{{` picker, defined-term definitions, printout view |
 | AI suggestion clusters | AIs propose reword / move / delete clusters over MCP (`suggest_changes`, `list_suggestions`, `comment_on_cluster`); people accept or reject one or all, and comment; accepting saves a new version and supersedes competing suggestions; `/agreements/{id}/suggestions` |
 | First screens and design playbook | Landing page with a live, `shasum`-checkable fingerprint; product name and wordmark on sign-in and the app bar; `docs/design-playbook.md` |
 
@@ -31,7 +32,6 @@
 
 | Item | Why |
 |---|---|
-| Block editor mockups | Try the drag handle, `@`/`{{` references and defined-term chips cheaply first |
 | Email verification and sign-up / reset rate limits | Open sign-up needs both |
 | Lockfile | Each version records the exact versions and hashes it uses; the agreement hash covers it |
 | Browser OAuth for MCP | Replace the copy-paste token |
