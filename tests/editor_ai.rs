@@ -191,3 +191,53 @@ async fn members_edit_through_the_pages_and_strangers_cannot(app: Application) -
 
     Ok(())
 }
+
+#[laravel::test]
+async fn an_added_clause_has_its_own_history_and_does_not_move_the_ones_it_renumbers(
+    _app: Application,
+) -> laravel::Result<()> {
+    let Setup {
+        owner,
+        team_id,
+        agreement,
+    } = setup().await?;
+    let mut blocks = app::seeders::sample_blocks();
+    let added = Block {
+        id: "clause-new".to_string(),
+        kind: app::domains::documents::blocks::BlockKind::Clause,
+        heading: None,
+        content: vec![Span::Text {
+            text: "Each party may use AI tools of its own choosing.".to_string(),
+        }],
+        children: Vec::new(),
+    };
+    // (ai) Before "Use of AI Tools", so it and every section after it renumber.
+    blocks.insert(3, added);
+
+    documents::ops::save_edit(
+        team_id,
+        agreement.id,
+        &owner,
+        agreement.version_id,
+        blocks,
+        "Added Section 2",
+    )
+    .await?
+    .unwrap()
+    .unwrap();
+
+    let history = documents::status::section_history(team_id, agreement.id, "clause-new")
+        .await?
+        .unwrap();
+    assert_eq!(history.len(), 1);
+    assert_eq!(history[0].summary.as_deref(), Some("Added Section 2"));
+    assert_eq!(history[0].reference.as_deref(), Some("Section 2"));
+    for shifted in ["ai-use", "confidentiality", "term"] {
+        let revisions = documents::status::section_history(team_id, agreement.id, shifted)
+            .await?
+            .unwrap();
+        assert_eq!(revisions.len(), 1, "{shifted} was only renumbered, not moved");
+    }
+
+    Ok(())
+}

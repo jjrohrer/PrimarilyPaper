@@ -4,7 +4,7 @@ import Paragraph from '@tiptap/extension-paragraph';
 import Text from '@tiptap/extension-text';
 import { UndoRedo } from '@tiptap/extensions';
 import { Plugin } from '@tiptap/pm/state';
-import { Decoration, DecorationSet } from '@tiptap/pm/view';
+import { Decoration, DecorationSet, type EditorView } from '@tiptap/pm/view';
 import { EditorContent, NodeViewWrapper, ReactNodeViewRenderer, useEditor, type NodeViewProps } from '@tiptap/react';
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 
@@ -14,7 +14,8 @@ import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
  * type. Click away saves (flashing Save so it's clear what happened); Esc closes when nothing changed, and twice
  * (flashing Cancel) discards when something did. The Save / Cancel bar floats under the clause, so opening a clause
  * never shifts the page.
- * ⌘Z undoes typing inside the clause. Tab is left alone so it moves focus, like any form.
+ * Enter starts a new clause, splitting this one at the cursor; ⌘Enter saves and closes. Backspace in an empty clause
+ * removes it. ⌘Z undoes typing inside the clause. Tab is left alone so it moves focus, like any form.
  */
 
 export type Span = { type: 'text'; text: string } | { type: 'ref'; target: string };
@@ -39,6 +40,10 @@ interface Props {
     onRestructure: (move: Move, spans: Span[]) => void;
     /** (ai) ↑ on the first line or ↓ on the last: save and move into the previous or next section. */
     onLeave?: (direction: 'up' | 'down', spans: Span[]) => void;
+    /** (ai) Enter: the text before the cursor stays, the text after it starts a new clause (empty at the end). */
+    onSplit?: (before: Span[], after: Span[]) => void;
+    /** (ai) Backspace in an empty clause. */
+    onRemoveEmpty?: () => void;
 }
 
 const TINT = 'rgb(255 252 240)';
@@ -59,6 +64,8 @@ export function ClauseEditor({
     onCancel,
     onRestructure,
     onLeave,
+    onSplit,
+    onRemoveEmpty,
 }: Props) {
     const [original] = useState(() => plain(spans, label));
     const [now, setNow] = useState(original);
@@ -70,8 +77,8 @@ export function ClauseEditor({
     const cancelLink = useRef<HTMLButtonElement>(null);
     const saveLink = useRef<HTMLButtonElement>(null);
     // (ai) TipTap keeps the callbacks from the first render, so they reach the parent through this ref.
-    const handlers = useRef({ onSave, onCancel, onRestructure, onLeave });
-    handlers.current = { onSave, onCancel, onRestructure, onLeave };
+    const handlers = useRef({ onSave, onCancel, onRestructure, onLeave, onSplit, onRemoveEmpty });
+    handlers.current = { onSave, onCancel, onRestructure, onLeave, onSplit, onRemoveEmpty };
     const box = useRef<HTMLDivElement>(null);
 
     const matches = useMemo(() => {
@@ -103,7 +110,7 @@ export function ClauseEditor({
         autofocus: startAt,
         editorProps: {
             attributes: { class: 'outline-none', 'aria-label': 'Clause text' },
-            handleKeyDown: (_view, event) => keyDown(event),
+            handleKeyDown: (view, event) => keyDown(event, view),
             handlePaste: (view, event) => {
                 const text = event.clipboardData?.getData('text/plain');
                 if (!text) return false;
@@ -197,7 +204,7 @@ export function ClauseEditor({
         disarm.current = window.setTimeout(() => setArmed(false), 2000);
     }
 
-    function keyDown(event: KeyboardEvent): boolean {
+    function keyDown(event: KeyboardEvent, view: EditorView): boolean {
         const state = live.current;
         if (state.query && state.matches.length > 0) {
             if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
@@ -210,13 +217,32 @@ export function ClauseEditor({
                 return true;
             }
         }
-        if (event.key === 'Enter') {
+        // (ai) Read the document from the view TipTap passes in: `editor` in this first-render closure may be null.
+        const doc = view.state.doc;
+        const empty = doc.firstChild?.childCount === 0;
+        if (event.key === 'Enter' && (event.metaKey || event.ctrlKey || !handlers.current.onSplit)) {
             save();
+            return true;
+        }
+        if (event.key === 'Enter' && !event.shiftKey && !event.altKey) {
+            // (ai) An empty clause stays put rather than leaving a trail of empty ones.
+            if (empty) return true;
+            const at = view.state.selection.from;
+            finished.current = true;
+            handlers.current.onSplit?.(
+                trimEdge(fromDoc(doc.cut(0, at).toJSON()), 'end'),
+                trimEdge(fromDoc(doc.cut(at).toJSON()), 'start'),
+            );
+            return true;
+        }
+        if (event.key === 'Backspace' && empty && handlers.current.onRemoveEmpty) {
+            finished.current = true;
+            handlers.current.onRemoveEmpty();
             return true;
         }
         const leaving = event.key === 'ArrowUp' ? 'up' : event.key === 'ArrowDown' ? 'down' : null;
         const plainArrow = !event.shiftKey && !event.metaKey && !event.ctrlKey && !event.altKey;
-        if (leaving && plainArrow && handlers.current.onLeave && editor?.view.endOfTextblock(leaving)) {
+        if (leaving && plainArrow && handlers.current.onLeave && view.endOfTextblock(leaving)) {
             finished.current = true;
             handlers.current.onLeave(leaving, current());
             return true;
@@ -278,7 +304,13 @@ export function ClauseEditor({
 
             {/* (ai) A small floating bar under the clause: it never pushes the page down. */}
             <div className="absolute top-full right-0 z-10 mt-1 flex items-center gap-3 rounded-md bg-white/95 px-2 py-0.5 text-xs text-stone-400 shadow-sm ring-1 ring-stone-200">
-                <span aria-live="polite">{armed ? 'Press Esc again to cancel' : 'Click away or Enter saves'}</span>
+                <span aria-live="polite">
+                    {armed
+                        ? 'Press Esc again to cancel'
+                        : onSplit
+                          ? 'Enter adds a clause · ⌘Enter or click away saves'
+                          : 'Click away or Enter saves'}
+                </span>
                 {changes > 0 && (
                     <span className="tabular-nums">
                         {changes === 1 ? '1 word changed' : `${changes} words changed`}
@@ -412,6 +444,18 @@ function fromText(text: string, sections: PickableSection[]): Span[] {
                 key && sections.find((section) => section.id === key || section.reference === `Section ${key}`);
             return found ? { type: 'ref', target: found.id } : { type: 'text', text: part };
         });
+}
+
+/** (ai) Drops the spaces left at the edge of a split, so neither clause starts or ends with one. */
+function trimEdge(spans: Span[], edge: 'start' | 'end'): Span[] {
+    const index = edge === 'start' ? 0 : spans.length - 1;
+    const span = spans[index];
+    if (span?.type !== 'text') return spans;
+    const text = edge === 'start' ? span.text.trimStart() : span.text.trimEnd();
+    const copy = [...spans];
+    if (text) copy[index] = { type: 'text', text };
+    else copy.splice(index, 1);
+    return copy;
 }
 
 function plain(spans: Span[], label: (blockId: string) => string) {

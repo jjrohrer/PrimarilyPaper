@@ -18,6 +18,7 @@
 | Admin | `/admin/users` (make admin, disable); admin-only design page |
 | On GitHub | [jjrohrer/PrimarilyPaper](https://github.com/jjrohrer/PrimarilyPaper), CI green; PR rules in `AGENTS.md`, gate `_deployments/doTests_deep.sh`, PR script `_deployments/githubPr.sh` |
 | Screenshot harness | `_deployments/screenshots/capture.mjs` and `combine.mjs` (Playwright): banners, every page, side-by-side pairs |
+| Adding clauses | Enter adds or splits a clause (Notion-style); new clauses save once they have text; empty ones vanish without a version; "Add clause below", "Add sub-clause", "Add a clause" |
 | Real block editor (first slice) | `/agreements/{id}/edit`: the mockup's editor saving every change as a draft (author and summary recorded); per-section history and restore from the version store; refuses stale saves; undo/redo |
 | Publishing with collapsed versions | `/agreements/{id}/versions`: drafts collapse into one published version (1.0, 1.1, 2.0) described by its net change per section; no-net-change drafts publish nothing |
 | Block editor mockup | `/admin/ui/editor`: in-place editing (TipTap) with reference links, drag and drop, animated moves, keyboard shortcuts, undo, per-section version history with restore, defined terms, printout view |
@@ -41,7 +42,7 @@
 
 | Item | Notes |
 |---|---|
-| Block editor, next slices | Live numbering from the server compiler, inserting new sections, headings, defined-term checks; MCP edits through the same save path |
+| Block editor, next slices | Editing headings, live numbering from the server compiler, defined-term checks; MCP edits through the same save path; whole-agreement roll back on the Versions page |
 | Defined terms as symbols | Errors and warnings: undefined, unused, lowercase use |
 | Modifications to standard terms | Structured patches compiled to amendment language, plus a consolidated view |
 | Lockfile (after open standards) | Each published version records the exact versions and hashes of the standards it uses; nothing to lock until standards are imported |

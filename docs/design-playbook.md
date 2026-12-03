@@ -67,8 +67,14 @@ on `/admin/ui`. This page holds the rules behind them. When a rule changes, upda
   lists them. Tab is never captured inside an edit box: it moves focus to Done and Cancel, as in any form.
 - Editing happens in place: the clause keeps its position, font and reference links, with a faint tint and a small floating
   Save / Cancel bar under it, so opening a clause never shifts the page. Clicking away saves, and Save flashes so it
-  is clear that it did. Enter also saves. Esc closes an unchanged clause; with changes it takes two presses, and
+  is clear that it did. ⌘Enter also saves. Esc closes an unchanged clause; with changes it takes two presses, and
   Cancel flashes.
+- **Adding clauses** works as in Notion. Enter in an open clause starts a new one: at the end it opens an empty clause
+  below (or the first sub-clause, when the clause has some); in the middle it splits the clause there. A new clause
+  is saved only once it has text ("Added Section 4"); closed empty (Esc, Backspace, click away) it disappears and
+  leaves no version. Backspace in an empty clause removes it and returns to the one above, except a section title
+  (an empty clause with a heading or sub-clauses), which it never removes. The handle menu also has "Add clause
+  below" and "Add sub-clause", and "Add a clause" under the agreement appends one at the end.
 - While a section is being edited, nothing else can be moved: handles hide and dragging stops. Clicking another
   section saves this one and opens that one. The clause's own shortcuts still work, because they save its text first.
 - Every section keeps a version history (who, when, what changed, with a word diff) and can be restored to any
@@ -83,6 +89,7 @@ Everything in the editor works from the keyboard:
 - ↑ / ↓ select a section (a light grey band with a thin blue bar on the left). Enter edits it, and Esc steps back
   out to the selection, or clears it.
 - In an open clause, ↑ on the first line or ↓ on the last saves it and moves into the previous or next section.
+  Enter starts a new clause; ⌘Enter saves and closes.
 - Clicking into a clause puts the cursor where you clicked, not at the end.
 - ⌘] / ⌘[ / ⌘⇧↑↓ and ⌘Z / ⌘⇧Z act on the selected section.
 

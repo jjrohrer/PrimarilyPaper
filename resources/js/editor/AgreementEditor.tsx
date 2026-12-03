@@ -103,8 +103,11 @@ export function AgreementEditor({ blocks: initial, view, persistence, resetTo }:
     const past = useRef<Change[]>([]);
     const future = useRef<Change[]>([]);
     const [, setDepth] = useState(0);
+    // (ai) A clause just added and still empty exists only on screen: it is saved (as "Added …") once it has text,
+    // and vanishes without a version if it is closed empty. Undo goes back to the tree from before it was added.
+    const tentative = useRef<{ id: string; before: Block[] } | null>(null);
     const show = (next: Block[], kind: string | undefined, moved?: string | null) => {
-        const previous = latest.current;
+        const previous = tentative.current?.before ?? latest.current;
         if (!persistence) setHistory((current) => stamp(current, previous, next, me, kind, moved ?? undefined));
         before.current = rowRects();
         landed.current = moved ?? null;
@@ -116,10 +119,11 @@ export function AgreementEditor({ blocks: initial, view, persistence, resetTo }:
         const next = typeof update === 'function' ? update(current) : update;
         if (!next) return setNote('That move is not possible here.');
         if (JSON.stringify(next) === JSON.stringify(current)) return;
-        past.current.push({ blocks: current, message, moved });
+        past.current.push({ blocks: tentative.current?.before ?? current, message, moved });
         future.current = [];
         setDepth(past.current.length);
         show(next, kind, moved);
+        tentative.current = null;
         setNote(message);
         persistence?.save(next, summarize(message));
     };
@@ -169,13 +173,80 @@ export function AgreementEditor({ blocks: initial, view, persistence, resetTo }:
     };
     const leave = (id: string, direction: 'up' | 'down', content: Span[]) => {
         const name = numberAll(latest.current)[id]?.reference ?? 'the section';
-        act((current) => replaceContent(current, id, content), `Edited ${name}.`);
         const next = neighbour(id, direction === 'up' ? -1 : 1);
+        const fresh = tentative.current?.id === id;
+        if (fresh && content.length === 0) {
+            const fallback = neighbour(id, -1);
+            clauses.discard(id);
+            if (next) openSection(next, direction === 'up' ? 'end' : 1);
+            else {
+                setEditing(null);
+                setSelected(fallback);
+            }
+            return;
+        }
+        act((current) => replaceContent(current, id, content), fresh ? `Added ${name}.` : `Edited ${name}.`);
         if (next) openSection(next, direction === 'up' ? 'end' : 1);
         else {
             setEditing(null);
             setSelected(id);
         }
+    };
+    const nameOf = (id: string) => numberAll(latest.current)[id]?.reference ?? 'the section';
+    const clauses: Clauses = {
+        isNew: (id) => tentative.current?.id === id,
+        add: (anchor, where) => {
+            const block: Block = { id: newId(), kind: 'clause', content: [], children: [] };
+            const baseline = tentative.current?.before ?? latest.current;
+            const next = insert(latest.current, anchor, where, block);
+            if (!next) return;
+            tentative.current = { id: block.id, before: baseline };
+            before.current = rowRects();
+            latest.current = next;
+            setBlocks(next);
+            openSection(block.id, 'end');
+        },
+        discard: (id) => {
+            const fresh = tentative.current;
+            if (fresh?.id !== id) return false;
+            tentative.current = null;
+            before.current = rowRects();
+            latest.current = fresh.before;
+            setBlocks(fresh.before);
+            return true;
+        },
+        split: (id, head, tail) => {
+            const has = locate(latest.current, id);
+            const block = has?.list[has.index];
+            if (!block) return;
+            const where = block.children.length > 0 ? 'first-child' : 'after';
+            const fresh = clauses.isNew(id);
+            if (tail.length === 0) {
+                if (head.length > 0) {
+                    act(
+                        (current) => replaceContent(current, id, head),
+                        fresh ? `Added ${nameOf(id)}.` : `Edited ${nameOf(id)}.`,
+                    );
+                }
+                return clauses.add(id, where);
+            }
+            const added: Block = { id: newId(), kind: 'clause', content: tail, children: [] };
+            const name = nameOf(id);
+            act(
+                (current) => insert(replaceContent(current, id, head) ?? current, id, where, added),
+                fresh ? `Added ${name} and the clause after it.` : `Split ${name} in two.`,
+            );
+            openSection(added.id, 1);
+        },
+        removeEmpty: (id) => {
+            const previous = neighbour(id, -1);
+            if (!clauses.discard(id)) act((current) => remove(current, id), `Deleted ${nameOf(id)}.`);
+            if (previous) openSection(previous, 'end');
+            else {
+                setEditing(null);
+                setSelected(null);
+            }
+        },
     };
     const selection = useRef({ selected, editing, act, openSection });
     selection.current = { selected, editing, act, openSection };
@@ -284,6 +355,7 @@ export function AgreementEditor({ blocks: initial, view, persistence, resetTo }:
                         selected={selected}
                         select={setSelected}
                         leave={leave}
+                        clauses={clauses}
                         onChange={act}
                         history={history}
                         persistence={persistence}
@@ -296,6 +368,11 @@ export function AgreementEditor({ blocks: initial, view, persistence, resetTo }:
             )}
 
             <div className="mt-6 flex flex-wrap items-center gap-3 text-sm text-stone-600">
+                {view === 'editor' && (
+                    <Button variant="secondary" disabled={editing !== null} onClick={() => clauses.add(null, 'after')}>
+                        Add a clause
+                    </Button>
+                )}
                 <Badge>{Object.keys(terms).length} defined terms</Badge>
                 {resetTo && (
                     <Button
@@ -343,6 +420,7 @@ interface ListProps {
     selected: string | null;
     select: (id: string | null) => void;
     leave: (id: string, direction: 'up' | 'down', content: Span[]) => void;
+    clauses: Clauses;
     onChange: Act;
     history: Record<string, Revision[]>;
     persistence?: Persistence;
@@ -379,6 +457,7 @@ function BlockRow({ block, ...props }: ListProps & { block: Block }) {
         selected,
         select,
         leave,
+        clauses,
         onChange,
         history,
         persistence,
@@ -412,6 +491,8 @@ function BlockRow({ block, ...props }: ListProps & { block: Block }) {
         ['Move down', () => onChange(shift(all, block.id, 1), `Moved ${name}${carrying} down.`, block.id), '⌘⇧↓'],
         ['Indent', () => onChange(indent(all, block.id), `Indented ${name}${carrying}.`, block.id), '⌘]'],
         ['Outdent', () => onChange(outdent(all, block.id), `Outdented ${name}${carrying}.`, block.id), '⌘['],
+        ['Add clause below', () => clauses.add(block.id, 'after'), 'Enter at the end'],
+        ['Add sub-clause', () => clauses.add(block.id, 'last-child')],
         ['Duplicate', () => onChange(duplicate(all, block.id), `Duplicated ${name}${carrying}.`)],
         ['Version history', toggleHistory, persistence ? undefined : `v${revisions.length}`],
         [
@@ -537,8 +618,24 @@ function BlockRow({ block, ...props }: ListProps & { block: Block }) {
                             terms={Object.keys(terms)}
                             onSave={(content) => {
                                 closeEditing(block.id);
-                                onChange((current) => replaceContent(current, block.id, content), `Edited ${name}.`);
+                                if (content.length === 0 && clauses.discard(block.id)) return;
+                                onChange(
+                                    (current) => replaceContent(current, block.id, content),
+                                    clauses.isNew(block.id) ? `Added ${name}.` : `Edited ${name}.`,
+                                );
                             }}
+                            onSplit={
+                                block.kind === 'clause'
+                                    ? (head, tail) => clauses.split(block.id, head, tail)
+                                    : undefined
+                            }
+                            onRemoveEmpty={
+                                // (ai) Only a bare clause: an empty one with a heading or sub-clauses (like
+                                // "Definitions") is a section title, and Backspace must not take its children with it.
+                                block.children.length === 0 && !block.heading
+                                    ? () => clauses.removeEmpty(block.id)
+                                    : undefined
+                            }
                             onRestructure={(move, content) => {
                                 const moved = restructure(
                                     replaceContent(all, block.id, content) ?? all,
@@ -563,6 +660,7 @@ function BlockRow({ block, ...props }: ListProps & { block: Block }) {
                             onLeave={(direction, content) => leave(block.id, direction, content)}
                             onCancel={(discarded) => {
                                 closeEditing(block.id);
+                                if (clauses.discard(block.id)) return select(null);
                                 select(block.id);
                                 if (discarded > 0) {
                                     setNote(`Discarded ${discarded} change${discarded === 1 ? '' : 's'} to ${name}.`);
@@ -1050,6 +1148,18 @@ function caretFromPoint(x: number, y: number): { node: Node; offset: number } | 
 
 type DropTarget = { id: string; where: 'before' | 'after' | 'inside' };
 type Change = { blocks: Block[]; message: string; moved?: string };
+type Where = 'after' | 'first-child' | 'last-child';
+
+interface Clauses {
+    isNew: (id: string) => boolean;
+    /** (ai) Adds an empty clause (after `anchor`, or inside it; at the end of the agreement when null) and opens it. */
+    add: (anchor: string | null, where: Where) => void;
+    /** (ai) Removes a clause that was added and never given text; false when `id` is not such a clause. */
+    discard: (id: string) => boolean;
+    split: (id: string, head: Span[], tail: Span[]) => void;
+    removeEmpty: (id: string) => void;
+}
+
 type Act = (
     update: Block[] | null | ((current: Block[]) => Block[] | null),
     message: string,
@@ -1172,6 +1282,22 @@ function moveTo(blocks: Block[], id: string, target: DropTarget): Block[] | null
     const to = locate(tree, target.id);
     if (!to) return null;
     to.list.splice(target.where === 'after' ? to.index + 1 : to.index, 0, moved);
+    return tree;
+}
+
+function newId() {
+    return `clause-${Math.random().toString(36).slice(2, 8)}`;
+}
+
+function insert(blocks: Block[], anchor: string | null, where: Where, block: Block): Block[] | null {
+    const tree = structuredClone(blocks);
+    if (anchor === null) return [...tree, block];
+    const at = locate(tree, anchor);
+    if (!at) return null;
+    const target = at.list[at.index];
+    if (where === 'after') at.list.splice(at.index + 1, 0, block);
+    else if (where === 'first-child') target.children.unshift(block);
+    else target.children.push(block);
     return tree;
 }
 

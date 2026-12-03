@@ -18,11 +18,11 @@ export default function EditorMockup({ blocks }: { blocks: Block[] }) {
         >
             <p className="mb-4 rounded-md bg-amber-50 px-3 py-2 text-sm text-amber-900 ring-1 ring-amber-300">
                 Mockup: nothing is saved. Hover a clause for its handle (⋮⋮) and its version (v2) for its history. Click
-                text to edit it in place; type <code className="font-mono">@</code> or{' '}
-                <code className="font-mono">{'{{'}</code> to reference another section. Drag ⋮⋮ to move a section (its
-                menu lists the keyboard shortcuts). Click a defined term to see its definition; click a section number
-                to jump to it. ⌘Z undoes. Without a mouse: ↑↓ select a section, Enter edits, Esc steps out, and ↑↓ at
-                the edge of a clause move to the next one.
+                text to edit it in place; Enter there starts a new clause (or splits it at the cursor), ⌘Enter saves.
+                Type <code className="font-mono">@</code> or <code className="font-mono">{'{{'}</code> to reference
+                another section. Drag ⋮⋮ to move a section (its menu lists the keyboard shortcuts). Click a defined term
+                to see its definition; click a section number to jump to it. ⌘Z undoes. Without a mouse: ↑↓ select a
+                section, Enter edits, Esc steps out, and ↑↓ at the edge of a clause move to the next one.
             </p>
             <AgreementEditor blocks={blocks} view={view} resetTo={blocks} />
         </Page>
