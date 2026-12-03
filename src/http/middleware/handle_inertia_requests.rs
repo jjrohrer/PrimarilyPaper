@@ -1,7 +1,7 @@
 use laravel::inertia::{self, Props, props};
 use laravel::prelude::*;
 
-use crate::domains::{teams, users};
+use crate::domains::{inbox, teams, users};
 use crate::models::User;
 
 pub struct HandleInertiaRequests;
@@ -9,13 +9,14 @@ pub struct HandleInertiaRequests;
 impl inertia::Middleware for HandleInertiaRequests {
     async fn share(&self, request: &Request) -> laravel::Result<Props> {
         let user: Option<User> = request.user().await?;
-        let (viewer, current_team, teams) = match &user {
+        let (viewer, current_team, teams, inbox_unread) = match &user {
             Some(user) => (
                 Some(users::status::viewer(user)),
                 teams::status::current_team(user).await?,
                 teams::status::teams_of(user).await?,
+                inbox::status::unread_count(user).await?,
             ),
-            None => (None, None, Vec::new()),
+            None => (None, None, Vec::new(), 0),
         };
 
         Ok(props! {
@@ -25,6 +26,7 @@ impl inertia::Middleware for HandleInertiaRequests {
             viewer => viewer,
             current_team => current_team,
             teams => teams,
+            inbox_unread => inbox_unread,
         })
     }
 

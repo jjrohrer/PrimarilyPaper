@@ -61,7 +61,7 @@ Load the relevant skill under `.agents/skills/` when working on these areas:
 
 New application code lives in a domain under `src/domains/<domain>/`, not in the flat `src/models`, `src/actions` or `src/http/handlers` folders. `src/models/user.rs` stays where the skeleton put it because auth depends on it.
 
-- **One domain per concept**: `versioning`, `hashing`, `documents`, `reviews`, `access`, `mcp`, `design_language`. The domain's `mod.rs` doc comment says what it owns and why.
+- **One domain per concept**: `versioning`, `hashing`, `documents`, `reviews`, `access`, `mcp`, `design_language`, `inbox`. The domain's `mod.rs` doc comment says what it owns and why.
 - **Models are private to their domain** (`pub(super) struct`), so Rust enforces "no cross-domain model access". Other domains go through the domain's functions.
 - **Writes go in `ops.rs`, reads in `status.rs`.** Handlers, pages, tools and commands stay thin and call those.
 - **Data crossing a domain boundary is a `…Dto` type**, never a model or a loose `serde_json::Value`.

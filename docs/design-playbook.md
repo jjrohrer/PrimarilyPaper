@@ -110,6 +110,14 @@ Everything in the editor works from the keyboard:
 - Rate limits never show a bare error page on a form: the person goes back to the form with the warning. API
   (MCP) callers get the standard JSON 429 with `Retry-After`.
 
+## Inbox and notifications
+
+- Something that happens *to* a person (they're added to a team; later, an AI review finishes) gets a note in their
+  inbox: the bell in the top bar, with an unread count. A note has a tone (info, success, warning), a one-line title
+  naming who did what ("Sam added you to Acme Legal"), an optional sentence, and a link. Opening it marks it read.
+- If it matters outside the app too, the same event also sends an email, written to match the note. Post with
+  `inbox::ops::deliver`; send the email from the same place.
+
 ## Emails
 
 - Every email uses one frame (`resources/views/vendor/laravel/mail/`): a warm grey page, a white card, the

@@ -4,7 +4,7 @@ use laravel::prelude::*;
 use laravel::rate_limit::Limit;
 
 use crate::domains::users::{admin, auth_pages, profile, verification_pages};
-use crate::domains::{access, design_language, documents, reviews, suggestions, teams};
+use crate::domains::{access, design_language, documents, inbox, reviews, suggestions, teams};
 use crate::http::handlers::welcome;
 
 pub fn routes(route: &mut Router) {
@@ -79,6 +79,9 @@ pub fn routes(route: &mut Router) {
             );
 
             route.post("/profile/tokens", profile::store_token);
+            route.get("/inbox", inbox::pages::index);
+            route.put("/inbox", inbox::pages::read_all);
+            route.put("/inbox/{item}", inbox::pages::update);
             route.get("/oauth/authorize", access::oauth_pages::show);
             route.post("/oauth/authorize", access::oauth_pages::store);
             route.delete("/profile/tokens/{token}", profile::destroy_token);

@@ -2,6 +2,7 @@ pub mod access;
 pub mod design_language;
 pub mod documents;
 pub mod hashing;
+pub mod inbox;
 pub mod mcp;
 pub mod reviews;
 pub mod suggestions;

@@ -8,6 +8,7 @@ use laravel::prelude::*;
 use laravel::url;
 use serde::Serialize;
 
+use crate::domains::teams::mail::{AddedToTeamEmail, TeamInvitationEmail};
 use crate::domains::users;
 use crate::models::User;
 
@@ -18,7 +19,7 @@ struct PreviewDto {
     subject: String,
 }
 
-const SLUGS: [(&str, &str); 2] = [
+const SLUGS: [(&str, &str); 4] = [
     (
         "verify-email",
         "Verify your email (sent at sign-up and after changing your email)",
@@ -27,6 +28,8 @@ const SLUGS: [(&str, &str); 2] = [
         "reset-password",
         "Reset your password (sent from “Forgot your password?”)",
     ),
+    ("added-to-team", "Added to a team (someone who already has an account)"),
+    ("team-invitation", "Invited to a team (an address with no account yet)"),
 ];
 
 pub async fn index(Authenticated(user): Authenticated<User>) -> laravel::Result<Page> {
@@ -57,6 +60,17 @@ pub async fn show(Authenticated(user): Authenticated<User>, Params(slug): Params
 
 fn sample(slug: &str) -> laravel::Result<Email> {
     match slug {
+        "added-to-team" => mail::render(AddedToTeamEmail {
+            inviter: "Sam Rivera".to_string(),
+            team: "Acme Legal".to_string(),
+            url: url::to("/teams/sample"),
+        }),
+        "team-invitation" => mail::render(TeamInvitationEmail {
+            inviter: "Sam Rivera".to_string(),
+            team: "Acme Legal".to_string(),
+            app: laravel::config().app.name.clone(),
+            url: url::to("/register"),
+        }),
         "reset-password" => mail::render(ResetPasswordEmail {
             url: url::to("/reset-password/sample-token?email=sam%40example.com"),
             token: "sample-token".to_string(),

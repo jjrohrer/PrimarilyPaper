@@ -17,7 +17,7 @@ interface Props {
  * status banner, then one title with an optional line above it and an optional block beside it.
  */
 export function Page({ title, eyebrow, aside, children }: Props) {
-    const { status, warning, viewer, current_team, teams } = usePage<SharedProps>().props;
+    const { status, warning, viewer, current_team, teams, inbox_unread } = usePage<SharedProps>().props;
 
     return (
         <div className="min-h-screen bg-stone-50 text-stone-900">
@@ -51,6 +51,7 @@ export function Page({ title, eyebrow, aside, children }: Props) {
                                     ))}
                                 </select>
                             )}
+                            <InboxBell unread={inbox_unread} />
                             <Link href="/profile" className="text-stone-600 hover:text-stone-900">
                                 {viewer.name}
                             </Link>
@@ -79,5 +80,24 @@ export function Page({ title, eyebrow, aside, children }: Props) {
                 {children}
             </div>
         </div>
+    );
+}
+
+/** (ai) The bell: opens the inbox. A small count shows unread notes; nothing shows when there are none. */
+function InboxBell({ unread }: { unread: number }) {
+    const label = unread > 0 ? `Inbox, ${unread} unread` : 'Inbox';
+
+    return (
+        <Link href="/inbox" aria-label={label} title={label} className="relative text-stone-600 hover:text-stone-900">
+            <svg aria-hidden viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth="1.6" className="size-5">
+                <path d="M10 3a4.5 4.5 0 0 0-4.5 4.5v2.4c0 .8-.3 1.6-.8 2.2L4 13h12l-.7-.9a3.5 3.5 0 0 1-.8-2.2V7.5A4.5 4.5 0 0 0 10 3Z" />
+                <path d="M8.2 15.5a1.9 1.9 0 0 0 3.6 0" strokeLinecap="round" />
+            </svg>
+            {unread > 0 && (
+                <span className="absolute -top-1.5 -right-2 min-w-4 rounded-full bg-indigo-600 px-1 text-center text-[10px] leading-4 font-semibold text-white tabular-nums">
+                    {unread > 9 ? '9+' : unread}
+                </span>
+            )}
+        </Link>
     );
 }
