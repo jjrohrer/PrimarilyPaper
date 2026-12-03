@@ -121,3 +121,20 @@ async fn another_team_cannot_read_or_revise_a_document(_app: Application) -> lar
 
     Ok(())
 }
+
+#[test]
+fn a_heading_must_have_words_and_no_full_stop_of_its_own() {
+    let broken = tree(json!([
+        { "id": "a", "kind": "clause", "heading": "  ", "content": [{ "type": "text", "text": "Text." }] },
+        { "id": "b", "kind": "clause", "heading": "Notices.", "content": [] },
+        { "id": "c", "kind": "clause", "heading": "Notices", "content": [] }
+    ]));
+
+    let problems = blocks::compile(&broken).unwrap_err().0;
+
+    // (ai) The compiler prints "1. Heading." itself, so a blank heading would print "1. ." and a full stop "2. Notices..".
+    assert_eq!(
+        problems,
+        vec![Problem::BadHeading("a".into()), Problem::BadHeading("b".into())]
+    );
+}

@@ -179,8 +179,17 @@ fn moved_ids(
         };
         let before = stayed(children(older, parent.as_deref()));
         let after = stayed(children(newer, parent.as_deref()));
-        let kept: HashSet<String> = longest_common(&before, &after).into_iter().collect();
-        moved.extend(after.into_iter().filter(|id| !kept.contains(id)));
+        // (ai) When two orders tie (e.g. neighbours swapping places), either section could be "the one that moved";
+        // keep only what both tie-breaks keep, so both count as moved, while a single move stays a single move.
+        let forward: HashSet<String> = longest_common(&before, &after).into_iter().collect();
+        let reversed_before: Vec<String> = before.iter().rev().cloned().collect();
+        let reversed_after: Vec<String> = after.iter().rev().cloned().collect();
+        let backward: HashSet<String> = longest_common(&reversed_before, &reversed_after).into_iter().collect();
+        moved.extend(
+            after
+                .into_iter()
+                .filter(|id| !(forward.contains(id) && backward.contains(id))),
+        );
     }
 
     moved

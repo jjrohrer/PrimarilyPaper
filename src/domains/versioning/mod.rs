@@ -45,6 +45,11 @@ pub struct VersionDto {
     pub canonical_text: String,
     pub content_hash: String,
     pub created_at: Timestamp,
+    /// (ai) Who made it (for a published version, who published it), when known.
+    pub author_id: Option<i64>,
+    pub summary: Option<String>,
+    /// (ai) The AI that proposed the change, when a person accepted an AI suggestion.
+    pub proposed_by: Option<String>,
 }
 
 /// (ai) How big a published change is: minor (1.0 → 1.1) or major (1.1 → 2.0). The first publish is always 1.0.
@@ -82,4 +87,7 @@ pub struct NewVersionDto {
     pub snapshot: serde_json::Value,
     pub canonical_text: String,
     pub content_hash: String,
+    pub author_id: Option<i64>,
+    pub summary: Option<String>,
+    pub proposed_by: Option<String>,
 }

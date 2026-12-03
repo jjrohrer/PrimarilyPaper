@@ -54,7 +54,7 @@ pub async fn store(
     Ok(Redirect::back().with("status", message))
 }
 
-async fn member_team(user: &User, agreement: Uuid) -> laravel::Result<Uuid> {
+pub(super) async fn member_team(user: &User, agreement: Uuid) -> laravel::Result<Uuid> {
     let team = super::status::team_of_document(agreement).await?.or_abort(404)?;
     teams::status::role_in(user, team).await?.or_abort(404)?;
 

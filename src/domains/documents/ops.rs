@@ -4,7 +4,7 @@ use laravel::str::Uuid;
 
 use super::blocks::{self, Block};
 use super::models::Document;
-use super::{DocumentKind, DocumentViewDto, PublicationDto, status, versionable};
+use super::{AuthorshipDto, DocumentKind, DocumentViewDto, EditRefusal, PublicationDto, status, versionable};
 use crate::domains::versioning::{self, NewVersionDto, PublishBump, PublishRefusal, VersionBump};
 use crate::models::User;
 
@@ -15,7 +15,7 @@ pub async fn create(
     title: &str,
     blocks: Vec<Block>,
 ) -> laravel::Result<DocumentViewDto> {
-    let new_version = compile_for_saving(&blocks)?;
+    let new_version = compile_for_saving(&blocks, AuthorshipDto::person(creator.id, "Created"))?;
 
     db::transaction(async |_| {
         let document = create!(Document {
@@ -39,7 +39,19 @@ pub async fn revise(
     bump: VersionBump,
     blocks: Vec<Block>,
 ) -> laravel::Result<Option<DocumentViewDto>> {
-    let new_version = compile_for_saving(&blocks)?;
+    revise_with(team_id, id, bump, blocks, AuthorshipDto::default()).await
+}
+
+/// (ai) Like `revise`, recording who made the draft, a one-line summary and any AI that proposed it, for the
+/// section histories.
+pub async fn revise_with(
+    team_id: Uuid,
+    id: Uuid,
+    bump: VersionBump,
+    blocks: Vec<Block>,
+    by: AuthorshipDto,
+) -> laravel::Result<Option<DocumentViewDto>> {
+    let new_version = compile_for_saving(&blocks, by)?;
     let Some(document) = Document::query()
         .filter(Document::id.eq(id))
         .filter(Document::team_id.eq(team_id))
@@ -54,13 +66,72 @@ pub async fn revise(
     Ok(Some(status::view(document, version)?))
 }
 
-fn compile_for_saving(blocks: &[Block]) -> laravel::Result<NewVersionDto> {
+/// (ai) Saves a person's edit from the editor as the next draft: the whole block tree as they now see it. Refused
+/// when someone saved since the version they started from, or when the tree is not a valid agreement.
+pub async fn save_edit(
+    team_id: Uuid,
+    id: Uuid,
+    author: &User,
+    base_version_id: Uuid,
+    blocks: Vec<Block>,
+    summary: &str,
+) -> laravel::Result<Option<Result<DocumentViewDto, EditRefusal>>> {
+    let Some(current) = status::current_in_team(team_id, id).await? else {
+        return Ok(None);
+    };
+    if current.version_id != base_version_id {
+        return Ok(Some(Err(EditRefusal::Stale(current.version))));
+    }
+    if let Err(problems) = blocks::compile(&blocks) {
+        return Ok(Some(Err(EditRefusal::Invalid(problems.to_string()))));
+    }
+
+    Ok(revise_with(
+        team_id,
+        id,
+        VersionBump::Build,
+        blocks,
+        AuthorshipDto::person(author.id, summary),
+    )
+    .await?
+    .map(Ok))
+}
+
+/// (ai) Makes an earlier version of the document the newest draft again (roll back to version X). Nothing is lost:
+/// the versions in between stay in the history.
+pub async fn restore(
+    team_id: Uuid,
+    id: Uuid,
+    author: &User,
+    base_version_id: Uuid,
+    from_version_id: Uuid,
+) -> laravel::Result<Option<Result<DocumentViewDto, EditRefusal>>> {
+    let Some(from) = status::version_of(id, from_version_id).await? else {
+        return Ok(None);
+    };
+    let blocks: Vec<Block> = serde_json::from_value(from.snapshot)?;
+
+    save_edit(
+        team_id,
+        id,
+        author,
+        base_version_id,
+        blocks,
+        &format!("Restored version {}", from.number),
+    )
+    .await
+}
+
+fn compile_for_saving(blocks: &[Block], by: AuthorshipDto) -> laravel::Result<NewVersionDto> {
     let compiled = blocks::compile(blocks).map_err(|problems| laravel::Error::new(422, problems))?;
 
     Ok(NewVersionDto {
         snapshot: serde_json::to_value(blocks)?,
         canonical_text: compiled.canonical_text,
         content_hash: compiled.content_hash,
+        author_id: by.author_id,
+        summary: by.summary,
+        proposed_by: by.proposed_by,
     })
 }
 

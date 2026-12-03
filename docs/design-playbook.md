@@ -54,7 +54,9 @@ on `/admin/ui`. This page holds the rules behind them. When a rule changes, upda
   it is defined as a `SectionRef`, and briefly flashes that definition. In the printout and PDF they are plain text.
 - **Going to a section** (a `SectionRef`, the "defined in" link, or opening a defined term) uses `jumpTo`. It
   scrolls the section to the middle of the screen when it is elsewhere, pulses it amber, then keeps a barely-there
-  warm tint (no border) on it while the person reads. The next click or key press anywhere clears it. Highlights never change
+  warm tint (no border) on it while the person reads. The next click or key press anywhere clears it.
+  In the editor, going to a section also moves the selection there, so ↑ / ↓ / Enter carry on from it. Opening a
+  defined term's definition only peeks and leaves the selection where it was. Highlights never change
   layout, and "reduce motion" gets an instant jump and a shorter pulse.
 
 ## Moving sections
@@ -65,8 +67,20 @@ on `/admin/ui`. This page holds the rules behind them. When a rule changes, upda
   lists them. Tab is never captured inside an edit box: it moves focus to Done and Cancel, as in any form.
 - Editing happens in place: the clause keeps its position, font and reference links, with a faint tint and a small floating
   Save / Cancel bar under it, so opening a clause never shifts the page. Clicking away saves, and Save flashes so it
-  is clear that it did. Enter also saves. Esc closes an unchanged clause; with changes it takes two presses, and
+  is clear that it did. ⌘Enter also saves. Esc closes an unchanged clause; with changes it takes two presses, and
   Cancel flashes.
+- **Adding clauses** works as in Notion. Enter in an open clause starts a new one: at the end it opens an empty clause
+  below (or the first sub-clause, when the clause has some); in the middle it splits the clause there. A new clause
+  is saved only once it has text ("Added Section 4"); closed empty (Esc, Backspace, click away) it disappears and
+  leaves no version. Backspace in an empty clause removes it and returns to the one above, except a section title
+  (an empty clause with a heading or sub-clauses), which it never removes. The handle menu also has "Add clause
+  below" and "Add sub-clause", and "Add a clause" under the agreement appends one at the end.
+- **Headings** ("Term.") are edited in place as well: clicking one opens the clause with the cursor in its heading.
+  The full stop after a heading is printed, never typed (one typed at the end is dropped, and the server refuses a
+  heading that ends in one or is blank). "Add heading" sits in the floating bar (Tab reaches it) and in the handle
+  menu. Enter, → at the end or ↓ moves from the heading into the text; ← or ↑ at the start of the text moves back.
+  Backspace in an empty heading removes it. Version summaries name heading changes: "Retitled Section 3
+  “Duration”", "Added the heading … to …", "Removed the heading of …".
 - While a section is being edited, nothing else can be moved: handles hide and dragging stops. Clicking another
   section saves this one and opens that one. The clause's own shortcuts still work, because they save its text first.
 - Every section keeps a version history (who, when, what changed, with a word diff) and can be restored to any
@@ -81,6 +95,7 @@ Everything in the editor works from the keyboard:
 - ↑ / ↓ select a section (a light grey band with a thin blue bar on the left). Enter edits it, and Esc steps back
   out to the selection, or clears it.
 - In an open clause, ↑ on the first line or ↓ on the last saves it and moves into the previous or next section.
+  Enter starts a new clause; ⌘Enter saves and closes.
 - Clicking into a clause puts the cursor where you clicked, not at the end.
 - ⌘] / ⌘[ / ⌘⇧↑↓ and ⌘Z / ⌘⇧Z act on the selected section.
 
@@ -97,6 +112,9 @@ Everything in the editor works from the keyboard:
   it reviewed.
 - AI suggestions are proposals: a person accepts or rejects them. Show changes as a word diff (removed words struck
   through, added words highlighted), never as silently replaced text.
+- An accepted AI change is saved like any other edit: a new draft whose author is the person who accepted it (they
+  are responsible for it), with a one-line summary ("Accepted 3 AI suggestions: …"). The version also records which
+  AI proposed it, and section history shows that as a neutral **AI** badge with "proposed by client · model".
 
 ## Checking a UI change
 

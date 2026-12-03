@@ -4,11 +4,14 @@
 pub mod blocks;
 pub mod changes;
 pub mod diff;
+pub mod draft_pages;
+pub mod editor_pages;
 pub mod edits;
 mod models;
 pub mod ops;
 pub mod pages;
 pub mod publication_pages;
+pub mod restore_pages;
 pub mod status;
 
 use laravel::str::Uuid;
@@ -70,6 +73,77 @@ pub struct PublicationsDto {
     pub title: String,
     pub pending: Option<PendingDto>,
     pub published: Vec<PublicationDto>,
+}
+
+/// (ai) What the editor opens with.
+#[derive(Clone, Debug, PartialEq, Serialize)]
+pub struct EditorDto {
+    pub id: Uuid,
+    pub title: String,
+    pub version_id: Uuid,
+    pub version: String,
+    pub content_hash: String,
+    pub published: Option<String>,
+    pub blocks: Vec<blocks::Block>,
+}
+
+/// (ai) Why an edit from the editor was not saved.
+/// (ai) Who a new draft is by: the person responsible for it, a one-line summary for the section histories, and the
+/// AI that proposed it ("claude-code · claude-opus-5-5") when a person accepted an AI suggestion.
+#[derive(Clone, Debug, Default, PartialEq)]
+pub struct AuthorshipDto {
+    pub author_id: Option<i64>,
+    pub summary: Option<String>,
+    pub proposed_by: Option<String>,
+}
+
+impl AuthorshipDto {
+    pub fn person(author_id: i64, summary: &str) -> Self {
+        Self {
+            author_id: Some(author_id),
+            summary: tidy(summary),
+            proposed_by: None,
+        }
+    }
+
+    /// (ai) A change an AI proposed and `author_id` accepted.
+    pub fn accepted(author_id: i64, summary: &str, proposed_by: &str) -> Self {
+        Self {
+            proposed_by: tidy(proposed_by),
+            ..Self::person(author_id, summary)
+        }
+    }
+}
+
+fn tidy(text: &str) -> Option<String> {
+    Some(text.trim().chars().take(200).collect::<String>()).filter(|text| !text.is_empty())
+}
+
+#[derive(Clone, Debug, PartialEq, thiserror::Error)]
+pub enum EditRefusal {
+    #[error("Someone saved a newer version ({0}) since you started. Showing the latest; please redo your change.")]
+    Stale(String),
+    #[error("That change would not leave a valid agreement: {0}")]
+    Invalid(String),
+}
+
+/// (ai) One version in one section's history: what happened to the section, who did it, and how it then read.
+#[derive(Clone, Debug, PartialEq, Serialize)]
+pub struct SectionRevisionDto {
+    pub version_id: Uuid,
+    pub number: String,
+    pub published: bool,
+    pub author: Option<String>,
+    pub summary: Option<String>,
+    /// (ai) The AI that proposed this change, when a person accepted an AI suggestion.
+    pub proposed_by: Option<String>,
+    pub at: laravel::time::Timestamp,
+    pub kinds: Vec<changes::ChangeKind>,
+    pub words: Vec<diff::WordChangeDto>,
+    /// (ai) The section's stored content at this version (null once removed), for restoring it.
+    pub content: Option<Vec<blocks::Span>>,
+    pub heading: Option<String>,
+    pub reference: Option<String>,
 }
 
 /// (ai) A document as it reads at one version: numbered sections, the canonical text and its hash.

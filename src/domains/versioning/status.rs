@@ -13,6 +13,20 @@ pub async fn latest_published(versionable: VersionableDto) -> laravel::Result<Op
     Ok(latest_published_model(versionable).await?.map(Version::into_dto))
 }
 
+/// (ai) Every version of one thing, oldest first: drafts and published versions together.
+pub async fn all(versionable: VersionableDto) -> laravel::Result<Vec<VersionDto>> {
+    Ok(of(versionable)
+        .order_by(Version::major.asc())
+        .order_by(Version::minor.asc())
+        .order_by(Version::build.asc())
+        .order_by(Version::created_at.asc())
+        .get()
+        .await?
+        .into_iter()
+        .map(Version::into_dto)
+        .collect())
+}
+
 pub async fn find(id: Uuid) -> laravel::Result<Option<VersionDto>> {
     Ok(Version::find(id).await?.map(Version::into_dto))
 }

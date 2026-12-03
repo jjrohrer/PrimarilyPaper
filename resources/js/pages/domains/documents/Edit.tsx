@@ -1,0 +1,174 @@
+import { Link, router } from '@inertiajs/react';
+import { useEffect, useRef, useState } from 'react';
+
+import {
+    AgreementEditor,
+    ViewToggle,
+    type Block,
+    type SectionRevision,
+    type View,
+} from '../../../editor/AgreementEditor';
+import { Page } from '../../../ui';
+
+interface EditorProps {
+    id: string;
+    title: string;
+    version_id: string;
+    version: string;
+    content_hash: string;
+    published: string | null;
+    blocks: Block[];
+}
+
+type SaveState =
+    | { kind: 'opened'; version: string; published: string | null }
+    | { kind: 'saved'; version: string }
+    | { kind: 'saving' }
+    | { kind: 'refused'; message: string };
+
+/**
+ * (ai) The real block editor. Each change is saved straight away as the next draft: the whole tree, the version it
+ * started from, and a one-line summary. Saves go one at a time; changes made while one is in flight are combined
+ * into the next. If someone else saved first, the server refuses, and the editor reloads the latest version.
+ */
+export default function Edit({ editor, history }: { editor: EditorProps; history?: SectionRevision[] | null }) {
+    const [view, setView] = useState<View>('editor');
+    const [state, setState] = useState<SaveState>({
+        kind: 'opened',
+        version: editor.version,
+        published: editor.published,
+    });
+    const [historyFor, setHistoryFor] = useState<string | null>(null);
+    // (ai) Bumped to rebuild the editor from the server's tree after a refused save.
+    const [generation, setGeneration] = useState(0);
+    const base = useRef(editor.version_id);
+    const pending = useRef<{ blocks: Block[]; summaries: string[] } | null>(null);
+    const inFlight = useRef(false);
+    const historyRef = useRef(historyFor);
+    historyRef.current = historyFor;
+
+    useEffect(() => {
+        if (!inFlight.current) base.current = editor.version_id;
+    }, [editor.version_id]);
+
+    const flush = () => {
+        if (inFlight.current || !pending.current) return;
+        const { blocks, summaries } = pending.current;
+        pending.current = null;
+        inFlight.current = true;
+        const sentFrom = base.current;
+        const sent = JSON.stringify(blocks);
+        const expected = canonical(blocks);
+        setState({ kind: 'saving' });
+
+        router.post(
+            `/agreements/${editor.id}/drafts`,
+            {
+                base_version_id: sentFrom,
+                blocks: sent,
+                summary:
+                    summaries.length === 1
+                        ? summaries[0]
+                        : `${summaries[summaries.length - 1]} (and ${summaries.length - 1} more)`,
+            },
+            {
+                preserveScroll: true,
+                preserveState: true,
+                only: historyRef.current ? ['editor', 'history'] : ['editor'],
+                onSuccess: (page) => {
+                    const saved = page.props.editor as EditorProps;
+                    // (ai) A refused save leaves the server's newest tree different from the one this tab sent
+                    // (someone else saved first, or the tree was invalid), so compare trees, not version numbers.
+                    if (saved.version_id === sentFrom || canonical(saved.blocks) !== expected) {
+                        pending.current = null;
+                        setState({
+                            kind: 'refused',
+                            message: `Not saved: the agreement changed elsewhere. Showing the latest (${saved.version}).`,
+                        });
+                        setGeneration((count) => count + 1);
+                    } else {
+                        setState({ kind: 'saved', version: saved.version });
+                    }
+                    base.current = saved.version_id;
+                },
+                onError: () => setState({ kind: 'refused', message: 'Not saved: please try again.' }),
+                onFinish: () => {
+                    inFlight.current = false;
+                    flush();
+                },
+            },
+        );
+    };
+
+    const persistence = {
+        save: (blocks: Block[], summary: string) => {
+            pending.current = { blocks, summaries: [...(pending.current?.summaries ?? []), summary] };
+            flush();
+        },
+        history: history ?? null,
+        historyFor,
+        loadHistory: (sectionId: string) => {
+            setHistoryFor(sectionId);
+            router.reload({ only: ['history'], data: { section: sectionId } });
+        },
+    };
+
+    return (
+        <Page
+            eyebrow={editor.published ? `Editing · published ${editor.published}` : 'Editing · not yet published'}
+            title={editor.title}
+            aside={
+                <div className="flex flex-col items-end gap-2">
+                    <ViewToggle view={view} setView={setView} />
+                    <SaveStatus state={state} />
+                </div>
+            }
+        >
+            <p className="mb-4 text-sm text-stone-600">
+                Every change is saved as a draft straight away; readers see only what you{' '}
+                <Link href={`/agreements/${editor.id}/versions`} className="underline">
+                    publish
+                </Link>
+                . Each section&apos;s history shows who changed what.
+            </p>
+            <AgreementEditor key={generation} blocks={editor.blocks} view={view} persistence={persistence} />
+        </Page>
+    );
+}
+
+function SaveStatus({ state }: { state: SaveState }) {
+    const opened =
+        state.kind === 'opened' && state.published && state.version === `${state.published}.0`
+            ? `Up to date with published ${state.published}`
+            : `Latest draft ${state.kind === 'opened' ? state.version : ''}`;
+    const text =
+        state.kind === 'opened'
+            ? opened
+            : state.kind === 'saving'
+              ? 'Saving…'
+              : state.kind === 'saved'
+                ? `Saved · draft ${state.version}`
+                : state.message;
+
+    return (
+        <p
+            aria-live="polite"
+            className={`max-w-xs text-right text-xs ${state.kind === 'refused' ? 'text-red-700' : 'text-stone-500'}`}
+        >
+            {text}
+        </p>
+    );
+}
+
+/** (ai) The tree as a string that ignores how it was written (absent vs null heading, key order). */
+function canonical(blocks: Block[]): string {
+    const tidy = (list: Block[]): unknown[] =>
+        list.map((block) => [
+            block.id,
+            block.kind,
+            block.heading ?? null,
+            block.content.map((span) => (span.type === 'ref' ? ['ref', span.target] : ['text', span.text])),
+            tidy(block.children ?? []),
+        ]);
+    return JSON.stringify(tidy(blocks));
+}
