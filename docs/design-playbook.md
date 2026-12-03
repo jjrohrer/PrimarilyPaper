@@ -52,15 +52,16 @@ on `/admin/ui`. This page holds the rules behind them. When a rule changes, upda
   the page. Clicking it opens the definition in place, names where
   it is defined as a `SectionRef`, and briefly flashes that definition. In the printout and PDF they are plain text.
 - **Going to a section** (a `SectionRef`, the "defined in" link, or opening a defined term) uses `jumpTo`. It
-  scrolls the section to the middle of the screen when it is elsewhere, pulses it amber, then keeps a very soft
-  highlight on it while the person reads. The next click or key press anywhere clears it. Highlights never change
+  scrolls the section to the middle of the screen when it is elsewhere, pulses it amber, then keeps a barely-there
+  warm tint (no border) on it while the person reads. The next click or key press anywhere clears it. Highlights never change
   layout, and "reduce motion" gets an instant jump and a shorter pulse.
 
 ## Moving sections
 
 - Drag a section by its handle (⋮⋮): the top of a target drops before it, the bottom after it, the middle into it as a
   sub-clause. A line or a ring shows where it will land. Every move carries the sub-clauses.
-- Keyboard, while editing: Tab indents, Shift+Tab outdents, Cmd/Ctrl+Shift+Up/Down moves. The handle menu lists them.
+- Keyboard, while editing: Cmd/Ctrl+] indents, Cmd/Ctrl+[ outdents, Cmd/Ctrl+Shift+Up/Down moves. The handle menu
+  lists them. Tab is never captured inside an edit box: it moves focus to Done and Cancel, as in any form.
 - Every move animates: sections glide from where they were to where they are (about 0.3 s), so the eye can follow.
   The moved section then pulses where it landed and keeps the soft highlight until the next click or key press.
 

@@ -1,11 +1,12 @@
 /**
  * (ai) Draws the eye to a section: optionally scrolls it to the middle of the screen, pulses it amber, then keeps a
- * very soft highlight on it while the person reads. The highlight clears on the next click or key press anywhere,
+ * barely-there warm tint (no border) on it while the person reads. The highlight clears on the next click or key press anywhere,
  * or when another section is highlighted. Sections render with `id="block-<block id>"`.
  * Respects "reduce motion": no smooth scroll and a shorter pulse.
  */
-const HELD_BACKGROUND = 'rgb(255 251 235)';
-const HELD_RING = '0 0 0 1px rgb(253 230 138)';
+// (ai) The residual highlight is barely there on purpose: a faint warm tint, no border.
+const HELD_BACKGROUND = 'rgb(255 252 240)';
+const HELD_RING = '0 0 0 0 transparent';
 
 let held: { element: HTMLElement; release: () => void } | null = null;
 

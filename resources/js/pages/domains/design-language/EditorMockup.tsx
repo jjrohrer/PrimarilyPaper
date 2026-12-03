@@ -176,8 +176,8 @@ function BlockRow({ block, ...props }: ListProps & { block: Block }) {
     const actions: [string, () => void, string?][] = [
         ['Move up', () => onChange(shift(all, block.id, -1), `Moved ${name}${carrying} up.`, block.id), '⌘⇧↑'],
         ['Move down', () => onChange(shift(all, block.id, 1), `Moved ${name}${carrying} down.`, block.id), '⌘⇧↓'],
-        ['Indent', () => onChange(indent(all, block.id), `Indented ${name}${carrying}.`, block.id), 'Tab'],
-        ['Outdent', () => onChange(outdent(all, block.id), `Outdented ${name}${carrying}.`, block.id), '⇧Tab'],
+        ['Indent', () => onChange(indent(all, block.id), `Indented ${name}${carrying}.`, block.id), '⌘]'],
+        ['Outdent', () => onChange(outdent(all, block.id), `Outdented ${name}${carrying}.`, block.id), '⌘['],
         ['Duplicate', () => onChange(duplicate(all, block.id), `Duplicated ${name}${carrying}.`)],
         [
             'Copy link to section',
@@ -679,9 +679,13 @@ function toSpans(text: string, numbers: Record<string, Numbered>): Span[] {
 
 type Move = 'indent' | 'outdent' | 'up' | 'down';
 
-/** (ai) Standard section shortcuts: Tab indents, Shift+Tab outdents, Cmd/Ctrl+Shift+Up/Down moves. */
+/**
+ * (ai) Section shortcuts while editing: Cmd/Ctrl+] indents, Cmd/Ctrl+[ outdents, Cmd/Ctrl+Shift+Up/Down moves.
+ * Tab is deliberately left alone, so it moves focus to Done and Cancel like any form.
+ */
 function shortcut(event: { key: string; shiftKey: boolean; metaKey: boolean; ctrlKey: boolean }): Move | null {
-    if (event.key === 'Tab') return event.shiftKey ? 'outdent' : 'indent';
+    if ((event.metaKey || event.ctrlKey) && !event.shiftKey && event.key === ']') return 'indent';
+    if ((event.metaKey || event.ctrlKey) && !event.shiftKey && event.key === '[') return 'outdent';
     if ((event.metaKey || event.ctrlKey) && event.shiftKey && event.key === 'ArrowUp') return 'up';
     if ((event.metaKey || event.ctrlKey) && event.shiftKey && event.key === 'ArrowDown') return 'down';
     return null;
