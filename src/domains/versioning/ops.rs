@@ -33,6 +33,7 @@ pub async fn save_draft(
         content_hash: new_version.content_hash,
         author_id: new_version.author_id,
         summary: new_version.summary,
+        proposed_by: new_version.proposed_by,
     })
     .await?;
 

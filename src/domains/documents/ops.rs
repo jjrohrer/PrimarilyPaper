@@ -4,7 +4,7 @@ use laravel::str::Uuid;
 
 use super::blocks::{self, Block};
 use super::models::Document;
-use super::{DocumentKind, DocumentViewDto, EditRefusal, PublicationDto, status, versionable};
+use super::{AuthorshipDto, DocumentKind, DocumentViewDto, EditRefusal, PublicationDto, status, versionable};
 use crate::domains::versioning::{self, NewVersionDto, PublishBump, PublishRefusal, VersionBump};
 use crate::models::User;
 
@@ -15,7 +15,7 @@ pub async fn create(
     title: &str,
     blocks: Vec<Block>,
 ) -> laravel::Result<DocumentViewDto> {
-    let new_version = compile_for_saving(&blocks, Some(creator.id), Some("Created".to_string()))?;
+    let new_version = compile_for_saving(&blocks, AuthorshipDto::person(creator.id, "Created"))?;
 
     db::transaction(async |_| {
         let document = create!(Document {
@@ -39,19 +39,19 @@ pub async fn revise(
     bump: VersionBump,
     blocks: Vec<Block>,
 ) -> laravel::Result<Option<DocumentViewDto>> {
-    revise_with(team_id, id, bump, blocks, None, None).await
+    revise_with(team_id, id, bump, blocks, AuthorshipDto::default()).await
 }
 
-/// (ai) Like `revise`, recording who made the draft and a one-line summary for the section histories.
+/// (ai) Like `revise`, recording who made the draft, a one-line summary and any AI that proposed it, for the
+/// section histories.
 pub async fn revise_with(
     team_id: Uuid,
     id: Uuid,
     bump: VersionBump,
     blocks: Vec<Block>,
-    author_id: Option<i64>,
-    summary: Option<String>,
+    by: AuthorshipDto,
 ) -> laravel::Result<Option<DocumentViewDto>> {
-    let new_version = compile_for_saving(&blocks, author_id, summary)?;
+    let new_version = compile_for_saving(&blocks, by)?;
     let Some(document) = Document::query()
         .filter(Document::id.eq(id))
         .filter(Document::team_id.eq(team_id))
@@ -86,12 +86,15 @@ pub async fn save_edit(
         return Ok(Some(Err(EditRefusal::Invalid(problems.to_string()))));
     }
 
-    let summary = Some(summary.trim().chars().take(200).collect::<String>()).filter(|text| !text.is_empty());
-    Ok(
-        revise_with(team_id, id, VersionBump::Build, blocks, Some(author.id), summary)
-            .await?
-            .map(Ok),
+    Ok(revise_with(
+        team_id,
+        id,
+        VersionBump::Build,
+        blocks,
+        AuthorshipDto::person(author.id, summary),
     )
+    .await?
+    .map(Ok))
 }
 
 /// (ai) Makes an earlier version of the document the newest draft again (roll back to version X). Nothing is lost:
@@ -119,19 +122,16 @@ pub async fn restore(
     .await
 }
 
-fn compile_for_saving(
-    blocks: &[Block],
-    author_id: Option<i64>,
-    summary: Option<String>,
-) -> laravel::Result<NewVersionDto> {
+fn compile_for_saving(blocks: &[Block], by: AuthorshipDto) -> laravel::Result<NewVersionDto> {
     let compiled = blocks::compile(blocks).map_err(|problems| laravel::Error::new(422, problems))?;
 
     Ok(NewVersionDto {
         snapshot: serde_json::to_value(blocks)?,
         canonical_text: compiled.canonical_text,
         content_hash: compiled.content_hash,
-        author_id,
-        summary,
+        author_id: by.author_id,
+        summary: by.summary,
+        proposed_by: by.proposed_by,
     })
 }
 

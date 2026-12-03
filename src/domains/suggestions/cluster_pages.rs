@@ -17,5 +17,5 @@ pub async fn update(
         return Ok(Redirect::back().with("status", "Nothing left to decide in that cluster."));
     }
 
-    decide(team, agreement, &open, form.decision).await
+    decide(&user, team, agreement, &open, form.decision).await
 }
