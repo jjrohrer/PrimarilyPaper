@@ -1,9 +1,13 @@
 use laravel::db;
+use laravel::mail;
 use laravel::model::{create, update};
 use laravel::str::Uuid;
+use laravel::url;
 
+use super::mail::{AddedToTeamEmail, TeamInvitationEmail};
 use super::models::{Team, TeamInvitation, TeamMember};
 use super::{InviteOutcomeDto, TeamDto, TeamRole, status};
+use crate::domains::inbox::{self, InboxTone, NewInboxItemDto};
 use crate::models::User;
 
 /// (ai) Creates a team owned by the user and makes it their current team.
@@ -36,9 +40,11 @@ pub async fn create_team(owner: &mut User, name: &str, personal: bool) -> larave
     .await
 }
 
-/// (ai) Adds someone who already has an account; otherwise keeps an invitation for when they sign up.
+/// (ai) Adds someone who already has an account (with an email and an inbox note); otherwise keeps an invitation
+/// for when they sign up and emails the address to say so.
 pub async fn invite(team_id: Uuid, inviter: &User, email: &str, role: TeamRole) -> laravel::Result<InviteOutcomeDto> {
     let email = email.trim().to_lowercase();
+    let team_name = Team::find(team_id).await?.map(|team| team.name).unwrap_or_default();
 
     if let Some(user) = User::first_where(User::email.eq(email.as_str())).await? {
         if status::role_in(&user, team_id).await?.is_some() {
@@ -50,6 +56,14 @@ pub async fn invite(team_id: Uuid, inviter: &User, email: &str, role: TeamRole) 
             role,
         })
         .await?;
+        tell_new_member(&user, &inviter.name, team_id, &team_name).await?;
+        mail::to(&user)
+            .queue(AddedToTeamEmail {
+                inviter: inviter.name.clone(),
+                team: team_name,
+                url: url::to(&format!("/teams/{team_id}")),
+            })
+            .await?;
         return Ok(InviteOutcomeDto::Joined);
     }
 
@@ -66,6 +80,14 @@ pub async fn invite(team_id: Uuid, inviter: &User, email: &str, role: TeamRole) 
             invited_by: inviter.id,
         })
         .await?;
+        mail::to(email.as_str())
+            .queue(TeamInvitationEmail {
+                inviter: inviter.name.clone(),
+                team: team_name,
+                app: laravel::config().app.name.clone(),
+                url: url::to("/register"),
+            })
+            .await?;
     }
 
     Ok(InviteOutcomeDto::Invited)
@@ -86,6 +108,15 @@ pub async fn claim_invitations(user: &User) -> laravel::Result<usize> {
                 user_id: user.id,
                 role: invitation.role,
             })
+            .await?;
+            let inviter = User::find(invitation.invited_by).await?.map(|inviter| inviter.name);
+            let team = Team::find(invitation.team_id).await?.map(|team| team.name);
+            tell_new_member(
+                user,
+                inviter.as_deref().unwrap_or("Someone"),
+                invitation.team_id,
+                team.as_deref().unwrap_or("a team"),
+            )
             .await?;
         }
         invitation.delete().await?;
@@ -133,4 +164,18 @@ pub async fn cancel_invitation(team_id: Uuid, invitation_id: Uuid) -> laravel::R
         .await?;
 
     Ok(())
+}
+
+/// (ai) The inbox note a person gets when they join a team, however they joined.
+async fn tell_new_member(user: &User, inviter: &str, team_id: Uuid, team: &str) -> laravel::Result<()> {
+    inbox::ops::deliver(
+        user.id,
+        NewInboxItemDto {
+            tone: InboxTone::Success,
+            title: format!("{inviter} added you to {team}"),
+            body: Some("You can now read, review and edit its agreements.".to_string()),
+            link: Some(format!("/teams/{team_id}")),
+        },
+    )
+    .await
 }

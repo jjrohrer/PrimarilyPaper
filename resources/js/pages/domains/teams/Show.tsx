@@ -1,7 +1,7 @@
-import { Form, Link } from '@inertiajs/react';
+import { Form, Link, router, usePage } from '@inertiajs/react';
 
 import { Badge, Button, Card, Page, Table, TextField } from '../../../ui';
-import type { Team } from '../../../ui';
+import type { SharedProps, Team } from '../../../ui';
 
 interface Member {
     user_id: number;
@@ -26,9 +26,12 @@ export default function TeamShow({
     invitations: Invitation[];
 }) {
     const isOwner = team.role === 'owner';
+    const current = usePage<SharedProps>().props.current_team?.id === team.id;
+    // (ai) From an inbox note ("… added you to …") straight to the team's agreements.
+    const open = () => router.put(`/teams/${team.id}/current`, {}, { onSuccess: () => router.visit('/agreements') });
 
     return (
-        <Page eyebrow="Team" title={team.name}>
+        <Page eyebrow="Team" title={team.name} aside={!current && <Button onClick={open}>Open its agreements</Button>}>
             <div className="grid gap-6 lg:grid-cols-[minmax(0,2fr)_minmax(0,1fr)]">
                 <div className="space-y-6">
                     <Table head={['Name', 'Email', 'Role', '']}>

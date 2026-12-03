@@ -1,0 +1,17 @@
+{#- (ai) `TeamInvitationEmail`: an address with no account was invited; signing up with it joins the team. -#}
+{% extends "laravel::mail.message" %}
+{% import "laravel::mail.components" as mail %}
+
+{% block content %}
+    <h1>Join {{ team }} on {{ app_name }}</h1>
+    <p>Hi there! {{ inviter }} invited you to <strong>{{ team }}</strong>, to read, review and edit agreements together.</p>
+
+    {{ mail.button("Create your account", url) }}
+
+    <p>Sign up with this email address and you'll join the team straight away. If you weren't expecting this, you can ignore it.</p>
+    <p>Thanks,<br>The {{ app_name }} team</p>
+{% endblock %}
+
+{% block subcopy %}
+    {% call mail.subcopy() %}If the button doesn't work, paste this link into your browser: <a href="{{ url }}">{{ url }}</a>{% endcall %}
+{% endblock %}

@@ -2,6 +2,7 @@
 //! people by email, and switch which team they are working in. Agreements, tokens and AI reviews all belong
 //! to a team, so a Sender's colleagues see the same work.
 
+pub mod mail;
 mod models;
 pub mod ops;
 pub mod pages;

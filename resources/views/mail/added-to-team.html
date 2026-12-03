@@ -1,0 +1,17 @@
+{#- (ai) `AddedToTeamEmail`: someone with an account was added to a team. -#}
+{% extends "laravel::mail.message" %}
+{% import "laravel::mail.components" as mail %}
+
+{% block content %}
+    <h1>You've been added to {{ team }}</h1>
+    <p>Hi there! {{ inviter }} added you to <strong>{{ team }}</strong> on {{ app_name }}, so you can read, review and edit its agreements together.</p>
+
+    {{ mail.button("Open the team", url) }}
+
+    <p>You'll also find this in your inbox in {{ app_name }}. If you weren't expecting it, you can leave the team from its page.</p>
+    <p>Thanks,<br>The {{ app_name }} team</p>
+{% endblock %}
+
+{% block subcopy %}
+    {% call mail.subcopy() %}If the button doesn't work, paste this link into your browser: <a href="{{ url }}">{{ url }}</a>{% endcall %}
+{% endblock %}
