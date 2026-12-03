@@ -10,13 +10,33 @@ use super::{
 use crate::domains::versioning::{self, PublishedDto, VersionDto};
 use crate::models::User;
 
+/// (ai) The team's agreements, newest first, without archived ones.
 pub async fn list_for_team(team_id: Uuid) -> laravel::Result<Vec<DocumentSummaryDto>> {
-    let documents = Document::query()
-        .filter(Document::team_id.eq(team_id))
-        .order_by(Document::created_at.desc())
-        .get()
-        .await?;
+    summaries(
+        Document::query()
+            .filter(Document::team_id.eq(team_id))
+            .filter(Document::archived_at.is_null())
+            .order_by(Document::created_at.desc())
+            .get()
+            .await?,
+    )
+    .await
+}
 
+/// (ai) The team's archived agreements, most recently archived first.
+pub async fn archived_for_team(team_id: Uuid) -> laravel::Result<Vec<DocumentSummaryDto>> {
+    summaries(
+        Document::query()
+            .filter(Document::team_id.eq(team_id))
+            .filter(!Document::archived_at.is_null())
+            .order_by(Document::archived_at.desc())
+            .get()
+            .await?,
+    )
+    .await
+}
+
+async fn summaries(documents: Vec<Document>) -> laravel::Result<Vec<DocumentSummaryDto>> {
     let mut summaries = Vec::with_capacity(documents.len());
     for document in documents {
         let Some(version) = versioning::status::latest(versionable(document.id)).await? else {

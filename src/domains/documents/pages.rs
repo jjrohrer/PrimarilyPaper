@@ -1,7 +1,9 @@
 use laravel::inertia::{self, Page, props};
 use laravel::prelude::*;
+use laravel::str::Uuid;
 
-use super::status;
+use super::publication_pages::member_team;
+use super::{ops, status};
 use crate::domains::teams;
 use crate::models::User;
 
@@ -9,10 +11,36 @@ use crate::models::User;
 #[laravel::auth::page(home)]
 pub async fn index(Authenticated(user): Authenticated<User>) -> laravel::Result<Page> {
     let team = teams::status::current_team(&user).await?;
-    let agreements = match &team {
-        Some(team) => status::list_for_team(team.id).await?,
-        None => Vec::new(),
+    let (agreements, archived) = match &team {
+        Some(team) => (
+            status::list_for_team(team.id).await?,
+            status::archived_for_team(team.id).await?,
+        ),
+        None => (Vec::new(), Vec::new()),
     };
 
-    Ok(inertia::render("domains/documents/Index", props! { agreements }))
+    Ok(inertia::render(
+        "domains/documents/Index",
+        props! { agreements, archived },
+    ))
+}
+
+#[laravel::input]
+#[validate(authenticated)]
+pub struct Rename {
+    #[validate(required, max_length(200))]
+    name: String,
+}
+
+/// (ai) `PUT /agreements/{agreement}`: renames it (its list name and its title line), saved as a draft.
+pub async fn update(
+    Authenticated(user): Authenticated<User>,
+    Params(agreement): Params<Uuid>,
+    Valid(form): Valid<Rename>,
+) -> laravel::Result<Redirect> {
+    let team = member_team(&user, agreement).await?;
+    let name = form.name.trim();
+    ops::rename(team, agreement, &user, name).await?.or_abort(404)?;
+
+    Ok(Redirect::back().with("status", format!("Renamed to “{name}”.")))
 }

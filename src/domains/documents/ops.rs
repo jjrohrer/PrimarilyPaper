@@ -171,3 +171,55 @@ pub async fn publish(
         },
     ))
 }
+
+/// (ai) Renames an agreement: its name in lists and the title line of its text, saved as a draft like any edit.
+/// None when the agreement is missing or another team's.
+pub async fn rename(team_id: Uuid, id: Uuid, author: &User, name: &str) -> laravel::Result<Option<DocumentViewDto>> {
+    let Some(current) = status::current_in_team(team_id, id).await? else {
+        return Ok(None);
+    };
+    let Some(mut blocks) = status::blocks_at(current.version_id).await? else {
+        return Ok(None);
+    };
+    let title = vec![blocks::Span::Text { text: name.to_string() }];
+    match blocks.iter_mut().find(|block| block.kind == blocks::BlockKind::Title) {
+        Some(block) => block.content = title,
+        None => blocks.insert(
+            0,
+            Block {
+                id: "title".to_string(),
+                kind: blocks::BlockKind::Title,
+                heading: None,
+                content: title,
+                children: Vec::new(),
+            },
+        ),
+    }
+    Document::query()
+        .filter(Document::id.eq(id))
+        .update()
+        .title(name)
+        .await?;
+
+    revise_with(
+        team_id,
+        id,
+        VersionBump::Build,
+        blocks,
+        AuthorshipDto::person(author.id, &format!("Renamed to “{name}”")),
+    )
+    .await
+}
+
+/// (ai) Archives or restores an agreement. False when it is missing or another team's.
+pub async fn set_archived(team_id: Uuid, id: Uuid, archived: bool) -> laravel::Result<bool> {
+    let archived_at = archived.then(laravel::now);
+    let changed = Document::query()
+        .filter(Document::id.eq(id))
+        .filter(Document::team_id.eq(team_id))
+        .update()
+        .archived_at(archived_at)
+        .await?;
+
+    Ok(changed > 0)
+}

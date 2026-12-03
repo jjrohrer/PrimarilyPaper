@@ -14,6 +14,7 @@
 | Review comparison page | Reviews from several AIs lined up clause by clause |
 | Design language | Reusable UI kit (`resources/js/ui`) shown on `/admin/ui` |
 | User management | Sign up, sign in, sign out, password reset, profile, MCP tokens |
+| Rename and archive agreements | Rename (name and title line, saved as a draft); Archive hides from the list and MCP, nothing deleted; Restore from Archived |
 | Start from a template | `/templates`: seven Common Paper standard agreements (CC BY 4.0: Mutual NDA, AI Addendum, Cloud Service, SLA, Pilot, Design Partner, Professional Services) converted to block trees with live cross-references; preview, name, start; or start blank. New accounts see it straight away |
 | Settings: view, then Edit | Profile, password, tokens, new team and invite show data first; forms open in a Modal |
 | Account menu and team banner | Name opens Profile / Switch team / Sign out; Switch team page; team banner with more than one team; Editor/Printout segmented control |
@@ -43,7 +44,6 @@
 
 | Item | Why |
 |---|---|
-| Rename agreements; delete or archive them | A new agreement's name is fixed after creation, and test agreements pile up |
 
 ## Later
 

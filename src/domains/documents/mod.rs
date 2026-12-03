@@ -1,6 +1,7 @@
 //! (ai) Documents: agreements, standards and reusable clauses, each a tree of blocks. Content is stored
 //! only as versions in the versioning domain; this domain owns the document record and the block compiler.
 
+pub mod archive_pages;
 pub mod blocks;
 pub mod changes;
 pub mod diff;

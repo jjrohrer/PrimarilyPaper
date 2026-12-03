@@ -66,3 +66,57 @@ async fn a_new_account_starts_an_agreement_from_a_template(app: Application) -> 
 
     Ok(())
 }
+
+#[laravel::test]
+async fn agreements_can_be_renamed_archived_and_restored(app: Application) -> laravel::Result<()> {
+    let mut user = User::factory().create().await?;
+    let team = teams::ops::create_team(&mut user, "Mine", true).await?;
+    let mut stranger = User::factory().create().await?;
+    teams::ops::create_team(&mut stranger, "Theirs", true).await?;
+    app.post("/templates/common-paper-mutual-nda/agreements")
+        .acting_as(&user)
+        .form([("name", "Draft NDA")])
+        .await
+        .assert_redirect();
+    let id = documents::status::list_for_team(team.id).await?[0].id;
+
+    app.put(format!("/agreements/{id}"))
+        .acting_as(&stranger)
+        .form([("name", "Mine now")])
+        .await
+        .assert_not_found();
+    app.put(format!("/agreements/{id}"))
+        .acting_as(&user)
+        .form([("name", "Acme – Mutual NDA")])
+        .await
+        .assert_redirect();
+    let renamed = documents::status::current_in_team(team.id, id).await?.unwrap();
+    assert_eq!(renamed.title, "Acme – Mutual NDA");
+    assert_eq!(renamed.version, "0.1.1");
+    assert!(renamed.canonical_text.contains("Acme – Mutual NDA"));
+    assert!(!renamed.canonical_text.contains("Draft NDA"));
+
+    app.post(format!("/agreements/{id}/archive"))
+        .acting_as(&stranger)
+        .await
+        .assert_not_found();
+    app.post(format!("/agreements/{id}/archive"))
+        .acting_as(&user)
+        .await
+        .assert_redirect();
+    assert!(documents::status::list_for_team(team.id).await?.is_empty());
+    app.get("/agreements")
+        .acting_as(&user)
+        .await
+        .assert_inertia()
+        .has_count("agreements", 0)
+        .equals("archived.0.title", "Acme – Mutual NDA");
+
+    app.delete(format!("/agreements/{id}/archive"))
+        .acting_as(&user)
+        .await
+        .assert_redirect();
+    assert_eq!(documents::status::list_for_team(team.id).await?.len(), 1);
+
+    Ok(())
+}

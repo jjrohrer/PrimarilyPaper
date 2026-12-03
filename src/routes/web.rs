@@ -62,6 +62,9 @@ pub fn routes(route: &mut Router) {
             route.get("/templates/{template}", templates::pages::show);
             route.post("/templates/{template}/agreements", templates::pages::store);
             route.get("/agreements/{agreement}/reviews", reviews::pages::index);
+            route.put("/agreements/{agreement}", documents::pages::update);
+            route.post("/agreements/{agreement}/archive", documents::archive_pages::store);
+            route.delete("/agreements/{agreement}/archive", documents::archive_pages::destroy);
             route.get("/agreements/{agreement}/edit", documents::editor_pages::show);
             route.post("/agreements/{agreement}/drafts", documents::draft_pages::store);
             route.post("/agreements/{agreement}/restores", documents::restore_pages::store);
