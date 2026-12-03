@@ -14,6 +14,7 @@
 | Review comparison page | Reviews from several AIs lined up clause by clause |
 | Design language | Reusable UI kit (`resources/js/ui`) shown on `/admin/ui` |
 | User management | Sign up, sign in, sign out, password reset, profile, MCP tokens |
+| Ask an AI, from the page | AI reviews and Suggestions pages show the connect command and a ready-made request naming the agreement, with Copy |
 | Rename and archive agreements | Rename (name and title line, saved as a draft); Archive hides from the list and MCP, nothing deleted; Restore from Archived |
 | Start from a template | `/templates`: seven Common Paper standard agreements (CC BY 4.0: Mutual NDA, AI Addendum, Cloud Service, SLA, Pilot, Design Partner, Professional Services) converted to block trees with live cross-references; preview, name, start; or start blank. New accounts see it straight away |
 | Settings: view, then Edit | Profile, password, tokens, new team and invite show data first; forms open in a Modal |
@@ -44,6 +45,8 @@
 
 | Item | Why |
 |---|---|
+| Cover Page fields | Common Paper's terms rely on a Cover Page (parties, dates, Purpose, Governing Law); fill them in per agreement and show them in the text |
+| Simplify the GitHub rules for a solo developer | Approvals and stale approvals cost clicks on every merge |
 
 ## Later
 

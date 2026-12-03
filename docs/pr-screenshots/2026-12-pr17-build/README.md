@@ -9,3 +9,4 @@ at 1280 px wide.
 | Settings: view, then Edit | profile, teams, team, admin-ui (before/after) |
 | Start from a template | agreements (before/after); fresh-empty, templates, template-preview, fresh-editor, editor-detail (AFTER, from a brand-new account) |
 | Rename and archive | agreements (before/after); rename, archive-confirm, archived (AFTER) |
+| Ask an AI | reviews, suggestions (before/after); template-review, template-suggestion (AFTER: an MCP client reviewed and suggested on an agreement made from the Mutual NDA template) |
