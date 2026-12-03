@@ -8,6 +8,7 @@ interface Token {
     name: string;
     team_id: string;
     last_used_at: string | null;
+    browser: boolean;
     created_at: string;
 }
 
@@ -20,9 +21,10 @@ interface Props {
     profile: Viewer;
     tokens: Token[];
     teams: Team[];
+    mcp_url: string;
 }
 
-export default function Profile({ profile, tokens, teams }: Props) {
+export default function Profile({ profile, tokens, teams, mcp_url }: Props) {
     const page = usePage<SharedProps>();
     const issued = page.flash?.issued_token as IssuedToken | undefined;
     const teamName = (id: string) => teams.find((team) => team.id === id)?.name ?? 'a team you left';
@@ -91,10 +93,22 @@ export default function Profile({ profile, tokens, teams }: Props) {
             </div>
 
             <section className="mt-8">
-                <h2 className="mb-1 text-lg font-semibold">AI access (MCP tokens)</h2>
-                <p className="mb-4 max-w-2xl text-sm text-stone-600">
-                    A token lets Claude Code, Codex or another MCP client read and review your current team&apos;s
-                    agreements as you. It is shown once; revoke it here at any time.
+                <h2 className="mb-1 text-lg font-semibold">AI access (MCP)</h2>
+                <p className="mb-2 max-w-2xl text-sm text-stone-600">
+                    Connect Claude Code, Codex or another MCP client so it can read, review and suggest changes to your
+                    team&apos;s agreements. In a terminal, run:
+                </p>
+                <pre className="mb-2 max-w-2xl overflow-x-auto rounded bg-stone-100 p-2 font-mono text-xs ring-1 ring-stone-200">
+                    claude mcp add --transport http primarilypaper {mcp_url}
+                </pre>
+                <p className="mb-6 max-w-2xl text-sm text-stone-600">
+                    The first time it&apos;s used, your browser opens here to approve it and pick a team. The connection
+                    renews itself; disconnect it below at any time.
+                </p>
+
+                <h3 className="mb-1 text-sm font-semibold">Or create a token by hand</h3>
+                <p className="mb-3 max-w-2xl text-sm text-stone-600">
+                    For tools that can&apos;t open a browser. A token acts for your current team and is shown once.
                 </p>
 
                 {issued && (
@@ -130,12 +144,20 @@ export default function Profile({ profile, tokens, teams }: Props) {
                     )}
                 </Form>
 
-                <Table head={['Name', 'Team', 'Last used', '']}>
+                <Table head={['Name', 'Team', 'How', 'Last used', '']}>
                     {tokens.map((token) => (
                         <tr key={token.id}>
                             <td className="px-3 py-2">{token.name}</td>
                             <td className="px-3 py-2">{teamName(token.team_id)}</td>
-                            <td className="px-3 py-2 text-stone-600">{token.last_used_at ?? 'Never'}</td>
+                            <td className="px-3 py-2 text-stone-600">{token.browser ? 'Browser sign-in' : 'Token'}</td>
+                            <td className="px-3 py-2 text-stone-600">
+                                {token.last_used_at
+                                    ? new Date(token.last_used_at).toLocaleString([], {
+                                          dateStyle: 'medium',
+                                          timeStyle: 'short',
+                                      })
+                                    : 'Never'}
+                            </td>
                             <td className="px-3 py-2 text-right">
                                 <Link
                                     href={`/profile/tokens/${token.id}`}
@@ -143,7 +165,7 @@ export default function Profile({ profile, tokens, teams }: Props) {
                                     as="button"
                                     className="text-red-700 underline"
                                 >
-                                    Revoke
+                                    {token.browser ? 'Disconnect' : 'Revoke'}
                                 </Link>
                             </td>
                         </tr>
