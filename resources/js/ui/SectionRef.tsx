@@ -1,8 +1,8 @@
 import { jumpTo } from './jumpTo';
 
 /**
- * (ai) A reference to another clause, shown as a chip on screen. Clicking scrolls to the clause and flashes it.
- * On paper it is plain words ("Section 2.1").
+ * (ai) A reference to another clause, shown as a plain link (semibold, blue, solid underline: "this goes somewhere").
+ * Clicking scrolls to the clause and pulses it. On paper it is plain words ("Section 2.1").
  */
 export function SectionRef({ target, label }: { target: string; label: string }) {
     return (
@@ -13,7 +13,7 @@ export function SectionRef({ target, label }: { target: string; label: string })
                 event.preventDefault();
                 jumpTo(target);
             }}
-            className="rounded bg-indigo-50 px-1 py-0.5 font-medium whitespace-nowrap text-indigo-800 ring-1 ring-indigo-200 hover:bg-indigo-100"
+            className="font-semibold whitespace-nowrap text-indigo-700 underline decoration-indigo-300 underline-offset-2 hover:text-indigo-900 hover:decoration-indigo-600"
         >
             {label}
         </a>

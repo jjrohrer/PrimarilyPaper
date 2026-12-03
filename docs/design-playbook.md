@@ -45,8 +45,9 @@ on `/admin/ui`. This page holds the rules behind them. When a rule changes, upda
 
 - **Clauses** render through `ClauseText`, so numbering (1, 1.1, (a), (i)) and references come from the compiler, never
   typed by hand.
-- **References** to other sections render as `SectionRef` chips that show the current number and follow the block when
-  it moves.
+- **References** to other sections render as `SectionRef` links (semibold, blue, solid underline), never as chips or
+  buttons. They show the current number and follow the block when it moves. While editing they look the same and
+  move as one unit.
 - **Defined terms** are Initial Caps. On screen every use is a `DefinedTerm`: medium weight, a soft blue
   (`indigo-600`) and a dotted underline. Dotted means "click to expand here"; a solid underline would suggest leaving
   the page. Clicking it opens the definition in place, names where
@@ -62,7 +63,7 @@ on `/admin/ui`. This page holds the rules behind them. When a rule changes, upda
   sub-clause. A line or a ring shows where it will land. Every move carries the sub-clauses.
 - Keyboard, while editing: Cmd/Ctrl+] indents, Cmd/Ctrl+[ outdents, Cmd/Ctrl+Shift+Up/Down moves. The handle menu
   lists them. Tab is never captured inside an edit box: it moves focus to Done and Cancel, as in any form.
-- Editing happens in place: the clause keeps its position, font and chips, with a faint tint and a small floating
+- Editing happens in place: the clause keeps its position, font and reference links, with a faint tint and a small floating
   Save / Cancel bar under it, so opening a clause never shifts the page. Clicking away saves, and Save flashes so it
   is clear that it did. Enter also saves. Esc closes an unchanged clause; with changes it takes two presses, and
   Cancel flashes.

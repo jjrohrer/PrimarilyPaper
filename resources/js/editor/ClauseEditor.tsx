@@ -10,7 +10,7 @@ import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 
 /**
  * (ai) Edits one clause in place, the way Notion does: the text stays where it is, with a faint tint, references stay
- * as chips (kept by block id) and defined terms stay styled. `@` or `{{` opens a section picker that filters as you
+ * as links that move as one unit (kept by block id) and defined terms stay styled. `@` or `{{` opens a section picker that filters as you
  * type. Click away saves (flashing Save so it's clear what happened); Esc closes when nothing changed, and twice
  * (flashing Cancel) discards when something did. The Save / Cancel bar floats under the clause, so opening a clause
  * never shifts the page.
@@ -42,8 +42,9 @@ interface Props {
 }
 
 const TINT = 'rgb(255 252 240)';
+// (ai) References look the same while editing as when reading (a link), and act as one unit: selecting one tints it.
 const CHIP =
-    'rounded bg-indigo-50 px-1 py-0.5 font-medium whitespace-nowrap text-indigo-800 ring-1 ring-indigo-200 select-none';
+    'rounded-sm font-semibold whitespace-nowrap text-indigo-700 underline decoration-indigo-300 underline-offset-2 select-none';
 const TERM =
     'font-medium text-indigo-600 underline decoration-dotted decoration-indigo-400 decoration-1 underline-offset-4';
 
@@ -329,7 +330,7 @@ function RefChip({ node, extension, selected }: NodeViewProps) {
 
     return (
         <NodeViewWrapper as="span" className="inline">
-            <span contentEditable={false} className={`${CHIP} ${selected ? 'ring-2 ring-indigo-400' : ''}`}>
+            <span contentEditable={false} className={`${CHIP} ${selected ? 'bg-indigo-100' : ''}`}>
                 {label}
             </span>
         </NodeViewWrapper>

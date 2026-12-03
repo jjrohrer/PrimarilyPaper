@@ -37,3 +37,9 @@ The menu, picker and printout shots above predate the softer term style.
 | inplace-escape (AFTER) | After one Esc with a change: "Press Esc again to cancel" |
 | history (AFTER) | Term's version history: who, when, what, word diffs, Restore |
 | kbd-selected (AFTER) | Keyboard selection on Section 1.1 (grey band, thin blue bar) |
+
+## Fifth round (2026-12-03): section references as links
+
+| Image | What it shows |
+|---|---|
+| section-links editor-mockup / reviews / admin-ui before/after | References change from chips to plain semibold blue links with a solid underline |

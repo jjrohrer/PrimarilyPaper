@@ -915,7 +915,7 @@ function duplicate(blocks: Block[], id: string): Block[] | null {
 
 /**
  * (ai) Turns a click on a clause's reading view into the editor position under the mouse. Each content span is
- * marked `data-span`; text counts one per character and a reference chip counts as one. Clicks on the number or
+ * marked `data-span`; text counts one per character and a reference counts as one. Clicks on the number or
  * heading start at the beginning of the text; anything that can't be placed goes to the end.
  */
 function clickedPosition(event: { clientX: number; clientY: number }, content: Span[]): number | 'end' {

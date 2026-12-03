@@ -164,7 +164,7 @@ export default function Showcase({ fingerprint }: { fingerprint: Fingerprint }) 
                     See <SectionRef target="confidentiality" label="Section 3" /> for details.
                 </p>
             </Entry>
-            <Entry name="ClauseText" use="A clause as it reads on screen, with references as chips.">
+            <Entry name="ClauseText" use="A clause as it reads on screen, with references as links.">
                 <ClauseText section={sampleClause} />
             </Entry>
             <Entry name="HashFingerprint" use="A hash people can compare at a glance: colour strip and randomart.">
