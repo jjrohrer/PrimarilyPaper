@@ -406,7 +406,8 @@ export function ClauseEditor({
                     >
                         {heading ?? ''}
                     </span>
-                    .
+                    {/* (ai) A full stop typed at the end is dropped on save; until then, don't print a second one. */}
+                    {title.trimEnd().endsWith('.') ? '' : '.'}
                 </span>
             )}
             <span
