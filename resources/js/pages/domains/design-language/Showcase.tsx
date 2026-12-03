@@ -1,3 +1,4 @@
+import { Link } from '@inertiajs/react';
 import type { ReactNode } from 'react';
 
 import {
@@ -11,6 +12,7 @@ import {
     StatusBanner,
     Table,
     TextField,
+    DefinedTerm,
     LinkButton,
     TextArea,
     WordDiff,
@@ -53,7 +55,11 @@ export default function Showcase({ fingerprint }: { fingerprint: Fingerprint }) 
             <p className="max-w-2xl text-stone-600">
                 Components live in <code className="font-mono text-sm">resources/js/ui</code>. Add a component here when
                 you add it there. The rules behind them are in{' '}
-                <code className="font-mono text-sm">docs/design-playbook.md</code>.
+                <code className="font-mono text-sm">docs/design-playbook.md</code>. Try the{' '}
+                <Link href="/admin/ui/editor" className="underline">
+                    block editor mockup
+                </Link>
+                .
             </p>
 
             <Entry name="Page" use="The frame for every screen: title, optional eyebrow, optional aside.">
@@ -145,12 +151,20 @@ export default function Showcase({ fingerprint }: { fingerprint: Fingerprint }) 
                     <TextArea label="Comment" name="sample_comment" defaultValue="Why move 4.2 before 4.1?" />
                 </div>
             </Entry>
+            <Entry
+                name="DefinedTerm"
+                use="A use of a defined term: medium weight, soft blue, dotted underline. Expands its definition; plain on paper."
+            >
+                <p>
+                    Process it only for the <DefinedTerm>Purpose</DefinedTerm>.
+                </p>
+            </Entry>
             <Entry name="SectionRef" use="A reference to another clause. Stored by block id; the number is computed.">
                 <p>
                     See <SectionRef target="confidentiality" label="Section 3" /> for details.
                 </p>
             </Entry>
-            <Entry name="ClauseText" use="A clause as it reads on screen, with references as chips.">
+            <Entry name="ClauseText" use="A clause as it reads on screen, with references as links.">
                 <ClauseText section={sampleClause} />
             </Entry>
             <Entry name="HashFingerprint" use="A hash people can compare at a glance: colour strip and randomart.">

@@ -1,7 +1,7 @@
 import { SectionRef } from './SectionRef';
 import type { Section } from './types';
 
-/** (ai) A clause as it reads on screen: its number, heading and text, with references as chips. */
+/** (ai) A clause as it reads on screen: its number, heading and text, with references as links. */
 export function ClauseText({ section }: { section: Section }) {
     if (section.kind === 'title') {
         return <h2 className="text-xl font-semibold">{section.text}</h2>;
