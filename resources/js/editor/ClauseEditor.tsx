@@ -15,11 +15,16 @@ import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
  * (flashing Cancel) discards when something did. The Save / Cancel bar floats under the clause, so opening a clause
  * never shifts the page.
  * Enter starts a new clause, splitting this one at the cursor; ⌘Enter saves and closes. Backspace in an empty clause
- * removes it. ⌘Z undoes typing inside the clause. Tab is left alone so it moves focus, like any form.
+ * removes it. ⌘Z undoes typing inside the clause.
+ * The heading ("Term.") is edited in place too, as plain bold text before the clause text; the full stop after it is
+ * printed, not typed. "Add heading" in the bar (reachable with Tab) adds one; ←/↑ at the start of the text and →/↓/Enter
+ * at the end of the heading move between them, and Backspace in an empty heading removes it. Tab is left alone so it moves focus, like any form.
  */
 
 export type Span = { type: 'text'; text: string } | { type: 'ref'; target: string };
 export type Move = 'indent' | 'outdent' | 'up' | 'down';
+/** (ai) Where the cursor starts: an editor position, the end of the text, or the heading. */
+export type Start = number | 'end' | 'heading';
 export interface PickableSection {
     id: string;
     reference: string;
@@ -27,21 +32,23 @@ export interface PickableSection {
 }
 
 interface Props {
-    /** (ai) Shown inline before the text, e.g. the clause number and heading, so editing doesn't shift anything. */
+    /** (ai) Shown inline before the heading and text, e.g. the clause number, so editing doesn't shift anything. */
     lead?: ReactNode;
     spans: Span[];
-    /** (ai) Where the cursor starts: an editor position (from where the person clicked) or the end. */
-    startAt?: number | 'end';
+    /** (ai) The clause's heading; undefined when the block can't have one (the title, paragraphs). */
+    heading?: string | null;
+    startAt?: Start;
     label: (blockId: string) => string;
     sections: PickableSection[];
     terms: string[];
-    onSave: (spans: Span[]) => void;
+    /** (ai) Every way out that keeps the edit passes the heading as well: null when there is none. */
+    onSave: (spans: Span[], heading: string | null) => void;
     onCancel: (discarded: number) => void;
-    onRestructure: (move: Move, spans: Span[]) => void;
+    onRestructure: (move: Move, spans: Span[], heading: string | null) => void;
     /** (ai) ↑ on the first line or ↓ on the last: save and move into the previous or next section. */
-    onLeave?: (direction: 'up' | 'down', spans: Span[]) => void;
+    onLeave?: (direction: 'up' | 'down', spans: Span[], heading: string | null) => void;
     /** (ai) Enter: the text before the cursor stays, the text after it starts a new clause (empty at the end). */
-    onSplit?: (before: Span[], after: Span[]) => void;
+    onSplit?: (before: Span[], after: Span[], heading: string | null) => void;
     /** (ai) Backspace in an empty clause. */
     onRemoveEmpty?: () => void;
 }
@@ -56,6 +63,7 @@ const TERM =
 export function ClauseEditor({
     lead,
     spans,
+    heading,
     startAt = 'end',
     label,
     sections,
@@ -67,8 +75,14 @@ export function ClauseEditor({
     onSplit,
     onRemoveEmpty,
 }: Props) {
-    const [original] = useState(() => plain(spans, label));
-    const [now, setNow] = useState(original);
+    const canHead = heading !== undefined;
+    const [original] = useState(() => withHeading(heading, plain(spans, label)));
+    const [body, setBody] = useState(() => plain(spans, label));
+    // (ai) The heading field is uncontrolled (typing into a controlled contentEditable moves the caret); this mirrors it.
+    const [title, setTitle] = useState(heading ?? '');
+    const [titled, setTitled] = useState(Boolean(heading) || startAt === 'heading');
+    const headingField = useRef<HTMLSpanElement>(null);
+    const now = withHeading(titled ? title : null, body);
     const [query, setQuery] = useState<{ trigger: string; text: string } | null>(null);
     const [active, setActive] = useState(0);
     const [armed, setArmed] = useState(false);
@@ -93,8 +107,8 @@ export function ClauseEditor({
     const changes = changedWords(original, now);
 
     // (ai) Handlers read the latest state through this ref, because TipTap keeps the first closures it is given.
-    const live = useRef({ query, matches, active, changes, armed });
-    live.current = { query, matches, active, changes, armed };
+    const live = useRef({ query, matches, active, changes, armed, titled });
+    live.current = { query, matches, active, changes, armed, titled };
 
     const editor = useEditor({
         immediatelyRender: true,
@@ -107,7 +121,7 @@ export function ClauseEditor({
             DefinedTermsHighlight.configure({ terms }),
         ],
         content: toDoc(spans),
-        autofocus: startAt,
+        autofocus: startAt === 'heading' ? false : startAt,
         editorProps: {
             attributes: { class: 'outline-none', 'aria-label': 'Clause text' },
             handleKeyDown: (view, event) => keyDown(event, view),
@@ -121,7 +135,7 @@ export function ClauseEditor({
             },
         },
         onUpdate: ({ editor }) => {
-            setNow(plain(fromDoc(editor.getJSON()), label));
+            setBody(plain(fromDoc(editor.getJSON()), label));
             detectQuery();
         },
         onSelectionUpdate: () => detectQuery(),
@@ -137,14 +151,52 @@ export function ClauseEditor({
         return editor ? fromDoc(editor.getJSON()) : spans;
     }
 
+    /** (ai) The heading as it will be stored: trimmed, without a typed full stop, null when empty or removed. */
+    function currentHeading(): string | null {
+        if (!canHead || !live.current.titled) return null;
+        const text = (headingField.current?.textContent ?? '').replace(/\s+/g, ' ').trim().replace(/\.+$/, '').trim();
+        return text || null;
+    }
+
     function save({ flash = false }: { flash?: boolean } = {}) {
         if (finished.current) return;
         finished.current = true;
         const spans = current();
-        if (!flash) return handlers.current.onSave(spans);
+        const heading = currentHeading();
+        if (!flash) return handlers.current.onSave(spans, heading);
         flashLink(saveLink.current, 'rgb(220 252 231)', 'rgb(74 222 128)');
-        window.setTimeout(() => handlers.current.onSave(spans), 320);
+        window.setTimeout(() => handlers.current.onSave(spans, heading), 320);
     }
+
+    function focusHeading(at: 'start' | 'end' = 'end') {
+        const field = headingField.current;
+        if (!field) return;
+        field.focus();
+        const range = document.createRange();
+        range.selectNodeContents(field);
+        range.collapse(at === 'start');
+        const selection = window.getSelection();
+        selection?.removeAllRanges();
+        selection?.addRange(range);
+    }
+
+    // (ai) Synchronous on purpose: TipTap's focus() waits a frame, and keys typed meanwhile would land in the heading.
+    function focusText() {
+        if (!editor) return;
+        editor.commands.setTextSelection(1);
+        editor.view.focus();
+    }
+
+    function addHeading() {
+        setTitled(true);
+        window.setTimeout(() => focusHeading('end'), 0);
+    }
+
+    // (ai) Opening on the heading (it was clicked, or "Add heading" was chosen) puts the cursor at its end.
+    useEffect(() => {
+        if (startAt === 'heading') focusHeading('end');
+        // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, []);
 
     function cancel() {
         if (finished.current) return;
@@ -232,28 +284,79 @@ export function ClauseEditor({
             handlers.current.onSplit?.(
                 trimEdge(fromDoc(doc.cut(0, at).toJSON()), 'end'),
                 trimEdge(fromDoc(doc.cut(at).toJSON()), 'start'),
+                currentHeading(),
             );
             return true;
         }
-        if (event.key === 'Backspace' && empty && handlers.current.onRemoveEmpty) {
+        if (event.key === 'Backspace' && empty && !state.titled && handlers.current.onRemoveEmpty) {
             finished.current = true;
             handlers.current.onRemoveEmpty();
             return true;
         }
         const leaving = event.key === 'ArrowUp' ? 'up' : event.key === 'ArrowDown' ? 'down' : null;
         const plainArrow = !event.shiftKey && !event.metaKey && !event.ctrlKey && !event.altKey;
+        const atStart = view.state.selection.empty && view.state.selection.from <= 1;
+        // (ai) From the start of the text, ← and ↑ go back into the heading, and Backspace joins nothing but lands there.
+        if (
+            state.titled &&
+            plainArrow &&
+            (event.key === 'ArrowLeft' || event.key === 'Backspace' || leaving === 'up') &&
+            (atStart || (leaving === 'up' && view.endOfTextblock('up')))
+        ) {
+            focusHeading('end');
+            return true;
+        }
         if (leaving && plainArrow && handlers.current.onLeave && view.endOfTextblock(leaving)) {
             finished.current = true;
-            handlers.current.onLeave(leaving, current());
+            handlers.current.onLeave(leaving, current(), currentHeading());
             return true;
         }
         const move = shortcut(event);
         if (move) {
             finished.current = true;
-            handlers.current.onRestructure(move, current());
+            handlers.current.onRestructure(move, current(), currentHeading());
             return true;
         }
         return false;
+    }
+
+    function headingKeyDown(event: React.KeyboardEvent<HTMLSpanElement>) {
+        const field = event.currentTarget;
+        const selection = window.getSelection();
+        const offset =
+            selection && selection.isCollapsed && field.contains(selection.anchorNode) ? caretOffset(field) : -1;
+        const length = field.textContent?.length ?? 0;
+        const plainKey = !event.shiftKey && !event.metaKey && !event.ctrlKey && !event.altKey;
+        const stop = () => {
+            event.preventDefault();
+            event.stopPropagation();
+        };
+        if (event.key === 'Enter' && (event.metaKey || event.ctrlKey)) return (stop(), save());
+        if (
+            (event.key === 'Enter' && plainKey) ||
+            (plainKey && event.key === 'ArrowDown') ||
+            (plainKey && event.key === 'ArrowRight' && offset === length)
+        ) {
+            stop();
+            return focusText();
+        }
+        if (plainKey && event.key === 'Backspace' && length === 0) {
+            stop();
+            setTitled(false);
+            setTitle('');
+            return focusText();
+        }
+        if (plainKey && event.key === 'ArrowUp' && handlers.current.onLeave) {
+            stop();
+            finished.current = true;
+            return handlers.current.onLeave('up', current(), currentHeading());
+        }
+        const move = shortcut(event);
+        if (move) {
+            stop();
+            finished.current = true;
+            handlers.current.onRestructure(move, current(), currentHeading());
+        }
     }
 
     // (ai) Esc works wherever focus is while a clause is open.
@@ -274,6 +377,38 @@ export function ClauseEditor({
     return (
         <div ref={box} className="relative leading-relaxed">
             {lead}
+            {canHead && titled && (
+                <span className="mr-1 font-semibold" style={{ backgroundColor: TINT, boxShadow: `0 0 0 4px ${TINT}` }}>
+                    <span
+                        ref={headingField}
+                        role="textbox"
+                        aria-label="Heading"
+                        contentEditable="plaintext-only"
+                        suppressContentEditableWarning
+                        data-placeholder="Heading"
+                        onInput={(event) => setTitle(event.currentTarget.textContent ?? '')}
+                        onKeyDown={headingKeyDown}
+                        onPaste={(event) => {
+                            event.preventDefault();
+                            const text = event.clipboardData.getData('text/plain').replace(/\s+/g, ' ');
+                            document.execCommand('insertText', false, text);
+                        }}
+                        onBlur={(event) => {
+                            if (finished.current) return;
+                            if (
+                                event.relatedTarget instanceof window.Node &&
+                                box.current?.contains(event.relatedTarget)
+                            )
+                                return;
+                            save({ flash: true });
+                        }}
+                        className="outline-none empty:before:font-normal empty:before:text-stone-400 empty:before:content-[attr(data-placeholder)]"
+                    >
+                        {heading ?? ''}
+                    </span>
+                    .
+                </span>
+            )}
             <span
                 className="rounded-sm [&_.ProseMirror]:inline [&_.ProseMirror_p]:inline"
                 style={{ backgroundColor: TINT, boxShadow: `0 0 0 4px ${TINT}` }}
@@ -315,6 +450,16 @@ export function ClauseEditor({
                     <span className="tabular-nums">
                         {changes === 1 ? '1 word changed' : `${changes} words changed`}
                     </span>
+                )}
+                {canHead && !titled && (
+                    <button
+                        type="button"
+                        onMouseDown={keepFocus}
+                        onClick={addHeading}
+                        className="rounded px-1 text-stone-500 hover:text-stone-900"
+                    >
+                        Add heading
+                    </button>
                 )}
                 <button
                     ref={saveLink}
@@ -444,6 +589,20 @@ function fromText(text: string, sections: PickableSection[]): Span[] {
                 key && sections.find((section) => section.id === key || section.reference === `Section ${key}`);
             return found ? { type: 'ref', target: found.id } : { type: 'text', text: part };
         });
+}
+
+function withHeading(heading: string | null | undefined, text: string) {
+    return heading ? `${heading}. ${text}` : text;
+}
+
+/** (ai) The caret's character offset inside a plain-text field. */
+function caretOffset(field: HTMLElement) {
+    const selection = window.getSelection();
+    if (!selection || selection.rangeCount === 0) return -1;
+    const range = selection.getRangeAt(0).cloneRange();
+    range.selectNodeContents(field);
+    range.setEnd(selection.getRangeAt(0).endContainer, selection.getRangeAt(0).endOffset);
+    return range.toString().length;
 }
 
 /** (ai) Drops the spaces left at the edge of a split, so neither clause starts or ends with one. */

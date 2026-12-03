@@ -71,6 +71,8 @@ pub enum Problem {
     UnnumberedTarget { from: String, target: String },
     #[error("Block `{0}` is not a clause, so it cannot have sub-clauses.")]
     ChildrenOutsideClause(String),
+    #[error("Block `{0}` has a heading that is blank or ends in a full stop (the full stop is added when printed).")]
+    BadHeading(String),
 }
 
 #[derive(Debug, thiserror::Error)]
@@ -167,6 +169,12 @@ fn walk<'a>(
             ordinal += 1;
             [parent_path, &[ordinal]].concat()
         });
+
+        if let Some(heading) = &block.heading
+            && (heading.trim().is_empty() || heading.trim_end().ends_with('.'))
+        {
+            problems.push(Problem::BadHeading(block.id.clone()));
+        }
 
         if path.is_none() && !block.children.is_empty() {
             problems.push(Problem::ChildrenOutsideClause(block.id.clone()));

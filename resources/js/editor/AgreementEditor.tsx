@@ -1,7 +1,7 @@
 import { usePage } from '@inertiajs/react';
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type Dispatch, type SetStateAction } from 'react';
 
-import { changedWords, ClauseEditor, diffWords, shortcut, type Move, type Span } from './ClauseEditor';
+import { changedWords, ClauseEditor, diffWords, shortcut, type Move, type Span, type Start } from './ClauseEditor';
 import { Badge, Button, Card, DefinedTerm, jumpTo, SECTION_GO, SectionRef, WordDiff } from '../ui';
 import type { SharedProps, WordChange } from '../ui';
 
@@ -71,7 +71,7 @@ export function AgreementEditor({ blocks: initial, view, persistence, resetTo }:
     // (ai) A clause clicked while another is still saving (click-away flashes Save first) opens as soon as it closes.
     const queued = useRef<string | null>(null);
     // (ai) Where the click landed in each clause, so the cursor opens there rather than at the end.
-    const startAt = useRef<Record<string, number | 'end'>>({});
+    const startAt = useRef<Record<string, Start>>({});
     // (ai) The selected section, for working without a mouse: arrows move it, Enter edits it, Esc returns to it.
     const [selected, setSelected] = useState<string | null>(null);
     // (ai) Following a link to a section (or "defined in …") moves the selection there along with the pulse.
@@ -166,16 +166,15 @@ export function AgreementEditor({ blocks: initial, view, persistence, resetTo }:
         const order = editable();
         return order[order.indexOf(id) + step] ?? null;
     };
-    const openSection = (id: string, at: number | 'end') => {
+    const openSection = (id: string, at: Start) => {
         startAt.current[id] = at;
         setSelected(id);
         setEditing(id);
     };
-    const leave = (id: string, direction: 'up' | 'down', content: Span[]) => {
-        const name = numberAll(latest.current)[id]?.reference ?? 'the section';
+    const leave = (id: string, direction: 'up' | 'down', content: Span[], heading: string | null) => {
         const next = neighbour(id, direction === 'up' ? -1 : 1);
         const fresh = tentative.current?.id === id;
-        if (fresh && content.length === 0) {
+        if (fresh && content.length === 0 && !heading) {
             const fallback = neighbour(id, -1);
             clauses.discard(id);
             if (next) openSection(next, direction === 'up' ? 'end' : 1);
@@ -185,7 +184,10 @@ export function AgreementEditor({ blocks: initial, view, persistence, resetTo }:
             }
             return;
         }
-        act((current) => replaceContent(current, id, content), fresh ? `Added ${name}.` : `Edited ${name}.`);
+        act(
+            (current) => replaceContent(current, id, content, heading),
+            describeEdit(latest.current, id, content, heading, fresh),
+        );
         if (next) openSection(next, direction === 'up' ? 'end' : 1);
         else {
             setEditing(null);
@@ -215,17 +217,17 @@ export function AgreementEditor({ blocks: initial, view, persistence, resetTo }:
             setBlocks(fresh.before);
             return true;
         },
-        split: (id, head, tail) => {
+        split: (id, head, tail, heading) => {
             const has = locate(latest.current, id);
             const block = has?.list[has.index];
             if (!block) return;
             const where = block.children.length > 0 ? 'first-child' : 'after';
             const fresh = clauses.isNew(id);
             if (tail.length === 0) {
-                if (head.length > 0) {
+                if (head.length > 0 || heading) {
                     act(
-                        (current) => replaceContent(current, id, head),
-                        fresh ? `Added ${nameOf(id)}.` : `Edited ${nameOf(id)}.`,
+                        (current) => replaceContent(current, id, head, heading),
+                        describeEdit(latest.current, id, head, heading, fresh),
                     );
                 }
                 return clauses.add(id, where);
@@ -233,7 +235,7 @@ export function AgreementEditor({ blocks: initial, view, persistence, resetTo }:
             const added: Block = { id: newId(), kind: 'clause', content: tail, children: [] };
             const name = nameOf(id);
             act(
-                (current) => insert(replaceContent(current, id, head) ?? current, id, where, added),
+                (current) => insert(replaceContent(current, id, head, heading) ?? current, id, where, added),
                 fresh ? `Added ${name} and the clause after it.` : `Split ${name} in two.`,
             );
             openSection(added.id, 1);
@@ -416,10 +418,10 @@ interface ListProps {
     setEditing: Dispatch<SetStateAction<string | null>>;
     closeEditing: (id: string) => void;
     queueEdit: (id: string) => void;
-    startAt: { current: Record<string, number | 'end'> };
+    startAt: { current: Record<string, Start> };
     selected: string | null;
     select: (id: string | null) => void;
-    leave: (id: string, direction: 'up' | 'down', content: Span[]) => void;
+    leave: (id: string, direction: 'up' | 'down', content: Span[], heading: string | null) => void;
     clauses: Clauses;
     onChange: Act;
     history: Record<string, Revision[]>;
@@ -493,6 +495,14 @@ function BlockRow({ block, ...props }: ListProps & { block: Block }) {
         ['Outdent', () => onChange(outdent(all, block.id), `Outdented ${name}${carrying}.`, block.id), '⌘['],
         ['Add clause below', () => clauses.add(block.id, 'after'), 'Enter at the end'],
         ['Add sub-clause', () => clauses.add(block.id, 'last-child')],
+        [
+            block.heading ? 'Edit heading' : 'Add heading',
+            () => {
+                startAt.current[block.id] = 'heading';
+                select(block.id);
+                setEditing(block.id);
+            },
+        ],
         ['Duplicate', () => onChange(duplicate(all, block.id), `Duplicated ${name}${carrying}.`)],
         ['Version history', toggleHistory, persistence ? undefined : `v${revisions.length}`],
         [
@@ -602,10 +612,10 @@ function BlockRow({ block, ...props }: ListProps & { block: Block }) {
                                     {number?.label && (
                                         <span className="mr-2 font-semibold tabular-nums">{number.label}</span>
                                     )}
-                                    {block.heading && <span className="mr-1 font-semibold">{block.heading}.</span>}
                                 </>
                             }
                             spans={block.content}
+                            heading={block.kind === 'clause' ? (block.heading ?? null) : undefined}
                             startAt={startAt.current[block.id] ?? 'end'}
                             label={(id) => numbers[id]?.reference ?? 'missing section'}
                             sections={flatten(all)
@@ -616,17 +626,17 @@ function BlockRow({ block, ...props }: ListProps & { block: Block }) {
                                     summary: each.heading ?? plain(each.content, numbers),
                                 }))}
                             terms={Object.keys(terms)}
-                            onSave={(content) => {
+                            onSave={(content, heading) => {
                                 closeEditing(block.id);
-                                if (content.length === 0 && clauses.discard(block.id)) return;
+                                if (content.length === 0 && !heading && clauses.discard(block.id)) return;
                                 onChange(
-                                    (current) => replaceContent(current, block.id, content),
-                                    clauses.isNew(block.id) ? `Added ${name}.` : `Edited ${name}.`,
+                                    (current) => replaceContent(current, block.id, content, heading),
+                                    describeEdit(all, block.id, content, heading, clauses.isNew(block.id)),
                                 );
                             }}
                             onSplit={
                                 block.kind === 'clause'
-                                    ? (head, tail) => clauses.split(block.id, head, tail)
+                                    ? (head, tail, heading) => clauses.split(block.id, head, tail, heading)
                                     : undefined
                             }
                             onRemoveEmpty={
@@ -636,16 +646,16 @@ function BlockRow({ block, ...props }: ListProps & { block: Block }) {
                                     ? () => clauses.removeEmpty(block.id)
                                     : undefined
                             }
-                            onRestructure={(move, content) => {
+                            onRestructure={(move, content, heading) => {
                                 const moved = restructure(
-                                    replaceContent(all, block.id, content) ?? all,
+                                    replaceContent(all, block.id, content, heading) ?? all,
                                     block.id,
                                     move,
                                 );
                                 if (!moved) {
                                     onChange(
-                                        (current) => replaceContent(current, block.id, content),
-                                        `Edited ${name}.`,
+                                        (current) => replaceContent(current, block.id, content, heading),
+                                        describeEdit(all, block.id, content, heading, false),
                                     );
                                     return setNote(`${name} can't ${move} from here.`);
                                 }
@@ -657,7 +667,7 @@ function BlockRow({ block, ...props }: ListProps & { block: Block }) {
                                 };
                                 onChange(moved, `${verb[move]} ${name}${carrying} (keyboard).`, block.id);
                             }}
-                            onLeave={(direction, content) => leave(block.id, direction, content)}
+                            onLeave={(direction, content, heading) => leave(block.id, direction, content, heading)}
                             onCancel={(discarded) => {
                                 closeEditing(block.id);
                                 if (clauses.discard(block.id)) return select(null);
@@ -725,7 +735,7 @@ function BlockText({
     number: Numbered | undefined;
     numbers: Record<string, Numbered>;
     terms: Record<string, Block>;
-    onEdit: (position: number | 'end') => void;
+    onEdit: (position: Start) => void;
 }) {
     const [open, setOpen] = useState<string | null>(null);
 
@@ -740,7 +750,11 @@ function BlockText({
                 onClick={(event) => onEdit(clickedPosition(event, block.content))}
             >
                 {number?.label && <span className="mr-2 font-semibold tabular-nums">{number.label}</span>}
-                {block.heading && <span className="mr-1 font-semibold">{block.heading}.</span>}
+                {block.heading && (
+                    <span data-heading className="mr-1 font-semibold">
+                        {block.heading}.
+                    </span>
+                )}
                 {block.content.map((span, index) =>
                     span.type === 'ref' ? (
                         <span key={index} data-span={index} onClick={(event) => event.stopPropagation()}>
@@ -1114,13 +1128,14 @@ function duplicate(blocks: Block[], id: string): Block[] | null {
 
 /**
  * (ai) Turns a click on a clause's reading view into the editor position under the mouse. Each content span is
- * marked `data-span`; text counts one per character and a reference counts as one. Clicks on the number or
- * heading start at the beginning of the text; anything that can't be placed goes to the end.
+ * marked `data-span`; text counts one per character and a reference counts as one. A click on the heading opens
+ * the heading; one on the number starts at the beginning of the text; anything that can't be placed goes to the end.
  */
-function clickedPosition(event: { clientX: number; clientY: number }, content: Span[]): number | 'end' {
+function clickedPosition(event: { clientX: number; clientY: number }, content: Span[]): Start {
     const caret = caretFromPoint(event.clientX, event.clientY);
     if (!caret) return 'end';
     const element = caret.node instanceof Element ? caret.node : caret.node.parentElement;
+    if (element?.closest('[data-heading]')) return 'heading';
     const host = element?.closest<HTMLElement>('[data-span]');
     if (!host) return 1;
 
@@ -1156,7 +1171,7 @@ interface Clauses {
     add: (anchor: string | null, where: Where) => void;
     /** (ai) Removes a clause that was added and never given text; false when `id` is not such a clause. */
     discard: (id: string) => boolean;
-    split: (id: string, head: Span[], tail: Span[]) => void;
+    split: (id: string, head: Span[], tail: Span[], heading: string | null) => void;
     removeEmpty: (id: string) => void;
 }
 
@@ -1309,10 +1324,28 @@ function remove(blocks: Block[], id: string): Block[] | null {
     return tree;
 }
 
-function replaceContent(blocks: Block[], id: string, content: Span[]): Block[] | null {
+/** (ai) `heading`: a string sets it, null removes it, undefined leaves it as it is. */
+function replaceContent(blocks: Block[], id: string, content: Span[], heading?: string | null): Block[] | null {
     const tree = structuredClone(blocks);
     const at = locate(tree, id);
     if (!at) return null;
-    at.list[at.index].content = content;
+    const block = at.list[at.index];
+    block.content = content;
+    if (heading === null) delete block.heading;
+    else if (heading !== undefined) block.heading = heading;
     return tree;
+}
+
+/** (ai) The note and version summary for saving a clause: "Added …", "Retitled … “Notices”", or "Edited …". */
+function describeEdit(blocks: Block[], id: string, content: Span[], heading: string | null, fresh: boolean): string {
+    const name = numberAll(blocks)[id]?.reference ?? 'the section';
+    if (fresh) return `Added ${name}.`;
+    const at = locate(blocks, id);
+    const block = at?.list[at.index];
+    if (!block) return `Edited ${name}.`;
+    const before = block.heading ?? null;
+    const textChanged = JSON.stringify(block.content) !== JSON.stringify(content);
+    if (before === heading || textChanged) return `Edited ${name}.`;
+    if (!heading) return `Removed the heading of ${name}.`;
+    return before ? `Retitled ${name} “${heading}”.` : `Added the heading “${heading}” to ${name}.`;
 }

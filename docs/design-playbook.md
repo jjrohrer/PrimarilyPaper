@@ -75,6 +75,12 @@ on `/admin/ui`. This page holds the rules behind them. When a rule changes, upda
   leaves no version. Backspace in an empty clause removes it and returns to the one above, except a section title
   (an empty clause with a heading or sub-clauses), which it never removes. The handle menu also has "Add clause
   below" and "Add sub-clause", and "Add a clause" under the agreement appends one at the end.
+- **Headings** ("Term.") are edited in place as well: clicking one opens the clause with the cursor in its heading.
+  The full stop after a heading is printed, never typed (one typed at the end is dropped, and the server refuses a
+  heading that ends in one or is blank). "Add heading" sits in the floating bar (Tab reaches it) and in the handle
+  menu. Enter, → at the end or ↓ moves from the heading into the text; ← or ↑ at the start of the text moves back.
+  Backspace in an empty heading removes it. Version summaries name heading changes: "Retitled Section 3
+  “Duration”", "Added the heading … to …", "Removed the heading of …".
 - While a section is being edited, nothing else can be moved: handles hide and dragging stops. Clicking another
   section saves this one and opens that one. The clause's own shortcuts still work, because they save its text first.
 - Every section keeps a version history (who, when, what changed, with a word diff) and can be restored to any
