@@ -1,6 +1,7 @@
 import { Form, Link, router, usePage } from '@inertiajs/react';
+import { useState } from 'react';
 
-import { Badge, Button, Card, Page, Table, TextField } from '../../../ui';
+import { Badge, Button, Modal, ModalButtons, Page, Table, TextField } from '../../../ui';
 import type { SharedProps, Team } from '../../../ui';
 
 interface Member {
@@ -26,6 +27,7 @@ export default function TeamShow({
     invitations: Invitation[];
 }) {
     const isOwner = team.role === 'owner';
+    const [inviting, setInviting] = useState(false);
     const current = usePage<SharedProps>().props.current_team?.id === team.id;
     // (ai) From an inbox note ("… added you to …") straight to the team's agreements.
     const open = () => router.put(`/teams/${team.id}/current`, {}, { onSuccess: () => router.visit('/agreements') });
@@ -81,37 +83,45 @@ export default function TeamShow({
                         </Table>
                     )}
                 </div>
-
-                {isOwner && (
-                    <Card title="Invite someone">
-                        <Form action={`/teams/${team.id}/members`} method="post" resetOnSuccess className="space-y-4">
-                            {({ errors, processing }) => (
-                                <>
-                                    <TextField label="Email" name="email" type="email" required error={errors.email} />
-                                    <label className="block text-sm">
-                                        <span className="font-medium text-stone-700">Role</span>
-                                        <select
-                                            name="role"
-                                            defaultValue="member"
-                                            className="mt-1 block w-full rounded-md border border-stone-300 px-2 py-2"
-                                        >
-                                            <option value="member">Member</option>
-                                            <option value="owner">Owner</option>
-                                        </select>
-                                    </label>
-                                    <Button type="submit" disabled={processing}>
-                                        Invite
-                                    </Button>
-                                    <p className="text-xs text-stone-500">
-                                        People with an account join right away; anyone else joins when they sign up with
-                                        this email.
-                                    </p>
-                                </>
-                            )}
-                        </Form>
-                    </Card>
-                )}
             </div>
+            <Modal open={inviting} onClose={() => setInviting(false)} title={`Invite someone to ${team.name}`}>
+                <Form
+                    action={`/teams/${team.id}/members`}
+                    method="post"
+                    resetOnSuccess
+                    onSuccess={() => setInviting(false)}
+                    className="space-y-4"
+                >
+                    {({ errors, processing }) => (
+                        <>
+                            <TextField
+                                label="Email"
+                                name="email"
+                                type="email"
+                                required
+                                autoFocus
+                                error={errors.email}
+                            />
+                            <label className="block text-sm">
+                                <span className="font-medium text-stone-700">Role</span>
+                                <select
+                                    name="role"
+                                    defaultValue="member"
+                                    className="mt-1 block w-full rounded-md border border-stone-300 px-2 py-2"
+                                >
+                                    <option value="member">Member</option>
+                                    <option value="owner">Owner</option>
+                                </select>
+                            </label>
+                            <p className="text-xs text-stone-500">
+                                People with an account join right away and get an email and an inbox note; anyone else
+                                gets an email and joins when they sign up with it.
+                            </p>
+                            <ModalButtons processing={processing} onCancel={() => setInviting(false)} label="Invite" />
+                        </>
+                    )}
+                </Form>
+            </Modal>
         </Page>
     );
 }

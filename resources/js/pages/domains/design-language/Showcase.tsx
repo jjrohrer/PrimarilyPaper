@@ -8,6 +8,9 @@ import {
     ClauseText,
     HashFingerprint,
     Page,
+    DetailList,
+    Modal,
+    ModalButtons,
     SectionRef,
     SegmentedControl,
     StatusBanner,
@@ -36,6 +39,39 @@ const sampleClause: Section = {
         { type: 'text', text: '.' },
     ],
 };
+
+function ViewThenEdit() {
+    const [open, setOpen] = useState(false);
+    return (
+        <Card
+            title="Your details"
+            action={
+                <Button variant="secondary" onClick={() => setOpen(true)}>
+                    Edit
+                </Button>
+            }
+        >
+            <DetailList
+                items={[
+                    { label: 'Name', value: 'Sam Rivera' },
+                    { label: 'Email', value: 'sam@example.com' },
+                ]}
+            />
+            <Modal open={open} onClose={() => setOpen(false)} title="Edit your details">
+                <form
+                    className="space-y-4"
+                    onSubmit={(event) => {
+                        event.preventDefault();
+                        setOpen(false);
+                    }}
+                >
+                    <TextField label="Name" name="name" defaultValue="Sam Rivera" />
+                    <ModalButtons processing={false} onCancel={() => setOpen(false)} label="Save" />
+                </form>
+            </Modal>
+        </Card>
+    );
+}
 
 function SegmentedDemo() {
     const [view, setView] = useState<'editor' | 'printout'>('editor');
@@ -148,6 +184,12 @@ export default function Showcase({ fingerprint }: { fingerprint: Fingerprint }) 
                         Ask an AI to review this agreement.
                     </Card>
                 </div>
+            </Entry>
+            <Entry
+                name="DetailList + Modal"
+                use="Settings pages: data shown read-only, with Edit opening the form in a Modal (ModalButtons at the foot)."
+            >
+                <ViewThenEdit />
             </Entry>
             <Entry
                 name="SegmentedControl"

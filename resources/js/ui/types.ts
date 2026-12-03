@@ -37,6 +37,8 @@ export interface Viewer {
     id: number;
     name: string;
     email: string;
+    /** (ai) Whether the email address has been confirmed by link. */
+    email_verified: boolean;
     is_admin: boolean;
 }
 

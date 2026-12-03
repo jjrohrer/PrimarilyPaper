@@ -1,6 +1,7 @@
 import { Form, Link, usePage } from '@inertiajs/react';
+import { useState } from 'react';
 
-import { Button, Card, Page, Table, TextField } from '../../../ui';
+import { Badge, Button, Card, DetailList, Modal, ModalButtons, Page, Table, TextField } from '../../../ui';
 import type { SharedProps, Team, Viewer } from '../../../ui';
 
 interface Token {
@@ -27,70 +28,119 @@ interface Props {
 export default function Profile({ profile, tokens, teams, mcp_url }: Props) {
     const page = usePage<SharedProps>();
     const issued = page.flash?.issued_token as IssuedToken | undefined;
+    const [editing, setEditing] = useState<'details' | 'password' | 'token' | null>(null);
     const teamName = (id: string) => teams.find((team) => team.id === id)?.name ?? 'a team you left';
 
     return (
         <Page title="Profile" eyebrow={profile.email}>
             <div className="grid gap-6 lg:grid-cols-2">
-                <Card title="Your details">
-                    <Form action="/profile" method="put" className="space-y-4">
-                        {({ errors, processing }) => (
-                            <>
-                                <TextField
-                                    label="Name"
-                                    name="name"
-                                    defaultValue={profile.name}
-                                    required
-                                    error={errors.name}
-                                />
-                                <TextField
-                                    label="Email"
-                                    name="email"
-                                    type="email"
-                                    defaultValue={profile.email}
-                                    required
-                                    error={errors.email}
-                                />
-                                <Button type="submit" disabled={processing}>
-                                    Save
-                                </Button>
-                            </>
-                        )}
-                    </Form>
+                <Card
+                    title="Your details"
+                    action={
+                        <Button variant="secondary" onClick={() => setEditing('details')}>
+                            Edit
+                        </Button>
+                    }
+                >
+                    <DetailList
+                        items={[
+                            { label: 'Name', value: profile.name },
+                            {
+                                label: 'Email',
+                                value: (
+                                    <span className="flex flex-wrap items-center gap-2">
+                                        {profile.email}
+                                        <Badge tone={profile.email_verified ? 'info' : 'neutral'}>
+                                            {profile.email_verified ? 'confirmed' : 'not confirmed'}
+                                        </Badge>
+                                    </span>
+                                ),
+                            },
+                        ]}
+                    />
                 </Card>
 
-                <Card title="Password">
-                    <Form action="/profile/password" method="put" resetOnSuccess className="space-y-4">
-                        {({ errors, processing }) => (
-                            <>
-                                <TextField
-                                    label="Current password"
-                                    name="current_password"
-                                    type="password"
-                                    autoComplete="current-password"
-                                    error={errors.current_password}
-                                />
-                                <TextField
-                                    label="New password"
-                                    name="password"
-                                    type="password"
-                                    autoComplete="new-password"
-                                    error={errors.password}
-                                />
-                                <TextField
-                                    label="Confirm new password"
-                                    name="password_confirmation"
-                                    type="password"
-                                    autoComplete="new-password"
-                                />
-                                <Button type="submit" disabled={processing}>
-                                    Change password
-                                </Button>
-                            </>
-                        )}
-                    </Form>
+                <Card
+                    title="Password"
+                    action={
+                        <Button variant="secondary" onClick={() => setEditing('password')}>
+                            Change
+                        </Button>
+                    }
+                >
+                    <DetailList items={[{ label: 'Password', value: '••••••••' }]} />
                 </Card>
             </div>
+
+            <Modal open={editing === 'details'} onClose={() => setEditing(null)} title="Edit your details">
+                <Form action="/profile" method="put" onSuccess={() => setEditing(null)} className="space-y-4">
+                    {({ errors, processing }) => (
+                        <>
+                            <TextField
+                                label="Name"
+                                name="name"
+                                defaultValue={profile.name}
+                                required
+                                autoFocus
+                                error={errors.name}
+                            />
+                            <TextField
+                                label="Email"
+                                name="email"
+                                type="email"
+                                defaultValue={profile.email}
+                                required
+                                error={errors.email}
+                            />
+                            <p className="text-xs text-stone-500">
+                                Changing your email sends a link to confirm the new one.
+                            </p>
+                            <ModalButtons processing={processing} onCancel={() => setEditing(null)} label="Save" />
+                        </>
+                    )}
+                </Form>
+            </Modal>
+
+            <Modal open={editing === 'password'} onClose={() => setEditing(null)} title="Change your password">
+                <Form
+                    action="/profile/password"
+                    method="put"
+                    resetOnSuccess
+                    onSuccess={() => setEditing(null)}
+                    className="space-y-4"
+                >
+                    {({ errors, processing }) => (
+                        <>
+                            <TextField
+                                label="Current password"
+                                name="current_password"
+                                type="password"
+                                autoComplete="current-password"
+                                autoFocus
+                                error={errors.current_password}
+                            />
+                            <TextField
+                                label="New password"
+                                name="password"
+                                type="password"
+                                autoComplete="new-password"
+                                error={errors.password}
+                            />
+                            <TextField
+                                label="Confirm new password"
+                                name="password_confirmation"
+                                type="password"
+                                autoComplete="new-password"
+                            />
+                            <ModalButtons
+                                processing={processing}
+                                onCancel={() => setEditing(null)}
+                                label="Change password"
+                            />
+                        </>
+                    )}
+                </Form>
+            </Modal>
 
             <section className="mt-8">
                 <h2 className="mb-1 text-lg font-semibold">AI access (MCP)</h2>
@@ -120,29 +170,39 @@ export default function Profile({ profile, tokens, teams, mcp_url }: Props) {
                     </div>
                 )}
 
-                <Form
-                    action="/profile/tokens"
-                    method="post"
-                    resetOnSuccess
-                    className="mb-4 flex flex-wrap items-end gap-3"
-                >
-                    {({ errors, processing }) => (
-                        <>
-                            <div className="w-64">
+                <Button variant="secondary" onClick={() => setEditing('token')} className="mb-4">
+                    Create a token
+                </Button>
+                <Modal open={editing === 'token'} onClose={() => setEditing(null)} title="Create a token">
+                    <Form
+                        action="/profile/tokens"
+                        method="post"
+                        resetOnSuccess
+                        onSuccess={() => setEditing(null)}
+                        className="space-y-4"
+                    >
+                        {({ errors, processing }) => (
+                            <>
                                 <TextField
                                     label="Token name"
                                     name="name"
                                     placeholder="Claude Code on my laptop"
                                     required
+                                    autoFocus
                                     error={errors.name}
                                 />
-                            </div>
-                            <Button type="submit" disabled={processing}>
-                                Create token
-                            </Button>
-                        </>
-                    )}
-                </Form>
+                                <p className="text-xs text-stone-500">
+                                    It acts for your current team. You&apos;ll see it once, right after creating it.
+                                </p>
+                                <ModalButtons
+                                    processing={processing}
+                                    onCancel={() => setEditing(null)}
+                                    label="Create token"
+                                />
+                            </>
+                        )}
+                    </Form>
+                </Modal>
 
                 <Table head={['Name', 'Team', 'How', 'Last used', '']}>
                     {tokens.map((token) => (
