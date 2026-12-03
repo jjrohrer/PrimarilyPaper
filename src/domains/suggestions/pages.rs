@@ -32,12 +32,18 @@ pub async fn update(
 ) -> laravel::Result<Redirect> {
     let team = member_team(&user, agreement).await?;
 
-    decide(team, agreement, &[suggestion], form.decision).await
+    decide(&user, team, agreement, &[suggestion], form.decision).await
 }
 
-pub(super) async fn decide(team: Uuid, agreement: Uuid, ids: &[Uuid], decision: Decision) -> laravel::Result<Redirect> {
+pub(super) async fn decide(
+    user: &User,
+    team: Uuid,
+    agreement: Uuid,
+    ids: &[Uuid],
+    decision: Decision,
+) -> laravel::Result<Redirect> {
     let message = match decision {
-        Decision::Accept => match ops::accept(team, agreement, ids).await? {
+        Decision::Accept => match ops::accept(team, agreement, user, ids).await? {
             Ok(revised) => format!("Accepted {}. Saved as version {}.", plural(ids.len()), revised.version),
             Err(SuggestionRefusal::NotFound) => return Err(laravel::abort(404)),
             Err(refusal) => refusal.to_string(),

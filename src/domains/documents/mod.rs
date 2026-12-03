@@ -88,6 +88,37 @@ pub struct EditorDto {
 }
 
 /// (ai) Why an edit from the editor was not saved.
+/// (ai) Who a new draft is by: the person responsible for it, a one-line summary for the section histories, and the
+/// AI that proposed it ("claude-code · claude-opus-5-5") when a person accepted an AI suggestion.
+#[derive(Clone, Debug, Default, PartialEq)]
+pub struct AuthorshipDto {
+    pub author_id: Option<i64>,
+    pub summary: Option<String>,
+    pub proposed_by: Option<String>,
+}
+
+impl AuthorshipDto {
+    pub fn person(author_id: i64, summary: &str) -> Self {
+        Self {
+            author_id: Some(author_id),
+            summary: tidy(summary),
+            proposed_by: None,
+        }
+    }
+
+    /// (ai) A change an AI proposed and `author_id` accepted.
+    pub fn accepted(author_id: i64, summary: &str, proposed_by: &str) -> Self {
+        Self {
+            proposed_by: tidy(proposed_by),
+            ..Self::person(author_id, summary)
+        }
+    }
+}
+
+fn tidy(text: &str) -> Option<String> {
+    Some(text.trim().chars().take(200).collect::<String>()).filter(|text| !text.is_empty())
+}
+
 #[derive(Clone, Debug, PartialEq, thiserror::Error)]
 pub enum EditRefusal {
     #[error("Someone saved a newer version ({0}) since you started. Showing the latest; please redo your change.")]
@@ -104,6 +135,8 @@ pub struct SectionRevisionDto {
     pub published: bool,
     pub author: Option<String>,
     pub summary: Option<String>,
+    /// (ai) The AI that proposed this change, when a person accepted an AI suggestion.
+    pub proposed_by: Option<String>,
     pub at: laravel::time::Timestamp,
     pub kinds: Vec<changes::ChangeKind>,
     pub words: Vec<diff::WordChangeDto>,

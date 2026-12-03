@@ -39,6 +39,8 @@ export interface SectionRevision {
     published: boolean;
     author: string | null;
     summary: string | null;
+    /** (ai) The AI that proposed the change ("claude-code · claude-opus-5-5") when a person accepted it. */
+    proposed_by: string | null;
     at: string;
     kinds: ('added' | 'removed' | 'reworded' | 'moved')[];
     words: WordChange[];
@@ -833,6 +835,7 @@ interface HistoryEntry {
     published: boolean;
     current: boolean;
     author: string;
+    proposedBy?: string | null;
     at: string | number;
     what: string;
     words: WordChange[] | null;
@@ -869,6 +872,7 @@ function serverEntries(revisions: SectionRevision[], numbers: Record<string, Num
         published: revision.published,
         current: index === 0,
         author: revision.author ?? 'Someone',
+        proposedBy: revision.proposed_by,
         at: revision.at,
         what:
             revision.published && revision.kinds.length === 0
@@ -910,6 +914,15 @@ function VersionHistory({
                         <div className="flex flex-wrap items-center gap-2 text-xs text-stone-500">
                             <Badge tone={entry.current || entry.published ? 'info' : 'neutral'}>{entry.label}</Badge>
                             <span className="font-medium text-stone-700">{entry.author}</span>
+                            {entry.proposedBy && (
+                                <span
+                                    className="inline-flex items-center gap-1"
+                                    title="An AI proposed this change; the person named accepted it."
+                                >
+                                    <Badge>AI</Badge>
+                                    proposed by {entry.proposedBy}
+                                </span>
+                            )}
                             <span>
                                 {new Date(entry.at).toLocaleString([], {
                                     month: 'short',

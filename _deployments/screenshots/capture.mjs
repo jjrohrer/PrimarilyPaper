@@ -27,6 +27,7 @@ const outDir = `storage/screenshots/${phase.toLowerCase()}`;
 const only = process.argv.slice(2);
 
 // (ai) `find` names a page whose URL holds an id: open `from`, then follow the first link matching the pattern.
+// `prepare` runs on the loaded page before the shot, for a state one click away (an open panel); keep it to clicks.
 const pages = [
     { slug: 'welcome', title: 'Welcome', path: '/', guest: true },
     { slug: 'login', title: 'Sign in', path: '/login', guest: true },
@@ -43,6 +44,18 @@ const pages = [
         slug: 'agreement-edit',
         title: 'Edit agreement',
         find: { from: '/agreements', link: /\/agreements\/[^/]+\/edit$/ },
+    },
+    {
+        slug: 'section-history',
+        title: 'Edit agreement › Section history (an AI change)',
+        find: { from: '/agreements', link: /\/agreements\/[^/]+\/edit$/ },
+        prepare: async (tab) => {
+            const row = tab.locator('#block-ai-permitted-retention');
+            await row.hover();
+            await row.getByRole('button', { name: 'history' }).click();
+            await tab.getByText('Version history').waitFor();
+            await tab.getByText('Loading…').waitFor({ state: 'detached' });
+        },
     },
     { slug: 'versions', title: 'Versions', find: { from: '/agreements', link: /\/agreements\/[^/]+\/versions$/ } },
     { slug: 'profile', title: 'Profile', path: '/profile' },
@@ -65,6 +78,7 @@ for (const page of pages) {
     const tab = await (page.guest ? guest : member).newPage();
     const url = page.path ?? (await resolve(tab, page.find));
     await tab.goto(baseUrl + url, { waitUntil: 'networkidle' });
+    await page.prepare?.(tab);
     await addBanner(tab, `${phase} — ${effort} — ${date} — ${page.title}`);
     await tab.screenshot({ path: `${outDir}/${page.slug}.png`, fullPage: true });
     await tab.close();

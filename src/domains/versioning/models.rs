@@ -23,6 +23,7 @@ pub(super) struct Version {
     pub published_by: Option<i64>,
     pub author_id: Option<i64>,
     pub summary: Option<String>,
+    pub proposed_by: Option<String>,
     pub created_at: Timestamp,
     pub updated_at: Timestamp,
 }
@@ -43,6 +44,7 @@ impl Version {
             created_at: self.created_at,
             author_id: self.author_id.or(self.published_by),
             summary: self.summary,
+            proposed_by: self.proposed_by,
         }
     }
 }

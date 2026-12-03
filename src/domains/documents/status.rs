@@ -240,6 +240,7 @@ pub async fn section_history(
                 published,
                 author,
                 summary: version.summary.clone(),
+                proposed_by: version.proposed_by.clone(),
                 at: version.created_at,
                 kinds: touched.iter().map(|change| change.kind).collect(),
                 words: touched.iter().flat_map(|change| change.words.clone()).collect(),

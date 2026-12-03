@@ -18,6 +18,7 @@
 | Admin | `/admin/users` (make admin, disable); admin-only design page |
 | On GitHub | [jjrohrer/PrimarilyPaper](https://github.com/jjrohrer/PrimarilyPaper), CI green; PR rules in `AGENTS.md`, gate `_deployments/doTests_deep.sh`, PR script `_deployments/githubPr.sh` |
 | Screenshot harness | `_deployments/screenshots/capture.mjs` and `combine.mjs` (Playwright): banners, every page, side-by-side pairs |
+| AI edits with an author | Accepting AI suggestions saves a draft by the person who accepted, with a summary and the AI that proposed it (`proposed_by`); section history shows an AI badge; earlier accepted drafts backfilled |
 | Clause headings | Edit, add and remove headings in place; click a heading to edit it; the server refuses blank headings or ones ending in a full stop |
 | Adding clauses | Enter adds or splits a clause (Notion-style); new clauses save once they have text; empty ones vanish without a version; "Add clause below", "Add sub-clause", "Add a clause" |
 | Real block editor (first slice) | `/agreements/{id}/edit`: the mockup's editor saving every change as a draft (author and summary recorded); per-section history and restore from the version store; refuses stale saves; undo/redo |
@@ -43,7 +44,7 @@
 
 | Item | Notes |
 |---|---|
-| Block editor, next slices | Live numbering from the server compiler, defined-term checks; MCP edits through the same save path; whole-agreement roll back on the Versions page |
+| Block editor, next slices | Live numbering from the server compiler, defined-term checks; whole-agreement roll back on the Versions page |
 | Defined terms as symbols | Errors and warnings: undefined, unused, lowercase use |
 | Modifications to standard terms | Structured patches compiled to amendment language, plus a consolidated view |
 | Lockfile (after open standards) | Each published version records the exact versions and hashes of the standards it uses; nothing to lock until standards are imported |

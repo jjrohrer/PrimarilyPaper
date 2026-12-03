@@ -4,7 +4,7 @@ use laravel::str::Uuid;
 
 use super::models::{ClusterComment, Suggestion, SuggestionCluster};
 use super::{CommentDto, NewClusterDto, SuggestionRefusal, SuggestionStatus, status};
-use crate::domains::documents::{self, DocumentViewDto, edits};
+use crate::domains::documents::{self, AuthorshipDto, DocumentViewDto, edits};
 use crate::domains::versioning::VersionBump;
 use crate::models::User;
 
@@ -64,8 +64,9 @@ pub async fn propose(author: &User, document: &DocumentViewDto, cluster: NewClus
 
 /// (ai) Applies the chosen suggestions, in cluster order, to the agreement as it reads now and saves the result
 /// as the next draft. All or nothing: if any one no longer applies, nothing is saved. Other open suggestions for
-/// the same sections are superseded, since they were written against text that is now gone.
-pub async fn accept(team_id: Uuid, document_id: Uuid, ids: &[Uuid]) -> Outcome<DocumentViewDto> {
+/// the same sections are superseded, since they were written against text that is now gone. The draft is by the
+/// person who accepted (they are responsible for it), naming the AI that proposed it.
+pub async fn accept(team_id: Uuid, document_id: Uuid, accepter: &User, ids: &[Uuid]) -> Outcome<DocumentViewDto> {
     let Some(current) = documents::status::current_in_team(team_id, document_id).await? else {
         return Ok(Err(SuggestionRefusal::NotFound));
     };
@@ -98,8 +99,9 @@ pub async fn accept(team_id: Uuid, document_id: Uuid, ids: &[Uuid]) -> Outcome<D
         };
     }
 
+    let by = authorship(document_id, accepter, ids).await?;
     db::transaction(async |_| {
-        let revised = documents::ops::revise(team_id, document_id, VersionBump::Build, tree)
+        let revised = documents::ops::revise_with(team_id, document_id, VersionBump::Build, tree, by)
             .await?
             .ok_or_else(|| laravel::Error::msg("(ai) agreement vanished while accepting"))?;
 
@@ -217,6 +219,41 @@ async fn open_on(document_id: Uuid) -> laravel::Result<Vec<(Uuid, Suggestion)>> 
 }
 
 /// (ai) Every suggestion on the agreement, paired with the version its cluster was written against.
+/// (ai) "Accepted 3 AI suggestions: <the review's summary>", by `accepter`, proposed by "client · model".
+async fn authorship(document_id: Uuid, accepter: &User, ids: &[Uuid]) -> laravel::Result<AuthorshipDto> {
+    let reviews: Vec<SuggestionCluster> = status::on_document(document_id)
+        .await?
+        .into_iter()
+        .filter(|(_, suggestions)| suggestions.iter().any(|suggestion| ids.contains(&suggestion.id)))
+        .map(|(cluster, _)| cluster)
+        .collect();
+    let count = match ids.len() {
+        1 => "an AI suggestion".to_string(),
+        n => format!("{n} AI suggestions"),
+    };
+    let from = match reviews.len() {
+        0 | 1 => String::new(),
+        n => format!(" from {n} reviews"),
+    };
+    let what = reviews
+        .first()
+        .map(|review| review.summary.as_str())
+        .unwrap_or_default();
+    let mut proposers: Vec<String> = Vec::new();
+    for review in &reviews {
+        let name = format!("{} · {}", review.client, review.reviewer);
+        if !proposers.contains(&name) {
+            proposers.push(name);
+        }
+    }
+
+    Ok(AuthorshipDto::accepted(
+        accepter.id,
+        &format!("Accepted {count}{from}: {what}"),
+        &proposers.join(", "),
+    ))
+}
+
 async fn flat(document_id: Uuid) -> laravel::Result<Vec<(Uuid, Suggestion)>> {
     Ok(status::on_document(document_id)
         .await?

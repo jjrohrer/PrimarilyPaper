@@ -105,7 +105,9 @@ async fn accepting_a_cluster_saves_one_new_version_with_every_change(_app: Appli
         .map(|(id, _)| id)
         .collect();
 
-    let revised = suggestions::ops::accept(team_id, agreement.id, &ids).await?.unwrap();
+    let revised = suggestions::ops::accept(team_id, agreement.id, &owner, &ids)
+        .await?
+        .unwrap();
 
     assert_eq!(revised.version, "0.1.1");
     assert!(revised.canonical_text.contains("deletes inputs within thirty days"));
@@ -122,6 +124,17 @@ async fn accepting_a_cluster_saves_one_new_version_with_every_change(_app: Appli
             .iter()
             .all(|(_, status)| *status == SuggestionStatus::Accepted)
     );
+
+    // (ai) The person who accepted is the author; the AI that proposed it is named alongside.
+    let history = documents::status::section_history(team_id, agreement.id, "ai-permitted-retention")
+        .await?
+        .unwrap();
+    assert_eq!(history[0].number, "0.1.1");
+    assert_eq!(history[0].author.as_deref(), Some(owner.name.as_str()));
+    assert_eq!(history[0].proposed_by.as_deref(), Some("claude-code · claude-opus-5-5"));
+    let summary = history[0].summary.clone().unwrap_or_default();
+    assert!(summary.starts_with("Accepted 3 AI suggestions: "), "{summary}");
+    assert_eq!(history[1].proposed_by, None, "the version a person created");
 
     Ok(())
 }
@@ -150,7 +163,7 @@ async fn accepting_one_suggestion_supersedes_competing_ones_for_that_section(_ap
     .unwrap();
     let ids = suggestion_ids(team_id, agreement.id).await?;
 
-    suggestions::ops::accept(team_id, agreement.id, &[ids[0].0])
+    suggestions::ops::accept(team_id, agreement.id, &owner, &[ids[0].0])
         .await?
         .unwrap();
 
@@ -161,7 +174,7 @@ async fn accepting_one_suggestion_supersedes_competing_ones_for_that_section(_ap
         .collect();
     assert_eq!(statuses, [SuggestionStatus::Accepted, SuggestionStatus::Superseded]);
 
-    let again = suggestions::ops::accept(team_id, agreement.id, &[ids[1].0]).await?;
+    let again = suggestions::ops::accept(team_id, agreement.id, &owner, &[ids[1].0]).await?;
     assert_eq!(
         again.map(|view| view.version),
         Err(SuggestionRefusal::NotOpen("superseded".to_string()))
@@ -194,7 +207,7 @@ async fn a_suggestion_is_blocked_when_its_section_changed_since(_app: Applicatio
         .unwrap();
 
     let ids = suggestion_ids(team_id, agreement.id).await?;
-    let outcome = suggestions::ops::accept(team_id, agreement.id, &[ids[0].0]).await?;
+    let outcome = suggestions::ops::accept(team_id, agreement.id, &owner, &[ids[0].0]).await?;
 
     assert_eq!(
         outcome.map(|view| view.version),
