@@ -39,6 +39,7 @@ const pages = [
         title: 'Suggestions',
         find: { from: '/agreements', link: /\/agreements\/[^/]+\/suggestions$/ },
     },
+    { slug: 'versions', title: 'Versions', find: { from: '/agreements', link: /\/agreements\/[^/]+\/versions$/ } },
     { slug: 'profile', title: 'Profile', path: '/profile' },
     { slug: 'teams', title: 'Teams', path: '/teams' },
     { slug: 'team', title: 'Team', find: { from: '/teams', link: /\/teams\/[0-9a-f-]{36}$/ } },

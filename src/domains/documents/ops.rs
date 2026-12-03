@@ -4,8 +4,8 @@ use laravel::str::Uuid;
 
 use super::blocks::{self, Block};
 use super::models::Document;
-use super::{DocumentKind, DocumentViewDto, status, versionable};
-use crate::domains::versioning::{self, NewVersionDto, VersionBump};
+use super::{DocumentKind, DocumentViewDto, PublicationDto, status, versionable};
+use crate::domains::versioning::{self, NewVersionDto, PublishBump, PublishRefusal, VersionBump};
 use crate::models::User;
 
 pub async fn create(
@@ -62,4 +62,29 @@ fn compile_for_saving(blocks: &[Block]) -> laravel::Result<NewVersionDto> {
         canonical_text: compiled.canonical_text,
         content_hash: compiled.content_hash,
     })
+}
+
+/// (ai) Publishes one of the team's documents: every draft since the last publish collapses into one version.
+/// None when the document is missing or another team's.
+pub async fn publish(
+    team_id: Uuid,
+    id: Uuid,
+    bump: PublishBump,
+    publisher: &User,
+) -> laravel::Result<Option<Result<PublicationDto, PublishRefusal>>> {
+    let Some(document) = Document::query()
+        .filter(Document::id.eq(id))
+        .filter(Document::team_id.eq(team_id))
+        .first()
+        .await?
+    else {
+        return Ok(None);
+    };
+
+    Ok(Some(
+        match versioning::ops::publish(versionable(document.id), bump, publisher.id).await? {
+            Ok(published) => Ok(status::publication(published).await?),
+            Err(refusal) => Err(refusal),
+        },
+    ))
 }

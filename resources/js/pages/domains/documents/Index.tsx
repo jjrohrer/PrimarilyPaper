@@ -8,6 +8,7 @@ interface Agreement {
     title: string;
     version: string;
     content_hash: string;
+    published: string | null;
 }
 
 export default function AgreementsIndex({ agreements }: { agreements: Agreement[] }) {
@@ -20,15 +21,19 @@ export default function AgreementsIndex({ agreements }: { agreements: Agreement[
                     <p className="text-sm text-stone-600">Agreements this team owns will appear here.</p>
                 </Card>
             ) : (
-                <Table head={['Title', 'Version', 'Hash', '']}>
+                <Table head={['Title', 'Published', 'Draft', 'Hash', '']}>
                     {agreements.map((agreement) => (
                         <tr key={agreement.id}>
                             <td className="px-3 py-2 font-medium">{agreement.title}</td>
-                            <td className="px-3 py-2 tabular-nums">{agreement.version}</td>
+                            <td className="px-3 py-2 tabular-nums">{agreement.published ?? '—'}</td>
+                            <td className="px-3 py-2 text-stone-500 tabular-nums">{agreement.version}</td>
                             <td className="px-3 py-2 font-mono text-xs text-stone-500">
                                 {agreement.content_hash.slice(0, 16)}…
                             </td>
                             <td className="space-x-4 px-3 py-2 text-right whitespace-nowrap">
+                                <Link href={`/agreements/${agreement.id}/versions`} className="underline">
+                                    Versions
+                                </Link>
                                 <Link href={`/agreements/${agreement.id}/suggestions`} className="underline">
                                     Suggestions
                                 </Link>

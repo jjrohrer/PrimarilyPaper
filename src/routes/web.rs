@@ -24,6 +24,8 @@ pub fn routes(route: &mut Router) {
 
         route.get("/agreements", documents::pages::index);
         route.get("/agreements/{agreement}/reviews", reviews::pages::index);
+        route.get("/agreements/{agreement}/versions", documents::publication_pages::index);
+        route.post("/agreements/{agreement}/versions", documents::publication_pages::store);
         route.get("/agreements/{agreement}/suggestions", suggestions::pages::index);
         route.put(
             "/agreements/{agreement}/suggestions/{suggestion}",

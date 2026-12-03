@@ -2,11 +2,13 @@
 //! only as versions in the versioning domain; this domain owns the document record and the block compiler.
 
 pub mod blocks;
+pub mod changes;
 pub mod diff;
 pub mod edits;
 mod models;
 pub mod ops;
 pub mod pages;
+pub mod publication_pages;
 pub mod status;
 
 use laravel::str::Uuid;
@@ -14,6 +16,7 @@ use serde::{Deserialize, Serialize};
 
 use crate::domains::versioning::{VersionStatus, VersionableDto};
 use blocks::{CompiledDto, SectionDto};
+use changes::NetChangeDto;
 
 pub const VERSIONABLE_ALIAS: &str = "document";
 
@@ -33,6 +36,40 @@ pub struct DocumentSummaryDto {
     pub title: String,
     pub version: String,
     pub content_hash: String,
+    /// (ai) The version readers see, once something has been published.
+    pub published: Option<String>,
+}
+
+/// (ai) One published version, with the drafts it collapses and what it changed since the version before.
+#[derive(Clone, Debug, PartialEq, Serialize)]
+pub struct PublicationDto {
+    pub number: String,
+    pub previous: Option<String>,
+    pub collapses_from: Option<String>,
+    pub collapses_to: Option<String>,
+    pub collapsed_count: i32,
+    pub published_by: Option<String>,
+    pub published_at: laravel::time::Timestamp,
+    pub content_hash: String,
+    pub changes: Vec<NetChangeDto>,
+}
+
+/// (ai) What publishing would do right now: how many drafts it collapses and their net change.
+#[derive(Clone, Debug, PartialEq, Serialize)]
+pub struct PendingDto {
+    pub drafts: usize,
+    pub since: Option<String>,
+    pub latest_draft: String,
+    pub changes: Vec<NetChangeDto>,
+}
+
+/// (ai) An agreement's publishing page: what is waiting, and every published version, newest first.
+#[derive(Clone, Debug, PartialEq, Serialize)]
+pub struct PublicationsDto {
+    pub id: Uuid,
+    pub title: String,
+    pub pending: Option<PendingDto>,
+    pub published: Vec<PublicationDto>,
 }
 
 /// (ai) A document as it reads at one version: numbered sections, the canonical text and its hash.

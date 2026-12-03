@@ -16,19 +16,29 @@ pub(super) struct Version {
     pub snapshot: serde_json::Value,
     pub canonical_text: String,
     pub content_hash: String,
+    pub collapses_from_id: Option<Uuid>,
+    pub collapses_to_id: Option<Uuid>,
+    #[default]
+    pub collapsed_count: i32,
+    pub published_by: Option<i64>,
     pub created_at: Timestamp,
     pub updated_at: Timestamp,
 }
 
 impl Version {
+    pub(super) fn number(&self) -> String {
+        format!("{}.{}.{}", self.major, self.minor, self.build)
+    }
+
     pub(super) fn into_dto(self) -> VersionDto {
         VersionDto {
             id: self.id,
-            number: format!("{}.{}.{}", self.major, self.minor, self.build),
+            number: self.number(),
             status: self.status,
             snapshot: self.snapshot,
             canonical_text: self.canonical_text,
             content_hash: self.content_hash,
+            created_at: self.created_at,
         }
     }
 }

@@ -18,6 +18,7 @@
 | Admin | `/admin/users` (make admin, disable); admin-only design page |
 | On GitHub | [jjrohrer/PrimarilyPaper](https://github.com/jjrohrer/PrimarilyPaper), CI green; PR rules in `AGENTS.md`, gate `_deployments/doTests_deep.sh`, PR script `_deployments/githubPr.sh` |
 | Screenshot harness | `_deployments/screenshots/capture.mjs` and `combine.mjs` (Playwright): banners, every page, side-by-side pairs |
+| Publishing with collapsed versions | `/agreements/{id}/versions`: drafts collapse into one published version (1.0, 1.1, 2.0) described by its net change per section; no-net-change drafts publish nothing |
 | AI suggestion clusters | AIs propose reword / move / delete clusters over MCP (`suggest_changes`, `list_suggestions`, `comment_on_cluster`); people accept or reject one or all, and comment; accepting saves a new version and supersedes competing suggestions; `/agreements/{id}/suggestions` |
 | First screens and design playbook | Landing page with a live, `shasum`-checkable fingerprint; product name and wordmark on sign-in and the app bar; `docs/design-playbook.md` |
 
@@ -33,7 +34,6 @@
 |---|---|
 | Block editor mockups | Try the drag handle, `@`/`{{` references and defined-term chips cheaply first |
 | Email verification and sign-up / reset rate limits | Open sign-up needs both |
-| Lockfile | Each version records the exact versions and hashes it uses; the agreement hash covers it |
 | Browser OAuth for MCP | Replace the copy-paste token |
 
 ## Later
@@ -43,6 +43,7 @@
 | Block editor | TipTap with a restricted schema |
 | Defined terms as symbols | Errors and warnings: undefined, unused, lowercase use |
 | Modifications to standard terms | Structured patches compiled to amendment language, plus a consolidated view |
+| Lockfile (after open standards) | Each published version records the exact versions and hashes of the standards it uses; nothing to lock until standards are imported |
 | Open standards imported unchanged | Common Paper (CC BY 4.0), pinned by version, drafts offered on upstream updates |
 | Promote / Current and subscriptions | Specific version, minor only, minor and modest, always current |
 | Insert-section and cover-page suggestions | Extends suggestion clusters |
