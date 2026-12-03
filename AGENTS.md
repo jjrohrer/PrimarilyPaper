@@ -26,6 +26,17 @@ This is a full-stack Laravel for Rust application with an Inertia + React + Type
 - Lint/format frontend: `npm run check` / `npm run check:fix`
 - Build frontend assets: `npm run build` (or `npm run build:ssr` for SSR)
 
+## Local development (Herd)
+
+- Herd (2.2+) runs the app itself (`laravel dev`: server, queue worker and Vite) and serves it at
+  **https://example-app.test** (`herd secure example-app` made it HTTPS; Inertia's history encryption needs a secure
+  page). `herd processes` shows what it runs. `APP_URL` in `.env` is that address, so links in emails match.
+- The app trusts only loopback proxies (`src/app.rs`), so behind Herd's nginx it sees https and each visitor's IP.
+- Outgoing email goes to Herd Mail through its SES-compatible endpoint (`MAIL_MAILER=ses`,
+  `AWS_ENDPOINT_URL_SESV2=http://127.0.0.1:2304`; see `.env.example`). Open Mail in Herd to read it, or use the CLI in
+  checks: `herd mail:latest --to=<address>` prints the newest email with its links (verification, reset).
+- Herd doesn't receive email for the app; inbound email will need a provider's webhook.
+
 ## Conventions
 
 - Check the installed framework docs first. Never guess Laravel for Rust APIs from Laravel PHP or other Rust frameworks—use the `writing-laravel-rust-apps` skill to locate and read the exact Markdown docs for the installed `laravel-rust` version.

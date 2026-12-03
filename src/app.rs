@@ -45,6 +45,10 @@ pub fn configure() -> ApplicationBuilder {
             });
         })
         .with_middleware(|middleware, _| {
+            // (ai) Herd serves the app through nginx on this machine (https://example-app.test). Trusting only loopback
+            // lets the app see the visitor's real scheme (https) and IP address (so rate limits are per visitor),
+            // without letting anyone else claim one with an X-Forwarded-For header.
+            middleware.trust_proxies(["127.0.0.1", "::1"]);
             middleware.web(|web| {
                 web.append(inertia::middleware(HandleInertiaRequests))
                     .append(example_middleware);
