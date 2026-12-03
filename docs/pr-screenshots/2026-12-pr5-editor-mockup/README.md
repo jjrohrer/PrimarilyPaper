@@ -13,3 +13,16 @@ banner because they show steps in an interaction, not the page as it arrives.
 | menu (AFTER only) | The block handle's menu |
 | picker (AFTER only) | The section picker after typing `@` |
 | printout (AFTER only) | The printout view after the moves and edit |
+
+## Second round (2026-12-03), after JJ's feedback
+
+BEFORE is the first commit of this PR, AFTER is the latest. Captured with throwaway Playwright scripts (not committed).
+The menu, picker and printout shots above predate the softer term style.
+
+| Image | What it shows |
+|---|---|
+| term-expanded before/after | Purpose opened: term style, "defined in" link, 1.2 highlighted |
+| held-reading (AFTER) | 1.2 keeps a soft highlight while the definition is read |
+| link-followed (AFTER) | After clicking "Section 1.2": scrolled to the middle of the screen, pulsed, then held |
+| held-after-move (AFTER) | Term moved up; it pulses where it landed and stays softly highlighted |
+| escape-armed (AFTER) | Editing with changes after one Esc: Cancel flashing, the hint, and the word delta on the right |

@@ -1,6 +1,6 @@
-import { useMemo, useRef, useState } from 'react';
+import { useLayoutEffect, useMemo, useRef, useState } from 'react';
 
-import { Badge, Button, Card, Page, SectionRef } from '../../../ui';
+import { Badge, Button, Card, DefinedTerm, jumpTo, Page, SectionRef } from '../../../ui';
 
 /**
  * (ai) A clickable mockup of the block editor. Nothing is saved. It exists to try the interaction design:
@@ -36,9 +36,54 @@ export default function EditorMockup({ blocks: initial }: { blocks: Block[] }) {
     const numbers = useMemo(() => numberAll(blocks), [blocks]);
     const terms = useMemo(() => definedTerms(blocks), [blocks]);
 
-    const act = (next: Block[] | null, message: string) => {
-        if (next) setBlocks(next);
+    // (ai) FLIP: remember where every section sat before a change, then glide each one from there to its new place.
+    // (ai) After a move, the moved section pulses where it landed and stays softly highlighted (jumpTo).
+    const before = useRef<Map<string, DOMRect>>(new Map());
+    const landed = useRef<string | null>(null);
+    const act = (next: Block[] | null, message: string, moved?: string) => {
+        if (next) {
+            before.current = rowRects();
+            landed.current = moved ?? null;
+            setBlocks(next);
+        }
         setNote(next ? message : 'That move is not possible here.');
+    };
+    useLayoutEffect(() => {
+        const old = before.current;
+        before.current = new Map();
+        const moved = landed.current;
+        landed.current = null;
+        if (moved) window.setTimeout(() => jumpTo(moved, { scroll: false }), 260);
+        if (old.size === 0 || window.matchMedia?.('(prefers-reduced-motion: reduce)').matches) return;
+        for (const [id, rect] of rowRects()) {
+            const was = old.get(id);
+            const row = document.getElementById(`block-${id}`);
+            if (!row) continue;
+            if (!was) {
+                row.animate?.([{ opacity: 0 }, { opacity: 1 }], { duration: 250 });
+                continue;
+            }
+            const dx = was.left - rect.left;
+            const dy = was.top - rect.top;
+            if (dx === 0 && dy === 0) continue;
+            row.animate?.([{ transform: `translate(${dx}px, ${dy}px)` }, { transform: 'translate(0, 0)' }], {
+                duration: 280,
+                easing: 'cubic-bezier(0.2, 0, 0, 1)',
+            });
+        }
+    }, [blocks]);
+
+    const [dragging, setDragging] = useState<string | null>(null);
+    const [over, setOver] = useState<DropTarget | null>(null);
+    const drop = (target: DropTarget) => {
+        const id = dragging;
+        setDragging(null);
+        setOver(null);
+        if (!id || id === target.id) return;
+        const moved = moveTo(blocks, id, target);
+        const name = numbers[id]?.reference ?? 'the section';
+        const place = { before: 'before', after: 'after', inside: 'into' }[target.where];
+        act(moved, `Moved ${name} ${place} ${numbers[target.id]?.reference ?? 'the section'} (drag).`, id);
     };
 
     return (
@@ -59,7 +104,8 @@ export default function EditorMockup({ blocks: initial }: { blocks: Block[] }) {
             <p className="mb-4 rounded-md bg-amber-50 px-3 py-2 text-sm text-amber-900 ring-1 ring-amber-300">
                 Mockup: nothing is saved. Hover a clause for its handle (⋮⋮). Click text to edit it; type{' '}
                 <code className="font-mono">@</code> or <code className="font-mono">{'{{'}</code> to reference another
-                section. Click an underlined defined term to see its definition.
+                section. Drag ⋮⋮ to move a section (its menu lists the keyboard shortcuts). Click a defined term to see
+                its definition; click a section number to jump to it.
             </p>
             {note && <p className="mb-4 text-sm text-stone-600">{note}</p>}
 
@@ -74,6 +120,7 @@ export default function EditorMockup({ blocks: initial }: { blocks: Block[] }) {
                         setEditing={setEditing}
                         onChange={act}
                         setNote={setNote}
+                        drag={{ dragging, setDragging, over, setOver, drop }}
                     />
                 </Card>
             ) : (
@@ -97,8 +144,15 @@ interface ListProps {
     terms: Record<string, Block>;
     editing: string | null;
     setEditing: (id: string | null) => void;
-    onChange: (next: Block[] | null, message: string) => void;
+    onChange: (next: Block[] | null, message: string, moved?: string) => void;
     setNote: (note: string) => void;
+    drag: {
+        dragging: string | null;
+        setDragging: (id: string | null) => void;
+        over: DropTarget | null;
+        setOver: (target: DropTarget | null) => void;
+        drop: (target: DropTarget) => void;
+    };
 }
 
 function BlockList(props: ListProps) {
@@ -112,18 +166,18 @@ function BlockList(props: ListProps) {
 }
 
 function BlockRow({ block, ...props }: ListProps & { block: Block }) {
-    const { all, numbers, terms, editing, setEditing, onChange, setNote } = props;
+    const { all, numbers, terms, editing, setEditing, onChange, setNote, drag } = props;
     const [menu, setMenu] = useState(false);
     const number = numbers[block.id];
     const descendants = countDescendants(block);
     const carrying = descendants > 0 ? ` with its ${descendants} sub-clause${descendants === 1 ? '' : 's'}` : '';
     const name = number?.reference ?? 'this block';
 
-    const actions: [string, () => void][] = [
-        ['Move up', () => onChange(shift(all, block.id, -1), `Moved ${name}${carrying} up.`)],
-        ['Move down', () => onChange(shift(all, block.id, 1), `Moved ${name}${carrying} down.`)],
-        ['Indent', () => onChange(indent(all, block.id), `Indented ${name}${carrying}.`)],
-        ['Outdent', () => onChange(outdent(all, block.id), `Outdented ${name}${carrying}.`)],
+    const actions: [string, () => void, string?][] = [
+        ['Move up', () => onChange(shift(all, block.id, -1), `Moved ${name}${carrying} up.`, block.id), '⌘⇧↑'],
+        ['Move down', () => onChange(shift(all, block.id, 1), `Moved ${name}${carrying} down.`, block.id), '⌘⇧↓'],
+        ['Indent', () => onChange(indent(all, block.id), `Indented ${name}${carrying}.`, block.id), 'Tab'],
+        ['Outdent', () => onChange(outdent(all, block.id), `Outdented ${name}${carrying}.`, block.id), '⇧Tab'],
         ['Duplicate', () => onChange(duplicate(all, block.id), `Duplicated ${name}${carrying}.`)],
         [
             'Copy link to section',
@@ -138,13 +192,46 @@ function BlockRow({ block, ...props }: ListProps & { block: Block }) {
     ];
 
     return (
-        <li id={`block-${block.id}`} className="scroll-mt-6">
-            <div className="group relative flex gap-2 rounded-md py-1 pr-2 hover:bg-stone-50">
+        <li>
+            <div
+                id={`block-${block.id}`}
+                onDragOver={(event) => {
+                    if (!drag.dragging || drag.dragging === block.id) return;
+                    event.preventDefault();
+                    const box = event.currentTarget.getBoundingClientRect();
+                    const at = (event.clientY - box.top) / box.height;
+                    const where = at < 0.3 ? 'before' : at > 0.7 || block.kind !== 'clause' ? 'after' : 'inside';
+                    if (drag.over?.id !== block.id || drag.over.where !== where) drag.setOver({ id: block.id, where });
+                }}
+                onDrop={(event) => {
+                    event.preventDefault();
+                    if (drag.over?.id === block.id) drag.drop(drag.over);
+                }}
+                className={`group relative flex scroll-mt-6 gap-2 rounded-md py-1 pr-2 hover:bg-stone-50 ${drag.dragging === block.id ? 'opacity-40' : ''} ${drag.over?.id === block.id && drag.over.where === 'inside' ? 'bg-indigo-50 ring-2 ring-indigo-300' : ''}`}
+            >
+                {drag.over?.id === block.id && drag.over.where !== 'inside' && (
+                    <span
+                        aria-hidden
+                        className={`pointer-events-none absolute right-0 left-6 h-0.5 rounded bg-indigo-500 ${drag.over.where === 'before' ? '-top-0.5' : '-bottom-0.5'}`}
+                    />
+                )}
                 <div className="relative w-6 shrink-0">
                     {block.kind === 'clause' && (
                         <button
                             type="button"
                             aria-label={`Options for ${name}`}
+                            title="Drag to move · click for options"
+                            draggable
+                            onDragStart={(event) => {
+                                event.dataTransfer.effectAllowed = 'move';
+                                event.dataTransfer.setData('text/plain', block.id);
+                                setMenu(false);
+                                drag.setDragging(block.id);
+                            }}
+                            onDragEnd={() => {
+                                drag.setDragging(null);
+                                drag.setOver(null);
+                            }}
                             onClick={() => setMenu(!menu)}
                             className="cursor-grab rounded px-1 text-stone-400 opacity-0 group-hover:opacity-100 hover:bg-stone-200 focus:opacity-100"
                         >
@@ -158,7 +245,7 @@ function BlockRow({ block, ...props }: ListProps & { block: Block }) {
                                     Acts on {name} and its {descendants} sub-clause{descendants === 1 ? '' : 's'}
                                 </p>
                             )}
-                            {actions.map(([label, run]) => (
+                            {actions.map(([label, run, keys]) => (
                                 <button
                                     key={label}
                                     type="button"
@@ -166,11 +253,15 @@ function BlockRow({ block, ...props }: ListProps & { block: Block }) {
                                         setMenu(false);
                                         run();
                                     }}
-                                    className={`block w-full px-3 py-1.5 text-left hover:bg-stone-100 ${label === 'Delete' ? 'text-red-700' : ''}`}
+                                    className={`flex w-full items-center justify-between px-3 py-1.5 text-left hover:bg-stone-100 ${label === 'Delete' ? 'text-red-700' : ''}`}
                                 >
                                     {label}
+                                    {keys && <kbd className="font-sans text-xs text-stone-400">{keys}</kbd>}
                                 </button>
                             ))}
+                            <p className="border-t border-stone-200 px-3 pt-1.5 pb-1 text-xs text-stone-500">
+                                Drag ⋮⋮ to move. Shortcuts work while editing.
+                            </p>
                         </div>
                     )}
                 </div>
@@ -183,6 +274,24 @@ function BlockRow({ block, ...props }: ListProps & { block: Block }) {
                             onDone={(content) => {
                                 setEditing(null);
                                 onChange(replaceContent(all, block.id, content), `Edited ${name}.`);
+                            }}
+                            onRestructure={(move, content) => {
+                                const withText = replaceContent(all, block.id, content);
+                                const moved = withText && restructure(withText, block.id, move);
+                                if (!moved) return setNote(`${name} can't ${move} from here.`);
+                                const verb = {
+                                    indent: 'Indented',
+                                    outdent: 'Outdented',
+                                    up: 'Moved up',
+                                    down: 'Moved down',
+                                };
+                                onChange(moved, `${verb[move]} ${name}${carrying} (keyboard).`, block.id);
+                            }}
+                            onCancel={(discarded) => {
+                                setEditing(null);
+                                if (discarded > 0) {
+                                    setNote(`Discarded ${discarded} change${discarded === 1 ? '' : 's'} to ${name}.`);
+                                }
                             }}
                         />
                     ) : (
@@ -242,29 +351,40 @@ function BlockText({
                             key={index}
                             text={span.text}
                             terms={terms}
-                            onTerm={(term) => setOpen(open === term ? null : term)}
+                            open={open}
+                            onTerm={(term) => {
+                                const opening = open !== term;
+                                setOpen(opening ? term : null);
+                                if (opening && terms[term]) jumpTo(terms[term].id, { scroll: false });
+                            }}
                         />
                     ),
                 )}
             </p>
             {open && terms[open] && (
                 <div className="mt-2 rounded-md bg-stone-100 px-3 py-2 text-sm">
-                    <span className="font-semibold">{open}</span>, defined in {numbers[terms[open].id]?.reference}:{' '}
-                    {plain(terms[open].content, numbers)}
+                    <span className="font-semibold">{open}</span>, defined in{' '}
+                    <SectionRef
+                        target={terms[open].id}
+                        label={numbers[terms[open].id]?.reference ?? 'its definition'}
+                    />
+                    : {plain(terms[open].content, numbers)}
                 </div>
             )}
         </div>
     );
 }
 
-/** (ai) Plain text with every use of a defined term underlined and clickable. */
+/** (ai) Plain text with every use of a defined term shown as a DefinedTerm that opens its definition. */
 function TermText({
     text,
     terms,
+    open,
     onTerm,
 }: {
     text: string;
     terms: Record<string, Block>;
+    open: string | null;
     onTerm: (term: string) => void;
 }) {
     const names = Object.keys(terms).sort((a, b) => b.length - a.length);
@@ -277,17 +397,9 @@ function TermText({
         <>
             {parts.map((part, index) =>
                 index % 2 === 1 ? (
-                    <button
-                        key={index}
-                        type="button"
-                        onClick={(event) => {
-                            event.stopPropagation();
-                            onTerm(part);
-                        }}
-                        className="underline decoration-stone-400 decoration-dotted underline-offset-4 hover:decoration-stone-900"
-                    >
+                    <DefinedTerm key={index} open={open === part} onClick={() => onTerm(part)}>
                         {part}
-                    </button>
+                    </DefinedTerm>
                 ) : (
                     <span key={index}>{part}</span>
                 ),
@@ -296,19 +408,28 @@ function TermText({
     );
 }
 
-/** (ai) Editing shows references as {{2.1}}; typing @ or {{ opens a picker. On save, numbers turn back into ids. */
+/**
+ * (ai) Editing shows references as {{2.1}}; typing @ or {{ opens a picker. On save, numbers turn back into ids.
+ * Escape closes the picker first. With no changes, Escape closes the editor. With changes, a counter shows how
+ * many words changed; the first Escape flashes Cancel and asks once more, and a second Escape within two seconds
+ * flashes it again, discards and closes. Cancel is always visible.
+ */
 function EditText({
     block,
     all,
     numbers,
     onDone,
+    onRestructure,
+    onCancel,
 }: {
     block: Block;
     all: Block[];
     numbers: Record<string, Numbered>;
     onDone: (content: Span[]) => void;
+    onRestructure: (move: Move, content: Span[]) => void;
+    onCancel: (discarded: number) => void;
 }) {
-    const [text, setText] = useState(() =>
+    const [original] = useState(() =>
         block.content
             .map((span) =>
                 span.type === 'ref'
@@ -317,7 +438,35 @@ function EditText({
             )
             .join(''),
     );
+    const [text, setText] = useState(original);
     const [picking, setPicking] = useState(false);
+    const [armed, setArmed] = useState(false);
+    const disarm = useRef<number | undefined>(undefined);
+    const changes = useMemo(() => changedWords(original, text), [original, text]);
+
+    const cancelButton = useRef<HTMLButtonElement>(null);
+    const flashCancel = () =>
+        cancelButton.current?.animate?.(
+            [
+                { backgroundColor: 'rgb(254 226 226)', boxShadow: '0 0 0 3px rgb(248 113 113)' },
+                { backgroundColor: 'white', boxShadow: '0 0 0 1px rgb(214 211 209)' },
+            ],
+            { duration: 700, easing: 'ease-out' },
+        );
+
+    const escape = () => {
+        if (picking) return setPicking(false);
+        if (changes === 0) return onCancel(0);
+        flashCancel();
+        if (armed) {
+            window.clearTimeout(disarm.current);
+            // (ai) Let the flash register before the editor disappears, so it is clear Cancel is what happened.
+            window.setTimeout(() => onCancel(changes), 180);
+            return;
+        }
+        setArmed(true);
+        disarm.current = window.setTimeout(() => setArmed(false), 2000);
+    };
     const field = useRef<HTMLTextAreaElement>(null);
     const sections = flatten(all).filter((candidate) => candidate.kind === 'clause' && candidate.id !== block.id);
 
@@ -359,7 +508,15 @@ function EditText({
                 }}
                 onKeyDown={(event) => {
                     if (event.key === 'Enter' && (event.metaKey || event.ctrlKey)) save();
-                    if (event.key === 'Escape') setPicking(false);
+                    const move = shortcut(event);
+                    if (move && !picking) {
+                        event.preventDefault();
+                        onRestructure(move, toSpans(text, numbers));
+                    }
+                    if (event.key === 'Escape') {
+                        event.preventDefault();
+                        escape();
+                    }
                 }}
                 className="block w-full rounded-md border border-stone-300 bg-white px-3 py-2 text-base focus:border-stone-500 focus:ring-2 focus:ring-stone-200 focus:outline-none"
             />
@@ -381,9 +538,21 @@ function EditText({
                     ))}
                 </div>
             )}
-            <div className="flex gap-2">
+            {/* (ai) One line that never reflows: actions and hint on the left, the word delta reserved on the right. */}
+            <div className="flex items-center gap-2">
                 <Button onClick={save}>Done</Button>
-                <span className="self-center text-xs text-stone-500">⌘↵ to finish</span>
+                <Button ref={cancelButton} variant="secondary" onClick={() => onCancel(changes)}>
+                    Cancel
+                </Button>
+                <span className="min-w-0 flex-1 truncate text-xs text-stone-500" aria-live="polite">
+                    {armed ? 'Press Esc again to cancel' : `⌘↵ saves · Esc${changes > 0 ? ' twice' : ''} cancels`}
+                </span>
+                <span
+                    className={`shrink-0 text-xs text-stone-400 tabular-nums ${changes === 0 ? 'invisible' : ''}`}
+                    aria-hidden={changes === 0}
+                >
+                    {changes === 1 ? '1 word changed' : `${changes} words changed`}
+                </span>
             </div>
         </div>
     );
@@ -508,6 +677,37 @@ function toSpans(text: string, numbers: Record<string, Numbered>): Span[] {
         });
 }
 
+type Move = 'indent' | 'outdent' | 'up' | 'down';
+
+/** (ai) Standard section shortcuts: Tab indents, Shift+Tab outdents, Cmd/Ctrl+Shift+Up/Down moves. */
+function shortcut(event: { key: string; shiftKey: boolean; metaKey: boolean; ctrlKey: boolean }): Move | null {
+    if (event.key === 'Tab') return event.shiftKey ? 'outdent' : 'indent';
+    if ((event.metaKey || event.ctrlKey) && event.shiftKey && event.key === 'ArrowUp') return 'up';
+    if ((event.metaKey || event.ctrlKey) && event.shiftKey && event.key === 'ArrowDown') return 'down';
+    return null;
+}
+
+function restructure(blocks: Block[], id: string, move: Move): Block[] | null {
+    if (move === 'indent') return indent(blocks, id);
+    if (move === 'outdent') return outdent(blocks, id);
+    return shift(blocks, id, move === 'up' ? -1 : 1);
+}
+
+/** (ai) How many words were added or removed between two versions of a clause (a word-level LCS diff). */
+function changedWords(before: string, after: string) {
+    if (before === after) return 0;
+    const a = before.split(/\s+/).filter(Boolean);
+    const b = after.split(/\s+/).filter(Boolean);
+    const longest = Array.from({ length: a.length + 1 }, () => Array.from({ length: b.length + 1 }, () => 0));
+    for (let i = a.length - 1; i >= 0; i--) {
+        for (let j = b.length - 1; j >= 0; j--) {
+            longest[i][j] = a[i] === b[j] ? longest[i + 1][j + 1] + 1 : Math.max(longest[i + 1][j], longest[i][j + 1]);
+        }
+    }
+    const kept = longest[0][0];
+    return Math.max(1, a.length - kept + (b.length - kept));
+}
+
 function escape(text: string) {
     return text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 }
@@ -576,6 +776,36 @@ function duplicate(blocks: Block[], id: string): Block[] | null {
     };
     renew(copy);
     at.list.splice(at.index + 1, 0, copy);
+    return tree;
+}
+
+type DropTarget = { id: string; where: 'before' | 'after' | 'inside' };
+
+function rowRects() {
+    const rects = new Map<string, DOMRect>();
+    document.querySelectorAll<HTMLElement>('[id^="block-"]').forEach((row) => {
+        rects.set(row.id.slice('block-'.length), row.getBoundingClientRect());
+    });
+    return rects;
+}
+
+/** (ai) Moves a section (with its sub-clauses) before, after or into another; never into its own subtree. */
+function moveTo(blocks: Block[], id: string, target: DropTarget): Block[] | null {
+    const moving = flatten(blocks).find((block) => block.id === id);
+    if (!moving || flatten([moving]).some((block) => block.id === target.id)) return null;
+    const tree = structuredClone(blocks);
+    const from = locate(tree, id);
+    if (!from) return null;
+    const [moved] = from.list.splice(from.index, 1);
+    if (target.where === 'inside') {
+        const parent = flatten(tree).find((block) => block.id === target.id);
+        if (!parent || parent.kind !== 'clause') return null;
+        parent.children.push(moved);
+        return tree;
+    }
+    const to = locate(tree, target.id);
+    if (!to) return null;
+    to.list.splice(target.where === 'after' ? to.index + 1 : to.index, 0, moved);
     return tree;
 }
 

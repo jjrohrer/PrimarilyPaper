@@ -12,6 +12,7 @@ import {
     StatusBanner,
     Table,
     TextField,
+    DefinedTerm,
     LinkButton,
     TextArea,
     WordDiff,
@@ -149,6 +150,14 @@ export default function Showcase({ fingerprint }: { fingerprint: Fingerprint }) 
                 <div className="max-w-md">
                     <TextArea label="Comment" name="sample_comment" defaultValue="Why move 4.2 before 4.1?" />
                 </div>
+            </Entry>
+            <Entry
+                name="DefinedTerm"
+                use="A use of a defined term: medium weight, soft blue, dotted underline. Expands its definition; plain on paper."
+            >
+                <p>
+                    Process it only for the <DefinedTerm>Purpose</DefinedTerm>.
+                </p>
             </Entry>
             <Entry name="SectionRef" use="A reference to another clause. Stored by block id; the number is computed.">
                 <p>

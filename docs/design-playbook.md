@@ -47,10 +47,22 @@ on `/admin/ui`. This page holds the rules behind them. When a rule changes, upda
   typed by hand.
 - **References** to other sections render as `SectionRef` chips that show the current number and follow the block when
   it moves.
-- **Defined terms** are Initial Caps. On screen they are styled and clickable to show the definition; in the printout
-  and PDF they are plain text.
-- **Formatting is limited on purpose**: headings, numbering, indents, defined terms and references. No free bold,
-  italics, colours, links or tables inside contract text.
+- **Defined terms** are Initial Caps. On screen every use is a `DefinedTerm`: medium weight, a soft blue
+  (`indigo-600`) and a dotted underline. Dotted means "click to expand here"; a solid underline would suggest leaving
+  the page. Clicking it opens the definition in place, names where
+  it is defined as a `SectionRef`, and briefly flashes that definition. In the printout and PDF they are plain text.
+- **Going to a section** (a `SectionRef`, the "defined in" link, or opening a defined term) uses `jumpTo`. It
+  scrolls the section to the middle of the screen when it is elsewhere, pulses it amber, then keeps a very soft
+  highlight on it while the person reads. The next click or key press anywhere clears it. Highlights never change
+  layout, and "reduce motion" gets an instant jump and a shorter pulse.
+
+## Moving sections
+
+- Drag a section by its handle (⋮⋮): the top of a target drops before it, the bottom after it, the middle into it as a
+  sub-clause. A line or a ring shows where it will land. Every move carries the sub-clauses.
+- Keyboard, while editing: Tab indents, Shift+Tab outdents, Cmd/Ctrl+Shift+Up/Down moves. The handle menu lists them.
+- Every move animates: sections glide from where they were to where they are (about 0.3 s), so the eye can follow.
+  The moved section then pulses where it landed and keeps the soft highlight until the next click or key press.
 
 ## Forms
 
