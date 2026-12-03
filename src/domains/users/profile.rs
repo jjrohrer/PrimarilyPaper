@@ -38,10 +38,11 @@ pub async fn show(Authenticated(user): Authenticated<User>) -> laravel::Result<P
     let tokens = access::status::tokens_of(&user).await?;
     let teams = teams::status::teams_of(&user).await?;
     let profile = status::viewer(&user);
+    let mcp_url = format!("{}/api/mcp", laravel::config().app.url.trim_end_matches('/'));
 
     Ok(inertia::render(
         "domains/users/Profile",
-        props! { profile, tokens, teams },
+        props! { profile, tokens, teams, mcp_url },
     ))
 }
 

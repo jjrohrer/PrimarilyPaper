@@ -133,6 +133,9 @@ Everything in the editor works from the keyboard:
   it reviewed.
 - AI suggestions are proposals: a person accepts or rejects them. Show changes as a word diff (removed words struck
   through, added words highlighted), never as silently replaced text.
+- When an AI tool asks to connect (MCP browser sign-in), the approval page names the tool, says plainly what it
+  will and won't be able to do (read, review, suggest; never publish or accept), asks which team, and says where
+  the browser goes next. Connections are listed on the profile with Disconnect.
 - An accepted AI change is saved like any other edit: a new draft whose author is the person who accepted it (they
   are responsible for it), with a one-line summary ("Accepted 3 AI suggestions: …"). The version also records which
   AI proposed it, and section history shows that as a neutral **AI** badge with "proposed by client · model".
