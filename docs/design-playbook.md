@@ -54,7 +54,9 @@ on `/admin/ui`. This page holds the rules behind them. When a rule changes, upda
   it is defined as a `SectionRef`, and briefly flashes that definition. In the printout and PDF they are plain text.
 - **Going to a section** (a `SectionRef`, the "defined in" link, or opening a defined term) uses `jumpTo`. It
   scrolls the section to the middle of the screen when it is elsewhere, pulses it amber, then keeps a barely-there
-  warm tint (no border) on it while the person reads. The next click or key press anywhere clears it. Highlights never change
+  warm tint (no border) on it while the person reads. The next click or key press anywhere clears it.
+  In the editor, going to a section also moves the selection there, so ↑ / ↓ / Enter carry on from it. Opening a
+  defined term's definition only peeks and leaves the selection where it was. Highlights never change
   layout, and "reduce motion" gets an instant jump and a shorter pulse.
 
 ## Moving sections

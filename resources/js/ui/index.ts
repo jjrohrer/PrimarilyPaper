@@ -5,7 +5,7 @@ export { Card } from './Card';
 export { DefinedTerm } from './DefinedTerm';
 export { ClauseText } from './ClauseText';
 export { HashFingerprint } from './HashFingerprint';
-export { jumpTo } from './jumpTo';
+export { jumpTo, SECTION_GO } from './jumpTo';
 export { Page } from './Page';
 export { SectionRef } from './SectionRef';
 export { StatusBanner } from './StatusBanner';

@@ -2,7 +2,7 @@ import { usePage } from '@inertiajs/react';
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type Dispatch, type SetStateAction } from 'react';
 
 import { changedWords, ClauseEditor, diffWords, shortcut, type Move, type Span } from '../../../editor/ClauseEditor';
-import { Badge, Button, Card, DefinedTerm, jumpTo, Page, SectionRef, WordDiff } from '../../../ui';
+import { Badge, Button, Card, DefinedTerm, jumpTo, Page, SECTION_GO, SectionRef, WordDiff } from '../../../ui';
 import type { SharedProps } from '../../../ui';
 
 /**
@@ -39,6 +39,12 @@ export default function EditorMockup({ blocks: initial }: { blocks: Block[] }) {
     const startAt = useRef<Record<string, number | 'end'>>({});
     // (ai) The selected section, for working without a mouse: arrows move it, Enter edits it, Esc returns to it.
     const [selected, setSelected] = useState<string | null>(null);
+    // (ai) Following a link to a section (or "defined in …") moves the selection there along with the pulse.
+    useEffect(() => {
+        const onGo = (event: Event) => setSelected((event as CustomEvent<{ blockId: string }>).detail.blockId);
+        document.addEventListener(SECTION_GO, onGo);
+        return () => document.removeEventListener(SECTION_GO, onGo);
+    }, []);
     const closeEditing = (id: string) => {
         const next = queued.current;
         queued.current = null;
@@ -175,7 +181,7 @@ export default function EditorMockup({ blocks: initial }: { blocks: Block[] }) {
         before.current = new Map();
         const moved = landed.current;
         landed.current = null;
-        if (moved) window.setTimeout(() => jumpTo(moved, { scroll: false }), 260);
+        if (moved) window.setTimeout(() => jumpTo(moved, { scroll: false, select: true }), 260);
         if (old.size === 0 || window.matchMedia?.('(prefers-reduced-motion: reduce)').matches) return;
         for (const [id, rect] of rowRects()) {
             const was = old.get(id);
