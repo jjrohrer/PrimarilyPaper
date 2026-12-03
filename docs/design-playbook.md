@@ -124,6 +124,15 @@ Everything in the editor works from the keyboard:
   that opens the form in a modal, so nothing is edited by accident. Agreements are the exception: they are edited
   in place in the block editor.
 
+## Starting an agreement
+
+- New agreements start from `/templates`: open-source standards (Common Paper, CC BY 4.0) or a blank page. The
+  person names it in a Modal and lands in the editor. An account with no agreements sees "Browse templates" first.
+- A template's text keeps its credit paragraph (CC BY 4.0 requires it) and its first version says where it came
+  from ("Started from the Common Paper Mutual Non-Disclosure Agreement (CC BY 4.0)").
+- To add a template: download its Markdown, add it to `SOURCES` in `database/templates/convert_common_paper.py`, run
+  the converter, add the JSON to `templates::status::FILES`, and check the preview.
+
 ## Inbox and notifications
 
 - Something that happens *to* a person (they're added to a team; later, an AI review finishes) gets a note in their

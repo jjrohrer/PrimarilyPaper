@@ -1,6 +1,6 @@
 import { Link, usePage } from '@inertiajs/react';
 
-import { Card, Page, Table } from '../../../ui';
+import { Card, LinkButton, Page, Table } from '../../../ui';
 import type { SharedProps } from '../../../ui';
 
 interface Agreement {
@@ -15,10 +15,19 @@ export default function AgreementsIndex({ agreements }: { agreements: Agreement[
     const { current_team } = usePage<SharedProps>().props;
 
     return (
-        <Page eyebrow={current_team?.name} title="Agreements">
+        <Page
+            eyebrow={current_team?.name}
+            title="Agreements"
+            aside={agreements.length > 0 && <LinkButton href="/templates">New agreement</LinkButton>}
+        >
             {agreements.length === 0 ? (
-                <Card title="No agreements yet" muted>
-                    <p className="text-sm text-stone-600">Agreements this team owns will appear here.</p>
+                <Card title="Start your first agreement">
+                    <p className="mb-4 max-w-xl text-sm text-stone-600">
+                        Pick an open-source standard agreement (a mutual NDA, a cloud service agreement, an AI
+                        addendum…) and make it yours: edit it in place, have an AI review it, and publish versions when
+                        they&apos;re ready. Or start from a blank page.
+                    </p>
+                    <LinkButton href="/templates">Browse templates</LinkButton>
                 </Card>
             ) : (
                 <Table head={['Title', 'Published', 'Draft', 'Hash', '']}>

@@ -1,0 +1,219 @@
+"""(ai) Converts Common Paper's standard agreements (Markdown, CC BY 4.0) into PrimarilyPaper block trees.
+
+Usage: python3 -I database/templates/convert_common_paper.py <downloaded-md-dir> database/templates
+Reads the files listed in SOURCES from <downloaded-md-dir> (fetched from github.com/CommonPaper/<repo>), and writes
+one <slug>.json per agreement: metadata plus `blocks`, the tree the block compiler accepts. Numbered list items
+become clauses (nested by indent), their heading comes from the header span or the leading bold phrase, and
+"Section 6.3" becomes a reference to that clause so it renumbers when clauses move. An attribution paragraph
+naming the source and licence closes every template (CC BY 4.0 requires credit and a note that it may be changed).
+"""
+
+import html
+import json
+import re
+import sys
+from pathlib import Path
+
+SOURCES = [
+    {
+        "slug": "common-paper-mutual-nda",
+        "file": "Mutual-NDA_Mutual-NDA.md",
+        "repo": "Mutual-NDA",
+        "title": "Mutual Non-Disclosure Agreement",
+        "summary": "Both sides share confidential information to explore working together. Short and widely used.",
+        "category": "Before a deal",
+    },
+    {
+        "slug": "common-paper-ai-addendum",
+        "file": "AI-Addendum.md",
+        "repo": "AI-Addendum",
+        "title": "AI Addendum",
+        "summary": "Adds AI terms to a services agreement: inputs and outputs, model training, ownership and disclaimers.",
+        "category": "AI",
+    },
+    {
+        "slug": "common-paper-pilot-agreement",
+        "file": "Pilot-Agreement_Pilot-Agreement.md",
+        "repo": "Pilot-Agreement",
+        "title": "Pilot Agreement",
+        "summary": "A customer tries a product for a limited time before buying.",
+        "category": "Before a deal",
+    },
+    {
+        "slug": "common-paper-design-partner-agreement",
+        "file": "Design-Partner-Agreement_design-partner-agreement.md",
+        "repo": "Design-Partner-Agreement",
+        "title": "Design Partner Agreement",
+        "summary": "An early customer uses a product in development and gives feedback.",
+        "category": "Before a deal",
+    },
+    {
+        "slug": "common-paper-cloud-service-agreement",
+        "file": "CSA_CSA.md",
+        "repo": "CSA",
+        "title": "Cloud Service Agreement",
+        "summary": "The main terms for selling software as a service: access, payment, privacy, warranties and liability.",
+        "category": "Selling software",
+    },
+    {
+        "slug": "common-paper-professional-services-agreement",
+        "file": "PSA.md",
+        "repo": "PSA",
+        "title": "Professional Services Agreement",
+        "summary": "Terms for consulting and other services delivered under statements of work.",
+        "category": "Services",
+    },
+    {
+        "slug": "common-paper-service-level-agreement",
+        "file": "SLA.md",
+        "repo": "SLA",
+        "title": "Service Level Agreement",
+        "summary": "Uptime and support commitments, with service credits when they're missed.",
+        "category": "Selling software",
+    },
+]
+
+ITEM = re.compile(r"^(\s*)(\d+|[a-z]|[ivx]+)\.\s+(.*)$")
+HEADER_SPAN = re.compile(r'^<span class="header_\d"[^>]*>(.*?)</span>\s*(.*)$')
+LEADING_BOLD = re.compile(r"^\*\*([^*]+?)\*\*\.?\s*(.*)$")
+SECTION = re.compile(r"\bSection (\d+(?:\.\d+)*)(?:\(([a-z])\))?")
+
+
+def clean(text):
+    text = re.sub(r"<[^>]+>", "", text)
+    text = re.sub(r"\[([^\]]+)\]\([^)]+\)", r"\1", text)
+    text = text.replace("**", "").replace("__", "")
+    text = html.unescape(text)
+    text = re.sub(r"\s+", " ", text).strip()
+    # (ai) The editor recognises a definition by a leading straight-quoted term: "Term" means …
+    return re.sub(r'^[“"]([^”"]+)[”"]\s+means', r'"\1" means', text)
+
+
+def split_heading(raw):
+    raw = raw.strip()
+    header = HEADER_SPAN.match(raw)
+    if header:
+        return clean(header.group(1)).rstrip(".").strip() or None, header.group(2)
+    bold = LEADING_BOLD.match(raw)
+    # (ai) A short bold phrase that opens the clause is its heading; a bold definition ("Affiliate") is not.
+    if bold and len(bold.group(1)) <= 60 and not bold.group(1).startswith(('"', "“")) and bold.group(2):
+        return clean(bold.group(1)).rstrip(".").strip() or None, bold.group(2)
+    return None, raw
+
+
+def parse(markdown):
+    title, preamble, roots, stack = None, [], [], []
+    for line in markdown.splitlines():
+        if not line.strip():
+            continue
+        if line.startswith("# ") and title is None:
+            title = clean(line[2:])
+            continue
+        if line.startswith("#"):
+            continue
+        item = ITEM.match(line)
+        if item:
+            depth = len(item.group(1).expandtabs(4)) // 4
+            heading, rest = split_heading(item.group(3))
+            node = {"heading": heading, "text": rest, "children": []}
+            while stack and stack[-1][0] >= depth:
+                stack.pop()
+            (stack[-1][1]["children"] if stack else roots).append(node)
+            stack.append((depth, node))
+        elif stack:
+            stack[-1][1]["text"] += " " + line.strip()
+        else:
+            preamble.append(line.strip())
+    return title, preamble, roots
+
+
+def number(nodes, prefix=()):
+    for index, node in enumerate(nodes, start=1):
+        node["path"] = prefix + (index,)
+        node["id"] = "s" + "-".join(map(str, node["path"]))
+        number(node["children"], node["path"])
+
+
+def index_by_path(nodes, into):
+    for node in nodes:
+        into[node["path"]] = node["id"]
+        index_by_path(node["children"], into)
+    return into
+
+
+def spans(text, paths):
+    out, at = [], 0
+    for match in SECTION.finditer(text):
+        path = tuple(int(part) for part in match.group(1).split("."))
+        if match.group(2):
+            path += (ord(match.group(2)) - ord("a") + 1,)
+        target = paths.get(path)
+        if not target:
+            continue
+        if match.start() > at:
+            out.append({"type": "text", "text": text[at : match.start()]})
+        out.append({"type": "ref", "target": target})
+        at = match.end()
+    if at < len(text):
+        out.append({"type": "text", "text": text[at:]})
+    return out
+
+
+def blocks(nodes, paths):
+    result = []
+    for node in nodes:
+        block = {"id": node["id"], "kind": "clause", "content": spans(clean(node["text"]), paths)}
+        if node["heading"]:
+            block["heading"] = node["heading"]
+        block["children"] = blocks(node["children"], paths)
+        result.append(block)
+    return result
+
+
+def convert(source, folder):
+    title, preamble, roots = parse((folder / source["file"]).read_text())
+    number(roots)
+    paths = index_by_path(roots, {})
+    url = f"https://github.com/CommonPaper/{source['repo']}"
+    tree = [{"id": "title", "kind": "title", "content": [{"type": "text", "text": source["title"]}]}]
+    tree += [
+        {"id": f"intro-{n}", "kind": "paragraph", "content": [{"type": "text", "text": clean(text)}]}
+        for n, text in enumerate(preamble, start=1)
+    ]
+    tree += blocks(roots, paths)
+    tree.append(
+        {
+            "id": "attribution",
+            "kind": "paragraph",
+            "content": [
+                {
+                    "type": "text",
+                    "text": f"Based on the Common Paper {source['title']} ({url}), used under the Creative Commons "
+                    "Attribution 4.0 licence (https://creativecommons.org/licenses/by/4.0/). Changes made since are "
+                    "recorded in this agreement's version history.",
+                }
+            ],
+        }
+    )
+    return {
+        "slug": source["slug"],
+        "title": source["title"],
+        "summary": source["summary"],
+        "category": source["category"],
+        "publisher": "Common Paper",
+        "source_url": url,
+        "license": "CC BY 4.0",
+        "license_url": "https://creativecommons.org/licenses/by/4.0/",
+        "source_heading": title,
+        "blocks": tree,
+    }
+
+
+if __name__ == "__main__":
+    folder, out = Path(sys.argv[1]), Path(sys.argv[2])
+    for source in SOURCES:
+        template = convert(source, folder)
+        (out / f"{source['slug']}.json").write_text(json.dumps(template, ensure_ascii=False, indent=1) + "\n")
+        clauses = sum(1 for _ in re.finditer('"kind": "clause"', json.dumps(template["blocks"], indent=1)))
+        refs = json.dumps(template["blocks"]).count('"type": "ref"')
+        print(f"{source['slug']}: {clauses} clauses, {refs} references")

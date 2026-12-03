@@ -4,7 +4,7 @@ use laravel::prelude::*;
 use laravel::rate_limit::Limit;
 
 use crate::domains::users::{admin, auth_pages, profile, verification_pages};
-use crate::domains::{access, design_language, documents, inbox, reviews, suggestions, teams};
+use crate::domains::{access, design_language, documents, inbox, reviews, suggestions, teams, templates};
 use crate::http::handlers::welcome;
 
 pub fn routes(route: &mut Router) {
@@ -58,6 +58,9 @@ pub fn routes(route: &mut Router) {
         .middleware(RequireVerifiedEmail)
         .group(|route| {
             route.get("/agreements", documents::pages::index);
+            route.get("/templates", templates::pages::index);
+            route.get("/templates/{template}", templates::pages::show);
+            route.post("/templates/{template}/agreements", templates::pages::store);
             route.get("/agreements/{agreement}/reviews", reviews::pages::index);
             route.get("/agreements/{agreement}/edit", documents::editor_pages::show);
             route.post("/agreements/{agreement}/drafts", documents::draft_pages::store);

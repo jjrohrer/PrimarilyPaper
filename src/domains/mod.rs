@@ -7,5 +7,6 @@ pub mod mcp;
 pub mod reviews;
 pub mod suggestions;
 pub mod teams;
+pub mod templates;
 pub mod users;
 pub mod versioning;

@@ -15,7 +15,19 @@ pub async fn create(
     title: &str,
     blocks: Vec<Block>,
 ) -> laravel::Result<DocumentViewDto> {
-    let new_version = compile_for_saving(&blocks, AuthorshipDto::person(creator.id, "Created"))?;
+    create_with_summary(creator, team_id, kind, title, blocks, "Created").await
+}
+
+/// (ai) Like `create`, with the first version's summary saying where it came from ("Started from …").
+pub async fn create_with_summary(
+    creator: &User,
+    team_id: Uuid,
+    kind: DocumentKind,
+    title: &str,
+    blocks: Vec<Block>,
+    summary: &str,
+) -> laravel::Result<DocumentViewDto> {
+    let new_version = compile_for_saving(&blocks, AuthorshipDto::person(creator.id, summary))?;
 
     db::transaction(async |_| {
         let document = create!(Document {

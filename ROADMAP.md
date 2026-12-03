@@ -14,6 +14,9 @@
 | Review comparison page | Reviews from several AIs lined up clause by clause |
 | Design language | Reusable UI kit (`resources/js/ui`) shown on `/admin/ui` |
 | User management | Sign up, sign in, sign out, password reset, profile, MCP tokens |
+| Start from a template | `/templates`: seven Common Paper standard agreements (CC BY 4.0: Mutual NDA, AI Addendum, Cloud Service, SLA, Pilot, Design Partner, Professional Services) converted to block trees with live cross-references; preview, name, start; or start blank. New accounts see it straight away |
+| Settings: view, then Edit | Profile, password, tokens, new team and invite show data first; forms open in a Modal |
+| Account menu and team banner | Name opens Profile / Switch team / Sign out; Switch team page; team banner with more than one team; Editor/Printout segmented control |
 | Inbox and invitation emails | A bell with unread count and an inbox page; joining a team (added, or by signing up after an invitation) leaves a note; invitations send branded emails (also previewed at `/admin/ui/mail`) |
 | MCP browser sign-in | `claude mcp add --transport http primarilypaper <app>/api/mcp`, then approve in the browser and pick a team (OAuth 2.1 + PKCE, dynamic registration); hour-long tokens that renew; disconnect on the profile |
 | Email verification and rate limits | New accounts confirm their email before using the app (and after changing it); limits on sign-in, sign-up, reset and verification emails, and 120 MCP calls a minute per user; amber "please wait" notes; branded emails previewed at `/admin/ui/mail` |
@@ -40,7 +43,7 @@
 
 | Item | Why |
 |---|---|
-| (choose from Later) | Everything in Next is done |
+| Rename agreements; delete or archive them | A new agreement's name is fixed after creation, and test agreements pile up |
 
 ## Later
 

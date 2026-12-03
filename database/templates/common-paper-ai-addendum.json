@@ -1,0 +1,250 @@
+{
+    "slug": "common-paper-ai-addendum",
+    "title": "AI Addendum",
+    "summary": "Adds AI terms to a services agreement: inputs and outputs, model training, ownership and disclaimers.",
+    "category": "AI",
+    "publisher": "Common Paper",
+    "source_url": "https://github.com/CommonPaper/AI-Addendum",
+    "license": "CC BY 4.0",
+    "license_url": "https://creativecommons.org/licenses/by/4.0/",
+    "source_heading": "AI Addendum",
+    "blocks": [
+        {
+            "id": "title",
+            "kind": "title",
+            "content": [
+                {
+                    "type": "text",
+                    "text": "AI Addendum"
+                }
+            ]
+        },
+        {
+            "id": "s1",
+            "kind": "clause",
+            "content": [],
+            "heading": "AI Services",
+            "children": [
+                {
+                    "id": "s1-1",
+                    "kind": "clause",
+                    "content": [
+                        {
+                            "type": "text",
+                            "text": "The AI Services are part of the Product and subject to the Agreement as supplemented by this AI Addendum. Customer may use AI Services by providing Input. The AI Services may generate Output in response to Input. Provider may copy, display, modify, distribute, and use Input to the extent necessary to provide the AI Services as contemplated by this AI Addendum. Customer authorizes Provider to process Input for all such purposes."
+                        }
+                    ],
+                    "heading": "Using AI Services",
+                    "children": []
+                },
+                {
+                    "id": "s1-2",
+                    "kind": "clause",
+                    "content": [
+                        {
+                            "type": "text",
+                            "text": "Without limiting the restrictions contained in the Agreement, Customer will not (and will not allow anyone else to): (a) use the AI Services for decision-making in a regulated industry or capacity without proper human oversight and review in compliance with Applicable Laws and applicable professional ethics, guidelines, and rules; (b) use the AI Services to violate, misappropriate, or otherwise infringe the intellectual property or other proprietary rights of others; or (c) falsely state Output was created by a human."
+                        }
+                    ],
+                    "heading": "Restrictions",
+                    "children": []
+                },
+                {
+                    "id": "s1-3",
+                    "kind": "clause",
+                    "content": [
+                        {
+                            "type": "text",
+                            "text": "Unless the Cover Page identifies Training Data and Training Purposes, Provider may not use Customer's Inputs or Outputs to Train any Model. If the Cover Page permits Training, then subject to the Training Restrictions, Provider may copy, modify, distribute, and use Training Data for the Training Purposes."
+                        }
+                    ],
+                    "heading": "Model Training",
+                    "children": []
+                },
+                {
+                    "id": "s1-4",
+                    "kind": "clause",
+                    "content": [
+                        {
+                            "type": "text",
+                            "text": "Subject to the Improvement Restrictions, Provider may use Input, Output, and Training Data to provide, maintain, develop, and improve the AI System, provided that such usage does not constitute Training except to the extent authorized for Training Purposes."
+                        }
+                    ],
+                    "heading": "Non-Training Improvement",
+                    "children": []
+                }
+            ]
+        },
+        {
+            "id": "s2",
+            "kind": "clause",
+            "content": [],
+            "heading": "Intellectual Property and Privacy",
+            "children": [
+                {
+                    "id": "s2-1",
+                    "kind": "clause",
+                    "content": [
+                        {
+                            "type": "text",
+                            "text": "As between the parties, Customer (a) retains all right, title, and interest in and to all Input, and (b) owns all Output. To the extent permitted by Applicable Laws, Provider hereby assigns to Customer all right, title, and interest—if any—in and to Output."
+                        }
+                    ],
+                    "heading": "Ownership",
+                    "children": []
+                },
+                {
+                    "id": "s2-2",
+                    "kind": "clause",
+                    "content": [
+                        {
+                            "type": "text",
+                            "text": "Nothing in this AI Addendum will reduce or limit Provider's obligations under Applicable Data Protection Laws regarding Personal Data that may be contained in Input."
+                        }
+                    ],
+                    "heading": "Personal Data",
+                    "children": []
+                },
+                {
+                    "id": "s2-3",
+                    "kind": "clause",
+                    "content": [
+                        {
+                            "type": "text",
+                            "text": "Customer represents and warrants that it, all Users, and anyone submitting Input each have and will continue to have all rights necessary to submit Input to the AI Services."
+                        }
+                    ],
+                    "heading": "Rights to Input",
+                    "children": []
+                }
+            ]
+        },
+        {
+            "id": "s3",
+            "kind": "clause",
+            "content": [],
+            "heading": "Disclaimers",
+            "children": [
+                {
+                    "id": "s3-1",
+                    "kind": "clause",
+                    "content": [
+                        {
+                            "type": "text",
+                            "text": "Due to the nature of artificial intelligence and machine learning, information generated by the AI Services may be incorrect or inaccurate. The AI Services are not human and are not a substitute for human oversight. Output generated by the AI Services may not be protectable as intellectual property."
+                        }
+                    ],
+                    "heading": "Nature of AI",
+                    "children": []
+                },
+                {
+                    "id": "s3-2",
+                    "kind": "clause",
+                    "content": [
+                        {
+                            "type": "text",
+                            "text": "Output may resemble or be duplicative of data, information, and materials created by the AI Services for others. Provider does not provide any representation or warranty that Output (a) does not and will not incorporate or reflect the data, information, prompts, or materials of others, (b) will not violate, misappropriate, or otherwise infringe upon the intellectual property or other proprietary rights of another person or entity, or (c) will not be reproduced in the same or similar way to another user of the AI Services."
+                        }
+                    ],
+                    "heading": "Similarity of Output",
+                    "children": []
+                }
+            ]
+        },
+        {
+            "id": "s4",
+            "kind": "clause",
+            "content": [],
+            "heading": "Definitions",
+            "children": [
+                {
+                    "id": "s4-1",
+                    "kind": "clause",
+                    "content": [
+                        {
+                            "type": "text",
+                            "text": "\"AI Addendum Standard Terms\" means these Common Paper AI Addendum Standard Terms Version 1.0, which are posted at https://commonpaper.com/standards/ai-addendum/1.0/."
+                        }
+                    ],
+                    "children": []
+                },
+                {
+                    "id": "s4-2",
+                    "kind": "clause",
+                    "content": [
+                        {
+                            "type": "text",
+                            "text": "\"AI Services\" means the artificial intelligence or machine learning components of the Product, including the AI System and underlying Model(s)."
+                        }
+                    ],
+                    "children": []
+                },
+                {
+                    "id": "s4-3",
+                    "kind": "clause",
+                    "content": [
+                        {
+                            "type": "text",
+                            "text": "\"AI System\" means the artificial intelligence or machine learning application, program, and services layers of the AI Services, excluding the underlying Models."
+                        }
+                    ],
+                    "children": []
+                },
+                {
+                    "id": "s4-4",
+                    "kind": "clause",
+                    "content": [
+                        {
+                            "type": "text",
+                            "text": "\"Input\" means the data, information, prompts, or materials submitted by or on behalf of Customer or Users to the AI Services but excludes Feedback."
+                        }
+                    ],
+                    "children": []
+                },
+                {
+                    "id": "s4-5",
+                    "kind": "clause",
+                    "content": [
+                        {
+                            "type": "text",
+                            "text": "\"Model\" means a large language, machine learning, or artificial intelligence model."
+                        }
+                    ],
+                    "children": []
+                },
+                {
+                    "id": "s4-6",
+                    "kind": "clause",
+                    "content": [
+                        {
+                            "type": "text",
+                            "text": "\"Output\" means the data, information, or materials created by the AI Services in response to Input."
+                        }
+                    ],
+                    "children": []
+                },
+                {
+                    "id": "s4-7",
+                    "kind": "clause",
+                    "content": [
+                        {
+                            "type": "text",
+                            "text": "\"Train\" or \"Training\" means the use of data, information, or materials to create or improve a Model."
+                        }
+                    ],
+                    "children": []
+                }
+            ]
+        },
+        {
+            "id": "attribution",
+            "kind": "paragraph",
+            "content": [
+                {
+                    "type": "text",
+                    "text": "Based on the Common Paper AI Addendum (https://github.com/CommonPaper/AI-Addendum), used under the Creative Commons Attribution 4.0 licence (https://creativecommons.org/licenses/by/4.0/). Changes made since are recorded in this agreement's version history."
+                }
+            ]
+        }
+    ]
+}
