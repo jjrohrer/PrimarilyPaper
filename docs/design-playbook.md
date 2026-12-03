@@ -62,8 +62,14 @@ on `/admin/ui`. This page holds the rules behind them. When a rule changes, upda
   sub-clause. A line or a ring shows where it will land. Every move carries the sub-clauses.
 - Keyboard, while editing: Cmd/Ctrl+] indents, Cmd/Ctrl+[ outdents, Cmd/Ctrl+Shift+Up/Down moves. The handle menu
   lists them. Tab is never captured inside an edit box: it moves focus to Done and Cancel, as in any form.
-- While a section is being edited, nothing else can be moved or opened: handles hide, dragging stops, and clicking
-  another section says to finish first. The edit box's own shortcuts still work, because they save its text first.
+- Editing happens in place: the clause keeps its position, font and chips, with a faint tint and a small floating
+  Save / Cancel bar under it, so opening a clause never shifts the page. Clicking away saves, and Save flashes so it
+  is clear that it did. Enter also saves. Esc closes an unchanged clause; with changes it takes two presses, and
+  Cancel flashes.
+- While a section is being edited, nothing else can be moved: handles hide and dragging stops. Clicking another
+  section saves this one and opens that one. The clause's own shortcuts still work, because they save its text first.
+- Every section keeps a version history (who, when, what changed, with a word diff) and can be restored to any
+  earlier version. Undo and restore add versions; nothing is ever removed from the history.
 - Every move animates: sections glide from where they were to where they are (about 0.3 s), so the eye can follow.
   The moved section then pulses where it landed and keeps the soft highlight until the next click or key press.
 

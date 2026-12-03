@@ -1,15 +1,17 @@
-import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { usePage } from '@inertiajs/react';
+import { useEffect, useLayoutEffect, useMemo, useRef, useState, type Dispatch, type SetStateAction } from 'react';
 
-import { Badge, Button, Card, DefinedTerm, jumpTo, Page, SectionRef } from '../../../ui';
+import { changedWords, ClauseEditor, diffWords, type Move, type Span } from '../../../editor/ClauseEditor';
+import { Badge, Button, Card, DefinedTerm, jumpTo, Page, SectionRef, WordDiff } from '../../../ui';
+import type { SharedProps } from '../../../ui';
 
 /**
  * (ai) A clickable mockup of the block editor. Nothing is saved. It exists to try the interaction design:
  * the block handle and its menu (every action carries the sub-clauses), `@` / `{{` references kept by block id,
- * defined terms that open their definition, and the printout view where all of that becomes plain words.
+ * defined terms that open their definition, in-place editing (ClauseEditor), undo, a version history for every
+ * section (who changed what, with restore), and the printout view where all of that becomes plain words.
  * Numbering is recomputed here only for the mockup; the real editor will take numbers from the server compiler.
  */
-
-type Span = { type: 'text'; text: string } | { type: 'ref'; target: string };
 
 interface Block {
     id: string;
@@ -31,7 +33,19 @@ export default function EditorMockup({ blocks: initial }: { blocks: Block[] }) {
     const [blocks, setBlocks] = useState<Block[]>(initial);
     const [view, setView] = useState<View>('editor');
     const [editing, setEditing] = useState<string | null>(null);
+    // (ai) A clause clicked while another is still saving (click-away flashes Save first) opens as soon as it closes.
+    const queued = useRef<string | null>(null);
+    const closeEditing = (id: string) => {
+        const next = queued.current;
+        queued.current = null;
+        setEditing((current) => (current === id ? next : current));
+    };
     const [note, setNote] = useState<string | null>(null);
+    const me = usePage<SharedProps>().props.viewer?.name ?? 'You';
+    const [history, setHistory] = useState<Record<string, Revision[]>>(() => seedHistory(initial));
+    // (ai) The newest tree, so a save that lands a moment later (click-away flashes Save first) never overwrites
+    // a change made in between.
+    const latest = useRef(blocks);
 
     const numbers = useMemo(() => numberAll(blocks), [blocks]);
     const terms = useMemo(() => definedTerms(blocks), [blocks]);
@@ -40,14 +54,57 @@ export default function EditorMockup({ blocks: initial }: { blocks: Block[] }) {
     // (ai) After a move, the moved section pulses where it landed and stays softly highlighted (jumpTo).
     const before = useRef<Map<string, DOMRect>>(new Map());
     const landed = useRef<string | null>(null);
-    const act = (next: Block[] | null, message: string, moved?: string) => {
-        if (next) {
-            before.current = rowRects();
-            landed.current = moved ?? null;
-            setBlocks(next);
-        }
-        setNote(next ? message : 'That move is not possible here.');
+    // (ai) Undo history for whole-section changes (moves, edits, deletes). Typing inside an open clause has its own.
+    const past = useRef<Change[]>([]);
+    const future = useRef<Change[]>([]);
+    const [, setDepth] = useState(0);
+    const show = (next: Block[], kind: string | undefined, moved?: string | null) => {
+        const previous = latest.current;
+        setHistory((current) => stamp(current, previous, next, me, kind, moved ?? undefined));
+        before.current = rowRects();
+        landed.current = moved ?? null;
+        latest.current = next;
+        setBlocks(next);
     };
+    const act: Act = (update, message, moved, kind) => {
+        const current = latest.current;
+        const next = typeof update === 'function' ? update(current) : update;
+        if (!next) return setNote('That move is not possible here.');
+        if (JSON.stringify(next) === JSON.stringify(current)) return;
+        past.current.push({ blocks: current, message, moved });
+        future.current = [];
+        setDepth(past.current.length);
+        show(next, kind, moved);
+        setNote(message);
+    };
+    const undo = () => {
+        const change = past.current.pop();
+        if (!change) return;
+        future.current.push({ ...change, blocks: latest.current });
+        setDepth(past.current.length);
+        show(change.blocks, `Undo: ${change.message}`, change.moved);
+        setNote(`Undid: ${change.message}`);
+    };
+    const redo = () => {
+        const change = future.current.pop();
+        if (!change) return;
+        past.current.push({ ...change, blocks: latest.current });
+        setDepth(past.current.length);
+        show(change.blocks, `Redo: ${change.message}`, change.moved);
+        setNote(`Redid: ${change.message}`);
+    };
+    const keys = useRef({ undo, redo, editing });
+    keys.current = { undo, redo, editing };
+    useEffect(() => {
+        const onKey = (event: KeyboardEvent) => {
+            if (!(event.metaKey || event.ctrlKey) || event.key.toLowerCase() !== 'z' || keys.current.editing) return;
+            event.preventDefault();
+            if (event.shiftKey) keys.current.redo();
+            else keys.current.undo();
+        };
+        document.addEventListener('keydown', onKey);
+        return () => document.removeEventListener('keydown', onKey);
+    }, []);
     useLayoutEffect(() => {
         const old = before.current;
         before.current = new Map();
@@ -80,7 +137,7 @@ export default function EditorMockup({ blocks: initial }: { blocks: Block[] }) {
         setDragging(null);
         setOver(null);
         if (!id || id === target.id) return;
-        const moved = moveTo(blocks, id, target);
+        const moved = moveTo(latest.current, id, target);
         const name = numbers[id]?.reference ?? 'the section';
         const place = { before: 'before', after: 'after', inside: 'into' }[target.where];
         act(moved, `Moved ${name} ${place} ${numbers[target.id]?.reference ?? 'the section'} (drag).`, id);
@@ -102,12 +159,26 @@ export default function EditorMockup({ blocks: initial }: { blocks: Block[] }) {
             }
         >
             <p className="mb-4 rounded-md bg-amber-50 px-3 py-2 text-sm text-amber-900 ring-1 ring-amber-300">
-                Mockup: nothing is saved. Hover a clause for its handle (⋮⋮). Click text to edit it; type{' '}
-                <code className="font-mono">@</code> or <code className="font-mono">{'{{'}</code> to reference another
-                section. Drag ⋮⋮ to move a section (its menu lists the keyboard shortcuts). Click a defined term to see
-                its definition; click a section number to jump to it.
+                Mockup: nothing is saved. Hover a clause for its handle (⋮⋮) and its version (v2) for its history. Click
+                text to edit it in place; type <code className="font-mono">@</code> or{' '}
+                <code className="font-mono">{'{{'}</code> to reference another section. Drag ⋮⋮ to move a section (its
+                menu lists the keyboard shortcuts). Click a defined term to see its definition; click a section number
+                to jump to it. ⌘Z undoes.
             </p>
-            {note && <p className="mb-4 text-sm text-stone-600">{note}</p>}
+            {note && (
+                <p className="mb-4 text-sm text-stone-600">
+                    {note}
+                    {past.current.length > 0 && !editing && (
+                        <>
+                            {' '}
+                            <button type="button" onClick={undo} className="font-medium underline">
+                                Undo
+                            </button>
+                            <span className="text-stone-400"> (⌘Z)</span>
+                        </>
+                    )}
+                </p>
+            )}
 
             {view === 'editor' ? (
                 <Card>
@@ -118,7 +189,10 @@ export default function EditorMockup({ blocks: initial }: { blocks: Block[] }) {
                         terms={terms}
                         editing={editing}
                         setEditing={setEditing}
+                        closeEditing={closeEditing}
+                        queueEdit={(id) => (queued.current = id)}
                         onChange={act}
+                        history={history}
                         setNote={setNote}
                         drag={{ dragging, setDragging, over, setOver, drop }}
                     />
@@ -147,8 +221,11 @@ interface ListProps {
     numbers: Record<string, Numbered>;
     terms: Record<string, Block>;
     editing: string | null;
-    setEditing: (id: string | null) => void;
-    onChange: (next: Block[] | null, message: string, moved?: string) => void;
+    setEditing: Dispatch<SetStateAction<string | null>>;
+    closeEditing: (id: string) => void;
+    queueEdit: (id: string) => void;
+    onChange: Act;
+    history: Record<string, Revision[]>;
     setNote: (note: string) => void;
     drag: {
         dragging: string | null;
@@ -170,13 +247,19 @@ function BlockList(props: ListProps) {
 }
 
 function BlockRow({ block, ...props }: ListProps & { block: Block }) {
-    const { all, numbers, terms, editing, setEditing, onChange, setNote, drag } = props;
+    const { all, numbers, terms, editing, setEditing, closeEditing, queueEdit, onChange, history, setNote, drag } =
+        props;
+    const [showHistory, setShowHistory] = useState(false);
+    const revisions = history[block.id] ?? [];
     const [menu, setMenu] = useState(false);
-    // (ai) While any section is being edited, nothing else can be moved or opened: the edit box shows references by
-    // number, and a move elsewhere would renumber them underneath it.
+    // (ai) While a section is being edited, nothing else can be moved: one change at a time keeps undo and the
+    // numbers the open clause shows simple. Clicking another clause saves this one first (click away saves).
     const locked = editing !== null;
     useEffect(() => {
         if (locked) setMenu(false);
+    }, [locked]);
+    useEffect(() => {
+        if (locked) setShowHistory(false);
     }, [locked]);
     const number = numbers[block.id];
     const descendants = countDescendants(block);
@@ -189,6 +272,7 @@ function BlockRow({ block, ...props }: ListProps & { block: Block }) {
         ['Indent', () => onChange(indent(all, block.id), `Indented ${name}${carrying}.`, block.id), '⌘]'],
         ['Outdent', () => onChange(outdent(all, block.id), `Outdented ${name}${carrying}.`, block.id), '⌘['],
         ['Duplicate', () => onChange(duplicate(all, block.id), `Duplicated ${name}${carrying}.`)],
+        ['Version history', () => setShowHistory(!showHistory), `v${revisions.length}`],
         [
             'Copy link to section',
             () => {
@@ -270,25 +354,62 @@ function BlockRow({ block, ...props }: ListProps & { block: Block }) {
                                 </button>
                             ))}
                             <p className="border-t border-stone-200 px-3 pt-1.5 pb-1 text-xs text-stone-500">
-                                Drag ⋮⋮ to move. Shortcuts work while editing.
+                                Drag ⋮⋮ to move. Shortcuts work while editing. ⌘Z undoes.
                             </p>
                         </div>
                     )}
                 </div>
+                {!locked && revisions.length > 1 && (
+                    <button
+                        type="button"
+                        onClick={() => setShowHistory(!showHistory)}
+                        title="Version history"
+                        className="order-last mt-1 shrink-0 self-start text-xs text-stone-400 tabular-nums opacity-0 group-hover:opacity-100 hover:text-stone-700 focus:opacity-100"
+                    >
+                        v{revisions.length}
+                    </button>
+                )}
                 <div className="min-w-0 flex-1">
                     {editing === block.id ? (
-                        <EditText
-                            block={block}
-                            all={all}
-                            numbers={numbers}
-                            onDone={(content) => {
-                                setEditing(null);
-                                onChange(replaceContent(all, block.id, content), `Edited ${name}.`);
+                        <ClauseEditor
+                            key={Object.values(numbers)
+                                .map((each) => each.reference)
+                                .join('|')}
+                            lead={
+                                <>
+                                    {number?.label && (
+                                        <span className="mr-2 font-semibold tabular-nums">{number.label}</span>
+                                    )}
+                                    {block.heading && <span className="mr-1 font-semibold">{block.heading}.</span>}
+                                </>
+                            }
+                            spans={block.content}
+                            label={(id) => numbers[id]?.reference ?? 'missing section'}
+                            sections={flatten(all)
+                                .filter((each) => each.kind === 'clause' && each.id !== block.id)
+                                .map((each) => ({
+                                    id: each.id,
+                                    reference: numbers[each.id]?.reference ?? each.id,
+                                    summary: each.heading ?? plain(each.content, numbers),
+                                }))}
+                            terms={Object.keys(terms)}
+                            onSave={(content) => {
+                                closeEditing(block.id);
+                                onChange((current) => replaceContent(current, block.id, content), `Edited ${name}.`);
                             }}
                             onRestructure={(move, content) => {
-                                const withText = replaceContent(all, block.id, content);
-                                const moved = withText && restructure(withText, block.id, move);
-                                if (!moved) return setNote(`${name} can't ${move} from here.`);
+                                const moved = restructure(
+                                    replaceContent(all, block.id, content) ?? all,
+                                    block.id,
+                                    move,
+                                );
+                                if (!moved) {
+                                    onChange(
+                                        (current) => replaceContent(current, block.id, content),
+                                        `Edited ${name}.`,
+                                    );
+                                    return setNote(`${name} can't ${move} from here.`);
+                                }
                                 const verb = {
                                     indent: 'Indented',
                                     outdent: 'Outdented',
@@ -298,7 +419,7 @@ function BlockRow({ block, ...props }: ListProps & { block: Block }) {
                                 onChange(moved, `${verb[move]} ${name}${carrying} (keyboard).`, block.id);
                             }}
                             onCancel={(discarded) => {
-                                setEditing(null);
+                                closeEditing(block.id);
                                 if (discarded > 0) {
                                     setNote(`Discarded ${discarded} change${discarded === 1 ? '' : 's'} to ${name}.`);
                                 }
@@ -310,16 +431,27 @@ function BlockRow({ block, ...props }: ListProps & { block: Block }) {
                             number={number}
                             numbers={numbers}
                             terms={terms}
-                            onEdit={() => {
-                                if (!editing) return setEditing(block.id);
-                                const current = numbers[editing]?.reference ?? 'the open section';
-                                setNote(`Finish editing ${current} first: Done or Cancel.`);
-                                document.querySelector<HTMLTextAreaElement>('textarea')?.focus();
-                            }}
+                            onEdit={() => (editing ? queueEdit(block.id) : setEditing(block.id))}
                         />
                     )}
                 </div>
             </div>
+            {showHistory && (
+                <VersionHistory
+                    name={name}
+                    revisions={revisions}
+                    numbers={numbers}
+                    onClose={() => setShowHistory(false)}
+                    onRestore={(revision) =>
+                        onChange(
+                            (current) => restoreTo(current, block.id, revision),
+                            `Restored ${name} to v${revision.version}.`,
+                            undefined,
+                            `Restored to v${revision.version}`,
+                        )
+                    }
+                />
+            )}
             {block.children.length > 0 && (
                 <div className="ml-6">
                     <BlockList {...props} blocks={block.children} />
@@ -423,161 +555,79 @@ function TermText({
     );
 }
 
-/**
- * (ai) Editing shows references as {{2.1}}; typing @ or {{ opens a picker. On save, numbers turn back into ids.
- * Escape closes the picker first. With no changes, Escape closes the editor. With changes, a counter shows how
- * many words changed; the first Escape flashes Cancel and asks once more, and a second Escape within two seconds
- * flashes it again, discards and closes. Cancel is always visible.
- */
-function EditText({
-    block,
-    all,
+/** (ai) Every version of one section, newest first: who changed it, when, what changed, and a way back. */
+function VersionHistory({
+    name,
+    revisions,
     numbers,
-    onDone,
-    onRestructure,
-    onCancel,
+    onClose,
+    onRestore,
 }: {
-    block: Block;
-    all: Block[];
+    name: string;
+    revisions: Revision[];
     numbers: Record<string, Numbered>;
-    onDone: (content: Span[]) => void;
-    onRestructure: (move: Move, content: Span[]) => void;
-    onCancel: (discarded: number) => void;
+    onClose: () => void;
+    onRestore: (revision: Revision) => void;
 }) {
-    const [original] = useState(() =>
-        block.content
-            .map((span) =>
-                span.type === 'ref'
-                    ? `{{${numbers[span.target]?.reference?.replace('Section ', '') ?? span.target}}}`
-                    : span.text,
-            )
-            .join(''),
-    );
-    const [text, setText] = useState(original);
-    const [picking, setPicking] = useState(false);
-    const [armed, setArmed] = useState(false);
-    const disarm = useRef<number | undefined>(undefined);
-    const changes = useMemo(() => changedWords(original, text), [original, text]);
-
-    const cancelButton = useRef<HTMLButtonElement>(null);
-    const flashCancel = () =>
-        cancelButton.current?.animate?.(
-            [
-                { backgroundColor: 'rgb(254 226 226)', boxShadow: '0 0 0 3px rgb(248 113 113)' },
-                { backgroundColor: 'white', boxShadow: '0 0 0 1px rgb(214 211 209)' },
-            ],
-            { duration: 700, easing: 'ease-out' },
-        );
-
-    const escape = () => {
-        if (picking) return setPicking(false);
-        if (changes === 0) return onCancel(0);
-        flashCancel();
-        if (armed) {
-            window.clearTimeout(disarm.current);
-            // (ai) Let the flash register before the editor disappears, so it is clear Cancel is what happened.
-            window.setTimeout(() => onCancel(changes), 180);
-            return;
-        }
-        setArmed(true);
-        disarm.current = window.setTimeout(() => setArmed(false), 2000);
-    };
-
-    // (ai) Esc works wherever focus is while this section is open (e.g. after clicking a locked section).
-    const latestEscape = useRef(escape);
-    latestEscape.current = escape;
-    useEffect(() => {
-        const onKey = (event: KeyboardEvent) => {
-            if (event.key !== 'Escape') return;
-            event.preventDefault();
-            latestEscape.current();
-        };
-        document.addEventListener('keydown', onKey);
-        return () => document.removeEventListener('keydown', onKey);
-    }, []);
-    const field = useRef<HTMLTextAreaElement>(null);
-    const sections = flatten(all).filter((candidate) => candidate.kind === 'clause' && candidate.id !== block.id);
-
-    const save = () => onDone(toSpans(text, numbers));
-
-    // (ai) The picker opens when the text just before the caret is `@` or `{{`, wherever that is in the clause.
-    const trigger = (value: string, caret: number) => /(@|\{\{)$/.exec(value.slice(0, caret))?.[0] ?? null;
-
-    const pick = (target: Block) => {
-        const reference = numbers[target.id]?.reference?.replace('Section ', '') ?? target.id;
-        const input = field.current;
-        const caret = input?.selectionStart ?? text.length;
-        const typed = trigger(text, caret) ?? '';
-        const inserted = `{{${reference}}}`;
-        const next = text.slice(0, caret - typed.length) + inserted + text.slice(caret);
-        const after = caret - typed.length + inserted.length;
-        setText(next);
-        setPicking(false);
-        requestAnimationFrame(() => {
-            input?.focus();
-            input?.setSelectionRange(after, after);
-        });
-    };
+    const newest = revisions.length;
 
     return (
-        <div className="space-y-2">
-            <textarea
-                ref={field}
-                autoFocus
-                onFocus={(event) => {
-                    const end = event.target.value.length;
-                    if (event.target.selectionStart === 0) event.target.setSelectionRange(end, end);
-                }}
-                value={text}
-                rows={3}
-                onChange={(event) => {
-                    setText(event.target.value);
-                    setPicking(trigger(event.target.value, event.target.selectionStart) !== null);
-                }}
-                onKeyDown={(event) => {
-                    if (event.key === 'Enter' && (event.metaKey || event.ctrlKey)) save();
-                    const move = shortcut(event);
-                    if (move && !picking) {
-                        event.preventDefault();
-                        onRestructure(move, toSpans(text, numbers));
-                    }
-                }}
-                className="block w-full rounded-md border border-stone-300 bg-white px-3 py-2 text-base focus:border-stone-500 focus:ring-2 focus:ring-stone-200 focus:outline-none"
-            />
-            {picking && (
-                <div className="max-h-56 overflow-y-auto rounded-md border border-stone-300 bg-white text-sm shadow-lg">
-                    <p className="px-3 py-1 text-xs text-stone-500">
-                        Reference a section (kept by block, renumbers itself)
-                    </p>
-                    {sections.map((section) => (
-                        <button
-                            key={section.id}
-                            type="button"
-                            onClick={() => pick(section)}
-                            className="block w-full truncate px-3 py-1.5 text-left hover:bg-stone-100"
-                        >
-                            <span className="font-medium">{numbers[section.id]?.reference}</span>{' '}
-                            <span className="text-stone-500">{section.heading ?? plain(section.content, numbers)}</span>
-                        </button>
-                    ))}
-                </div>
-            )}
-            {/* (ai) One line that never reflows: actions and hint on the left, the word delta reserved on the right. */}
-            <div className="flex items-center gap-2">
-                <Button onClick={save}>Done</Button>
-                <Button ref={cancelButton} variant="secondary" onClick={() => onCancel(changes)}>
-                    Cancel
-                </Button>
-                <span className="min-w-0 flex-1 truncate text-xs text-stone-500" aria-live="polite">
-                    {armed ? 'Press Esc again to cancel' : `⌘↵ saves · Esc${changes > 0 ? ' twice' : ''} cancels`}
-                </span>
-                <span
-                    className={`shrink-0 text-xs text-stone-400 tabular-nums ${changes === 0 ? 'invisible' : ''}`}
-                    aria-hidden={changes === 0}
-                >
-                    {changes === 1 ? '1 word changed' : `${changes} words changed`}
-                </span>
+        <div className="mt-1 mb-3 ml-8 rounded-md border border-stone-200 bg-stone-50 p-3 text-sm">
+            <div className="mb-2 flex items-center justify-between">
+                <p className="font-semibold text-stone-700">Version history · {name}</p>
+                <button type="button" onClick={onClose} className="text-xs text-stone-500 hover:text-stone-900">
+                    Close
+                </button>
             </div>
+            <ol className="space-y-3">
+                {[...revisions].reverse().map((revision) => {
+                    const previous = revisions[revision.version - 2];
+                    const textChanged =
+                        previous && JSON.stringify(previous.content) !== JSON.stringify(revision.content);
+
+                    return (
+                        <li key={revision.version} className="border-t border-stone-200 pt-2 first:border-0 first:pt-0">
+                            <div className="flex flex-wrap items-center gap-2 text-xs text-stone-500">
+                                <Badge tone={revision.version === newest ? 'info' : 'neutral'}>
+                                    v{revision.version}
+                                </Badge>
+                                <span className="font-medium text-stone-700">{revision.author}</span>
+                                <span>
+                                    {new Date(revision.at).toLocaleTimeString([], {
+                                        hour: '2-digit',
+                                        minute: '2-digit',
+                                        second: '2-digit',
+                                    })}
+                                </span>
+                                <span>· {revision.what}</span>
+                                {revision.version === newest ? (
+                                    <span className="ml-auto">Current</span>
+                                ) : (
+                                    <button
+                                        type="button"
+                                        onClick={() => onRestore(revision)}
+                                        className="ml-auto font-medium text-stone-700 underline hover:text-stone-900"
+                                    >
+                                        Restore this version
+                                    </button>
+                                )}
+                            </div>
+                            <div className="mt-1 text-stone-700">
+                                {textChanged ? (
+                                    <WordDiff
+                                        words={diffWords(
+                                            plain(previous.content, numbers),
+                                            plain(revision.content, numbers),
+                                        )}
+                                    />
+                                ) : (
+                                    <p className="text-stone-500">{plain(revision.content, numbers) || '(no text)'}</p>
+                                )}
+                            </div>
+                        </li>
+                    );
+                })}
+            </ol>
         </div>
     );
 }
@@ -685,55 +735,10 @@ function definedTerms(blocks: Block[]) {
     return terms;
 }
 
-function toSpans(text: string, numbers: Record<string, Numbered>): Span[] {
-    const byNumber = Object.fromEntries(
-        Object.entries(numbers)
-            .filter(([, number]) => number.reference)
-            .map(([id, number]) => [number.reference!.replace('Section ', ''), id]),
-    );
-    return text
-        .split(/(\{\{[^}]+\}\})/)
-        .filter((part) => part !== '')
-        .map((part): Span => {
-            const key = /^\{\{(.+)\}\}$/.exec(part)?.[1]?.trim();
-            const target = key && (byNumber[key] ?? (numbers[key] ? key : undefined));
-            return target ? { type: 'ref', target } : { type: 'text', text: part };
-        });
-}
-
-type Move = 'indent' | 'outdent' | 'up' | 'down';
-
-/**
- * (ai) Section shortcuts while editing: Cmd/Ctrl+] indents, Cmd/Ctrl+[ outdents, Cmd/Ctrl+Shift+Up/Down moves.
- * Tab is deliberately left alone, so it moves focus to Done and Cancel like any form.
- */
-function shortcut(event: { key: string; shiftKey: boolean; metaKey: boolean; ctrlKey: boolean }): Move | null {
-    if ((event.metaKey || event.ctrlKey) && !event.shiftKey && event.key === ']') return 'indent';
-    if ((event.metaKey || event.ctrlKey) && !event.shiftKey && event.key === '[') return 'outdent';
-    if ((event.metaKey || event.ctrlKey) && event.shiftKey && event.key === 'ArrowUp') return 'up';
-    if ((event.metaKey || event.ctrlKey) && event.shiftKey && event.key === 'ArrowDown') return 'down';
-    return null;
-}
-
 function restructure(blocks: Block[], id: string, move: Move): Block[] | null {
     if (move === 'indent') return indent(blocks, id);
     if (move === 'outdent') return outdent(blocks, id);
     return shift(blocks, id, move === 'up' ? -1 : 1);
-}
-
-/** (ai) How many words were added or removed between two versions of a clause (a word-level LCS diff). */
-function changedWords(before: string, after: string) {
-    if (before === after) return 0;
-    const a = before.split(/\s+/).filter(Boolean);
-    const b = after.split(/\s+/).filter(Boolean);
-    const longest = Array.from({ length: a.length + 1 }, () => Array.from({ length: b.length + 1 }, () => 0));
-    for (let i = a.length - 1; i >= 0; i--) {
-        for (let j = b.length - 1; j >= 0; j--) {
-            longest[i][j] = a[i] === b[j] ? longest[i + 1][j + 1] + 1 : Math.max(longest[i + 1][j], longest[i][j + 1]);
-        }
-    }
-    const kept = longest[0][0];
-    return Math.max(1, a.length - kept + (b.length - kept));
 }
 
 function escape(text: string) {
@@ -808,6 +813,98 @@ function duplicate(blocks: Block[], id: string): Block[] | null {
 }
 
 type DropTarget = { id: string; where: 'before' | 'after' | 'inside' };
+type Change = { blocks: Block[]; message: string; moved?: string };
+type Act = (
+    update: Block[] | null | ((current: Block[]) => Block[] | null),
+    message: string,
+    moved?: string,
+    kind?: string,
+) => void;
+
+/** (ai) One version of one section. The history is append-only: undo and restore add versions, never remove them. */
+interface Revision {
+    version: number;
+    content: Span[];
+    heading: string | null | undefined;
+    author: string;
+    at: number;
+    what: string;
+}
+
+function seedHistory(blocks: Block[]): Record<string, Revision[]> {
+    const at = Date.now();
+    return Object.fromEntries(
+        flatten(blocks).map((block) => [
+            block.id,
+            [
+                {
+                    version: 1,
+                    content: block.content,
+                    heading: block.heading,
+                    author: 'Sample agreement',
+                    at,
+                    what: 'Imported',
+                },
+            ],
+        ]),
+    );
+}
+
+/** (ai) Adds a version to every section the change touched: text edited, created, or (for `moved`) moved. */
+function stamp(
+    history: Record<string, Revision[]>,
+    previous: Block[],
+    next: Block[],
+    author: string,
+    kind: string | undefined,
+    moved: string | undefined,
+): Record<string, Revision[]> {
+    const before = new Map(flatten(previous).map((block) => [block.id, block]));
+    const was = numberAll(previous);
+    const now = numberAll(next);
+    const out = { ...history };
+
+    for (const block of flatten(next)) {
+        const old = before.get(block.id);
+        const list = out[block.id] ?? [];
+        const edited =
+            old && (JSON.stringify(old.content) !== JSON.stringify(block.content) || old.heading !== block.heading);
+        const relocated = block.id === moved && was[block.id]?.reference !== now[block.id]?.reference;
+        let what: string | null = null;
+        if (!old) what = kind ?? 'Created';
+        else if (edited) {
+            const words = changedWords(plain(old.content, was), plain(block.content, was));
+            what = kind ?? `Edited (${words} word${words === 1 ? '' : 's'} changed)`;
+        } else if (relocated) {
+            what =
+                kind ??
+                `Moved from ${was[block.id]?.reference ?? 'elsewhere'} to ${now[block.id]?.reference ?? 'elsewhere'}`;
+        }
+        if (what) {
+            out[block.id] = [
+                ...list,
+                {
+                    version: list.length + 1,
+                    content: block.content,
+                    heading: block.heading,
+                    author,
+                    at: Date.now(),
+                    what,
+                },
+            ];
+        }
+    }
+    return out;
+}
+
+function restoreTo(blocks: Block[], id: string, revision: Revision): Block[] | null {
+    const tree = structuredClone(blocks);
+    const at = locate(tree, id);
+    if (!at) return null;
+    at.list[at.index].content = structuredClone(revision.content);
+    at.list[at.index].heading = revision.heading;
+    return tree;
+}
 
 function rowRects() {
     const rects = new Map<string, DOMRect>();

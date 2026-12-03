@@ -18,7 +18,7 @@
 | Admin | `/admin/users` (make admin, disable); admin-only design page |
 | On GitHub | [jjrohrer/PrimarilyPaper](https://github.com/jjrohrer/PrimarilyPaper), CI green; PR rules in `AGENTS.md`, gate `_deployments/doTests_deep.sh`, PR script `_deployments/githubPr.sh` |
 | Screenshot harness | `_deployments/screenshots/capture.mjs` and `combine.mjs` (Playwright): banners, every page, side-by-side pairs |
-| Block editor mockup | `/admin/ui/editor`: clickable, non-saving; handle menu (moves carry sub-clauses), `@`/`{{` picker, defined-term definitions, printout view |
+| Block editor mockup | `/admin/ui/editor`: in-place editing (TipTap) with reference chips, drag and drop, animated moves, keyboard shortcuts, undo, per-section version history with restore, defined terms, printout view |
 | AI suggestion clusters | AIs propose reword / move / delete clusters over MCP (`suggest_changes`, `list_suggestions`, `comment_on_cluster`); people accept or reject one or all, and comment; accepting saves a new version and supersedes competing suggestions; `/agreements/{id}/suggestions` |
 | First screens and design playbook | Landing page with a live, `shasum`-checkable fingerprint; product name and wordmark on sign-in and the app bar; `docs/design-playbook.md` |
 
@@ -40,7 +40,8 @@
 
 | Item | Notes |
 |---|---|
-| Block editor | TipTap with a restricted schema |
+| Block editor | TipTap with a restricted schema; the mockup's `resources/js/editor/ClauseEditor.tsx` (in-place editing, reference chips, defined terms) is the start |
+| Publishing with collapsed versions (concept, parked) | Authors see every working version of every section; publishing collapses all of them into one version bump per actual net change, so readers and subscribers see "one minor change", not 500 edits. Like Jutly's publish, but collapsing. To design later |
 | Defined terms as symbols | Errors and warnings: undefined, unused, lowercase use |
 | Modifications to standard terms | Structured patches compiled to amendment language, plus a consolidated view |
 | Open standards imported unchanged | Common Paper (CC BY 4.0), pinned by version, drafts offered on upstream updates |

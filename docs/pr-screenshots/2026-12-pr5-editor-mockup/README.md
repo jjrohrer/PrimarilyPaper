@@ -27,3 +27,12 @@ The menu, picker and printout shots above predate the softer term style.
 | held-after-move (AFTER) | Term moved up; it pulses where it landed and stays softly highlighted |
 | escape-armed (AFTER) | Editing with changes after one Esc: Cancel flashing, the hint, and the word delta on the right |
 | locked-while-editing (AFTER) | Editing Section 4: no handles anywhere, "Finish editing Section 4 first" after clicking 2.1, Reset disabled |
+
+## Third round (2026-12-03): in-place editing, undo, version history
+
+| Image | What it shows |
+|---|---|
+| inplace-open (AFTER) | Term open in place: same position and font, faint tint, chip, floating Save / Cancel bar |
+| inplace-picker (AFTER) | Typing `@1.` filters the picker to Sections 1.1 and 1.2 |
+| inplace-escape (AFTER) | After one Esc with a change: "Press Esc again to cancel" |
+| history (AFTER) | Term's version history: who, when, what, word diffs, Restore |
