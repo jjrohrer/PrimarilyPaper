@@ -1,6 +1,6 @@
 import { Form, Link } from '@inertiajs/react';
 
-import { Badge, Button, Card, HashFingerprint, Page, TextArea, WordDiff } from '../../../ui';
+import { AskAi, Badge, Button, Card, HashFingerprint, Page, TextArea, WordDiff } from '../../../ui';
 import type { Fingerprint, WordChange } from '../../../ui';
 
 type Status = 'open' | 'accepted' | 'rejected' | 'superseded';
@@ -65,13 +65,9 @@ export default function Index({ agreement, clusters, fingerprint }: Props) {
             </p>
 
             {clusters.length === 0 && (
-                <Card title="No suggestions yet" muted>
-                    <p className="text-sm text-stone-600">
-                        Ask Claude Code or Codex to suggest changes to this agreement. They use the{' '}
-                        <code className="font-mono text-xs">suggest_changes</code> tool, and each pass lands here as a
-                        cluster.
-                    </p>
-                </Card>
+                <div className="mb-6">
+                    <AskAi title={agreement.title} task="suggest" />
+                </div>
             )}
 
             <div className="space-y-6">

@@ -1,3 +1,4 @@
+export { AskAi } from './AskAi';
 export { AuthCard } from './AuthCard';
 export { Badge } from './Badge';
 export { Button, LinkButton } from './Button';
