@@ -1,4 +1,4 @@
-import { useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 
 import { Badge, Button, Card, DefinedTerm, jumpTo, Page, SectionRef } from '../../../ui';
 
@@ -129,7 +129,11 @@ export default function EditorMockup({ blocks: initial }: { blocks: Block[] }) {
 
             <div className="mt-6 flex flex-wrap items-center gap-3 text-sm text-stone-600">
                 <Badge>{Object.keys(terms).length} defined terms</Badge>
-                <Button variant="secondary" onClick={() => act(initial, 'Back to the sample agreement.')}>
+                <Button
+                    variant="secondary"
+                    disabled={editing !== null}
+                    onClick={() => act(initial, 'Back to the sample agreement.')}
+                >
                     Reset mockup
                 </Button>
             </div>
@@ -168,6 +172,12 @@ function BlockList(props: ListProps) {
 function BlockRow({ block, ...props }: ListProps & { block: Block }) {
     const { all, numbers, terms, editing, setEditing, onChange, setNote, drag } = props;
     const [menu, setMenu] = useState(false);
+    // (ai) While any section is being edited, nothing else can be moved or opened: the edit box shows references by
+    // number, and a move elsewhere would renumber them underneath it.
+    const locked = editing !== null;
+    useEffect(() => {
+        if (locked) setMenu(false);
+    }, [locked]);
     const number = numbers[block.id];
     const descendants = countDescendants(block);
     const carrying = descendants > 0 ? ` with its ${descendants} sub-clause${descendants === 1 ? '' : 's'}` : '';
@@ -196,7 +206,7 @@ function BlockRow({ block, ...props }: ListProps & { block: Block }) {
             <div
                 id={`block-${block.id}`}
                 onDragOver={(event) => {
-                    if (!drag.dragging || drag.dragging === block.id) return;
+                    if (locked || !drag.dragging || drag.dragging === block.id) return;
                     event.preventDefault();
                     const box = event.currentTarget.getBoundingClientRect();
                     const at = (event.clientY - box.top) / box.height;
@@ -216,7 +226,7 @@ function BlockRow({ block, ...props }: ListProps & { block: Block }) {
                     />
                 )}
                 <div className="relative w-6 shrink-0">
-                    {block.kind === 'clause' && (
+                    {block.kind === 'clause' && !locked && (
                         <button
                             type="button"
                             aria-label={`Options for ${name}`}
@@ -300,7 +310,12 @@ function BlockRow({ block, ...props }: ListProps & { block: Block }) {
                             number={number}
                             numbers={numbers}
                             terms={terms}
-                            onEdit={() => setEditing(block.id)}
+                            onEdit={() => {
+                                if (!editing) return setEditing(block.id);
+                                const current = numbers[editing]?.reference ?? 'the open section';
+                                setNote(`Finish editing ${current} first: Done or Cancel.`);
+                                document.querySelector<HTMLTextAreaElement>('textarea')?.focus();
+                            }}
                         />
                     )}
                 </div>
@@ -467,6 +482,19 @@ function EditText({
         setArmed(true);
         disarm.current = window.setTimeout(() => setArmed(false), 2000);
     };
+
+    // (ai) Esc works wherever focus is while this section is open (e.g. after clicking a locked section).
+    const latestEscape = useRef(escape);
+    latestEscape.current = escape;
+    useEffect(() => {
+        const onKey = (event: KeyboardEvent) => {
+            if (event.key !== 'Escape') return;
+            event.preventDefault();
+            latestEscape.current();
+        };
+        document.addEventListener('keydown', onKey);
+        return () => document.removeEventListener('keydown', onKey);
+    }, []);
     const field = useRef<HTMLTextAreaElement>(null);
     const sections = flatten(all).filter((candidate) => candidate.kind === 'clause' && candidate.id !== block.id);
 
@@ -512,10 +540,6 @@ function EditText({
                     if (move && !picking) {
                         event.preventDefault();
                         onRestructure(move, toSpans(text, numbers));
-                    }
-                    if (event.key === 'Escape') {
-                        event.preventDefault();
-                        escape();
                     }
                 }}
                 className="block w-full rounded-md border border-stone-300 bg-white px-3 py-2 text-base focus:border-stone-500 focus:ring-2 focus:ring-stone-200 focus:outline-none"

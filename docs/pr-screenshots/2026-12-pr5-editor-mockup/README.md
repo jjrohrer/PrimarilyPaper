@@ -26,3 +26,4 @@ The menu, picker and printout shots above predate the softer term style.
 | link-followed (AFTER) | After clicking "Section 1.2": scrolled to the middle of the screen, pulsed, then held |
 | held-after-move (AFTER) | Term moved up; it pulses where it landed and stays softly highlighted |
 | escape-armed (AFTER) | Editing with changes after one Esc: Cancel flashing, the hint, and the word delta on the right |
+| locked-while-editing (AFTER) | Editing Section 4: no handles anywhere, "Finish editing Section 4 first" after clicking 2.1, Reset disabled |

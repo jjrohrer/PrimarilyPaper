@@ -62,6 +62,8 @@ on `/admin/ui`. This page holds the rules behind them. When a rule changes, upda
   sub-clause. A line or a ring shows where it will land. Every move carries the sub-clauses.
 - Keyboard, while editing: Cmd/Ctrl+] indents, Cmd/Ctrl+[ outdents, Cmd/Ctrl+Shift+Up/Down moves. The handle menu
   lists them. Tab is never captured inside an edit box: it moves focus to Done and Cancel, as in any form.
+- While a section is being edited, nothing else can be moved or opened: handles hide, dragging stops, and clicking
+  another section says to finish first. The edit box's own shortcuts still work, because they save its text first.
 - Every move animates: sections glide from where they were to where they are (about 0.3 s), so the eye can follow.
   The moved section then pulses where it landed and keeps the soft highlight until the next click or key press.
 
