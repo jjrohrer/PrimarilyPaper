@@ -19,15 +19,15 @@ export default defineConfig({
         laravel({
             input: 'resources/js/app.tsx',
             refresh: ['resources/views/**'],
-            // The Rust server uses HTTP by default.
-            detectTls: false,
+            // (ai) Herd serves the app over HTTPS (https://example-app.test), so Vite uses Herd's certificate too.
+            detectTls: 'example-app.test',
         }),
         inertia(),
         react(),
         tailwindcss(),
     ]),
     server: {
-        host: 'localhost',
+        host: 'example-app.test',
         // The app writes to storage/ and Cargo to target/: neither is a change to the frontend.
         watch: { ignored: ['**/storage/**', '**/target/**'] },
     },

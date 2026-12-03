@@ -19,7 +19,7 @@ if (phase !== 'BEFORE' && phase !== 'AFTER') {
 }
 
 const effort = process.env.SCREENSHOT_EFFORT ?? 'ui change';
-const baseUrl = process.env.APP_URL ?? 'http://localhost:8000';
+const baseUrl = process.env.APP_URL ?? 'https://example-app.test';
 const email = process.env.SCREENSHOT_EMAIL ?? 'test@example.com';
 const password = process.env.SCREENSHOT_PASSWORD ?? 'password';
 const date = new Date().toISOString().slice(0, 10);
