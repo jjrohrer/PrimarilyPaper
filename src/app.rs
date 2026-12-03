@@ -1,4 +1,6 @@
 use laravel::foundation::ApplicationBuilder;
+use laravel::prelude::*;
+use laravel::rate_limit::TooManyAttempts;
 use laravel::{Application, inertia, model};
 
 use crate::http::middleware::{HandleInertiaRequests, example_middleware};
@@ -18,6 +20,29 @@ pub fn configure() -> ApplicationBuilder {
                 .api(routes::api::routes)
                 .channels(routes::channels::routes)
                 .health("/up");
+        })
+        .with_errors(|errors, _| {
+            // (ai) A person who hits a limit on a form goes back to it with a note saying how long to wait, instead
+            // of a bare 429 page. API (MCP) callers keep the JSON 429 and its Retry-After header.
+            errors.render(|error: &TooManyAttempts, request, _status| {
+                if request.wants_json() {
+                    return None;
+                }
+                let seconds = error.retry_after().as_secs().max(1);
+                let wait = if seconds < 90 {
+                    format!("{seconds} seconds")
+                } else {
+                    format!("{} minutes", seconds.div_ceil(60))
+                };
+                Some(
+                    Redirect::back()
+                        .with(
+                            "warning",
+                            format!("Too many attempts. Please wait {wait} and try again."),
+                        )
+                        .into_response(),
+                )
+            });
         })
         .with_middleware(|middleware, _| {
             middleware.web(|web| {

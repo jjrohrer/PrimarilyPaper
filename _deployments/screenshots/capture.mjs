@@ -64,6 +64,7 @@ const pages = [
     { slug: 'admin-users', title: 'Admin › Users', path: '/admin/users' },
     { slug: 'admin-ui', title: 'Admin › Design language', path: '/admin/ui' },
     { slug: 'editor-mockup', title: 'Admin › Block editor mockup', path: '/admin/ui/editor' },
+    { slug: 'admin-mail', title: 'Admin › Design language › Emails', path: '/admin/ui/mail' },
 ].filter((page) => only.length === 0 || only.includes(page.slug));
 
 mkdirSync(outDir, { recursive: true });

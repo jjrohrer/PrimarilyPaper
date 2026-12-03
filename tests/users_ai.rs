@@ -21,7 +21,7 @@ async fn signing_up_creates_a_personal_team_and_joins_waiting_invitations(app: A
             ("password_confirmation", PASSWORD),
         ])
         .await
-        .assert_redirect_to("/agreements");
+        .assert_redirect_to("/verify-email");
 
     let user = User::first_where(User::email.eq("newcomer@example.com"))
         .await?

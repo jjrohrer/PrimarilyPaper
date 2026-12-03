@@ -59,6 +59,10 @@ export default function Showcase({ fingerprint }: { fingerprint: Fingerprint }) 
                 <Link href="/admin/ui/editor" className="underline">
                     block editor mockup
                 </Link>
+                , or see every{' '}
+                <Link href="/admin/ui/mail" className="underline">
+                    email the app sends
+                </Link>
                 .
             </p>
 
@@ -108,6 +112,7 @@ export default function Showcase({ fingerprint }: { fingerprint: Fingerprint }) 
                 use="A one-line confirmation after an action. Page and AuthCard show it automatically."
             >
                 <StatusBanner message="Profile saved." />
+                <StatusBanner message="Too many attempts. Please wait 18 seconds and try again." tone="warning" />
             </Entry>
             <Entry name="Table" use="Plain data tables. Scrolls sideways on phones instead of squashing.">
                 <Table head={['Name', 'Role']}>

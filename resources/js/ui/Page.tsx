@@ -17,7 +17,7 @@ interface Props {
  * status banner, then one title with an optional line above it and an optional block beside it.
  */
 export function Page({ title, eyebrow, aside, children }: Props) {
-    const { status, viewer, current_team, teams } = usePage<SharedProps>().props;
+    const { status, warning, viewer, current_team, teams } = usePage<SharedProps>().props;
 
     return (
         <div className="min-h-screen bg-stone-50 text-stone-900">
@@ -67,6 +67,7 @@ export function Page({ title, eyebrow, aside, children }: Props) {
                 </nav>
             )}
             <div className="mx-auto max-w-6xl px-4 py-8 sm:px-6">
+                <StatusBanner message={warning} tone="warning" />
                 <StatusBanner message={status} />
                 <header className="mb-8 flex flex-wrap items-start justify-between gap-6 border-b border-stone-200 pb-6">
                     <div className="min-w-0">

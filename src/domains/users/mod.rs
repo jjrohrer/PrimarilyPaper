@@ -7,6 +7,7 @@ pub mod auth_pages;
 pub mod ops;
 pub mod profile;
 pub mod status;
+pub mod verification_pages;
 
 use laravel::time::Timestamp;
 use serde::Serialize;
