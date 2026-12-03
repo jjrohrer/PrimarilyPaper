@@ -91,6 +91,9 @@ async fn mcp_needs_a_confirmed_email_and_is_rate_limited(app: Application) -> la
     let team = teams::ops::create_team(&mut user, "Team", true).await?;
     let token = access::ops::issue_token(&user, team.id, "test").await?.plain_token;
     let list = json!({ "jsonrpc": "2.0", "id": 1, "method": "tools/list" });
+    // (ai) The limit refills continuously (one call every half second), so a slow machine would earn an extra call
+    // while making the first 120. Stopping the clock makes the count exact.
+    app.freeze_time();
 
     for _ in 0..120 {
         app.post("/api/mcp").token(&token).json(list.clone()).await.assert_ok();
@@ -101,6 +104,8 @@ async fn mcp_needs_a_confirmed_email_and_is_rate_limited(app: Application) -> la
         .await
         .assert_status(429)
         .assert_error::<TooManyAttempts>();
+    app.travel(1.minutes());
+    app.post("/api/mcp").token(&token).json(list.clone()).await.assert_ok();
 
     let mut unconfirmed = User::factory().unverified().create().await?;
     let theirs = teams::ops::create_team(&mut unconfirmed, "Theirs", true).await?;
@@ -117,6 +122,7 @@ async fn reset_emails_are_rate_limited_with_a_note_saying_how_long_to_wait(app: 
     let _mail = mail::fake();
     let user = User::factory().create().await?;
     let form = [("email", user.email.as_str())];
+    app.freeze_time();
 
     for _ in 0..3 {
         app.post("/forgot-password")
