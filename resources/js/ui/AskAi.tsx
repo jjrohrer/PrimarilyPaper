@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { CopyBox } from './CopyBox';
 
 /**
  * (ai) How to get an AI to review or suggest changes to an agreement: connect once (browser sign-in), then paste a
@@ -22,11 +22,11 @@ export function AskAi({ title, task }: { title: string; task: 'review' | 'sugges
                     <p className="mb-1">
                         1. Connect your AI tool once (it opens your browser to approve). In a terminal, run:
                     </p>
-                    <Copyable text={connect} />
+                    <CopyBox text={connect} />
                 </li>
                 <li>
                     <p className="mb-1">2. Then ask it:</p>
-                    <Copyable text={request} wrap />
+                    <CopyBox text={request} wrap />
                 </li>
             </ol>
             <p className="mt-3 text-xs text-stone-500">
@@ -34,31 +34,6 @@ export function AskAi({ title, task }: { title: string; task: 'review' | 'sugges
                     ? 'Its review appears on this page, clause by clause.'
                     : 'Its suggestions appear here for you to accept or reject; nothing changes until you do.'}
             </p>
-        </div>
-    );
-}
-
-function Copyable({ text, wrap = false }: { text: string; wrap?: boolean }) {
-    const [copied, setCopied] = useState(false);
-    return (
-        <div className="flex items-start gap-2">
-            <pre
-                className={`min-w-0 flex-1 rounded bg-white p-2 font-mono text-xs ring-1 ring-indigo-100 ${wrap ? 'whitespace-pre-wrap' : 'overflow-x-auto'}`}
-            >
-                {text}
-            </pre>
-            <button
-                type="button"
-                onClick={() => {
-                    void navigator.clipboard?.writeText(text).then(() => {
-                        setCopied(true);
-                        window.setTimeout(() => setCopied(false), 1500);
-                    });
-                }}
-                className="shrink-0 rounded-md bg-white px-2 py-1 text-xs font-medium text-stone-700 ring-1 ring-stone-300 hover:bg-stone-50"
-            >
-                {copied ? 'Copied' : 'Copy'}
-            </button>
         </div>
     );
 }

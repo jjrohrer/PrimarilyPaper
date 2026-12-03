@@ -12,3 +12,52 @@
         'Segoe UI Symbol', 'Noto Color Emoji';
     --font-serif: 'Instrument Serif', ui-serif, Georgia, serif;
 }
+
+@layer base {
+    /* (ai) Everything clickable shows the hand. Tailwind v4 leaves buttons on the default arrow. */
+    button:not(:disabled),
+    [role='button'],
+    [role='menuitem'],
+    summary,
+    select,
+    label[for],
+    input[type='checkbox'],
+    input[type='radio'] {
+        cursor: pointer;
+    }
+}
+
+/* (ai) SlideOver: slides in from the right; the backdrop fades. */
+dialog.slide-over[open] {
+    animation: slide-over-in 0.25s ease-out;
+}
+dialog.slide-over[open]::backdrop {
+    animation: slide-over-fade 0.25s ease-out;
+}
+@keyframes slide-over-in {
+    from {
+        transform: translateX(100%);
+    }
+}
+@keyframes slide-over-fade {
+    from {
+        opacity: 0;
+    }
+}
+@media (prefers-reduced-motion: reduce) {
+    dialog.slide-over[open],
+    dialog.slide-over[open]::backdrop {
+        animation: none;
+    }
+}
+
+/* (ai) Toast: drops in gently. */
+.toast {
+    animation: toast-in 0.2s ease-out;
+}
+@keyframes toast-in {
+    from {
+        opacity: 0;
+        transform: translateY(-6px);
+    }
+}

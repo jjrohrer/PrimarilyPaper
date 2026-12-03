@@ -1,7 +1,7 @@
 import { Form, Link, usePage } from '@inertiajs/react';
 import { useState } from 'react';
 
-import { Badge, Button, Card, DetailList, Modal, ModalButtons, Page, Table, TextField } from '../../../ui';
+import { Badge, Button, Card, CopyBox, DetailList, Modal, ModalButtons, Page, Table, TextField } from '../../../ui';
 import type { SharedProps, Team, Viewer } from '../../../ui';
 
 interface Token {
@@ -148,9 +148,9 @@ export default function Profile({ profile, tokens, teams, mcp_url }: Props) {
                     Connect Claude Code, Codex or another MCP client so it can read, review and suggest changes to your
                     team&apos;s agreements. In a terminal, run:
                 </p>
-                <pre className="mb-2 max-w-2xl overflow-x-auto rounded bg-stone-100 p-2 font-mono text-xs ring-1 ring-stone-200">
-                    claude mcp add --transport http primarilypaper {mcp_url}
-                </pre>
+                <div className="mb-2 max-w-2xl">
+                    <CopyBox text={`claude mcp add --transport http primarilypaper ${mcp_url}`} />
+                </div>
                 <p className="mb-6 max-w-2xl text-sm text-stone-600">
                     The first time it&apos;s used, your browser opens here to approve it and pick a team. The connection
                     renews itself; disconnect it below at any time.
@@ -164,9 +164,9 @@ export default function Profile({ profile, tokens, teams, mcp_url }: Props) {
                 {issued && (
                     <div className="mb-4 rounded-lg border border-amber-300 bg-amber-50 p-4 text-sm">
                         <p className="font-medium">Copy this now. It won&apos;t be shown again.</p>
-                        <pre className="mt-2 overflow-x-auto rounded bg-white p-2 font-mono text-xs ring-1 ring-amber-200">
-                            {issued.connect_command}
-                        </pre>
+                        <div className="mt-2">
+                            <CopyBox text={issued.connect_command} />
+                        </div>
                     </div>
                 )}
 

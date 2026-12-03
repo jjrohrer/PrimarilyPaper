@@ -1,0 +1,52 @@
+import { useState } from 'react';
+
+/**
+ * (ai) Text meant to be copied and pasted (a command, a ready-made AI request): shown in a box with a copy icon at its
+ * top right. Clicking copies it and shows "Copied" for a moment. Use it wherever the point is to paste something.
+ */
+export function CopyBox({ text, wrap = false, label = 'Copy' }: { text: string; wrap?: boolean; label?: string }) {
+    const [copied, setCopied] = useState(false);
+    const copy = () =>
+        void navigator.clipboard?.writeText(text).then(() => {
+            setCopied(true);
+            window.setTimeout(() => setCopied(false), 1600);
+        });
+
+    return (
+        <div className="relative">
+            <pre
+                className={`rounded-md bg-white py-2 pr-20 pl-3 font-mono text-xs ring-1 ring-stone-200 ${wrap ? 'whitespace-pre-wrap' : 'overflow-x-auto'}`}
+            >
+                {text}
+            </pre>
+            <button
+                type="button"
+                onClick={copy}
+                aria-label={copied ? 'Copied' : label}
+                title={label}
+                className="absolute top-1 right-1 flex items-center gap-1 rounded px-1.5 py-1 text-xs text-stone-500 hover:bg-stone-100 hover:text-stone-900"
+            >
+                {copied ? (
+                    <>
+                        <svg aria-hidden viewBox="0 0 20 20" fill="currentColor" className="size-4 text-emerald-600">
+                            <path d="M16.7 5.3a1 1 0 0 1 0 1.4l-8 8a1 1 0 0 1-1.4 0l-4-4a1 1 0 1 1 1.4-1.4L8 12.6l7.3-7.3a1 1 0 0 1 1.4 0Z" />
+                        </svg>
+                        <span className="font-medium text-emerald-700">Copied</span>
+                    </>
+                ) : (
+                    <svg
+                        aria-hidden
+                        viewBox="0 0 20 20"
+                        fill="none"
+                        stroke="currentColor"
+                        strokeWidth="1.6"
+                        className="size-4"
+                    >
+                        <rect x="7" y="7" width="10" height="10" rx="1.5" />
+                        <path d="M13 7V4.5A1.5 1.5 0 0 0 11.5 3h-7A1.5 1.5 0 0 0 3 4.5v7A1.5 1.5 0 0 0 4.5 13H7" />
+                    </svg>
+                )}
+            </button>
+        </div>
+    );
+}

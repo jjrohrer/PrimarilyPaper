@@ -38,6 +38,14 @@ async fn a_new_account_starts_an_agreement_from_a_template(app: Application) -> 
         .equals("preview.template.publisher", "Common Paper")
         .equals("preview.sections.1.kind", "field")
         .equals("preview.sections.1.heading", "Provider");
+    app.get("/templates?preview=common-paper-mutual-nda")
+        .acting_as(&user)
+        .await
+        .assert_inertia()
+        .reload_only(&["preview"])
+        .await
+        .equals("preview.template.slug", "common-paper-mutual-nda")
+        .equals("preview.sections.1.kind", "field");
     app.get("/templates/no-such-template")
         .acting_as(&user)
         .await

@@ -14,10 +14,26 @@ pub struct StartForm {
     name: String,
 }
 
-pub async fn index() -> laravel::Result<Page> {
-    let templates = status::all()?;
+/// (ai) `?preview=<slug>` loads one template's text for the slide-over (a partial reload asks for it).
+#[laravel::query]
+pub struct IndexQuery {
+    preview: Option<String>,
+}
 
-    Ok(inertia::render("domains/templates/Index", props! { templates }))
+pub async fn index(Query(query): Query<IndexQuery>) -> laravel::Result<Page> {
+    let templates = status::all()?;
+    let slug = query.preview;
+
+    Ok(inertia::render(
+        "domains/templates/Index",
+        props! {
+            templates,
+            preview => inertia::optional(async move || match slug {
+                Some(slug) => status::preview(&slug),
+                None => Ok(None),
+            }),
+        },
+    ))
 }
 
 pub async fn show(Params(slug): Params<String>) -> laravel::Result<Page> {

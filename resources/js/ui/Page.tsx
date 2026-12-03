@@ -1,7 +1,7 @@
 import { Link, usePage } from '@inertiajs/react';
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 
-import { StatusBanner } from './StatusBanner';
+import { Toast } from './Toast';
 import type { SharedProps } from './types';
 import { Wordmark } from './Wordmark';
 
@@ -13,11 +13,11 @@ interface Props {
 }
 
 /**
- * (ai) The frame every signed-in screen sits in: the app bar (navigation, team switcher, sign out), the
- * status banner, then one title with an optional line above it and an optional block beside it.
+ * (ai) The frame every signed-in screen sits in: the app bar (navigation, current team, inbox, account menu), a
+ * floating note after actions, then one title with an optional line above it and an optional block beside it.
  */
 export function Page({ title, eyebrow, aside, children }: Props) {
-    const { status, warning, viewer, current_team, teams, inbox_unread } = usePage<SharedProps>().props;
+    const { viewer, current_team, teams, inbox_unread } = usePage<SharedProps>().props;
 
     return (
         <div className="min-h-screen bg-stone-50 text-stone-900">
@@ -37,16 +37,15 @@ export function Page({ title, eyebrow, aside, children }: Props) {
                             </Link>
                         )}
                         <div className="ml-auto flex items-center gap-4">
+                            {current_team && teams.length > 1 && <TeamChip name={current_team.name} />}
                             <InboxBell unread={inbox_unread} />
                             <AccountMenu name={viewer.name} canSwitch={teams.length > 1} />
                         </div>
                     </div>
                 </nav>
             )}
-            {viewer && current_team && teams.length > 1 && <TeamBanner name={current_team.name} />}
+            <Toast />
             <div className="mx-auto max-w-6xl px-4 py-8 sm:px-6">
-                <StatusBanner message={warning} tone="warning" />
-                <StatusBanner message={status} />
                 <header className="mb-8 flex flex-wrap items-start justify-between gap-6 border-b border-stone-200 pb-6">
                     <div className="min-w-0">
                         {eyebrow && <p className="text-sm text-stone-500">{eyebrow}</p>}
@@ -80,20 +79,34 @@ function InboxBell({ unread }: { unread: number }) {
 }
 
 /**
- * (ai) Which team you're working in, on every page, when you belong to more than one: agreements, tokens and
- * invitations all belong to it, so it should never be a guess.
+ * (ai) Which team you're working in, in the top bar, when you belong to more than one: agreements, tokens and
+ * invitations all belong to it, so it should never be a guess. Clicking it goes to Switch team.
  */
-function TeamBanner({ name }: { name: string }) {
+function TeamChip({ name }: { name: string }) {
     return (
-        <div className="border-b border-indigo-200 bg-indigo-50 text-indigo-950">
-            <div className="mx-auto flex max-w-6xl items-center gap-3 px-4 py-2 text-sm sm:px-6">
-                <span className="text-indigo-700">Team</span>
-                <span className="font-semibold">{name}</span>
-                <Link href="/switch-team" className="ml-auto text-indigo-700 underline hover:text-indigo-950">
-                    Switch team
-                </Link>
-            </div>
-        </div>
+        <Link
+            href="/switch-team"
+            title={`Working in ${name}. Switch team`}
+            className="flex max-w-48 items-center gap-1.5 rounded-full bg-indigo-50 px-2.5 py-1 text-xs font-medium text-indigo-900 ring-1 ring-indigo-200 hover:bg-indigo-100"
+        >
+            <svg
+                aria-hidden
+                viewBox="0 0 20 20"
+                fill="none"
+                stroke="currentColor"
+                strokeWidth="1.6"
+                className="size-3.5 shrink-0"
+            >
+                <circle cx="7" cy="7" r="2.5" />
+                <circle cx="13.5" cy="8" r="2" />
+                <path
+                    d="M2.5 16c.5-2.5 2.3-4 4.5-4s4 1.5 4.5 4M11.5 13c.6-.7 1.2-1 2-1 1.8 0 3.2 1.2 3.6 3.5"
+                    strokeLinecap="round"
+                />
+            </svg>
+            <span className="sr-only">Team: </span>
+            <span className="truncate">{name}</span>
+        </Link>
     );
 }
 

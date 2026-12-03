@@ -96,7 +96,7 @@ export function CoverPage({ fields, locked = false, onChange }: Props) {
                                         defaultValue={fieldValue(field)}
                                         placeholder="Not filled in yet"
                                         onBlur={(event) => set(field.id, event.target.value.trim())}
-                                        className="block w-full resize-y rounded-md border border-stone-300 px-3 py-2 text-base placeholder:text-amber-700/70 focus:border-stone-500 focus:ring-2 focus:ring-stone-200 focus:outline-none"
+                                        className="block min-h-10 w-full resize-y rounded-md [field-sizing:content] border border-stone-300 px-3 py-2 text-base placeholder:text-amber-700/70 focus:border-stone-500 focus:ring-2 focus:ring-stone-200 focus:outline-none"
                                     />
                                     <button
                                         type="button"

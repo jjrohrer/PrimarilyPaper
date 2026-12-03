@@ -88,6 +88,9 @@ pub fn routes(route: &mut Router) {
             route.get("/inbox", inbox::pages::index);
             route.put("/inbox", inbox::pages::read_all);
             route.put("/inbox/{item}", inbox::pages::update);
+            route.delete("/inbox/{item}/read", inbox::read_pages::destroy);
+            route.post("/inbox/{item}/archive", inbox::archive_pages::store);
+            route.delete("/inbox/{item}/archive", inbox::archive_pages::destroy);
             route.get("/oauth/authorize", access::oauth_pages::show);
             route.post("/oauth/authorize", access::oauth_pages::store);
             route.delete("/profile/tokens/{token}", profile::destroy_token);
