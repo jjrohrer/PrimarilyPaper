@@ -1,5 +1,5 @@
 import { Link } from '@inertiajs/react';
-import type { ReactNode } from 'react';
+import { useState, type ReactNode } from 'react';
 
 import {
     Badge,
@@ -9,6 +9,7 @@ import {
     HashFingerprint,
     Page,
     SectionRef,
+    SegmentedControl,
     StatusBanner,
     Table,
     TextField,
@@ -35,6 +36,21 @@ const sampleClause: Section = {
         { type: 'text', text: '.' },
     ],
 };
+
+function SegmentedDemo() {
+    const [view, setView] = useState<'editor' | 'printout'>('editor');
+    return (
+        <SegmentedControl
+            label="View"
+            value={view}
+            onChange={setView}
+            options={[
+                { value: 'editor', label: 'Editor' },
+                { value: 'printout', label: 'Printout' },
+            ]}
+        />
+    );
+}
 
 function Entry({ name, use, children }: { name: string; use: string; children: ReactNode }) {
     return (
@@ -132,6 +148,12 @@ export default function Showcase({ fingerprint }: { fingerprint: Fingerprint }) 
                         Ask an AI to review this agreement.
                     </Card>
                 </div>
+            </Entry>
+            <Entry
+                name="SegmentedControl"
+                use="Views where exactly one is chosen (Editor / Printout). One control, the choice raised; not two buttons."
+            >
+                <SegmentedDemo />
             </Entry>
             <Entry name="Badge" use="Small labels. Severity tones are the only colours with meaning.">
                 <div className="flex flex-wrap gap-2">

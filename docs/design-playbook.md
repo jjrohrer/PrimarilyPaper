@@ -110,6 +110,20 @@ Everything in the editor works from the keyboard:
 - Rate limits never show a bare error page on a form: the person goes back to the form with the warning. API
   (MCP) callers get the standard JSON 429 with `Retry-After`.
 
+## Navigation and teams
+
+- The top bar: wordmark, Agreements, Teams, Admin (for admins), then the inbox bell and your name. Your name opens a
+  menu (Profile, Switch team, Sign out), like Jutly's; it never jumps straight to a page.
+- When you belong to more than one team, a clear banner under the top bar names the current team, with "Switch
+  team". With one team there is nothing to switch, so neither the banner nor "Switch team" appears.
+- "Switch team" is its own page listing your teams (role, personal, Current); switching goes to that team's
+  agreements. No team drop-down in the bar.
+- Mutually exclusive views of the same thing (Editor / Printout) are one `SegmentedControl`: a light track with the
+  chosen option raised in white, arrow keys to move. Two separate buttons would suggest two actions.
+- Settings, profile and admin pages show their data read-only first (labels and values), with an **Edit** button
+  that opens the form in a modal, so nothing is edited by accident. Agreements are the exception: they are edited
+  in place in the block editor.
+
 ## Inbox and notifications
 
 - Something that happens *to* a person (they're added to a team; later, an AI review finishes) gets a note in their

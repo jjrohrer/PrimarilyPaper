@@ -1,5 +1,5 @@
-import { Link, router, usePage } from '@inertiajs/react';
-import type { ReactNode } from 'react';
+import { Link, usePage } from '@inertiajs/react';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
 
 import { StatusBanner } from './StatusBanner';
 import type { SharedProps } from './types';
@@ -37,36 +37,13 @@ export function Page({ title, eyebrow, aside, children }: Props) {
                             </Link>
                         )}
                         <div className="ml-auto flex items-center gap-4">
-                            {teams.length > 1 && current_team && (
-                                <select
-                                    aria-label="Current team"
-                                    value={current_team.id}
-                                    onChange={(event) => router.put(`/teams/${event.target.value}/current`)}
-                                    className="rounded-md border border-stone-300 bg-white px-2 py-1"
-                                >
-                                    {teams.map((team) => (
-                                        <option key={team.id} value={team.id}>
-                                            {team.name}
-                                        </option>
-                                    ))}
-                                </select>
-                            )}
                             <InboxBell unread={inbox_unread} />
-                            <Link href="/profile" className="text-stone-600 hover:text-stone-900">
-                                {viewer.name}
-                            </Link>
-                            <Link
-                                href="/logout"
-                                method="post"
-                                as="button"
-                                className="text-stone-600 hover:text-stone-900"
-                            >
-                                Sign out
-                            </Link>
+                            <AccountMenu name={viewer.name} canSwitch={teams.length > 1} />
                         </div>
                     </div>
                 </nav>
             )}
+            {viewer && current_team && teams.length > 1 && <TeamBanner name={current_team.name} />}
             <div className="mx-auto max-w-6xl px-4 py-8 sm:px-6">
                 <StatusBanner message={warning} tone="warning" />
                 <StatusBanner message={status} />
@@ -99,5 +76,84 @@ function InboxBell({ unread }: { unread: number }) {
                 </span>
             )}
         </Link>
+    );
+}
+
+/**
+ * (ai) Which team you're working in, on every page, when you belong to more than one: agreements, tokens and
+ * invitations all belong to it, so it should never be a guess.
+ */
+function TeamBanner({ name }: { name: string }) {
+    return (
+        <div className="border-b border-indigo-200 bg-indigo-50 text-indigo-950">
+            <div className="mx-auto flex max-w-6xl items-center gap-3 px-4 py-2 text-sm sm:px-6">
+                <span className="text-indigo-700">Team</span>
+                <span className="font-semibold">{name}</span>
+                <Link href="/switch-team" className="ml-auto text-indigo-700 underline hover:text-indigo-950">
+                    Switch team
+                </Link>
+            </div>
+        </div>
+    );
+}
+
+/** (ai) Your name opens a small menu, like Jutly's: Profile, Switch team (with more than one team), Sign out. */
+function AccountMenu({ name, canSwitch }: { name: string; canSwitch: boolean }) {
+    const [open, setOpen] = useState(false);
+    const box = useRef<HTMLDivElement>(null);
+    useEffect(() => {
+        if (!open) return;
+        const close = (event: MouseEvent | KeyboardEvent) => {
+            if (event instanceof KeyboardEvent ? event.key === 'Escape' : !box.current?.contains(event.target as Node))
+                setOpen(false);
+        };
+        document.addEventListener('mousedown', close);
+        document.addEventListener('keydown', close);
+        return () => {
+            document.removeEventListener('mousedown', close);
+            document.removeEventListener('keydown', close);
+        };
+    }, [open]);
+    const item = 'block w-full px-3 py-1.5 text-left text-stone-700 hover:bg-stone-100';
+
+    return (
+        <div ref={box} className="relative">
+            <button
+                type="button"
+                aria-haspopup="menu"
+                aria-expanded={open}
+                onClick={() => setOpen(!open)}
+                className="flex items-center gap-1 text-stone-600 hover:text-stone-900"
+            >
+                {name}
+                <svg aria-hidden viewBox="0 0 20 20" fill="currentColor" className="size-4">
+                    <path d="M5.2 7.7a.75.75 0 0 1 1.06.02L10 11.6l3.74-3.88a.75.75 0 1 1 1.08 1.04l-4.28 4.44a.75.75 0 0 1-1.08 0L5.18 8.76a.75.75 0 0 1 .02-1.06Z" />
+                </svg>
+            </button>
+            {open && (
+                <div
+                    role="menu"
+                    className="absolute right-0 z-30 mt-2 w-44 rounded-md border border-stone-200 bg-white py-1 text-sm shadow-lg"
+                >
+                    <Link role="menuitem" href="/profile" className={item} onClick={() => setOpen(false)}>
+                        Profile
+                    </Link>
+                    {canSwitch && (
+                        <Link role="menuitem" href="/switch-team" className={item} onClick={() => setOpen(false)}>
+                            Switch team
+                        </Link>
+                    )}
+                    <Link
+                        role="menuitem"
+                        href="/logout"
+                        method="post"
+                        as="button"
+                        className={`${item} border-t border-stone-100`}
+                    >
+                        Sign out
+                    </Link>
+                </div>
+            )}
+        </div>
     );
 }
