@@ -4,11 +4,17 @@ use laravel::prelude::*;
 use laravel::rate_limit::Limit;
 
 use crate::domains::users::{admin, auth_pages, profile, verification_pages};
-use crate::domains::{design_language, documents, reviews, suggestions, teams};
+use crate::domains::{access, design_language, documents, reviews, suggestions, teams};
 use crate::http::handlers::welcome;
 
 pub fn routes(route: &mut Router) {
     route.get("/", welcome::show);
+    route.get("/.well-known/oauth-protected-resource", access::protected_resource);
+    route.get(
+        "/.well-known/oauth-protected-resource/api/mcp",
+        access::protected_resource,
+    );
+    route.get("/.well-known/oauth-authorization-server", access::authorization_server);
 
     route.middleware(RedirectIfAuthenticated).group(|route| {
         route.get("/login", auth_pages::show_login);
@@ -73,6 +79,8 @@ pub fn routes(route: &mut Router) {
             );
 
             route.post("/profile/tokens", profile::store_token);
+            route.get("/oauth/authorize", access::oauth_pages::show);
+            route.post("/oauth/authorize", access::oauth_pages::store);
             route.delete("/profile/tokens/{token}", profile::destroy_token);
 
             route.get("/teams", teams::pages::index);

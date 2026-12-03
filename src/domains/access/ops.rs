@@ -1,5 +1,6 @@
 use laravel::model::{create, update};
 use laravel::str::{self, Uuid};
+use laravel::time::Dates;
 
 use super::IssuedTokenDto;
 use super::models::ApiToken;
@@ -20,7 +21,7 @@ pub async fn issue_token(user: &User, team_id: Uuid, name: &str) -> laravel::Res
 
     let endpoint = format!("{}/api/mcp", laravel::config().app.url.trim_end_matches('/'));
     let connect_command = format!(
-        "claude mcp add --transport http contracts {endpoint} --header \"Authorization: Bearer {plain_token}\""
+        "claude mcp add --transport http primarilypaper {endpoint} --header \"Authorization: Bearer {plain_token}\""
     );
 
     Ok(IssuedTokenDto {
@@ -47,7 +48,7 @@ pub(super) async fn authenticate(plain_token: &str) -> laravel::Result<Option<Us
     let Some(user) = User::find(token.user_id).await? else {
         return Ok(None);
     };
-    if user.disabled_at.is_some() {
+    if user.disabled_at.is_some() || token.expires_at.is_some_and(|at| at.is_past()) {
         return Ok(None);
     }
     update!(token {
