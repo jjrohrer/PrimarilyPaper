@@ -1,5 +1,5 @@
 import { Link } from '@inertiajs/react';
-import type { ButtonHTMLAttributes, ReactNode } from 'react';
+import type { ButtonHTMLAttributes, ReactNode, Ref } from 'react';
 
 type Variant = 'primary' | 'secondary' | 'danger';
 
@@ -16,7 +16,7 @@ export function Button({
     variant = 'primary',
     className = '',
     ...props
-}: ButtonHTMLAttributes<HTMLButtonElement> & { variant?: Variant }) {
+}: ButtonHTMLAttributes<HTMLButtonElement> & { variant?: Variant; ref?: Ref<HTMLButtonElement> }) {
     return <button {...props} className={`${shape} disabled:opacity-50 ${variants[variant]} ${className}`} />;
 }
 

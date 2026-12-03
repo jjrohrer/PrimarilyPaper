@@ -45,12 +45,44 @@ on `/admin/ui`. This page holds the rules behind them. When a rule changes, upda
 
 - **Clauses** render through `ClauseText`, so numbering (1, 1.1, (a), (i)) and references come from the compiler, never
   typed by hand.
-- **References** to other sections render as `SectionRef` chips that show the current number and follow the block when
-  it moves.
-- **Defined terms** are Initial Caps. On screen they are styled and clickable to show the definition; in the printout
-  and PDF they are plain text.
-- **Formatting is limited on purpose**: headings, numbering, indents, defined terms and references. No free bold,
-  italics, colours, links or tables inside contract text.
+- **References** to other sections render as `SectionRef` links (semibold, blue, solid underline), never as chips or
+  buttons. They show the current number and follow the block when it moves. While editing they look the same and
+  move as one unit.
+- **Defined terms** are Initial Caps. On screen every use is a `DefinedTerm`: medium weight, a soft blue
+  (`indigo-600`) and a dotted underline. Dotted means "click to expand here"; a solid underline would suggest leaving
+  the page. Clicking it opens the definition in place, names where
+  it is defined as a `SectionRef`, and briefly flashes that definition. In the printout and PDF they are plain text.
+- **Going to a section** (a `SectionRef`, the "defined in" link, or opening a defined term) uses `jumpTo`. It
+  scrolls the section to the middle of the screen when it is elsewhere, pulses it amber, then keeps a barely-there
+  warm tint (no border) on it while the person reads. The next click or key press anywhere clears it. Highlights never change
+  layout, and "reduce motion" gets an instant jump and a shorter pulse.
+
+## Moving sections
+
+- Drag a section by its handle (⋮⋮): the top of a target drops before it, the bottom after it, the middle into it as a
+  sub-clause. A line or a ring shows where it will land. Every move carries the sub-clauses.
+- Keyboard, while editing: Cmd/Ctrl+] indents, Cmd/Ctrl+[ outdents, Cmd/Ctrl+Shift+Up/Down moves. The handle menu
+  lists them. Tab is never captured inside an edit box: it moves focus to Done and Cancel, as in any form.
+- Editing happens in place: the clause keeps its position, font and reference links, with a faint tint and a small floating
+  Save / Cancel bar under it, so opening a clause never shifts the page. Clicking away saves, and Save flashes so it
+  is clear that it did. Enter also saves. Esc closes an unchanged clause; with changes it takes two presses, and
+  Cancel flashes.
+- While a section is being edited, nothing else can be moved: handles hide and dragging stops. Clicking another
+  section saves this one and opens that one. The clause's own shortcuts still work, because they save its text first.
+- Every section keeps a version history (who, when, what changed, with a word diff) and can be restored to any
+  earlier version. Undo and restore add versions; nothing is ever removed from the history.
+- Every move animates: sections glide from where they were to where they are (about 0.3 s), so the eye can follow.
+  The moved section then pulses where it landed and keeps the soft highlight until the next click or key press.
+
+## Working without a mouse
+
+Everything in the editor works from the keyboard:
+
+- ↑ / ↓ select a section (a light grey band with a thin blue bar on the left). Enter edits it, and Esc steps back
+  out to the selection, or clears it.
+- In an open clause, ↑ on the first line or ↓ on the last saves it and moves into the previous or next section.
+- Clicking into a clause puts the cursor where you clicked, not at the end.
+- ⌘] / ⌘[ / ⌘⇧↑↓ and ⌘Z / ⌘⇧Z act on the selected section.
 
 ## Forms
 

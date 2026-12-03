@@ -45,6 +45,7 @@ const pages = [
     { slug: 'team', title: 'Team', find: { from: '/teams', link: /\/teams\/[0-9a-f-]{36}$/ } },
     { slug: 'admin-users', title: 'Admin › Users', path: '/admin/users' },
     { slug: 'admin-ui', title: 'Admin › Design language', path: '/admin/ui' },
+    { slug: 'editor-mockup', title: 'Admin › Block editor mockup', path: '/admin/ui/editor' },
 ].filter((page) => only.length === 0 || only.includes(page.slug));
 
 mkdirSync(outDir, { recursive: true });

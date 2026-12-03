@@ -60,6 +60,7 @@ pub fn routes(route: &mut Router) {
         route.get("/admin/users", admin::index);
         route.put("/admin/users/{account}", admin::update);
         route.get("/admin/ui", design_language::show);
+        route.get("/admin/ui/editor", design_language::editor_mockup::show);
     });
 
     route.fallback(async || laravel::abort(404));
