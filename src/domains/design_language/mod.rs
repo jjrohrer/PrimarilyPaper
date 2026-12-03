@@ -2,6 +2,7 @@
 //! sample data, so screens are assembled from the same parts and look like one product.
 
 pub mod editor_mockup;
+pub mod mail_previews;
 
 use laravel::inertia::{self, Page, props};
 

@@ -7,7 +7,7 @@ import { Wordmark } from './Wordmark';
 
 /** (ai) The frame for signed-out screens: one narrow card, centred. */
 export function AuthCard({ title, children, footer }: { title: string; children: ReactNode; footer?: ReactNode }) {
-    const { status } = usePage<SharedProps>().props;
+    const { status, warning } = usePage<SharedProps>().props;
 
     return (
         <div className="flex min-h-screen items-center justify-center bg-stone-50 px-4 text-stone-900">
@@ -18,6 +18,7 @@ export function AuthCard({ title, children, footer }: { title: string; children:
                 </div>
                 <div className="rounded-lg border border-stone-300 bg-white p-6">
                     <h1 className="mb-4 text-xl font-semibold">{title}</h1>
+                    <StatusBanner message={warning} tone="warning" />
                     <StatusBanner message={status} />
                     {children}
                 </div>

@@ -51,6 +51,8 @@ export interface Team {
 export interface SharedProps {
     name: string;
     status: string | null;
+    /** (ai) A flashed note about something that didn't happen (a rate limit, an expired link). */
+    warning: string | null;
     viewer: Viewer | null;
     current_team: Team | null;
     teams: Team[];

@@ -21,6 +21,7 @@ impl inertia::Middleware for HandleInertiaRequests {
         Ok(props! {
             name => laravel::config().app.name.clone(),
             status => request.session().ok().and_then(|session| session.get::<String>("status")),
+            warning => request.session().ok().and_then(|session| session.get::<String>("warning")),
             viewer => viewer,
             current_team => current_team,
             teams => teams,

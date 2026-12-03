@@ -13,7 +13,8 @@
 | MCP endpoint | Claude Code / Codex list and read agreements and post reviews, with a team token |
 | Review comparison page | Reviews from several AIs lined up clause by clause |
 | Design language | Reusable UI kit (`resources/js/ui`) shown on `/admin/ui` |
-| User management | Sign up, sign in (throttled), sign out, password reset, profile, MCP tokens |
+| User management | Sign up, sign in, sign out, password reset, profile, MCP tokens |
+| Email verification and rate limits | New accounts confirm their email before using the app (and after changing it); limits on sign-in, sign-up, reset and verification emails, and 120 MCP calls a minute per user; amber "please wait" notes; branded emails previewed at `/admin/ui/mail` |
 | Teams | Personal team on sign-up, more teams, invites by email, switching; teams own agreements and tokens |
 | Admin | `/admin/users` (make admin, disable); admin-only design page |
 | On GitHub | [jjrohrer/PrimarilyPaper](https://github.com/jjrohrer/PrimarilyPaper), CI green; PR rules in `AGENTS.md`, gate `_deployments/doTests_deep.sh`, PR script `_deployments/githubPr.sh` |
@@ -37,7 +38,6 @@
 
 | Item | Why |
 |---|---|
-| Email verification and sign-up / reset rate limits | Open sign-up needs both |
 | Browser OAuth for MCP | Replace the copy-paste token |
 
 ## Later

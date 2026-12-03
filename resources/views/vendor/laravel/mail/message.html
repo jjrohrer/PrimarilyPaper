@@ -1,0 +1,20 @@
+{#- (ai) PrimarilyPaper's copy: the wordmark (the app's square and name) above the card, and a footer saying why the
+    email came. Extend this view to write an email: the body in `content`, fine print in `subcopy`. -#}
+{% extends "laravel::mail.layout" %}
+{% import "laravel::mail.components" as mail %}
+
+{% block header %}
+{% if mail_text %}
+<p>{{ app_name }}</p>
+{% else %}
+<tr>
+<td style="padding: 0 8px 20px;">
+<a href="{{ app_url }}" style="color: #1c1917; font-size: 17px; font-weight: 600; letter-spacing: -0.01em; text-decoration: none;"><span style="display: inline-block; width: 11px; height: 11px; margin-right: 7px; border-radius: 2px; background-color: #1c1917; vertical-align: middle;"></span><span style="vertical-align: middle;">{{ app_name }}</span></a>
+</td>
+</tr>
+{% endif %}
+{% endblock %}
+
+{% block footer %}
+{% call mail.footer() %}You're getting this email because of something done with your {{ app_name }} account.<br>{{ app_name }} · Agreements in plain blocks, every change on record.{% endcall %}
+{% endblock %}

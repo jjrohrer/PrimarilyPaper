@@ -1,4 +1,4 @@
-use laravel::auth::Auth;
+use laravel::auth::{Auth, EmailVerification};
 use laravel::hash::Password;
 use laravel::inertia::{self, Page, props};
 use laravel::prelude::*;
@@ -47,6 +47,7 @@ pub async fn show(Authenticated(user): Authenticated<User>) -> laravel::Result<P
 
 pub async fn update(
     Authenticated(mut user): Authenticated<User>,
+    verification: EmailVerification<User>,
     Valid(form): Valid<ProfileForm>,
 ) -> laravel::Result<Redirect> {
     let taken = User::query()
@@ -57,7 +58,13 @@ pub async fn update(
     if taken {
         laravel::validation::invalid!(email => "That email address is already in use.");
     }
-    ops::update_profile(&mut user, form.name.trim(), &form.email).await?;
+    if ops::update_profile(&mut user, form.name.trim(), &form.email).await? {
+        verification.send_link(&user).await?;
+        return Ok(Redirect::back().with(
+            "status",
+            format!("Profile saved. We've sent a link to {} to confirm it.", user.email),
+        ));
+    }
 
     Ok(Redirect::back().with("status", "Profile saved."))
 }

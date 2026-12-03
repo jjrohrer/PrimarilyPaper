@@ -104,7 +104,20 @@ Everything in the editor works from the keyboard:
 - `TextField` for every input: a visible label, the error directly underneath, and the right `autoComplete`.
 - Passwords are cleared after a failed submit; other fields keep what the person typed.
 - Submit buttons are disabled while the form is processing.
-- After a successful action, redirect and confirm with a one-line `StatusBanner` message.
+- After a successful action, redirect and confirm with a one-line `StatusBanner` message (flash `status`). When
+  something didn't happen and the person can fix it by waiting or retrying (a rate limit, an expired link), flash
+  `warning` instead: the same banner in amber, saying what to do ("Please wait 18 seconds and try again").
+- Rate limits never show a bare error page on a form: the person goes back to the form with the warning. API
+  (MCP) callers get the standard JSON 429 with `Retry-After`.
+
+## Emails
+
+- Every email uses one frame (`resources/views/vendor/laravel/mail/`): a warm grey page, a white card, the
+  wordmark above and a footer saying why the email came. Colours are the app's stone palette as hex.
+- Written like the app, in the style of Jutly's emails: a short heading, "Hi there!", one or two plain sentences,
+  **one** button, how long the link works, what to do if it wasn't you, and a sign-off from the team. The raw link
+  goes in the fine print for when the button doesn't work.
+- See every email with sample data at `/admin/ui/mail` (admin only). Add new emails there.
 
 ## AI on screen
 

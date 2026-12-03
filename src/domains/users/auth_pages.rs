@@ -1,4 +1,4 @@
-use laravel::auth::{Auth, Passwords};
+use laravel::auth::{Auth, EmailVerification, Passwords};
 use laravel::hash::Password;
 use laravel::inertia::{self, Inertia, Page, props};
 use laravel::prelude::*;
@@ -86,11 +86,16 @@ pub async fn show_register() -> Page {
     inertia::render("domains/users/Register", props! {})
 }
 
-pub async fn register(auth: Auth<User>, Valid(form): Valid<SignUp>) -> laravel::Result<Redirect> {
+pub async fn register(
+    auth: Auth<User>,
+    verification: EmailVerification<User>,
+    Valid(form): Valid<SignUp>,
+) -> laravel::Result<Redirect> {
     let user = ops::register(&form.name, &form.email, &form.password).await?;
     auth.login(&user).await?;
+    verification.send_link(&user).await?;
 
-    Ok(redirect!(documents::pages::index))
+    Ok(redirect!(super::verification_pages::notice))
 }
 
 pub async fn logout(auth: Auth<User>, inertia: Inertia) -> laravel::Result<Redirect> {

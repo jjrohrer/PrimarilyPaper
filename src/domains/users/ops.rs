@@ -17,10 +17,21 @@ pub async fn register(name: &str, email: &str, password: &Password) -> laravel::
     .await
 }
 
-pub async fn update_profile(user: &mut User, name: &str, email: &str) -> laravel::Result<()> {
-    update!(user { name, email }).await?;
+/// (ai) Returns whether the email changed. A new address must be confirmed again, so it starts unverified; links
+/// sent to the old address stop working, because each link is tied to the address it was sent to.
+pub async fn update_profile(user: &mut User, name: &str, email: &str) -> laravel::Result<bool> {
+    if user.email == email {
+        update!(user { name }).await?;
+        return Ok(false);
+    }
+    update!(user {
+        name,
+        email,
+        email_verified_at: None::<laravel::time::Timestamp>
+    })
+    .await?;
 
-    Ok(())
+    Ok(true)
 }
 
 /// (ai) Admins cannot disable or demote themselves, so there is always someone who can undo a mistake.
