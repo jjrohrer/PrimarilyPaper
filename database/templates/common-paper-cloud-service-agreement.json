@@ -20,6 +20,84 @@
             ]
         },
         {
+            "id": "cover-provider",
+            "kind": "field",
+            "heading": "Provider",
+            "content": []
+        },
+        {
+            "id": "cover-customer",
+            "kind": "field",
+            "heading": "Customer",
+            "content": []
+        },
+        {
+            "id": "cover-effective-date",
+            "kind": "field",
+            "heading": "Effective Date",
+            "content": []
+        },
+        {
+            "id": "cover-order-date",
+            "kind": "field",
+            "heading": "Order Date",
+            "content": []
+        },
+        {
+            "id": "cover-subscription-period",
+            "kind": "field",
+            "heading": "Subscription Period",
+            "content": []
+        },
+        {
+            "id": "cover-non-renewal-notice-date",
+            "kind": "field",
+            "heading": "Non-Renewal Notice Date",
+            "content": []
+        },
+        {
+            "id": "cover-technical-support",
+            "kind": "field",
+            "heading": "Technical Support",
+            "content": []
+        },
+        {
+            "id": "cover-general-cap-amount",
+            "kind": "field",
+            "heading": "General Cap Amount",
+            "content": []
+        },
+        {
+            "id": "cover-provider-covered-claims",
+            "kind": "field",
+            "heading": "Provider Covered Claims",
+            "content": []
+        },
+        {
+            "id": "cover-customer-covered-claims",
+            "kind": "field",
+            "heading": "Customer Covered Claims",
+            "content": []
+        },
+        {
+            "id": "cover-dpa",
+            "kind": "field",
+            "heading": "DPA",
+            "content": []
+        },
+        {
+            "id": "cover-governing-law",
+            "kind": "field",
+            "heading": "Governing Law",
+            "content": []
+        },
+        {
+            "id": "cover-chosen-courts",
+            "kind": "field",
+            "heading": "Chosen Courts",
+            "content": []
+        },
+        {
             "id": "s1",
             "kind": "clause",
             "content": [],

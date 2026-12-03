@@ -20,6 +20,69 @@
             ]
         },
         {
+            "id": "cover-party-1",
+            "kind": "field",
+            "heading": "Party 1",
+            "content": []
+        },
+        {
+            "id": "cover-party-2",
+            "kind": "field",
+            "heading": "Party 2",
+            "content": []
+        },
+        {
+            "id": "cover-purpose",
+            "kind": "field",
+            "heading": "Purpose",
+            "content": [
+                {
+                    "type": "text",
+                    "text": "Evaluating whether to enter into a business relationship with the other party."
+                }
+            ]
+        },
+        {
+            "id": "cover-effective-date",
+            "kind": "field",
+            "heading": "Effective Date",
+            "content": []
+        },
+        {
+            "id": "cover-mnda-term",
+            "kind": "field",
+            "heading": "MNDA Term",
+            "content": [
+                {
+                    "type": "text",
+                    "text": "Expires 1 year from the Effective Date."
+                }
+            ]
+        },
+        {
+            "id": "cover-term-of-confidentiality",
+            "kind": "field",
+            "heading": "Term of Confidentiality",
+            "content": [
+                {
+                    "type": "text",
+                    "text": "1 year from the Effective Date, but in the case of trade secrets until Confidential Information is no longer considered a trade secret under applicable laws."
+                }
+            ]
+        },
+        {
+            "id": "cover-governing-law",
+            "kind": "field",
+            "heading": "Governing Law",
+            "content": []
+        },
+        {
+            "id": "cover-jurisdiction",
+            "kind": "field",
+            "heading": "Jurisdiction",
+            "content": []
+        },
+        {
             "id": "s1",
             "kind": "clause",
             "content": [

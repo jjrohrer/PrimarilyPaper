@@ -8,6 +8,7 @@ import {
     type SectionRevision,
     type View,
 } from '../../../editor/AgreementEditor';
+import { CoverPage, withFields } from '../../../editor/CoverPage';
 import { Page } from '../../../ui';
 
 interface EditorProps {
@@ -46,6 +47,11 @@ export default function Edit({ editor, history }: { editor: EditorProps; history
     const inFlight = useRef(false);
     const historyRef = useRef(historyFor);
     historyRef.current = historyFor;
+    // (ai) The Cover Page fields are edited in their own panel; the block editor gets the rest of the tree, and each
+    // save puts the two back together.
+    const [fields, setFields] = useState(() => editor.blocks.filter((block) => block.kind === 'field'));
+    const body = useRef(editor.blocks.filter((block) => block.kind !== 'field'));
+    const fieldsRef = useRef(fields);
 
     useEffect(() => {
         if (!inFlight.current) base.current = editor.version_id;
@@ -85,6 +91,9 @@ export default function Edit({ editor, history }: { editor: EditorProps; history
                             kind: 'refused',
                             message: `Not saved: the agreement changed elsewhere. Showing the latest (${saved.version}).`,
                         });
+                        body.current = saved.blocks.filter((block) => block.kind !== 'field');
+                        fieldsRef.current = saved.blocks.filter((block) => block.kind === 'field');
+                        setFields(fieldsRef.current);
                         setGeneration((count) => count + 1);
                     } else {
                         setState({ kind: 'saved', version: saved.version });
@@ -100,10 +109,21 @@ export default function Edit({ editor, history }: { editor: EditorProps; history
         );
     };
 
+    const save = (blocks: Block[], summary: string) => {
+        pending.current = { blocks, summaries: [...(pending.current?.summaries ?? []), summary] };
+        flush();
+    };
+
+    const changeFields = (next: Block[], summary: string) => {
+        fieldsRef.current = next;
+        setFields(next);
+        save(withFields(body.current, next), summary);
+    };
+
     const persistence = {
         save: (blocks: Block[], summary: string) => {
-            pending.current = { blocks, summaries: [...(pending.current?.summaries ?? []), summary] };
-            flush();
+            body.current = blocks;
+            save(withFields(blocks, fieldsRef.current), summary);
         },
         history: history ?? null,
         historyFor,
@@ -131,7 +151,8 @@ export default function Edit({ editor, history }: { editor: EditorProps; history
                 </Link>
                 . Each section&apos;s history shows who changed what.
             </p>
-            <AgreementEditor key={generation} blocks={editor.blocks} view={view} persistence={persistence} />
+            <CoverPage key={generation} fields={fields} locked={view === 'printout'} onChange={changeFields} />
+            <AgreementEditor key={generation} blocks={body.current} view={view} persistence={persistence} />
         </Page>
     );
 }

@@ -20,6 +20,42 @@
             ]
         },
         {
+            "id": "cover-provider",
+            "kind": "field",
+            "heading": "Provider",
+            "content": []
+        },
+        {
+            "id": "cover-customer",
+            "kind": "field",
+            "heading": "Customer",
+            "content": []
+        },
+        {
+            "id": "cover-training-data",
+            "kind": "field",
+            "heading": "Training Data",
+            "content": []
+        },
+        {
+            "id": "cover-training-purposes",
+            "kind": "field",
+            "heading": "Training Purposes",
+            "content": []
+        },
+        {
+            "id": "cover-training-restrictions",
+            "kind": "field",
+            "heading": "Training Restrictions",
+            "content": []
+        },
+        {
+            "id": "cover-improvement-restrictions",
+            "kind": "field",
+            "heading": "Improvement Restrictions",
+            "content": []
+        },
+        {
             "id": "s1",
             "kind": "clause",
             "content": [],

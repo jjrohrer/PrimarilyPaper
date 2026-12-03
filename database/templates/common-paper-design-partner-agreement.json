@@ -20,6 +20,60 @@
             ]
         },
         {
+            "id": "cover-provider",
+            "kind": "field",
+            "heading": "Provider",
+            "content": []
+        },
+        {
+            "id": "cover-partner",
+            "kind": "field",
+            "heading": "Partner",
+            "content": []
+        },
+        {
+            "id": "cover-effective-date",
+            "kind": "field",
+            "heading": "Effective Date",
+            "content": []
+        },
+        {
+            "id": "cover-program",
+            "kind": "field",
+            "heading": "Program",
+            "content": []
+        },
+        {
+            "id": "cover-term",
+            "kind": "field",
+            "heading": "Term",
+            "content": []
+        },
+        {
+            "id": "cover-fees",
+            "kind": "field",
+            "heading": "Fees",
+            "content": []
+        },
+        {
+            "id": "cover-governing-law",
+            "kind": "field",
+            "heading": "Governing Law",
+            "content": []
+        },
+        {
+            "id": "cover-chosen-courts",
+            "kind": "field",
+            "heading": "Chosen Courts",
+            "content": []
+        },
+        {
+            "id": "cover-notice-address",
+            "kind": "field",
+            "heading": "Notice Address",
+            "content": []
+        },
+        {
             "id": "s1",
             "kind": "clause",
             "content": [],

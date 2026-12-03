@@ -11,7 +11,9 @@ use crate::domains::suggestions::{self, NewClusterDto, NewSuggestionDto};
 pub const INSTRUCTIONS: &str = "Contracts are trees of numbered clauses. Read an agreement with get_agreement, \
 then post one review with post_review, or propose concrete edits with suggest_changes. Cite sections by their \
 number (\"2.1\") or id, and pass back the content_hash you read so your work is pinned to that exact version. \
-People accept or reject suggestions; read their comments with list_suggestions and answer with comment_on_cluster.";
+People accept or reject suggestions; read their comments with list_suggestions and answer with comment_on_cluster. \
+Sections of kind \"field\" are the Cover Page: values the terms use by name (heading \"Governing Law\", text \
+\"Delaware\"). Flag blank ones that matter in a review, and propose a value by rewording the field by its id.";
 
 pub fn definitions() -> Value {
     json!([

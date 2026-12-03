@@ -20,6 +20,54 @@
             ]
         },
         {
+            "id": "cover-provider",
+            "kind": "field",
+            "heading": "Provider",
+            "content": []
+        },
+        {
+            "id": "cover-customer",
+            "kind": "field",
+            "heading": "Customer",
+            "content": []
+        },
+        {
+            "id": "cover-effective-date",
+            "kind": "field",
+            "heading": "Effective Date",
+            "content": []
+        },
+        {
+            "id": "cover-pilot-period",
+            "kind": "field",
+            "heading": "Pilot Period",
+            "content": []
+        },
+        {
+            "id": "cover-general-cap-amount",
+            "kind": "field",
+            "heading": "General Cap Amount",
+            "content": []
+        },
+        {
+            "id": "cover-governing-law",
+            "kind": "field",
+            "heading": "Governing Law",
+            "content": []
+        },
+        {
+            "id": "cover-chosen-courts",
+            "kind": "field",
+            "heading": "Chosen Courts",
+            "content": []
+        },
+        {
+            "id": "cover-notice-address",
+            "kind": "field",
+            "heading": "Notice Address",
+            "content": []
+        },
+        {
             "id": "s1",
             "kind": "clause",
             "content": [],

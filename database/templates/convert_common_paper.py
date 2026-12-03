@@ -17,6 +17,16 @@ from pathlib import Path
 SOURCES = [
     {
         "slug": "common-paper-mutual-nda",
+        "cover": [
+            ("Party 1", ""),
+            ("Party 2", ""),
+            ("Purpose", "Evaluating whether to enter into a business relationship with the other party."),
+            ("Effective Date", ""),
+            ("MNDA Term", "Expires 1 year from the Effective Date."),
+            ("Term of Confidentiality", "1 year from the Effective Date, but in the case of trade secrets until Confidential Information is no longer considered a trade secret under applicable laws."),
+            ("Governing Law", ""),
+            ("Jurisdiction", ""),
+        ],
         "file": "Mutual-NDA_Mutual-NDA.md",
         "repo": "Mutual-NDA",
         "title": "Mutual Non-Disclosure Agreement",
@@ -25,6 +35,14 @@ SOURCES = [
     },
     {
         "slug": "common-paper-ai-addendum",
+        "cover": [
+            ("Provider", ""),
+            ("Customer", ""),
+            ("Training Data", ""),
+            ("Training Purposes", ""),
+            ("Training Restrictions", ""),
+            ("Improvement Restrictions", ""),
+        ],
         "file": "AI-Addendum.md",
         "repo": "AI-Addendum",
         "title": "AI Addendum",
@@ -33,6 +51,16 @@ SOURCES = [
     },
     {
         "slug": "common-paper-pilot-agreement",
+        "cover": [
+            ("Provider", ""),
+            ("Customer", ""),
+            ("Effective Date", ""),
+            ("Pilot Period", ""),
+            ("General Cap Amount", ""),
+            ("Governing Law", ""),
+            ("Chosen Courts", ""),
+            ("Notice Address", ""),
+        ],
         "file": "Pilot-Agreement_Pilot-Agreement.md",
         "repo": "Pilot-Agreement",
         "title": "Pilot Agreement",
@@ -41,6 +69,17 @@ SOURCES = [
     },
     {
         "slug": "common-paper-design-partner-agreement",
+        "cover": [
+            ("Provider", ""),
+            ("Partner", ""),
+            ("Effective Date", ""),
+            ("Program", ""),
+            ("Term", ""),
+            ("Fees", ""),
+            ("Governing Law", ""),
+            ("Chosen Courts", ""),
+            ("Notice Address", ""),
+        ],
         "file": "Design-Partner-Agreement_design-partner-agreement.md",
         "repo": "Design-Partner-Agreement",
         "title": "Design Partner Agreement",
@@ -49,6 +88,21 @@ SOURCES = [
     },
     {
         "slug": "common-paper-cloud-service-agreement",
+        "cover": [
+            ("Provider", ""),
+            ("Customer", ""),
+            ("Effective Date", ""),
+            ("Order Date", ""),
+            ("Subscription Period", ""),
+            ("Non-Renewal Notice Date", ""),
+            ("Technical Support", ""),
+            ("General Cap Amount", ""),
+            ("Provider Covered Claims", ""),
+            ("Customer Covered Claims", ""),
+            ("DPA", ""),
+            ("Governing Law", ""),
+            ("Chosen Courts", ""),
+        ],
         "file": "CSA_CSA.md",
         "repo": "CSA",
         "title": "Cloud Service Agreement",
@@ -57,6 +111,25 @@ SOURCES = [
     },
     {
         "slug": "common-paper-professional-services-agreement",
+        "cover": [
+            ("Provider", ""),
+            ("Customer", ""),
+            ("Effective Date", ""),
+            ("SOW Term", ""),
+            ("General Cap Amount", ""),
+            ("Increased Cap Amount", ""),
+            ("Increased Claims", ""),
+            ("Unlimited Claims", ""),
+            ("Provider Covered Claims", ""),
+            ("Customer Covered Claims", ""),
+            ("Additional Warranties", ""),
+            ("Insurance Minimums", ""),
+            ("Security Policy", ""),
+            ("Customer Policies", ""),
+            ("DPA", ""),
+            ("Governing Law", ""),
+            ("Chosen Courts", ""),
+        ],
         "file": "PSA.md",
         "repo": "PSA",
         "title": "Professional Services Agreement",
@@ -65,6 +138,17 @@ SOURCES = [
     },
     {
         "slug": "common-paper-service-level-agreement",
+        "cover": [
+            ("Provider", ""),
+            ("Customer", ""),
+            ("Subscription Period", ""),
+            ("Target Uptime", ""),
+            ("Target Response Time", ""),
+            ("Support Channel", ""),
+            ("Scheduled Downtime", ""),
+            ("Uptime Credit", ""),
+            ("Response Time Credit", ""),
+        ],
         "file": "SLA.md",
         "repo": "SLA",
         "title": "Service Level Agreement",
@@ -176,6 +260,17 @@ def convert(source, folder):
     paths = index_by_path(roots, {})
     url = f"https://github.com/CommonPaper/{source['repo']}"
     tree = [{"id": "title", "kind": "title", "content": [{"type": "text", "text": source["title"]}]}]
+    # (ai) The Cover Page values the standard terms refer to by name (Common Paper marks them coverpage_link,
+    # keyterms_link or orderform_link). Defaults follow Common Paper's own cover page; the rest start blank.
+    tree += [
+        {
+            "id": "cover-" + re.sub(r"[^a-z0-9]+", "-", name.lower()).strip("-"),
+            "kind": "field",
+            "heading": name,
+            "content": [{"type": "text", "text": default}] if default else [],
+        }
+        for name, default in source["cover"]
+    ]
     tree += [
         {"id": f"intro-{n}", "kind": "paragraph", "content": [{"type": "text", "text": clean(text)}]}
         for n, text in enumerate(preamble, start=1)

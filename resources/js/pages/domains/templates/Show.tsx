@@ -10,6 +10,8 @@ import { StartDialog } from './StartDialog';
 export default function TemplateShow({ preview }: { preview: { template: Template; sections: Section[] } }) {
     const { template, sections } = preview;
     const [starting, setStarting] = useState(false);
+    const cover = sections.filter((section) => section.kind === 'field');
+    const terms = sections.filter((section) => section.kind !== 'field');
 
     return (
         <Page
@@ -31,9 +33,26 @@ export default function TemplateShow({ preview }: { preview: { template: Templat
                     All templates
                 </Link>
             </p>
+            {cover.length > 0 && (
+                <div className="mb-6">
+                    <Card title="Cover Page">
+                        <p className="mb-3 text-sm text-stone-600">
+                            You fill these in on your copy; the terms below refer to them by name.
+                        </p>
+                        <ul className="grid gap-x-6 gap-y-1 text-sm sm:grid-cols-2">
+                            {cover.map((field) => (
+                                <li key={field.id}>
+                                    <span className="font-medium">{field.heading}</span>
+                                    {field.text && <span className="text-stone-500"> — {field.text}</span>}
+                                </li>
+                            ))}
+                        </ul>
+                    </Card>
+                </div>
+            )}
             <Card>
                 <div className="space-y-3">
-                    {sections.map((section) => (
+                    {terms.map((section) => (
                         <div key={section.id} style={{ marginLeft: `${Math.max(0, section.depth - 1) * 1.5}rem` }}>
                             <ClauseText section={section} />
                         </div>

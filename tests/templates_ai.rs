@@ -2,6 +2,7 @@ use app::domains::documents::blocks;
 use app::domains::{documents, teams, templates};
 use app::models::User;
 use laravel::testing::prelude::*;
+use serde_json::json;
 
 #[test]
 fn every_template_compiles_and_credits_its_source() {
@@ -35,7 +36,8 @@ async fn a_new_account_starts_an_agreement_from_a_template(app: Application) -> 
         .await
         .assert_inertia()
         .equals("preview.template.publisher", "Common Paper")
-        .equals("preview.sections.1.label", "1.");
+        .equals("preview.sections.1.kind", "field")
+        .equals("preview.sections.1.heading", "Provider");
     app.get("/templates/no-such-template")
         .acting_as(&user)
         .await
@@ -117,6 +119,96 @@ async fn agreements_can_be_renamed_archived_and_restored(app: Application) -> la
         .await
         .assert_redirect();
     assert_eq!(documents::status::list_for_team(team.id).await?.len(), 1);
+
+    Ok(())
+}
+
+#[test]
+fn cover_page_fields_print_by_name_and_stay_at_the_top_level() {
+    let field = |id: &str, name: Option<&str>, value: &str| blocks::Block {
+        id: id.into(),
+        kind: blocks::BlockKind::Field,
+        heading: name.map(Into::into),
+        content: if value.is_empty() {
+            vec![]
+        } else {
+            vec![blocks::Span::Text { text: value.into() }]
+        },
+        children: vec![],
+    };
+    let clause = |children| blocks::Block {
+        id: "c".into(),
+        kind: blocks::BlockKind::Clause,
+        heading: None,
+        content: vec![blocks::Span::Text { text: "Terms.".into() }],
+        children,
+    };
+
+    let compiled = blocks::compile(&[
+        field("law", Some("Governing Law"), "Delaware"),
+        field("date", Some("Effective Date"), ""),
+        clause(vec![]),
+    ])
+    .unwrap();
+    assert!(
+        compiled
+            .canonical_text
+            .starts_with("Governing Law: Delaware\n\nEffective Date:\n\n1. Terms.")
+    );
+    assert_eq!(compiled.sections[0].label, None);
+
+    for bad in [
+        vec![field("law", None, "Delaware")],
+        vec![clause(vec![field("law", Some("Governing Law"), "Delaware")])],
+    ] {
+        let problems = blocks::compile(&bad).unwrap_err();
+        assert!(matches!(problems.0[0], blocks::Problem::BadField(_)), "{problems}");
+    }
+}
+
+#[laravel::test]
+async fn a_cover_page_field_is_filled_in_as_a_draft(app: Application) -> laravel::Result<()> {
+    let mut user = User::factory().create().await?;
+    let team = teams::ops::create_team(&mut user, "Mine", true).await?;
+    app.post("/templates/common-paper-mutual-nda/agreements")
+        .acting_as(&user)
+        .form([("name", "Acme NDA")])
+        .await
+        .assert_redirect();
+    let agreement = documents::status::list_for_team(team.id).await?.remove(0);
+    let view = documents::status::current_in_team(team.id, agreement.id)
+        .await?
+        .unwrap();
+    assert!(
+        view.canonical_text
+            .contains("Purpose: Evaluating whether to enter into a business relationship")
+    );
+    assert!(view.canonical_text.contains("Governing Law:\n"));
+
+    let mut tree = documents::status::blocks_at(view.version_id).await?.unwrap();
+    let law = tree.iter_mut().find(|block| block.id == "cover-governing-law").unwrap();
+    law.content = vec![blocks::Span::Text {
+        text: "Delaware".into(),
+    }];
+    app.post(format!("/agreements/{}/drafts", agreement.id))
+        .acting_as(&user)
+        .json(json!({
+            "base_version_id": view.version_id,
+            "blocks": serde_json::to_string(&tree).unwrap(),
+            "summary": "Cover Page: Governing Law set",
+        }))
+        .await
+        .assert_redirect();
+
+    let saved = documents::status::current_in_team(team.id, agreement.id)
+        .await?
+        .unwrap();
+    assert_eq!(saved.version, "0.1.1");
+    assert!(saved.canonical_text.contains("Governing Law: Delaware"));
+    let history = documents::status::section_history(team.id, agreement.id, "cover-governing-law")
+        .await?
+        .unwrap();
+    assert_eq!(history[0].summary.as_deref(), Some("Cover Page: Governing Law set"));
 
     Ok(())
 }

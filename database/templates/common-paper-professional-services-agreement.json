@@ -20,6 +20,108 @@
             ]
         },
         {
+            "id": "cover-provider",
+            "kind": "field",
+            "heading": "Provider",
+            "content": []
+        },
+        {
+            "id": "cover-customer",
+            "kind": "field",
+            "heading": "Customer",
+            "content": []
+        },
+        {
+            "id": "cover-effective-date",
+            "kind": "field",
+            "heading": "Effective Date",
+            "content": []
+        },
+        {
+            "id": "cover-sow-term",
+            "kind": "field",
+            "heading": "SOW Term",
+            "content": []
+        },
+        {
+            "id": "cover-general-cap-amount",
+            "kind": "field",
+            "heading": "General Cap Amount",
+            "content": []
+        },
+        {
+            "id": "cover-increased-cap-amount",
+            "kind": "field",
+            "heading": "Increased Cap Amount",
+            "content": []
+        },
+        {
+            "id": "cover-increased-claims",
+            "kind": "field",
+            "heading": "Increased Claims",
+            "content": []
+        },
+        {
+            "id": "cover-unlimited-claims",
+            "kind": "field",
+            "heading": "Unlimited Claims",
+            "content": []
+        },
+        {
+            "id": "cover-provider-covered-claims",
+            "kind": "field",
+            "heading": "Provider Covered Claims",
+            "content": []
+        },
+        {
+            "id": "cover-customer-covered-claims",
+            "kind": "field",
+            "heading": "Customer Covered Claims",
+            "content": []
+        },
+        {
+            "id": "cover-additional-warranties",
+            "kind": "field",
+            "heading": "Additional Warranties",
+            "content": []
+        },
+        {
+            "id": "cover-insurance-minimums",
+            "kind": "field",
+            "heading": "Insurance Minimums",
+            "content": []
+        },
+        {
+            "id": "cover-security-policy",
+            "kind": "field",
+            "heading": "Security Policy",
+            "content": []
+        },
+        {
+            "id": "cover-customer-policies",
+            "kind": "field",
+            "heading": "Customer Policies",
+            "content": []
+        },
+        {
+            "id": "cover-dpa",
+            "kind": "field",
+            "heading": "DPA",
+            "content": []
+        },
+        {
+            "id": "cover-governing-law",
+            "kind": "field",
+            "heading": "Governing Law",
+            "content": []
+        },
+        {
+            "id": "cover-chosen-courts",
+            "kind": "field",
+            "heading": "Chosen Courts",
+            "content": []
+        },
+        {
             "id": "s1",
             "kind": "clause",
             "content": [],

@@ -20,6 +20,60 @@
             ]
         },
         {
+            "id": "cover-provider",
+            "kind": "field",
+            "heading": "Provider",
+            "content": []
+        },
+        {
+            "id": "cover-customer",
+            "kind": "field",
+            "heading": "Customer",
+            "content": []
+        },
+        {
+            "id": "cover-subscription-period",
+            "kind": "field",
+            "heading": "Subscription Period",
+            "content": []
+        },
+        {
+            "id": "cover-target-uptime",
+            "kind": "field",
+            "heading": "Target Uptime",
+            "content": []
+        },
+        {
+            "id": "cover-target-response-time",
+            "kind": "field",
+            "heading": "Target Response Time",
+            "content": []
+        },
+        {
+            "id": "cover-support-channel",
+            "kind": "field",
+            "heading": "Support Channel",
+            "content": []
+        },
+        {
+            "id": "cover-scheduled-downtime",
+            "kind": "field",
+            "heading": "Scheduled Downtime",
+            "content": []
+        },
+        {
+            "id": "cover-uptime-credit",
+            "kind": "field",
+            "heading": "Uptime Credit",
+            "content": []
+        },
+        {
+            "id": "cover-response-time-credit",
+            "kind": "field",
+            "heading": "Response Time Credit",
+            "content": []
+        },
+        {
             "id": "s1",
             "kind": "clause",
             "content": [],

@@ -13,6 +13,9 @@ pub enum BlockKind {
     Title,
     Clause,
     Paragraph,
+    /// (ai) A Cover Page value: `heading` names it ("Governing Law"), `content` is what the parties chose.
+    /// Unnumbered and only at the top level; the standard terms refer to it by name.
+    Field,
 }
 
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
@@ -73,6 +76,8 @@ pub enum Problem {
     ChildrenOutsideClause(String),
     #[error("Block `{0}` has a heading that is blank or ends in a full stop (the full stop is added when printed).")]
     BadHeading(String),
+    #[error("Cover Page field `{0}` needs a name and must sit at the top level, not inside a clause.")]
+    BadField(String),
 }
 
 #[derive(Debug, thiserror::Error)]
@@ -174,6 +179,10 @@ fn walk<'a>(
             && (heading.trim().is_empty() || heading.trim_end().ends_with('.'))
         {
             problems.push(Problem::BadHeading(block.id.clone()));
+        }
+
+        if block.kind == BlockKind::Field && (block.heading.is_none() || depth > 1) {
+            problems.push(Problem::BadField(block.id.clone()));
         }
 
         if path.is_none() && !block.children.is_empty() {
@@ -334,6 +343,7 @@ fn legal_text(sections: &[SectionDto]) -> String {
             let text = section.text.split_whitespace().collect::<Vec<_>>().join(" ");
             let line = match (section.kind, &section.label, &section.heading) {
                 (BlockKind::Title, _, _) => format!("# {text}"),
+                (BlockKind::Field, _, Some(name)) => format!("{name}: {text}").trim_end().to_string(),
                 (_, Some(label), Some(heading)) if text.is_empty() => format!("{label} {heading}."),
                 (_, Some(label), Some(heading)) => format!("{label} {heading}. {text}"),
                 (_, Some(label), None) => format!("{label} {text}"),

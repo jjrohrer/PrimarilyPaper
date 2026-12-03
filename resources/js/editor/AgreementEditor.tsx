@@ -18,7 +18,7 @@ import type { SharedProps, WordChange } from '../ui';
 
 export interface Block {
     id: string;
-    kind: 'title' | 'clause' | 'paragraph';
+    kind: 'title' | 'clause' | 'paragraph' | 'field';
     heading?: string | null;
     content: Span[];
     children: Block[];
