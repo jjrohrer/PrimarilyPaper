@@ -1,0 +1,231 @@
+//! (ai) Net changes between two versions of a document, section by section: what a reader of the published version
+//! needs to know, however many drafts it took. Sections are matched by block id and compared as stored, so a
+//! reference that merely renumbers is not a rewording, and sections that only shifted because something was inserted
+//! or removed around them are not moves: per parent, the longest run still in the same order stays put.
+
+use std::collections::{HashMap, HashSet};
+
+use serde::Serialize;
+
+use super::blocks::{self, Block, CompiledDto, Span};
+use super::diff::{self, WordChangeDto};
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "snake_case")]
+pub enum ChangeKind {
+    Added,
+    Removed,
+    Reworded,
+    Moved,
+}
+
+#[derive(Clone, Debug, PartialEq, Serialize)]
+pub struct NetChangeDto {
+    pub kind: ChangeKind,
+    pub section_id: String,
+    /// (ai) How the section was cited before the change ("Section 2.1"), when it existed.
+    pub before: Option<String>,
+    /// (ai) How it is cited after, when it still exists.
+    pub after: Option<String>,
+    pub words: Vec<WordChangeDto>,
+}
+
+struct Placed<'a> {
+    block: &'a Block,
+    parent: Option<String>,
+}
+
+pub fn between(older: &[Block], newer: &[Block]) -> Vec<NetChangeDto> {
+    let (Ok(old_compiled), Ok(new_compiled)) = (blocks::compile(older), blocks::compile(newer)) else {
+        return Vec::new();
+    };
+    let old = placed(older);
+    let new = placed(newer);
+    let moved = moved_ids(older, newer, &old, &new);
+    let mut changes = Vec::new();
+
+    for section in &new_compiled.sections {
+        let id = section.id.as_str();
+        let Some(was) = old.get(id) else {
+            changes.push(change(ChangeKind::Added, id, None, cite(&new_compiled, id), Vec::new()));
+            continue;
+        };
+        let now = &new[id];
+        if was.block.content != now.block.content || was.block.heading != now.block.heading {
+            // (ai) Both sides are printed with the new numbering, so only real wording differences show.
+            let words = diff::words(&text(was.block, &new_compiled), &text(now.block, &new_compiled));
+            changes.push(change(
+                ChangeKind::Reworded,
+                id,
+                cite(&old_compiled, id),
+                cite(&new_compiled, id),
+                words,
+            ));
+        }
+        if moved.contains(id) {
+            changes.push(change(
+                ChangeKind::Moved,
+                id,
+                cite(&old_compiled, id),
+                cite(&new_compiled, id),
+                Vec::new(),
+            ));
+        }
+    }
+    for section in &old_compiled.sections {
+        if !new.contains_key(section.id.as_str()) {
+            changes.push(change(
+                ChangeKind::Removed,
+                &section.id,
+                cite(&old_compiled, &section.id),
+                None,
+                Vec::new(),
+            ));
+        }
+    }
+
+    changes
+}
+
+fn change(
+    kind: ChangeKind,
+    id: &str,
+    before: Option<String>,
+    after: Option<String>,
+    words: Vec<WordChangeDto>,
+) -> NetChangeDto {
+    NetChangeDto {
+        kind,
+        section_id: id.to_string(),
+        before,
+        after,
+        words,
+    }
+}
+
+fn cite(compiled: &CompiledDto, id: &str) -> Option<String> {
+    compiled
+        .sections
+        .iter()
+        .find(|section| section.id == id)
+        .map(|section| {
+            section
+                .reference
+                .clone()
+                .unwrap_or_else(|| section.text.chars().take(40).collect())
+        })
+}
+
+fn text(block: &Block, numbering: &CompiledDto) -> String {
+    let mut text = block
+        .heading
+        .as_ref()
+        .map(|heading| format!("{heading}. "))
+        .unwrap_or_default();
+    for span in &block.content {
+        match span {
+            Span::Text { text: words } => text.push_str(words),
+            Span::Ref { target } => {
+                text.push_str(&cite(numbering, target).unwrap_or_else(|| "a removed section".to_string()))
+            }
+        }
+    }
+    text
+}
+
+fn placed(blocks: &[Block]) -> HashMap<&str, Placed<'_>> {
+    fn walk<'a>(blocks: &'a [Block], parent: Option<&str>, into: &mut HashMap<&'a str, Placed<'a>>) {
+        for block in blocks {
+            into.insert(
+                &block.id,
+                Placed {
+                    block,
+                    parent: parent.map(str::to_string),
+                },
+            );
+            walk(&block.children, Some(&block.id), into);
+        }
+    }
+    let mut into = HashMap::new();
+    walk(blocks, None, &mut into);
+    into
+}
+
+/// (ai) A section moved if its parent changed, or if it is not part of the longest run of its siblings that kept
+/// their order (so an insertion before it, or a neighbour moving away, does not count as moving it).
+fn moved_ids(
+    older: &[Block],
+    newer: &[Block],
+    old: &HashMap<&str, Placed>,
+    new: &HashMap<&str, Placed>,
+) -> HashSet<String> {
+    let mut moved = HashSet::new();
+    for (id, now) in new {
+        if let Some(was) = old.get(id)
+            && was.parent != now.parent
+        {
+            moved.insert(id.to_string());
+        }
+    }
+
+    let mut parents: Vec<Option<String>> = vec![None];
+    parents.extend(new.keys().map(|id| Some(id.to_string())));
+    for parent in parents {
+        let stayed = |ids: Vec<&str>| -> Vec<String> {
+            ids.into_iter()
+                .filter(|id| matches!((old.get(id), new.get(id)), (Some(was), Some(now)) if was.parent == now.parent))
+                .map(str::to_string)
+                .collect()
+        };
+        let before = stayed(children(older, parent.as_deref()));
+        let after = stayed(children(newer, parent.as_deref()));
+        let kept: HashSet<String> = longest_common(&before, &after).into_iter().collect();
+        moved.extend(after.into_iter().filter(|id| !kept.contains(id)));
+    }
+
+    moved
+}
+
+fn children<'a>(blocks: &'a [Block], parent: Option<&str>) -> Vec<&'a str> {
+    let Some(parent) = parent else {
+        return blocks.iter().map(|block| block.id.as_str()).collect();
+    };
+    fn find<'a>(blocks: &'a [Block], id: &str) -> Option<&'a Block> {
+        blocks.iter().find_map(|block| {
+            if block.id == id {
+                Some(block)
+            } else {
+                find(&block.children, id)
+            }
+        })
+    }
+    find(blocks, parent)
+        .map(|block| block.children.iter().map(|child| child.id.as_str()).collect())
+        .unwrap_or_default()
+}
+
+fn longest_common(a: &[String], b: &[String]) -> Vec<String> {
+    let mut table = vec![vec![0usize; b.len() + 1]; a.len() + 1];
+    for i in (0..a.len()).rev() {
+        for j in (0..b.len()).rev() {
+            table[i][j] = if a[i] == b[j] {
+                table[i + 1][j + 1] + 1
+            } else {
+                table[i + 1][j].max(table[i][j + 1])
+            };
+        }
+    }
+    let (mut i, mut j, mut common) = (0, 0, Vec::new());
+    while i < a.len() && j < b.len() {
+        if a[i] == b[j] {
+            common.push(a[i].clone());
+            i += 1;
+            j += 1;
+        } else if table[i + 1][j] >= table[i][j + 1] {
+            i += 1;
+        } else {
+            j += 1;
+        }
+    }
+    common
+}
