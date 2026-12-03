@@ -4,11 +4,14 @@
 pub mod blocks;
 pub mod changes;
 pub mod diff;
+pub mod draft_pages;
+pub mod editor_pages;
 pub mod edits;
 mod models;
 pub mod ops;
 pub mod pages;
 pub mod publication_pages;
+pub mod restore_pages;
 pub mod status;
 
 use laravel::str::Uuid;
@@ -70,6 +73,44 @@ pub struct PublicationsDto {
     pub title: String,
     pub pending: Option<PendingDto>,
     pub published: Vec<PublicationDto>,
+}
+
+/// (ai) What the editor opens with.
+#[derive(Clone, Debug, PartialEq, Serialize)]
+pub struct EditorDto {
+    pub id: Uuid,
+    pub title: String,
+    pub version_id: Uuid,
+    pub version: String,
+    pub content_hash: String,
+    pub published: Option<String>,
+    pub blocks: Vec<blocks::Block>,
+}
+
+/// (ai) Why an edit from the editor was not saved.
+#[derive(Clone, Debug, PartialEq, thiserror::Error)]
+pub enum EditRefusal {
+    #[error("Someone saved a newer version ({0}) since you started. Showing the latest; please redo your change.")]
+    Stale(String),
+    #[error("That change would not leave a valid agreement: {0}")]
+    Invalid(String),
+}
+
+/// (ai) One version in one section's history: what happened to the section, who did it, and how it then read.
+#[derive(Clone, Debug, PartialEq, Serialize)]
+pub struct SectionRevisionDto {
+    pub version_id: Uuid,
+    pub number: String,
+    pub published: bool,
+    pub author: Option<String>,
+    pub summary: Option<String>,
+    pub at: laravel::time::Timestamp,
+    pub kinds: Vec<changes::ChangeKind>,
+    pub words: Vec<diff::WordChangeDto>,
+    /// (ai) The section's stored content at this version (null once removed), for restoring it.
+    pub content: Option<Vec<blocks::Span>>,
+    pub heading: Option<String>,
+    pub reference: Option<String>,
 }
 
 /// (ai) A document as it reads at one version: numbered sections, the canonical text and its hash.

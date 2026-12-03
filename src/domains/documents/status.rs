@@ -3,7 +3,10 @@ use laravel::str::Uuid;
 use super::blocks::{self, Block};
 use super::changes;
 use super::models::Document;
-use super::{DocumentSummaryDto, DocumentViewDto, PendingDto, PublicationDto, PublicationsDto, versionable};
+use super::{
+    DocumentSummaryDto, DocumentViewDto, EditorDto, PendingDto, PublicationDto, PublicationsDto, SectionRevisionDto,
+    versionable,
+};
 use crate::domains::versioning::{self, PublishedDto, VersionDto};
 use crate::models::User;
 
@@ -160,4 +163,97 @@ fn blocks_of(version: Option<&VersionDto>) -> laravel::Result<Vec<Block>> {
 /// (ai) Published versions read as "1.0", "1.1", "2.0"; drafts keep all three parts.
 fn short(number: &str) -> String {
     number.strip_suffix(".0").unwrap_or(number).to_string()
+}
+
+/// (ai) What the editor opens with: the newest draft's block tree and the version it is, so a save can say what it
+/// started from. None when the document is missing or another team's.
+pub async fn editor(team_id: Uuid, id: Uuid) -> laravel::Result<Option<EditorDto>> {
+    let Some(view) = current_in_team(team_id, id).await? else {
+        return Ok(None);
+    };
+    let blocks = blocks_at(view.version_id).await?.unwrap_or_default();
+    let published = versioning::status::latest_published(versionable(id)).await?;
+
+    Ok(Some(EditorDto {
+        id: view.id,
+        title: view.title,
+        version_id: view.version_id,
+        version: view.version,
+        content_hash: view.content_hash,
+        published: published.map(|version| short(&version.number)),
+        blocks,
+    }))
+}
+
+/// (ai) One of this document's versions, or None when the id belongs to something else.
+pub async fn version_of(document_id: Uuid, version_id: Uuid) -> laravel::Result<Option<VersionDto>> {
+    Ok(versioning::status::all(versionable(document_id))
+        .await?
+        .into_iter()
+        .find(|version| version.id == version_id))
+}
+
+/// (ai) Every version that changed one section, newest first: who, when, what (with a word diff), and the section's
+/// content at that version so it can be restored. Built by comparing each version with the one before it.
+pub async fn section_history(
+    team_id: Uuid,
+    id: Uuid,
+    section: &str,
+) -> laravel::Result<Option<Vec<SectionRevisionDto>>> {
+    if team_of_document(id).await? != Some(team_id) {
+        return Ok(None);
+    }
+    let mut names: std::collections::HashMap<i64, String> = std::collections::HashMap::new();
+    let mut previous: Vec<Block> = Vec::new();
+    let mut history = Vec::new();
+
+    for version in versioning::status::all(versionable(id)).await? {
+        let current: Vec<Block> = serde_json::from_value(version.snapshot.clone())?;
+        let touched: Vec<_> = changes::between(&previous, &current)
+            .into_iter()
+            .filter(|change| change.section_id == section)
+            .collect();
+        let published = version.status == versioning::VersionStatus::Published;
+        if !touched.is_empty() || (published && super::edits::find(&current, section).is_some()) {
+            let author = match version.author_id {
+                Some(user) => match names.get(&user) {
+                    Some(name) => Some(name.clone()),
+                    None => {
+                        let name = User::find(user).await?.map(|found| found.name);
+                        if let Some(name) = &name {
+                            names.insert(user, name.clone());
+                        }
+                        name
+                    }
+                },
+                None => None,
+            };
+            let block = super::edits::find(&current, section);
+            let numbering = blocks::compile(&current).ok();
+            history.push(SectionRevisionDto {
+                version_id: version.id,
+                number: if published {
+                    short(&version.number)
+                } else {
+                    version.number.clone()
+                },
+                published,
+                author,
+                summary: version.summary.clone(),
+                at: version.created_at,
+                kinds: touched.iter().map(|change| change.kind).collect(),
+                words: touched.iter().flat_map(|change| change.words.clone()).collect(),
+                content: block.map(|block| block.content.clone()),
+                heading: block.and_then(|block| block.heading.clone()),
+                reference: numbering
+                    .as_ref()
+                    .and_then(|compiled| compiled.find(section))
+                    .and_then(|found| found.reference.clone()),
+            });
+        }
+        previous = current;
+    }
+    history.reverse();
+
+    Ok(Some(history))
 }

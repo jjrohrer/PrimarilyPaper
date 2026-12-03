@@ -31,6 +31,8 @@ pub async fn save_draft(
         snapshot: new_version.snapshot,
         canonical_text: new_version.canonical_text,
         content_hash: new_version.content_hash,
+        author_id: new_version.author_id,
+        summary: new_version.summary,
     })
     .await?;
 
@@ -81,6 +83,7 @@ pub async fn publish(
         collapses_to_id: last.map(|draft| draft.id),
         collapsed_count: drafts.len() as i32,
         published_by: Some(publisher),
+        summary: Some(format!("Published {major}.{minor}")),
     })
     .await?;
 

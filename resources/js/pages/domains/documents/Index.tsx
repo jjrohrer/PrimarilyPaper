@@ -31,6 +31,9 @@ export default function AgreementsIndex({ agreements }: { agreements: Agreement[
                                 {agreement.content_hash.slice(0, 16)}…
                             </td>
                             <td className="space-x-4 px-3 py-2 text-right whitespace-nowrap">
+                                <Link href={`/agreements/${agreement.id}/edit`} className="font-medium underline">
+                                    Edit
+                                </Link>
                                 <Link href={`/agreements/${agreement.id}/versions`} className="underline">
                                     Versions
                                 </Link>

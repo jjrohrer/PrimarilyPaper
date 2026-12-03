@@ -43,7 +43,11 @@ export default function Versions({ publications }: Props) {
         <Page eyebrow="Versions" title={title}>
             <p className="mb-6 max-w-2xl text-sm text-stone-600">
                 Drafts are your working versions; readers never see them. Publishing collapses every draft since the
-                last published version into one version, described only by what actually changed. See also{' '}
+                last published version into one version, described only by what actually changed.{' '}
+                <Link href={`/agreements/${id}/edit`} className="underline">
+                    Edit the agreement
+                </Link>
+                . See also{' '}
                 <Link href={`/agreements/${id}/suggestions`} className="underline">
                     Suggestions
                 </Link>

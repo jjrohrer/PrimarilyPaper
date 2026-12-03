@@ -21,6 +21,8 @@ pub(super) struct Version {
     #[default]
     pub collapsed_count: i32,
     pub published_by: Option<i64>,
+    pub author_id: Option<i64>,
+    pub summary: Option<String>,
     pub created_at: Timestamp,
     pub updated_at: Timestamp,
 }
@@ -39,6 +41,8 @@ impl Version {
             canonical_text: self.canonical_text,
             content_hash: self.content_hash,
             created_at: self.created_at,
+            author_id: self.author_id.or(self.published_by),
+            summary: self.summary,
         }
     }
 }
