@@ -47,6 +47,11 @@ pub async fn show(Authenticated(user): Authenticated<User>, Params(team): Params
     ))
 }
 
+/// (ai) The "Switch team" page; the teams themselves come with every page (shared props).
+pub async fn switcher() -> Page {
+    inertia::render("domains/teams/Switch", props! {})
+}
+
 pub async fn switch(
     Authenticated(mut user): Authenticated<User>,
     Params(team): Params<Uuid>,

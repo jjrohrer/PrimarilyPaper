@@ -8,6 +8,7 @@ export { HashFingerprint } from './HashFingerprint';
 export { jumpTo, SECTION_GO } from './jumpTo';
 export { Page } from './Page';
 export { SectionRef } from './SectionRef';
+export { SegmentedControl } from './SegmentedControl';
 export { StatusBanner } from './StatusBanner';
 export { Table } from './Table';
 export { TextArea } from './TextArea';

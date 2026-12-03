@@ -86,6 +86,7 @@ pub fn routes(route: &mut Router) {
             route.post("/oauth/authorize", access::oauth_pages::store);
             route.delete("/profile/tokens/{token}", profile::destroy_token);
 
+            route.get("/switch-team", teams::pages::switcher);
             route.get("/teams", teams::pages::index);
             route.post("/teams", teams::pages::store);
             route.get("/teams/{team}", teams::pages::show);

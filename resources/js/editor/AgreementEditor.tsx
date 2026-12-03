@@ -2,7 +2,7 @@ import { usePage } from '@inertiajs/react';
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type Dispatch, type SetStateAction } from 'react';
 
 import { changedWords, ClauseEditor, diffWords, shortcut, type Move, type Span, type Start } from './ClauseEditor';
-import { Badge, Button, Card, DefinedTerm, jumpTo, SECTION_GO, SectionRef, WordDiff } from '../ui';
+import { Badge, Button, Card, DefinedTerm, jumpTo, SECTION_GO, SectionRef, SegmentedControl, WordDiff } from '../ui';
 import type { SharedProps, WordChange } from '../ui';
 
 /**
@@ -395,14 +395,15 @@ export function AgreementEditor({ blocks: initial, view, persistence, resetTo }:
 /** (ai) Switches between editing and the printout (the plain text that is hashed and signed). */
 export function ViewToggle({ view, setView }: { view: View; setView: (view: View) => void }) {
     return (
-        <div className="flex gap-2">
-            <Button variant={view === 'editor' ? 'primary' : 'secondary'} onClick={() => setView('editor')}>
-                Editor
-            </Button>
-            <Button variant={view === 'printout' ? 'primary' : 'secondary'} onClick={() => setView('printout')}>
-                Printout
-            </Button>
-        </div>
+        <SegmentedControl
+            label="View"
+            value={view}
+            onChange={setView}
+            options={[
+                { value: 'editor', label: 'Editor' },
+                { value: 'printout', label: 'Printout' },
+            ]}
+        />
     );
 }
 

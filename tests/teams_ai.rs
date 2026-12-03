@@ -83,3 +83,31 @@ async fn the_owner_cannot_be_removed(app: Application) -> laravel::Result<()> {
 
     Ok(())
 }
+
+#[laravel::test]
+async fn the_switch_team_page_lists_your_teams(app: Application) -> laravel::Result<()> {
+    let mut user = User::factory().create().await?;
+    let first = teams::ops::create_team(&mut user, "First", true).await?;
+    teams::ops::create_team(&mut user, "Second", false).await?;
+
+    app.get("/switch-team")
+        .acting_as(&user)
+        .await
+        .assert_inertia()
+        .component("domains/teams/Switch")
+        .has_count("teams", 2)
+        .equals("current_team.name", "Second");
+
+    app.put(format!("/teams/{}/current", first.id))
+        .acting_as(&user)
+        .await
+        .assert_redirect();
+    let user = User::find(user.id).await?.unwrap();
+    app.get("/switch-team")
+        .acting_as(&user)
+        .await
+        .assert_inertia()
+        .equals("current_team.name", "First");
+
+    Ok(())
+}
