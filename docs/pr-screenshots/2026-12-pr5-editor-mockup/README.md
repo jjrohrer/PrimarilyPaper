@@ -36,3 +36,4 @@ The menu, picker and printout shots above predate the softer term style.
 | inplace-picker (AFTER) | Typing `@1.` filters the picker to Sections 1.1 and 1.2 |
 | inplace-escape (AFTER) | After one Esc with a change: "Press Esc again to cancel" |
 | history (AFTER) | Term's version history: who, when, what, word diffs, Restore |
+| kbd-selected (AFTER) | Keyboard selection on Section 1.1 (grey band, thin blue bar) |

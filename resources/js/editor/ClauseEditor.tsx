@@ -29,12 +29,16 @@ interface Props {
     /** (ai) Shown inline before the text, e.g. the clause number and heading, so editing doesn't shift anything. */
     lead?: ReactNode;
     spans: Span[];
+    /** (ai) Where the cursor starts: an editor position (from where the person clicked) or the end. */
+    startAt?: number | 'end';
     label: (blockId: string) => string;
     sections: PickableSection[];
     terms: string[];
     onSave: (spans: Span[]) => void;
     onCancel: (discarded: number) => void;
     onRestructure: (move: Move, spans: Span[]) => void;
+    /** (ai) ↑ on the first line or ↓ on the last: save and move into the previous or next section. */
+    onLeave?: (direction: 'up' | 'down', spans: Span[]) => void;
 }
 
 const TINT = 'rgb(255 252 240)';
@@ -43,7 +47,18 @@ const CHIP =
 const TERM =
     'font-medium text-indigo-600 underline decoration-dotted decoration-indigo-400 decoration-1 underline-offset-4';
 
-export function ClauseEditor({ lead, spans, label, sections, terms, onSave, onCancel, onRestructure }: Props) {
+export function ClauseEditor({
+    lead,
+    spans,
+    startAt = 'end',
+    label,
+    sections,
+    terms,
+    onSave,
+    onCancel,
+    onRestructure,
+    onLeave,
+}: Props) {
     const [original] = useState(() => plain(spans, label));
     const [now, setNow] = useState(original);
     const [query, setQuery] = useState<{ trigger: string; text: string } | null>(null);
@@ -54,8 +69,8 @@ export function ClauseEditor({ lead, spans, label, sections, terms, onSave, onCa
     const cancelLink = useRef<HTMLButtonElement>(null);
     const saveLink = useRef<HTMLButtonElement>(null);
     // (ai) TipTap keeps the callbacks from the first render, so they reach the parent through this ref.
-    const handlers = useRef({ onSave, onCancel, onRestructure });
-    handlers.current = { onSave, onCancel, onRestructure };
+    const handlers = useRef({ onSave, onCancel, onRestructure, onLeave });
+    handlers.current = { onSave, onCancel, onRestructure, onLeave };
     const box = useRef<HTMLDivElement>(null);
 
     const matches = useMemo(() => {
@@ -84,7 +99,7 @@ export function ClauseEditor({ lead, spans, label, sections, terms, onSave, onCa
             DefinedTermsHighlight.configure({ terms }),
         ],
         content: toDoc(spans),
-        autofocus: 'end',
+        autofocus: startAt,
         editorProps: {
             attributes: { class: 'outline-none', 'aria-label': 'Clause text' },
             handleKeyDown: (_view, event) => keyDown(event),
@@ -196,6 +211,13 @@ export function ClauseEditor({ lead, spans, label, sections, terms, onSave, onCa
         }
         if (event.key === 'Enter') {
             save();
+            return true;
+        }
+        const leaving = event.key === 'ArrowUp' ? 'up' : event.key === 'ArrowDown' ? 'down' : null;
+        const plainArrow = !event.shiftKey && !event.metaKey && !event.ctrlKey && !event.altKey;
+        if (leaving && plainArrow && handlers.current.onLeave && editor?.view.endOfTextblock(leaving)) {
+            finished.current = true;
+            handlers.current.onLeave(leaving, current());
             return true;
         }
         const move = shortcut(event);

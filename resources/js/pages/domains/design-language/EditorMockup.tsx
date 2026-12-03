@@ -1,7 +1,7 @@
 import { usePage } from '@inertiajs/react';
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type Dispatch, type SetStateAction } from 'react';
 
-import { changedWords, ClauseEditor, diffWords, type Move, type Span } from '../../../editor/ClauseEditor';
+import { changedWords, ClauseEditor, diffWords, shortcut, type Move, type Span } from '../../../editor/ClauseEditor';
 import { Badge, Button, Card, DefinedTerm, jumpTo, Page, SectionRef, WordDiff } from '../../../ui';
 import type { SharedProps } from '../../../ui';
 
@@ -35,6 +35,10 @@ export default function EditorMockup({ blocks: initial }: { blocks: Block[] }) {
     const [editing, setEditing] = useState<string | null>(null);
     // (ai) A clause clicked while another is still saving (click-away flashes Save first) opens as soon as it closes.
     const queued = useRef<string | null>(null);
+    // (ai) Where the click landed in each clause, so the cursor opens there rather than at the end.
+    const startAt = useRef<Record<string, number | 'end'>>({});
+    // (ai) The selected section, for working without a mouse: arrows move it, Enter edits it, Esc returns to it.
+    const [selected, setSelected] = useState<string | null>(null);
     const closeEditing = (id: string) => {
         const next = queued.current;
         queued.current = null;
@@ -105,6 +109,67 @@ export default function EditorMockup({ blocks: initial }: { blocks: Block[] }) {
         document.addEventListener('keydown', onKey);
         return () => document.removeEventListener('keydown', onKey);
     }, []);
+
+    const editable = () =>
+        flatten(latest.current)
+            .filter((block) => block.kind !== 'title')
+            .map((block) => block.id);
+    const neighbour = (id: string, step: 1 | -1) => {
+        const order = editable();
+        return order[order.indexOf(id) + step] ?? null;
+    };
+    const openSection = (id: string, at: number | 'end') => {
+        startAt.current[id] = at;
+        setSelected(id);
+        setEditing(id);
+    };
+    const leave = (id: string, direction: 'up' | 'down', content: Span[]) => {
+        const name = numberAll(latest.current)[id]?.reference ?? 'the section';
+        act((current) => replaceContent(current, id, content), `Edited ${name}.`);
+        const next = neighbour(id, direction === 'up' ? -1 : 1);
+        if (next) openSection(next, direction === 'up' ? 'end' : 1);
+        else {
+            setEditing(null);
+            setSelected(id);
+        }
+    };
+    const selection = useRef({ selected, editing, act, openSection });
+    selection.current = { selected, editing, act, openSection };
+    useEffect(() => {
+        const onKey = (event: KeyboardEvent) => {
+            const { selected, editing, act, openSection } = selection.current;
+            const target = event.target as HTMLElement | null;
+            if (editing || target?.closest('input, textarea, select, [contenteditable="true"]')) return;
+            const order = editable();
+            const plainKey = !event.metaKey && !event.ctrlKey && !event.altKey && !event.shiftKey;
+            if (plainKey && (event.key === 'ArrowDown' || event.key === 'ArrowUp')) {
+                event.preventDefault();
+                const step = event.key === 'ArrowDown' ? 1 : -1;
+                const at = selected ? order.indexOf(selected) : -1;
+                const index = at < 0 ? (step === 1 ? 0 : order.length - 1) : at + step;
+                const next = order[Math.min(order.length - 1, Math.max(0, index))];
+                setSelected(next);
+                document.getElementById(`block-${next}`)?.scrollIntoView({ block: 'nearest' });
+                return;
+            }
+            if (!selected) return;
+            if (plainKey && event.key === 'Enter') {
+                event.preventDefault();
+                return openSection(selected, 'end');
+            }
+            if (plainKey && event.key === 'Escape') return setSelected(null);
+            const move = shortcut(event);
+            if (move) {
+                event.preventDefault();
+                const name = numberAll(latest.current)[selected]?.reference ?? 'the section';
+                const verb = { indent: 'Indented', outdent: 'Outdented', up: 'Moved up', down: 'Moved down' };
+                act((current) => restructure(current, selected, move), `${verb[move]} ${name} (keyboard).`, selected);
+            }
+        };
+        document.addEventListener('keydown', onKey);
+        return () => document.removeEventListener('keydown', onKey);
+        // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, []);
     useLayoutEffect(() => {
         const old = before.current;
         before.current = new Map();
@@ -163,7 +228,8 @@ export default function EditorMockup({ blocks: initial }: { blocks: Block[] }) {
                 text to edit it in place; type <code className="font-mono">@</code> or{' '}
                 <code className="font-mono">{'{{'}</code> to reference another section. Drag ⋮⋮ to move a section (its
                 menu lists the keyboard shortcuts). Click a defined term to see its definition; click a section number
-                to jump to it. ⌘Z undoes.
+                to jump to it. ⌘Z undoes. Without a mouse: ↑↓ select a section, Enter edits, Esc steps out, and ↑↓ at
+                the edge of a clause move to the next one.
             </p>
             {note && (
                 <p className="mb-4 text-sm text-stone-600">
@@ -191,6 +257,10 @@ export default function EditorMockup({ blocks: initial }: { blocks: Block[] }) {
                         setEditing={setEditing}
                         closeEditing={closeEditing}
                         queueEdit={(id) => (queued.current = id)}
+                        startAt={startAt}
+                        selected={selected}
+                        select={setSelected}
+                        leave={leave}
                         onChange={act}
                         history={history}
                         setNote={setNote}
@@ -224,6 +294,10 @@ interface ListProps {
     setEditing: Dispatch<SetStateAction<string | null>>;
     closeEditing: (id: string) => void;
     queueEdit: (id: string) => void;
+    startAt: { current: Record<string, number | 'end'> };
+    selected: string | null;
+    select: (id: string | null) => void;
+    leave: (id: string, direction: 'up' | 'down', content: Span[]) => void;
     onChange: Act;
     history: Record<string, Revision[]>;
     setNote: (note: string) => void;
@@ -247,8 +321,23 @@ function BlockList(props: ListProps) {
 }
 
 function BlockRow({ block, ...props }: ListProps & { block: Block }) {
-    const { all, numbers, terms, editing, setEditing, closeEditing, queueEdit, onChange, history, setNote, drag } =
-        props;
+    const {
+        all,
+        numbers,
+        terms,
+        editing,
+        setEditing,
+        closeEditing,
+        queueEdit,
+        startAt,
+        selected,
+        select,
+        leave,
+        onChange,
+        history,
+        setNote,
+        drag,
+    } = props;
     const [showHistory, setShowHistory] = useState(false);
     const revisions = history[block.id] ?? [];
     const [menu, setMenu] = useState(false);
@@ -301,7 +390,7 @@ function BlockRow({ block, ...props }: ListProps & { block: Block }) {
                     event.preventDefault();
                     if (drag.over?.id === block.id) drag.drop(drag.over);
                 }}
-                className={`group relative flex scroll-mt-6 gap-2 rounded-md py-1 pr-2 hover:bg-stone-50 ${drag.dragging === block.id ? 'opacity-40' : ''} ${drag.over?.id === block.id && drag.over.where === 'inside' ? 'bg-indigo-50 ring-2 ring-indigo-300' : ''}`}
+                className={`group relative flex scroll-mt-6 gap-2 rounded-md py-1 pr-2 hover:bg-stone-50 ${drag.dragging === block.id ? 'opacity-40' : ''} ${drag.over?.id === block.id && drag.over.where === 'inside' ? 'bg-indigo-50 ring-2 ring-indigo-300' : ''} ${selected === block.id && editing !== block.id ? 'bg-stone-50 shadow-[inset_2px_0_0_rgb(165_180_252)]' : ''}`}
             >
                 {drag.over?.id === block.id && drag.over.where !== 'inside' && (
                     <span
@@ -384,6 +473,7 @@ function BlockRow({ block, ...props }: ListProps & { block: Block }) {
                                 </>
                             }
                             spans={block.content}
+                            startAt={startAt.current[block.id] ?? 'end'}
                             label={(id) => numbers[id]?.reference ?? 'missing section'}
                             sections={flatten(all)
                                 .filter((each) => each.kind === 'clause' && each.id !== block.id)
@@ -418,8 +508,10 @@ function BlockRow({ block, ...props }: ListProps & { block: Block }) {
                                 };
                                 onChange(moved, `${verb[move]} ${name}${carrying} (keyboard).`, block.id);
                             }}
+                            onLeave={(direction, content) => leave(block.id, direction, content)}
                             onCancel={(discarded) => {
                                 closeEditing(block.id);
+                                select(block.id);
                                 if (discarded > 0) {
                                     setNote(`Discarded ${discarded} change${discarded === 1 ? '' : 's'} to ${name}.`);
                                 }
@@ -431,7 +523,12 @@ function BlockRow({ block, ...props }: ListProps & { block: Block }) {
                             number={number}
                             numbers={numbers}
                             terms={terms}
-                            onEdit={() => (editing ? queueEdit(block.id) : setEditing(block.id))}
+                            onEdit={(position) => {
+                                startAt.current[block.id] = position;
+                                select(block.id);
+                                if (editing) queueEdit(block.id);
+                                else setEditing(block.id);
+                            }}
                         />
                     )}
                 </div>
@@ -472,7 +569,7 @@ function BlockText({
     number: Numbered | undefined;
     numbers: Record<string, Numbered>;
     terms: Record<string, Block>;
-    onEdit: () => void;
+    onEdit: (position: number | 'end') => void;
 }) {
     const [open, setOpen] = useState<string | null>(null);
 
@@ -482,29 +579,33 @@ function BlockText({
 
     return (
         <div>
-            <p className="cursor-text leading-relaxed" onClick={onEdit}>
+            <p
+                className="cursor-text leading-relaxed"
+                onClick={(event) => onEdit(clickedPosition(event, block.content))}
+            >
                 {number?.label && <span className="mr-2 font-semibold tabular-nums">{number.label}</span>}
                 {block.heading && <span className="mr-1 font-semibold">{block.heading}.</span>}
                 {block.content.map((span, index) =>
                     span.type === 'ref' ? (
-                        <span key={index} onClick={(event) => event.stopPropagation()}>
+                        <span key={index} data-span={index} onClick={(event) => event.stopPropagation()}>
                             <SectionRef
                                 target={span.target}
                                 label={numbers[span.target]?.reference ?? 'missing section'}
                             />
                         </span>
                     ) : (
-                        <TermText
-                            key={index}
-                            text={span.text}
-                            terms={terms}
-                            open={open}
-                            onTerm={(term) => {
-                                const opening = open !== term;
-                                setOpen(opening ? term : null);
-                                if (opening && terms[term]) jumpTo(terms[term].id, { scroll: false });
-                            }}
-                        />
+                        <span key={index} data-span={index}>
+                            <TermText
+                                text={span.text}
+                                terms={terms}
+                                open={open}
+                                onTerm={(term) => {
+                                    const opening = open !== term;
+                                    setOpen(opening ? term : null);
+                                    if (opening && terms[term]) jumpTo(terms[term].id, { scroll: false });
+                                }}
+                            />
+                        </span>
                     ),
                 )}
             </p>
@@ -810,6 +911,40 @@ function duplicate(blocks: Block[], id: string): Block[] | null {
     renew(copy);
     at.list.splice(at.index + 1, 0, copy);
     return tree;
+}
+
+/**
+ * (ai) Turns a click on a clause's reading view into the editor position under the mouse. Each content span is
+ * marked `data-span`; text counts one per character and a reference chip counts as one. Clicks on the number or
+ * heading start at the beginning of the text; anything that can't be placed goes to the end.
+ */
+function clickedPosition(event: { clientX: number; clientY: number }, content: Span[]): number | 'end' {
+    const caret = caretFromPoint(event.clientX, event.clientY);
+    if (!caret) return 'end';
+    const element = caret.node instanceof Element ? caret.node : caret.node.parentElement;
+    const host = element?.closest<HTMLElement>('[data-span]');
+    if (!host) return 1;
+
+    const index = Number(host.dataset.span);
+    const range = document.createRange();
+    range.setStart(host, 0);
+    range.setEnd(caret.node, caret.offset);
+    const within = content[index]?.type === 'ref' ? 0 : range.toString().length;
+    const before = content.slice(0, index).reduce((sum, span) => sum + (span.type === 'ref' ? 1 : span.text.length), 0);
+    return 1 + before + within;
+}
+
+type CaretDocument = Document & {
+    caretPositionFromPoint?: (x: number, y: number) => { offsetNode: Node; offset: number } | null;
+    caretRangeFromPoint?: (x: number, y: number) => Range | null;
+};
+
+function caretFromPoint(x: number, y: number): { node: Node; offset: number } | null {
+    const page = document as CaretDocument;
+    const standard = page.caretPositionFromPoint?.(x, y);
+    if (standard) return { node: standard.offsetNode, offset: standard.offset };
+    const webkit = page.caretRangeFromPoint?.(x, y);
+    return webkit ? { node: webkit.startContainer, offset: webkit.startOffset } : null;
 }
 
 type DropTarget = { id: string; where: 'before' | 'after' | 'inside' };

@@ -73,6 +73,16 @@ on `/admin/ui`. This page holds the rules behind them. When a rule changes, upda
 - Every move animates: sections glide from where they were to where they are (about 0.3 s), so the eye can follow.
   The moved section then pulses where it landed and keeps the soft highlight until the next click or key press.
 
+## Working without a mouse
+
+Everything in the editor works from the keyboard:
+
+- ↑ / ↓ select a section (a light grey band with a thin blue bar on the left). Enter edits it, and Esc steps back
+  out to the selection, or clears it.
+- In an open clause, ↑ on the first line or ↓ on the last saves it and moves into the previous or next section.
+- Clicking into a clause puts the cursor where you clicked, not at the end.
+- ⌘] / ⌘[ / ⌘⇧↑↓ and ⌘Z / ⌘⇧Z act on the selected section.
+
 ## Forms
 
 - `TextField` for every input: a visible label, the error directly underneath, and the right `autoComplete`.
