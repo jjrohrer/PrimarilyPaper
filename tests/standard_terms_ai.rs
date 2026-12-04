@@ -258,3 +258,29 @@ async fn an_ai_proposes_a_change_instead_of_editing_the_standard(app: Applicatio
 
     Ok(())
 }
+
+#[test]
+fn a_change_can_refer_to_another_section_by_id_and_prints_its_number() {
+    let mut extra = change("c1", "pay", Effect::AddsTo, "");
+    extra.content = vec![
+        Span::Text {
+            text: "Late payments also breach ".into(),
+        },
+        Span::Ref { target: "cap".into() },
+        Span::Text { text: ".".into() },
+    ];
+    let compiled = blocks::compile(&[
+        clause("pay", "Payment", "Pay in 30 days."),
+        clause("cap", "Liability", "Capped."),
+        extra,
+    ])
+    .unwrap();
+
+    assert!(
+        compiled
+            .canonical_text
+            .contains("Change 1 (adds to Section 1). Late payments also breach Section 2."),
+        "{}",
+        compiled.canonical_text
+    );
+}

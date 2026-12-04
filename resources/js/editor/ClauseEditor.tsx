@@ -576,7 +576,7 @@ function fromDoc(doc: JSONContent): Span[] {
 }
 
 /** (ai) Pasted text: `{{2.1}}`, `{{Section 2.1}}` or `{{block-id}}` become chips (e.g. from "Copy link to section"). */
-function fromText(text: string, sections: PickableSection[]): Span[] {
+export function fromText(text: string, sections: PickableSection[]): Span[] {
     return text
         .replace(/\s*\n\s*/g, ' ')
         .split(/(\{\{[^}]+\}\})/)

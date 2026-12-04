@@ -1,9 +1,9 @@
 import { useState, type ReactNode } from 'react';
 
-import { Button, Card, ClauseText, flash, jumpTo, SlideOver } from '../ui';
+import { Button, Card, ClauseText, flash, jumpTo, SegmentedControl, SlideOver } from '../ui';
 import type { Section } from '../ui';
 import type { Block } from './AgreementEditor';
-import { Changes, effectWords, sectionName, type Effect } from './Changes';
+import { Changes, ChangeSpans, effectWords, sectionName, type Effect } from './Changes';
 import { CoverPage, fieldValue } from './CoverPage';
 
 interface Props {
@@ -24,6 +24,7 @@ interface Props {
  */
 export function StandardAgreement({ standard, fields, changes, sections, printout, onFields, onChanges }: Props) {
     const [reading, setReading] = useState<{ from: string; at?: string } | null>(null);
+    const [as, setAs] = useState<'amended' | 'published'>('amended');
     const terms = sections.filter((section) => section.kind === 'clause' || section.kind === 'paragraph');
     const filled = fields.filter((field) => fieldValue(field).trim()).length;
 
@@ -101,11 +102,30 @@ export function StandardAgreement({ standard, fields, changes, sections, printou
             </section>
 
             <SlideOver open={reading !== null} onClose={close} eyebrow="Standard Terms · read only" title={standard}>
+                {changes.length > 0 && (
+                    <div className="mb-3">
+                        <SegmentedControl
+                            label="Read the terms"
+                            options={[
+                                { value: 'amended', label: 'With our Changes' },
+                                { value: 'published', label: 'As published' },
+                            ]}
+                            value={as}
+                            onChange={setAs}
+                        />
+                    </div>
+                )}
                 <p className="mb-4 flex items-center gap-2 rounded-md bg-stone-100 px-3 py-2 text-sm text-stone-700">
                     <LockIcon />
-                    Exactly as published. To change a section, close this and add a Change.
+                    {changes.length > 0 && as === 'amended'
+                        ? 'A reading aid: the terms with each Change shown where it applies. The agreement itself is the Cover Page, the Changes and these terms unchanged.'
+                        : 'Exactly as published. To change a section, close this and add a Change.'}
                 </p>
-                <Terms terms={terms} changes={changes} sections={sections} />
+                {changes.length > 0 && as === 'amended' ? (
+                    <Amended terms={terms} changes={changes} sections={sections} />
+                ) : (
+                    <Terms terms={terms} changes={changes} sections={sections} />
+                )}
             </SlideOver>
         </div>
     );
@@ -127,7 +147,8 @@ function Terms({ terms, changes, sections }: { terms: Section[]; changes: Block[
                                 Changed by Change {changes.indexOf(change) + 1} (
                                 {effectWords(change.amends!.effect as Effect)}{' '}
                                 {sectionName(sections.find((each) => each.id === section.id))})
-                                {plainText(change) ? `: ${plainText(change)}` : '.'}
+                                {change.content.length > 0 ? ': ' : '.'}
+                                <ChangeSpans content={change.content} sections={sections} link="jump" />
                             </p>
                         ))}
                 </div>
@@ -136,7 +157,56 @@ function Terms({ terms, changes, sections }: { terms: Section[]; changes: Block[
     );
 }
 
-const plainText = (block: Block) => block.content.map((span) => (span.type === 'text' ? span.text : '')).join('');
+/**
+ * (ai) The standard terms read with the Changes in place: a replaced or removed section (and everything under it) is
+ * struck through, with the Change's words after it; an addition follows the section it adds to. Nothing here is
+ * saved: it is the same three parts, arranged for reading.
+ */
+function Amended({ terms, changes, sections }: { terms: Section[]; changes: Block[]; sections: Section[] }) {
+    const parents = new Map(sections.map((section) => [section.id, section.parent_id]));
+    const struck = (id: string) =>
+        changes.some(
+            (change) => change.amends?.target === id && ['replaces', 'removes'].includes(change.amends.effect),
+        );
+    const coveredByParent = (id: string) => {
+        for (let up = parents.get(id); up; up = parents.get(up)) if (struck(up)) return true;
+        return false;
+    };
+
+    return (
+        <div className="space-y-3">
+            {terms.map((section) => {
+                const own = changes.filter((change) => change.amends?.target === section.id);
+                const out = struck(section.id) || coveredByParent(section.id);
+                return (
+                    <div key={section.id} style={{ marginLeft: `${Math.max(0, section.depth - 1) * 1.5}rem` }}>
+                        <div className={out ? 'text-stone-400 line-through [&_a]:text-stone-400' : ''}>
+                            <ClauseText section={section} />
+                        </div>
+                        {own.map((change) => {
+                            const effect = change.amends!.effect as Effect;
+                            return (
+                                <div
+                                    key={change.id}
+                                    className="mt-1 border-l-4 border-indigo-400 bg-indigo-50/60 py-1.5 pr-3 pl-3 leading-relaxed"
+                                >
+                                    <span className="mr-1 text-xs font-semibold tracking-wide text-indigo-800 uppercase">
+                                        Change {changes.indexOf(change) + 1} · {effectWords(effect)}
+                                    </span>
+                                    {change.content.length > 0 ? (
+                                        <ChangeSpans content={change.content} sections={sections} link="jump" />
+                                    ) : (
+                                        <span className="text-stone-600">This section does not apply.</span>
+                                    )}
+                                </div>
+                            );
+                        })}
+                    </div>
+                );
+            })}
+        </div>
+    );
+}
 
 /** (ai) The whole agreement as one document, in the order a reader takes it. */
 function Printout({
@@ -175,7 +245,7 @@ function Printout({
                                 <span className="font-semibold">Change {index + 1}</span> (
                                 {effectWords(change.amends!.effect as Effect)}{' '}
                                 {sectionName(terms.find((section) => section.id === change.amends!.target))}).{' '}
-                                {plainText(change)}
+                                <ChangeSpans content={change.content} sections={terms} />
                             </li>
                         ))}
                     </ol>

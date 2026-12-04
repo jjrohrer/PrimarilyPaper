@@ -33,6 +33,12 @@
 | Publishing with collapsed versions | `/agreements/{id}/versions`: drafts collapse into one published version (1.0, 1.1, 2.0) described by its net change per section; no-net-change drafts publish nothing |
 | Block editor mockup | `/admin/ui/editor`: in-place editing (TipTap) with reference links, drag and drop, animated moves, keyboard shortcuts, undo, per-section version history with restore, defined terms, printout view |
 | AI suggestion clusters | AIs propose reword / move / delete clusters over MCP (`suggest_changes`, `list_suggestions`, `comment_on_cluster`); people accept or reject one or all, and comment; accepting saves a new version and supersedes competing suggestions; `/agreements/{id}/suggestions` |
+| Cover Page fields | Common Paper templates start with their Cover Page fields (parties, dates, Governing Law…); fill them in per agreement; they print as "Name: value" |
+| UX pass | Copy buttons wherever something is meant to be pasted; pointer cursor on everything clickable; notices float and fade instead of pushing the page; team shown as a chip in the top bar; previews open in a slide-over (✕, Close, Esc) and flash what you came from |
+| Inbox: unread and archive | Mark an item unread; archive and restore; Inbox / Archived views |
+| Standard terms locked, deals made with Changes | Template agreements show three parts: Cover Page, Standard Terms (locked, read in a slide-over) and Changes (replaces / adds to / removes a section, by id). The server refuses any save, restore or AI suggestion that alters the standard; AIs propose `add_change` instead. Changes print after a precedence line |
+| References in Changes, and reading with Changes | A Change's text can refer to sections (`{{4.4}}` when adding; click to edit and `{{` / `@` picks from a list); the terms slide-over reads "With our Changes" (replaced and removed sections struck, each Change in place) or "As published" |
+| Explainers | Five pictures of "standard terms + Cover Page + Changes" in one carousel (remembers the last one, folds away) on templates, an empty agreement list and the agreement page; also `/admin/ui/explainers` |
 | First screens and design playbook | Landing page with a live, `shasum`-checkable fingerprint; product name and wordmark on sign-in and the app bar; `docs/design-playbook.md` |
 
 ## In progress
@@ -45,7 +51,8 @@
 
 | Item | Why |
 |---|---|
-| Cover Page fields | Common Paper's terms rely on a Cover Page (parties, dates, Purpose, Governing Law); fill them in per agreement and show them in the text |
+| Signatures on the Cover Page | Each party signs the Cover Page; the signed version is pinned with its hash |
+| Lock older template agreements | Agreements started from a template before the lock never recorded their standard, so they stay freely editable |
 | Simplify the GitHub rules for a solo developer | Approvals and stale approvals cost clicks on every merge |
 
 ## Later
@@ -54,7 +61,6 @@
 |---|---|
 | Block editor, next slices | Live numbering from the server compiler, defined-term checks; whole-agreement roll back on the Versions page |
 | Defined terms as symbols | Errors and warnings: undefined, unused, lowercase use |
-| Modifications to standard terms | Structured patches compiled to amendment language, plus a consolidated view |
 | Lockfile (after open standards) | Each published version records the exact versions and hashes of the standards it uses; nothing to lock until standards are imported |
 | Open standards imported unchanged | Common Paper (CC BY 4.0), pinned by version, drafts offered on upstream updates |
 | Promote / Current and subscriptions | Specific version, minor only, minor and modest, always current |
