@@ -3,6 +3,7 @@ import { useState } from 'react';
 
 import { Button, Card, LinkButton, Modal, ModalButtons, Page, Table, TextField } from '../../../ui';
 import type { SharedProps } from '../../../ui';
+import { ExplainerCarousel } from '../../../explainers/ExplainerCarousel';
 
 interface Agreement {
     id: string;
@@ -25,14 +26,17 @@ export default function AgreementsIndex({ agreements, archived }: { agreements: 
             aside={agreements.length > 0 && <LinkButton href="/templates">New agreement</LinkButton>}
         >
             {agreements.length === 0 ? (
-                <Card title="Start your first agreement">
-                    <p className="mb-4 max-w-xl text-sm text-stone-600">
-                        Pick an open-source standard agreement (a mutual NDA, a cloud service agreement, an AI
-                        addendum…) and make it yours: edit it in place, have an AI review it, and publish versions when
-                        they&apos;re ready. Or start from a blank page.
-                    </p>
-                    <LinkButton href="/templates">Browse templates</LinkButton>
-                </Card>
+                <>
+                    <ExplainerCarousel />
+                    <Card title="Start your first agreement">
+                        <p className="mb-4 max-w-xl text-sm text-stone-600">
+                            Pick an open-source standard agreement (a mutual NDA, a cloud service agreement, an AI
+                            addendum…) and make it yours: edit it in place, have an AI review it, and publish versions
+                            when they&apos;re ready. Or start from a blank page.
+                        </p>
+                        <LinkButton href="/templates">Browse templates</LinkButton>
+                    </Card>
+                </>
             ) : (
                 <Table head={['Title', 'Published', 'Draft', 'Hash', '']}>
                     {agreements.map((agreement) => (

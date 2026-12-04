@@ -2,6 +2,7 @@ import { router } from '@inertiajs/react';
 import { useState } from 'react';
 
 import { Badge, Button, Card, flash, Page, SlideOver } from '../../../ui';
+import { ExplainerCarousel } from '../../../explainers/ExplainerCarousel';
 import { StartDialog } from './StartDialog';
 import { TemplatePreview, type Preview } from './TemplatePreview';
 
@@ -44,6 +45,8 @@ export default function TemplatesIndex({ templates, preview }: { templates: Temp
                 publisher. Starting one makes your own copy in your current team; edit it, review it with AI, and
                 publish when it&apos;s ready.
             </p>
+
+            <ExplainerCarousel />
 
             {categories.map((category) => (
                 <section key={category} className="mb-8">

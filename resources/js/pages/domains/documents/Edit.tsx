@@ -9,6 +9,7 @@ import {
     type View,
 } from '../../../editor/AgreementEditor';
 import { CoverPage, withFields } from '../../../editor/CoverPage';
+import { ExplainerCarousel } from '../../../explainers/ExplainerCarousel';
 import { Page } from '../../../ui';
 
 interface EditorProps {
@@ -151,6 +152,7 @@ export default function Edit({ editor, history }: { editor: EditorProps; history
                 </Link>
                 . Each section&apos;s history shows who changed what.
             </p>
+            {fields.length > 0 && view === 'editor' && <ExplainerCarousel />}
             <CoverPage key={generation} fields={fields} locked={view === 'printout'} onChange={changeFields} />
             <AgreementEditor key={generation} blocks={body.current} view={view} persistence={persistence} />
         </Page>
