@@ -2,7 +2,8 @@ use laravel::str::Uuid;
 
 use super::models::SignatureRequest;
 use super::{
-    PartyDto, RequestState, SendableDto, SignatureRequestDto, SignerKey, SignerViewDto, SigningPageDto, WaitingDto, ops,
+    PartyDto, RequestState, SendableDto, SignatureRequestDto, SignedCopyDto, SignedFile, SignedFilesDto, SignerKey,
+    SignerViewDto, SigningPageDto, WaitingDto, ops, record,
 };
 use crate::domains::documents::blocks::BlockKind;
 use crate::domains::{documents, hashing};
@@ -131,7 +132,9 @@ pub async fn for_signer(key: SignerKey<'_>) -> laravel::Result<Option<SignerView
         .cloned()
         .ok_or_else(|| laravel::Error::msg("(ai) a signer is among their request's signers"))?;
 
+    let files = files(&request, &action);
     Ok(Some(SignerViewDto {
+        files,
         action,
         fingerprint: hashing::fingerprint(&request.content_hash),
         title: request.title.clone(),
@@ -190,4 +193,82 @@ pub async fn waiting_for(user: &User) -> laravel::Result<Vec<WaitingDto>> {
             party: signer.party,
         })
         .collect())
+}
+
+/// (ai) One of the team's signature requests as a signed copy; None when it isn't this agreement's or team's.
+pub async fn copy(team_id: Uuid, document_id: Uuid, id: Uuid) -> laravel::Result<Option<SignedCopyDto>> {
+    let Some(request) = team_request(team_id, document_id, id).await? else {
+        return Ok(None);
+    };
+    let Some(view) = documents::status::view_at(request.document_id, request.version_id).await? else {
+        return Ok(None);
+    };
+    let sent_by = User::find(request.sent_by)
+        .await?
+        .map(|user| user.name)
+        .unwrap_or_default();
+    let signers = ops::signers_of(request.id)
+        .await?
+        .into_iter()
+        .map(|signer| signer.into_dto(true))
+        .collect();
+
+    Ok(Some(SignedCopyDto {
+        files: files(&request, &format!("/agreements/{document_id}/signatures/{id}")),
+        document_id,
+        title: request.title.clone(),
+        version: request.version.clone(),
+        sent_by,
+        state: request.state(),
+        completed_at: request.completed_at,
+        signers,
+        sections: view.sections,
+        fingerprint: hashing::fingerprint(&request.content_hash),
+    }))
+}
+
+/// (ai) One file of a team's completed request, as (file name, contents).
+pub async fn team_file(
+    team_id: Uuid,
+    document_id: Uuid,
+    id: Uuid,
+    file: SignedFile,
+) -> laravel::Result<Option<(String, String)>> {
+    match team_request(team_id, document_id, id).await? {
+        Some(request) => pick(&request, file).await,
+        None => Ok(None),
+    }
+}
+
+/// (ai) One file of a signer's completed request, through their link or their account.
+pub async fn signer_file(key: SignerKey<'_>, file: SignedFile) -> laravel::Result<Option<(String, String)>> {
+    match ops::find(key).await? {
+        Some((_, request)) => pick(&request, file).await,
+        None => Ok(None),
+    }
+}
+
+async fn pick(request: &SignatureRequest, file: SignedFile) -> laravel::Result<Option<(String, String)>> {
+    Ok(ops::signed_files(request).await?.map(|[text, record]| match file {
+        SignedFile::Text => text,
+        SignedFile::Record => record,
+    }))
+}
+
+async fn team_request(team_id: Uuid, document_id: Uuid, id: Uuid) -> laravel::Result<Option<SignatureRequest>> {
+    SignatureRequest::query()
+        .filter(SignatureRequest::id.eq(id))
+        .filter(SignatureRequest::team_id.eq(team_id))
+        .filter(SignatureRequest::document_id.eq(document_id))
+        .first()
+        .await
+}
+
+fn files(request: &SignatureRequest, base: &str) -> Option<SignedFilesDto> {
+    (request.state() == RequestState::Completed).then(|| SignedFilesDto {
+        text_name: record::text_name(request),
+        text_url: format!("{base}/files/text"),
+        record_name: record::record_name(request),
+        record_url: format!("{base}/files/record"),
+    })
 }

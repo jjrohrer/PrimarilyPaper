@@ -86,11 +86,13 @@ fn sample(slug: &str) -> laravel::Result<Email> {
             version: "1.0".to_string(),
             hash: SAMPLE_HASH.to_string(),
             file_name: "Acme – Cloud Service Agreement v1.0.txt".to_string(),
+            record_name: "Acme – Cloud Service Agreement v1.0 signatures.txt".to_string(),
             signatures: vec![
                 "Sam Rivera for Provider (Acme, Inc.), 2026-12-04 15:02:11 UTC".to_string(),
                 "Alex Kim for Customer (Globex), 2026-12-04 16:40:03 UTC".to_string(),
             ],
             text: laravel::mail::Attachment::from_bytes(b"Sample signed text\n".to_vec(), "sample.txt"),
+            record: laravel::mail::Attachment::from_bytes(b"Sample signature record\n".to_vec(), "record.txt"),
         }),
         "team-invitation" => mail::render(TeamInvitationEmail {
             inviter: "Sam Rivera".to_string(),

@@ -40,6 +40,7 @@
 | References in Changes, and reading with Changes | A Change's text can refer to sections (`{{4.4}}` when adding; click to edit and `{{` / `@` picks from a list); the terms slide-over reads "With our Changes" (replaced and removed sections struck, each Change in place) or "As published" |
 | Signatures (first slice) | `/agreements/{id}/signatures`: send the newest **published** version (pinned by id and SHA-256) to signers suggested from the Cover Page's parties; each gets an emailed link (no account), reads the exact text with its fingerprint, types their name and consents; IP and browser recorded; decline with a reason; withdraw; notes in the sender's inbox; when everyone has signed, everyone is emailed the signed text as a `.txt` whose `shasum -a 256` matches |
 | Signing inside the app | A signer with an account (matched by their verified email) gets an inbox note and a "Waiting for your signature" card, and signs at `/signatures/{id}` with the same page and record as the emailed link; "Sign now" on the Signatures page; agreement list shows Out for signature / ✓ Signed / Declined |
+| Signature block and signature record | Signed copy page (`/agreements/{id}/signatures/{request}`): the exact text, then a signature block (party, typed signature on a line, name, when), outside the hashed text; downloads of the signed text (`shasum` = the hash) and a plain-text signature record (who, for whom, when, email, IP); both attached to the completion email and downloadable from a signer's page |
 | Explainers | Five pictures of "standard terms + Cover Page + Changes" in one carousel (remembers the last one, folds away) on templates, an empty agreement list and the agreement page; also `/admin/ui/explainers` |
 | First screens and design playbook | Landing page with a live, `shasum`-checkable fingerprint; product name and wordmark on sign-in and the app bar; `docs/design-playbook.md` |
 
@@ -53,7 +54,7 @@
 
 | Item | Why |
 |---|---|
-| Signatures, next slices | Reminders; a signature block in the printout and the signed `.txt`; a hash-chained signing log |
+| Signatures, next slices | Reminders; a hash-chained signing log (the record's own hash, chained per agreement) |
 | Lock older template agreements | Agreements started from a template before the lock never recorded their standard, so they stay freely editable |
 | Simplify the GitHub rules for a solo developer | Approvals and stale approvals cost clicks on every merge |
 

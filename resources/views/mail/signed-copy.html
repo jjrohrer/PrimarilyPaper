@@ -7,7 +7,7 @@
     <ul>
         {% for signature in signatures %}<li>{{ signature }}</li>{% endfor %}
     </ul>
-    <p>The signed text is attached as <strong>{{ file_name }}</strong>. Keep it with your records. To check it's exactly what was signed, run <code>shasum -a 256</code> on the file; it should print:</p>
+    <p>Two files are attached; keep both with your records. <strong>{{ file_name }}</strong> is the signed text, and <strong>{{ record_name }}</strong> is the signature record: who signed, for whom, and when. To check the text is exactly what was signed, run <code>shasum -a 256</code> on it; it should print:</p>
     <p style="font-family: ui-monospace, Menlo, monospace; font-size: 12px; word-break: break-all;">{{ hash }}</p>
     <p>Thanks,<br>The {{ app_name }} team</p>
 {% endblock %}

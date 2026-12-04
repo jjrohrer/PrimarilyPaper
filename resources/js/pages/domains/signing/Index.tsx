@@ -274,7 +274,12 @@ function RequestCard({ agreement, request }: { agreement: string; request: Signa
                 </p>
             )}
             <SignerList signers={request.signers} />
-            <p className="mt-3 font-mono text-xs break-all text-stone-500">sha256 {request.content_hash}</p>
+            <div className="mt-3 flex flex-wrap items-center justify-between gap-3">
+                <p className="font-mono text-xs break-all text-stone-500">sha256 {request.content_hash}</p>
+                <Link href={`/agreements/${agreement}/signatures/${request.id}`} className="text-sm underline">
+                    {request.state === 'completed' ? 'Signed copy and files' : 'View with signatures'}
+                </Link>
+            </div>
         </Card>
     );
 }

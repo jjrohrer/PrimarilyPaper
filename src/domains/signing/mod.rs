@@ -6,10 +6,12 @@
 
 pub mod account_pages;
 pub mod decline_pages;
+pub mod file_pages;
 pub mod mail;
 mod models;
 pub mod ops;
 pub mod pages;
+mod record;
 pub mod sign_pages;
 pub mod status;
 
@@ -112,6 +114,39 @@ pub struct SigningPageDto {
     pub requests: Vec<SignatureRequestDto>,
 }
 
+/// (ai) Download links for a completed request's two files, by file name.
+#[derive(Clone, Debug, PartialEq, Serialize)]
+pub struct SignedFilesDto {
+    pub text_name: String,
+    pub text_url: String,
+    pub record_name: String,
+    pub record_url: String,
+}
+
+/// (ai) Which of a completed request's files to download.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum SignedFile {
+    Text,
+    Record,
+}
+
+/// (ai) One signature request as a signed copy: the exact text, then the signature block, and the files once
+/// everyone has signed. For the sender's team.
+#[derive(Clone, Debug, Serialize)]
+pub struct SignedCopyDto {
+    pub document_id: Uuid,
+    pub title: String,
+    pub version: String,
+    pub sent_by: String,
+    pub state: RequestState,
+    pub completed_at: Option<Timestamp>,
+    pub signers: Vec<SignerDto>,
+    pub sections: Vec<SectionDto>,
+    pub fingerprint: FingerprintDto,
+    pub files: Option<SignedFilesDto>,
+}
+
 /// (ai) What a signer sees behind their link: the exact version, its hash and fingerprint, and who else signs.
 #[derive(Clone, Debug, Serialize)]
 pub struct SignerViewDto {
@@ -125,6 +160,8 @@ pub struct SignerViewDto {
     pub signers: Vec<SignerDto>,
     pub sections: Vec<SectionDto>,
     pub fingerprint: FingerprintDto,
+    /// (ai) The signed text and signature record, once everyone has signed.
+    pub files: Option<SignedFilesDto>,
 }
 
 /// (ai) An agreement waiting for the viewer's signature.

@@ -6,7 +6,7 @@ use laravel::url;
 
 use super::mail::{SignatureRequestEmail, SignedCopyEmail};
 use super::models::{SignatureRequest, Signer};
-use super::{NewSignerDto, RequestState, SendRefusal, SignRefusal, SignerKey, status};
+use super::{NewSignerDto, RequestState, SendRefusal, SignRefusal, SignerKey, record, status};
 use crate::domains::inbox::{self, InboxTone, NewInboxItemDto};
 use crate::domains::{documents, hashing};
 use crate::models::User;
@@ -287,35 +287,20 @@ fn closed(request: &SignatureRequest) -> Option<&'static str> {
     }
 }
 
-/// (ai) Everyone signed: close the request, email each signer (and the sender) the signed text, and tell the sender.
+/// (ai) Everyone signed: close the request, email each signer (and the sender) the signed text and the signature
+/// record, and tell the sender.
 async fn complete(request: &SignatureRequest, signers: &[Signer]) -> laravel::Result<()> {
     SignatureRequest::query()
         .filter(SignatureRequest::id.eq(request.id))
         .update()
         .completed_at(laravel::now())
         .await?;
-
-    let view = documents::status::view_at(request.document_id, request.version_id)
+    let request = SignatureRequest::find(request.id)
         .await?
-        .ok_or_else(|| laravel::Error::msg("(ai) a signed version is always there"))?;
-    let signatures: Vec<String> = signers
-        .iter()
-        .map(|signer| {
-            let side = match &signer.organization {
-                Some(organization) => format!("{} ({organization})", signer.party),
-                None => signer.party.clone(),
-            };
-            format!(
-                "{} for {side}, {}",
-                signer.signed_name.as_deref().unwrap_or(&signer.name),
-                signer
-                    .signed_at
-                    .map(|at| at.to_string())
-                    .unwrap_or_else(|| "just now".to_string()),
-            )
-        })
-        .collect();
-    let file_name = format!("{} v{}.txt", request.title.replace(['/', '\\'], "-"), request.version);
+        .ok_or_else(|| laravel::Error::msg("(ai) the request was just updated"))?;
+    let [(text_name, text), (record_name, record)] = signed_files(&request)
+        .await?
+        .ok_or_else(|| laravel::Error::msg("(ai) a completed request has its files"))?;
 
     let mut recipients: Vec<String> = signers.iter().map(|signer| signer.email.clone()).collect();
     if let Some(sender) = User::find(request.sent_by).await? {
@@ -329,24 +314,47 @@ async fn complete(request: &SignatureRequest, signers: &[Signer]) -> laravel::Re
                 title: request.title.clone(),
                 version: request.version.clone(),
                 hash: request.content_hash.clone(),
-                file_name: file_name.clone(),
-                signatures: signatures.clone(),
-                text: Attachment::from_bytes(view.canonical_text.clone().into_bytes(), file_name.clone()),
+                file_name: text_name.clone(),
+                record_name: record_name.clone(),
+                signatures: signers.iter().map(record::summary_line).collect(),
+                text: Attachment::from_bytes(text.clone().into_bytes(), text_name.clone()),
+                record: Attachment::from_bytes(record.clone().into_bytes(), record_name.clone()),
             })
             .await?;
     }
 
     tell_sender(
-        request,
+        &request,
         InboxTone::Success,
         format!("Everyone signed {}", request.title),
         format!(
-            "Version {} is signed by all {} signers. Everyone was emailed the signed text.",
+            "Version {} is signed by all {} signers. Everyone was emailed the signed text and the signature record.",
             request.version,
             signers.len()
         ),
     )
     .await
+}
+
+/// (ai) A completed request's two files, as (file name, contents): the signed text, then the signature record.
+/// None until everyone has signed.
+pub(super) async fn signed_files(request: &SignatureRequest) -> laravel::Result<Option<[(String, String); 2]>> {
+    if request.state() != RequestState::Completed {
+        return Ok(None);
+    }
+    let Some(view) = documents::status::view_at(request.document_id, request.version_id).await? else {
+        return Ok(None);
+    };
+    let sender = match User::find(request.sent_by).await? {
+        Some(user) => format!("{} ({})", user.name, user.email),
+        None => "a former user".to_string(),
+    };
+    let signers = signers_of(request.id).await?;
+
+    Ok(Some([
+        (record::text_name(request), view.canonical_text),
+        (record::record_name(request), record::record(request, &sender, &signers)),
+    ]))
 }
 
 async fn tell_sender(request: &SignatureRequest, tone: InboxTone, title: String, body: String) -> laravel::Result<()> {

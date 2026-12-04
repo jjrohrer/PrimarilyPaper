@@ -183,6 +183,51 @@ async fn everyone_signs_the_published_version_and_gets_the_signed_text(app: Appl
         .await
         .assert_inertia();
     page.equals("signing.requests.0.state", "completed");
+    let request = page
+        .prop("signing.requests.0.id")
+        .and_then(|id| id.as_str())
+        .unwrap()
+        .to_string();
+
+    // (ai) The signed copy: the text, the signature block and both files.
+    let base = format!("/agreements/{}/signatures/{request}", started.id);
+    app.get(&base)
+        .acting_as(&started.user)
+        .await
+        .assert_inertia()
+        .component("domains/signing/Show")
+        .equals("copy.state", "completed")
+        .equals("copy.signers.1.signed_name", "Alex Kim")
+        .equals("copy.files.record_name", "Acme NDA v1.0 signatures.txt")
+        .equals("copy.files.text_url", format!("{base}/files/text").as_str());
+    let text = app
+        .get(format!("{base}/files/text"))
+        .acting_as(&started.user)
+        .await
+        .assert_ok()
+        .text();
+    assert_eq!(
+        app::domains::hashing::sha256(&text),
+        published.content_hash,
+        "shasum of the file is the hash"
+    );
+    let record = app
+        .get(format!("{base}/files/record"))
+        .acting_as(&started.user)
+        .await
+        .assert_ok()
+        .text();
+    assert!(record.starts_with("SIGNATURE RECORD"), "{record}");
+    assert!(record.contains(&format!("SHA-256:    {}", published.content_hash)));
+    assert!(
+        record.contains("2. Alex Kim, for Party 2 (Globex)\n   Signature:   /Alex Kim/"),
+        "{record}"
+    );
+    assert!(record.contains("   Email:       alex@globex.test"));
+    let from_link = app.get(format!("/sign/{alex}/files/record")).await.assert_ok().text();
+    assert_eq!(from_link, record);
+    app.get(format!("/sign/{alex}/files/nonsense")).await.assert_not_found();
+    assert_eq!(copies[0].mailable().record_name, "Acme NDA v1.0 signatures.txt");
     app.get("/inbox")
         .acting_as(&started.user)
         .await

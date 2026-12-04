@@ -3,7 +3,8 @@ import { useState } from 'react';
 
 import { Button, Card, ClauseText, HashFingerprint, Page, TextArea, TextField } from '../../../ui';
 import type { Fingerprint, Section } from '../../../ui';
-import { SignerList, when, type Signer } from '../../../signing/SignerList';
+import { SignatureBlock, type SignedFiles } from '../../../signing/SignatureBlock';
+import { when, type Signer } from '../../../signing/SignerList';
 
 interface Props {
     signing: {
@@ -17,15 +18,17 @@ interface Props {
         signers: Signer[];
         sections: Section[];
         fingerprint: Fingerprint;
+        files: SignedFiles | null;
     };
 }
 
 /**
  * (ai) What a signer sees behind their emailed link: the exact published version, in the order it is hashed, with
- * its fingerprint; who else signs; and, at the end, their signature (typed name and consent) or a way to decline.
+ * its fingerprint; then the signature block (who signs, and who has); then their signature (typed name and consent)
+ * or a way to decline.
  */
 export default function Sign({ signing }: Props) {
-    const { action, title, version, sent_by, state, me, signers, sections, fingerprint } = signing;
+    const { action, title, version, sent_by, state, me, signers, sections, fingerprint, files } = signing;
     const canSign = state === 'open' && me.state !== 'signed' && me.state !== 'declined';
 
     return (
@@ -34,12 +37,6 @@ export default function Sign({ signing }: Props) {
             title={title}
             aside={<HashFingerprint fingerprint={fingerprint} />}
         >
-            <div className="mb-6">
-                <Card title="Who signs">
-                    <SignerList signers={signers} />
-                </Card>
-            </div>
-
             {!canSign && <Outcome state={state} me={me} />}
 
             <article className="space-y-3 rounded-lg border border-stone-200 bg-white p-6 leading-relaxed sm:p-8">
@@ -49,6 +46,8 @@ export default function Sign({ signing }: Props) {
                     </div>
                 ))}
             </article>
+
+            <SignatureBlock signers={signers} hash={fingerprint.hash} files={files} />
 
             {canSign && <SignatureForm action={action} me={me} version={version} hash={fingerprint.hash} />}
         </Page>

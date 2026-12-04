@@ -26,6 +26,9 @@ pub fn routes(route: &mut Router) {
     route
         .post("/sign/{token}/decline", signing::decline_pages::store)
         .middleware(Throttle::per_minute(6).bucket("sign"));
+    route
+        .get("/sign/{token}/files/{file}", signing::file_pages::show_for_link)
+        .middleware(Throttle::per_minute(30).bucket("sign-view"));
 
     route.middleware(RedirectIfAuthenticated).group(|route| {
         route.get("/login", auth_pages::show_login);
@@ -85,7 +88,13 @@ pub fn routes(route: &mut Router) {
             route
                 .post("/agreements/{agreement}/signatures", signing::pages::store)
                 .middleware(Throttle::per_minute(6).bucket("signature-send"));
+            route.get("/agreements/{agreement}/signatures/{request}", signing::pages::show);
             route.delete("/agreements/{agreement}/signatures/{request}", signing::pages::destroy);
+            route.get(
+                "/agreements/{agreement}/signatures/{request}/files/{file}",
+                signing::file_pages::show,
+            );
+            route.get("/signatures/{signer}/files/{file}", signing::file_pages::show_signed_in);
             route.get("/signatures/{signer}", signing::account_pages::show);
             route
                 .post("/signatures/{signer}", signing::account_pages::store)

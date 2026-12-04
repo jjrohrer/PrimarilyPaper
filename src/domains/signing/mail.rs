@@ -15,8 +15,8 @@ pub struct SignatureRequestEmail {
     pub url: String,
 }
 
-/// (ai) To everyone, once all have signed: who signed when, and the signed text attached, so anyone can check the
-/// hash with `shasum -a 256` without trusting us.
+/// (ai) To everyone, once all have signed: who signed when, with the signed text and the signature record attached,
+/// so anyone can check the hash with `shasum -a 256` without trusting us.
 #[derive(Mailable, Serialize)]
 #[mail(subject = "Signed: {title}", view = "mail.signed-copy")]
 pub struct SignedCopyEmail {
@@ -24,8 +24,12 @@ pub struct SignedCopyEmail {
     pub version: String,
     pub hash: String,
     pub file_name: String,
+    pub record_name: String,
     pub signatures: Vec<String>,
     #[serde(skip)]
     #[mail(attach)]
     pub text: Attachment,
+    #[serde(skip)]
+    #[mail(attach)]
+    pub record: Attachment,
 }

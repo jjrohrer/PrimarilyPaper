@@ -37,6 +37,17 @@ pub async fn index(Authenticated(user): Authenticated<User>, Params(agreement): 
     Ok(inertia::render("domains/signing/Index", props! { signing, me }))
 }
 
+/// (ai) One request as a signed copy: the exact text, the signature block and, once complete, the two files.
+pub async fn show(
+    Authenticated(user): Authenticated<User>,
+    Params((agreement, request)): Params<(Uuid, Uuid)>,
+) -> laravel::Result<Page> {
+    let team = member_team(&user, agreement).await?;
+    let copy = status::copy(team, agreement, request).await?.or_abort(404)?;
+
+    Ok(inertia::render("domains/signing/Show", props! { copy }))
+}
+
 pub async fn store(
     Authenticated(user): Authenticated<User>,
     Params(agreement): Params<Uuid>,
