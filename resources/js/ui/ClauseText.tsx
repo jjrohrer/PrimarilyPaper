@@ -17,6 +17,17 @@ export function ClauseText({ section }: { section: Section }) {
         );
     }
 
+    if (section.kind === 'change' && section.amends) {
+        const effect = { replaces: 'replaces', adds_to: 'adds to', removes: 'removes' }[section.amends.effect];
+        return (
+            <p id={`block-${section.id}`} className="scroll-mt-6 leading-relaxed">
+                <span className="mr-1 font-semibold">{section.label}</span>(<span>{effect} </span>
+                <SectionRef target={section.amends.target} label={section.amends.reference} />
+                ). {section.text}
+            </p>
+        );
+    }
+
     return (
         <p id={`block-${section.id}`} className="scroll-mt-6 leading-relaxed">
             {section.label && <span className="mr-2 font-semibold tabular-nums">{section.label}</span>}

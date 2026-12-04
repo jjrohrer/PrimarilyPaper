@@ -99,6 +99,7 @@ pub(super) fn view(document: Document, version: VersionDto) -> laravel::Result<D
         sections: compiled.sections,
         canonical_text: compiled.canonical_text,
         content_hash: compiled.content_hash,
+        standard: document.standard,
     })
 }
 
@@ -202,6 +203,8 @@ pub async fn editor(team_id: Uuid, id: Uuid) -> laravel::Result<Option<EditorDto
         content_hash: view.content_hash,
         published: published.map(|version| short(&version.number)),
         blocks,
+        sections: view.sections,
+        standard: view.standard,
     }))
 }
 

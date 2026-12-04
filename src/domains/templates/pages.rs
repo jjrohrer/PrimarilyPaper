@@ -51,21 +51,33 @@ pub async fn store(
 ) -> laravel::Result<Redirect> {
     let team = teams::status::current_team(&user).await?.or_abort(409)?;
     let name = form.name.trim();
-    let (mut tree, summary) = if slug == "blank" {
-        (blank(), "Started a blank agreement".to_string())
+    let (mut tree, summary, standard) = if slug == "blank" {
+        (blank(), "Started a blank agreement".to_string(), None)
     } else {
         let (template, tree) = status::find(&slug)?.or_abort(404)?;
         let summary = format!(
             "Started from the {} {} ({})",
             template.publisher, template.title, template.license
         );
-        (tree, summary)
+        (
+            tree,
+            summary,
+            Some(format!("{} {}", template.publisher, template.title)),
+        )
     };
     if let Some(title) = tree.iter_mut().find(|block| block.kind == BlockKind::Title) {
         title.content = vec![Span::Text { text: name.to_string() }];
     }
-    let agreement =
-        documents::ops::create_with_summary(&user, team.id, DocumentKind::Agreement, name, tree, &summary).await?;
+    let agreement = documents::ops::create_with_summary(
+        &user,
+        team.id,
+        DocumentKind::Agreement,
+        name,
+        tree,
+        &summary,
+        standard.as_deref(),
+    )
+    .await?;
 
     Ok(Redirect::to(format!("/agreements/{}/edit", agreement.id)).with(
         "status",
@@ -82,6 +94,7 @@ fn blank() -> Vec<Block> {
             heading: None,
             content: text("Untitled agreement"),
             children: Vec::new(),
+            amends: None,
         },
         Block {
             id: "clause-1".to_string(),
@@ -89,6 +102,7 @@ fn blank() -> Vec<Block> {
             heading: Some("Purpose".to_string()),
             content: text("Click here to start writing. Enter adds the next clause."),
             children: Vec::new(),
+            amends: None,
         },
     ]
 }

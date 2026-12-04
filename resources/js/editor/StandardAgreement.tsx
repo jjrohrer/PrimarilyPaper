@@ -1,0 +1,239 @@
+import { useState, type ReactNode } from 'react';
+
+import { Button, Card, ClauseText, flash, jumpTo, SlideOver } from '../ui';
+import type { Section } from '../ui';
+import type { Block } from './AgreementEditor';
+import { Changes, effectWords, sectionName, type Effect } from './Changes';
+import { CoverPage, fieldValue } from './CoverPage';
+
+interface Props {
+    standard: string;
+    fields: Block[];
+    changes: Block[];
+    /** (ai) The saved version's numbered sections (the standard terms never change, so their numbers hold). */
+    sections: Section[];
+    printout: boolean;
+    onFields: (fields: Block[], summary: string) => void;
+    onChanges: (changes: Block[], summary: string) => void;
+}
+
+/**
+ * (ai) An agreement on standard terms, in three numbered parts read in order of authority: the Cover Page (the
+ * deal's values), the Standard Terms (used exactly as published: locked, read in a slide-over), and the Changes
+ * (what this deal does differently; they win). The printout shows the same parts as one document.
+ */
+export function StandardAgreement({ standard, fields, changes, sections, printout, onFields, onChanges }: Props) {
+    const [reading, setReading] = useState<{ from: string; at?: string } | null>(null);
+    const terms = sections.filter((section) => section.kind === 'clause' || section.kind === 'paragraph');
+    const filled = fields.filter((field) => fieldValue(field).trim()).length;
+
+    const read = (from: string, at?: string) => {
+        setReading({ from, at });
+        if (at) window.setTimeout(() => jumpTo(at), 350);
+    };
+    const close = () => {
+        const from = reading?.from;
+        setReading(null);
+        if (from) window.setTimeout(() => flash(from), 50);
+    };
+
+    if (printout) return <Printout standard={standard} fields={fields} changes={changes} terms={terms} />;
+
+    return (
+        <div className="space-y-8">
+            <section id="part-cover" className="rounded-lg">
+                <PartHeading
+                    number={1}
+                    title="Cover Page"
+                    note="Your deal: who, when, how much. The terms refer to these by name."
+                    status={
+                        <span className={filled < fields.length ? 'text-amber-700' : 'text-emerald-700'}>
+                            {filled} of {fields.length} filled in
+                        </span>
+                    }
+                />
+                <CoverPage fields={fields} onChange={onFields} bare />
+            </section>
+
+            <section id="part-terms" className="rounded-lg">
+                <PartHeading
+                    number={2}
+                    title="Standard Terms"
+                    note="Used exactly as published, so both sides already know them."
+                    status={<span className="text-emerald-700">✓ Unchanged</span>}
+                />
+                <Card>
+                    <div className="flex flex-wrap items-start justify-between gap-4">
+                        <div className="min-w-0">
+                            <p className="font-semibold">{standard}</p>
+                            <p className="mt-1 text-sm text-stone-600">
+                                {terms.filter((section) => section.kind === 'clause').length} sections, as published
+                            </p>
+                            <p className="mt-3 flex items-center gap-2 text-sm text-stone-700">
+                                <LockIcon />
+                                Not edited here. Anything you want different goes in Changes below.
+                            </p>
+                        </div>
+                        <Button variant="secondary" onClick={() => read('part-terms')}>
+                            Read the terms
+                        </Button>
+                    </div>
+                </Card>
+            </section>
+
+            <section id="part-changes" className="rounded-lg">
+                <PartHeading
+                    number={3}
+                    title="Changes"
+                    note="What this deal does differently. Each one names the section it changes, and wins over it."
+                    status={
+                        <span className="text-stone-500">
+                            {changes.length} {changes.length === 1 ? 'change' : 'changes'}
+                        </span>
+                    }
+                />
+                <Changes
+                    changes={changes}
+                    sections={sections}
+                    onChange={onChanges}
+                    onShow={(at, from) => read(from, at)}
+                />
+            </section>
+
+            <SlideOver open={reading !== null} onClose={close} eyebrow="Standard Terms · read only" title={standard}>
+                <p className="mb-4 flex items-center gap-2 rounded-md bg-stone-100 px-3 py-2 text-sm text-stone-700">
+                    <LockIcon />
+                    Exactly as published. To change a section, close this and add a Change.
+                </p>
+                <Terms terms={terms} changes={changes} sections={sections} />
+            </SlideOver>
+        </div>
+    );
+}
+
+function Terms({ terms, changes, sections }: { terms: Section[]; changes: Block[]; sections: Section[] }) {
+    return (
+        <div className="space-y-3">
+            {terms.map((section) => (
+                <div key={section.id} style={{ marginLeft: `${Math.max(0, section.depth - 1) * 1.5}rem` }}>
+                    <ClauseText section={section} />
+                    {changes
+                        .filter((change) => change.amends?.target === section.id)
+                        .map((change) => (
+                            <p
+                                key={change.id}
+                                className="mt-1 rounded-md bg-indigo-50 px-3 py-1.5 text-sm text-indigo-900 ring-1 ring-indigo-200"
+                            >
+                                Changed by Change {changes.indexOf(change) + 1} (
+                                {effectWords(change.amends!.effect as Effect)}{' '}
+                                {sectionName(sections.find((each) => each.id === section.id))})
+                                {plainText(change) ? `: ${plainText(change)}` : '.'}
+                            </p>
+                        ))}
+                </div>
+            ))}
+        </div>
+    );
+}
+
+const plainText = (block: Block) => block.content.map((span) => (span.type === 'text' ? span.text : '')).join('');
+
+/** (ai) The whole agreement as one document, in the order a reader takes it. */
+function Printout({
+    standard,
+    fields,
+    changes,
+    terms,
+}: {
+    standard: string;
+    fields: Block[];
+    changes: Block[];
+    terms: Section[];
+}) {
+    return (
+        <article className="space-y-8 rounded-lg border border-stone-200 bg-white p-8 leading-relaxed">
+            <section>
+                <h2 className="mb-3 text-lg font-semibold">Cover Page</h2>
+                <dl className="grid gap-x-6 gap-y-2 sm:grid-cols-[14rem_minmax(0,1fr)]">
+                    {fields.map((field) => (
+                        <div key={field.id} className="contents">
+                            <dt className="font-medium">{field.heading}</dt>
+                            <dd>{fieldValue(field) || <span className="text-amber-700">not filled in</span>}</dd>
+                        </div>
+                    ))}
+                </dl>
+            </section>
+            {changes.length > 0 && (
+                <section>
+                    <h2 className="mb-1 text-lg font-semibold">Changes</h2>
+                    <p className="mb-3 text-sm text-stone-600">
+                        Where they conflict, these Changes control over the Cover Page and the Standard Terms.
+                    </p>
+                    <ol className="space-y-2">
+                        {changes.map((change, index) => (
+                            <li key={change.id}>
+                                <span className="font-semibold">Change {index + 1}</span> (
+                                {effectWords(change.amends!.effect as Effect)}{' '}
+                                {sectionName(terms.find((section) => section.id === change.amends!.target))}).{' '}
+                                {plainText(change)}
+                            </li>
+                        ))}
+                    </ol>
+                </section>
+            )}
+            <section>
+                <h2 className="mb-3 text-lg font-semibold">Standard Terms: {standard}</h2>
+                <div className="space-y-3">
+                    {terms.map((section) => (
+                        <div key={section.id} style={{ marginLeft: `${Math.max(0, section.depth - 1) * 1.5}rem` }}>
+                            <ClauseText section={section} />
+                        </div>
+                    ))}
+                </div>
+            </section>
+        </article>
+    );
+}
+
+function PartHeading({
+    number,
+    title,
+    note,
+    status,
+}: {
+    number: number;
+    title: string;
+    note: string;
+    status: ReactNode;
+}) {
+    return (
+        <div className="mb-3 flex flex-wrap items-end justify-between gap-2">
+            <div>
+                <h2 className="flex items-center gap-2 text-lg font-semibold">
+                    <span className="inline-flex size-7 items-center justify-center rounded-full bg-stone-900 text-sm text-white">
+                        {number}
+                    </span>
+                    {title}
+                </h2>
+                <p className="mt-1 text-sm text-stone-600">{note}</p>
+            </div>
+            <p className="text-sm font-medium">{status}</p>
+        </div>
+    );
+}
+
+function LockIcon() {
+    return (
+        <svg
+            aria-hidden
+            viewBox="0 0 20 20"
+            fill="none"
+            stroke="currentColor"
+            strokeWidth="1.6"
+            className="size-4 shrink-0"
+        >
+            <rect x="4" y="9" width="12" height="8" rx="1.5" />
+            <path d="M7 9V6.5a3 3 0 0 1 6 0V9" />
+        </svg>
+    );
+}

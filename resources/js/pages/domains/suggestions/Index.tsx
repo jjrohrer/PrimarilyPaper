@@ -8,7 +8,7 @@ type Status = 'open' | 'accepted' | 'rejected' | 'superseded';
 interface Suggestion {
     id: string;
     position: number;
-    kind: 'reword' | 'move' | 'delete';
+    kind: 'reword' | 'move' | 'delete' | 'add_change';
     section_id: string;
     section: string | null;
     rationale: string;
@@ -44,7 +44,7 @@ interface Props {
     fingerprint: Fingerprint;
 }
 
-const kindLabel = { reword: 'Reword', move: 'Move', delete: 'Delete' };
+const kindLabel = { reword: 'Reword', move: 'Move', delete: 'Delete', add_change: 'Add a Change' };
 
 export default function Index({ agreement, clusters, fingerprint }: Props) {
     const base = `/agreements/${agreement.id}`;
@@ -119,7 +119,9 @@ function SuggestionRow({ suggestion, action }: { suggestion: Suggestion; action:
                 )}
             </div>
 
-            {suggestion.kind === 'reword' && suggestion.words.length > 0 && <WordDiff words={suggestion.words} />}
+            {(suggestion.kind === 'reword' || suggestion.kind === 'add_change') && suggestion.words.length > 0 && (
+                <WordDiff words={suggestion.words} />
+            )}
             {suggestion.kind === 'move' && suggestion.moves_to && (
                 <p className="text-sm">
                     Moves {suggestion.section} with everything under it, to become {suggestion.moves_to}.

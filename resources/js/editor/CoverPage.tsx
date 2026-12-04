@@ -17,6 +17,8 @@ interface Props {
     fields: Block[];
     /** (ai) Read-only, as on the printout. */
     locked?: boolean;
+    /** (ai) Without its own title and explanation, when a part heading above already gives them. */
+    bare?: boolean;
     onChange: (fields: Block[], summary: string) => void;
 }
 
@@ -25,7 +27,7 @@ interface Props {
  * `field` block, so it is versioned, hashed, reviewed and suggested like any clause. Values save when you leave the
  * box; a name can be added for terms a blank agreement needs.
  */
-export function CoverPage({ fields, locked = false, onChange }: Props) {
+export function CoverPage({ fields, locked = false, bare = false, onChange }: Props) {
     const [adding, setAdding] = useState(false);
     const filled = fields.filter((field) => fieldValue(field).trim() !== '').length;
 
@@ -60,18 +62,23 @@ export function CoverPage({ fields, locked = false, onChange }: Props) {
         );
 
     return (
-        <section aria-labelledby="cover-page" className="mb-6 rounded-lg border border-stone-200 bg-white p-5">
-            <div className="mb-3 flex items-baseline justify-between gap-3">
-                <h2 id="cover-page" className="font-semibold">
-                    Cover Page
-                </h2>
-                {fields.length > 0 && (
-                    <p className={`text-xs ${filled < fields.length ? 'text-amber-700' : 'text-stone-500'}`}>
-                        {filled} of {fields.length} filled in
-                    </p>
-                )}
-            </div>
-            {!locked && (
+        <section
+            aria-labelledby={bare ? undefined : 'cover-page'}
+            className="mb-6 rounded-lg border border-stone-200 bg-white p-5"
+        >
+            {!bare && (
+                <div className="mb-3 flex items-baseline justify-between gap-3">
+                    <h2 id="cover-page" className="font-semibold">
+                        Cover Page
+                    </h2>
+                    {fields.length > 0 && (
+                        <p className={`text-xs ${filled < fields.length ? 'text-amber-700' : 'text-stone-500'}`}>
+                            {filled} of {fields.length} filled in
+                        </p>
+                    )}
+                </div>
+            )}
+            {!locked && !bare && (
                 <p className="mb-4 text-sm text-stone-600">
                     The terms below refer to these by name (&ldquo;the Governing Law&rdquo;, &ldquo;the Effective
                     Date&rdquo;). Each change is saved as a draft, like any edit.

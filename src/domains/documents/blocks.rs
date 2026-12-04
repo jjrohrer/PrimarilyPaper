@@ -16,6 +16,43 @@ pub enum BlockKind {
     /// (ai) A Cover Page value: `heading` names it ("Governing Law"), `content` is what the parties chose.
     /// Unnumbered and only at the top level; the standard terms refer to it by name.
     Field,
+    /// (ai) A Change: what this agreement does differently from a section of its standard terms (`amends`).
+    /// Numbered "Change 1", "Change 2"… at the top level, and wins over the Cover Page and the standard terms.
+    Change,
+}
+
+/// (ai) How a Change affects its section.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum Effect {
+    Replaces,
+    AddsTo,
+    Removes,
+}
+
+impl Effect {
+    pub fn words(self) -> &'static str {
+        match self {
+            Effect::Replaces => "replaces",
+            Effect::AddsTo => "adds to",
+            Effect::Removes => "removes",
+        }
+    }
+}
+
+/// (ai) Which section a Change changes (a block id, so it survives renumbering) and how.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+pub struct Amendment {
+    pub target: String,
+    pub effect: Effect,
+}
+
+/// (ai) A Change as read: its effect and the section it points at, by id and by today's number.
+#[derive(Clone, Debug, PartialEq, Serialize)]
+pub struct AmendmentDto {
+    pub target: String,
+    pub effect: Effect,
+    pub reference: String,
 }
 
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
@@ -28,6 +65,8 @@ pub struct Block {
     pub content: Vec<Span>,
     #[serde(default)]
     pub children: Vec<Block>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub amends: Option<Amendment>,
 }
 
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
@@ -55,6 +94,8 @@ pub struct SectionDto {
     pub heading: Option<String>,
     pub text: String,
     pub spans: Vec<ResolvedSpan>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub amends: Option<AmendmentDto>,
 }
 
 #[derive(Clone, Debug)]
@@ -78,6 +119,10 @@ pub enum Problem {
     BadHeading(String),
     #[error("Cover Page field `{0}` needs a name and must sit at the top level, not inside a clause.")]
     BadField(String),
+    #[error(
+        "Change `{0}` must sit at the top level, name a numbered section of the terms, and have text unless it removes that section."
+    )]
+    BadChange(String),
 }
 
 #[derive(Debug, thiserror::Error)]
@@ -152,6 +197,7 @@ struct Entry<'a> {
     depth: usize,
     parent_id: Option<String>,
     path: Option<Vec<usize>>,
+    change: Option<usize>,
 }
 
 fn walk<'a>(
@@ -164,6 +210,7 @@ fn walk<'a>(
     problems: &mut Vec<Problem>,
 ) {
     let mut ordinal = 0;
+    let mut changes = 0;
 
     for block in blocks {
         if !seen.insert(block.id.clone()) {
@@ -185,6 +232,20 @@ fn walk<'a>(
             problems.push(Problem::BadField(block.id.clone()));
         }
 
+        let change = (block.kind == BlockKind::Change).then(|| {
+            changes += 1;
+            changes
+        });
+        let text_needed = block
+            .amends
+            .as_ref()
+            .is_some_and(|amends| amends.effect != Effect::Removes);
+        if block.kind == BlockKind::Change
+            && (depth > 1 || block.amends.is_none() || (text_needed && blank(&block.content)))
+        {
+            problems.push(Problem::BadChange(block.id.clone()));
+        }
+
         if path.is_none() && !block.children.is_empty() {
             problems.push(Problem::ChildrenOutsideClause(block.id.clone()));
         }
@@ -194,6 +255,7 @@ fn walk<'a>(
             depth,
             parent_id: parent_id.map(str::to_string),
             path: path.clone(),
+            change,
         });
 
         if let Some(path) = &path {
@@ -252,17 +314,42 @@ fn resolve(entry: &Entry, references: &HashMap<&str, Option<String>>, problems: 
         })
         .collect();
 
+    let amends = entry.block.amends.as_ref().map(|amends| {
+        let reference = match references.get(amends.target.as_str()) {
+            Some(Some(reference)) => reference.clone(),
+            _ => {
+                problems.push(Problem::BadChange(entry.block.id.clone()));
+                String::new()
+            }
+        };
+        AmendmentDto {
+            target: amends.target.clone(),
+            effect: amends.effect,
+            reference,
+        }
+    });
+
     SectionDto {
         id: entry.block.id.clone(),
         kind: entry.block.kind,
         depth: entry.depth,
         parent_id: entry.parent_id.clone(),
-        label: entry.path.as_deref().map(label),
+        label: entry
+            .change
+            .map(|number| format!("Change {number}"))
+            .or_else(|| entry.path.as_deref().map(label)),
         reference: entry.path.as_deref().map(reference),
         heading: entry.block.heading.clone(),
         text,
         spans,
+        amends,
     }
+}
+
+fn blank(content: &[Span]) -> bool {
+    content
+        .iter()
+        .all(|span| matches!(span, Span::Text { text } if text.trim().is_empty()))
 }
 
 /// (ai) Standard legal numbering: 1. / 1.1 / (a) / (i) / (A).
@@ -336,21 +423,46 @@ fn roman(mut ordinal: usize) -> String {
 
 /// (ai) One block per paragraph, a blank line between blocks, four spaces of indent per nesting level.
 fn legal_text(sections: &[SectionDto]) -> String {
+    let first_change = sections.iter().position(|section| section.kind == BlockKind::Change);
+
     sections
         .iter()
-        .map(|section| {
+        .enumerate()
+        .map(|(index, section)| {
+            let lead = if Some(index) == first_change {
+                "Changes. Where they conflict, these Changes control over the Cover Page and the Standard Terms.\n\n"
+            } else {
+                ""
+            };
             let indent = "    ".repeat(section.depth - 1);
             let text = section.text.split_whitespace().collect::<Vec<_>>().join(" ");
             let line = match (section.kind, &section.label, &section.heading) {
                 (BlockKind::Title, _, _) => format!("# {text}"),
                 (BlockKind::Field, _, Some(name)) => format!("{name}: {text}").trim_end().to_string(),
+                (BlockKind::Change, Some(label), _) => match &section.amends {
+                    Some(amends) => format!("{label} ({} {}). {text}", amends.effect.words(), amends.reference)
+                        .trim_end()
+                        .to_string(),
+                    None => format!("{label}. {text}"),
+                },
                 (_, Some(label), Some(heading)) if text.is_empty() => format!("{label} {heading}."),
                 (_, Some(label), Some(heading)) => format!("{label} {heading}. {text}"),
                 (_, Some(label), None) => format!("{label} {text}"),
                 (_, None, _) => text,
             };
-            format!("{indent}{line}")
+            format!("{lead}{indent}{line}")
         })
         .collect::<Vec<_>>()
         .join("\n\n")
+}
+
+/// (ai) A fingerprint of an agreement's standard terms: its clauses and paragraphs (with everything nested in them),
+/// leaving out the title, the Cover Page and the Changes. An agreement on standard terms keeps this unchanged.
+pub fn standard_fingerprint(blocks: &[Block]) -> String {
+    let standard: Vec<&Block> = blocks
+        .iter()
+        .filter(|block| matches!(block.kind, BlockKind::Clause | BlockKind::Paragraph))
+        .collect();
+
+    hashing::sha256(&serde_json::to_string(&standard).unwrap_or_default())
 }

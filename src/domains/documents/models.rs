@@ -12,6 +12,8 @@ pub(super) struct Document {
     pub kind: DocumentKind,
     pub title: String,
     pub archived_at: Option<Timestamp>,
+    pub standard: Option<String>,
+    pub standard_hash: Option<String>,
     pub created_at: Timestamp,
     pub updated_at: Timestamp,
 }

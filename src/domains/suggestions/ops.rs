@@ -10,6 +10,9 @@ use crate::models::User;
 
 type Outcome<T> = laravel::Result<Result<T, SuggestionRefusal>>;
 
+const LOCKED: &str =
+    "it changes the standard terms, which are used exactly as published; propose a Change (add_change) instead.";
+
 /// (ai) Records one AI pass as a cluster. Every edit must apply on its own to the version the AI read, so a
 /// person never sees a suggestion that was broken from the start.
 pub async fn propose(author: &User, document: &DocumentViewDto, cluster: NewClusterDto) -> Outcome<Uuid> {
@@ -27,12 +30,15 @@ pub async fn propose(author: &User, document: &DocumentViewDto, cluster: NewClus
         .await?
         .ok_or_else(|| laravel::Error::msg("(ai) current version has no snapshot"))?;
     for (index, suggestion) in cluster.suggestions.iter().enumerate() {
-        if let Err(problem) = edits::apply(&blocks, &suggestion.edit) {
-            return Ok(Err(SuggestionRefusal::Invalid {
-                position: index + 1,
-                problem: problem.to_string(),
-            }));
-        }
+        let problem = match edits::apply(&blocks, &suggestion.edit) {
+            Err(problem) => problem.to_string(),
+            Ok(tree) if !documents::ops::keeps_standard(document.id, &tree).await? => LOCKED.to_string(),
+            Ok(_) => continue,
+        };
+        return Ok(Err(SuggestionRefusal::Invalid {
+            position: index + 1,
+            problem,
+        }));
     }
 
     db::transaction(async |_| {
@@ -97,6 +103,10 @@ pub async fn accept(team_id: Uuid, document_id: Uuid, accepter: &User, ids: &[Uu
             Ok(tree) => tree,
             Err(problem) => return Ok(Err(SuggestionRefusal::NoLongerApplies(problem.to_string()))),
         };
+    }
+
+    if !documents::ops::keeps_standard(document_id, &tree).await? {
+        return Ok(Err(SuggestionRefusal::NoLongerApplies(LOCKED.to_string())));
     }
 
     let by = authorship(document_id, accepter, ids).await?;

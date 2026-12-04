@@ -15,10 +15,11 @@ pub async fn create(
     title: &str,
     blocks: Vec<Block>,
 ) -> laravel::Result<DocumentViewDto> {
-    create_with_summary(creator, team_id, kind, title, blocks, "Created").await
+    create_with_summary(creator, team_id, kind, title, blocks, "Created", None).await
 }
 
-/// (ai) Like `create`, with the first version's summary saying where it came from ("Started from …").
+/// (ai) Like `create`, with the first version's summary saying where it came from ("Started from …"). With a
+/// `standard` (its name), the agreement is on those standard terms: their text is fingerprinted now and locked.
 pub async fn create_with_summary(
     creator: &User,
     team_id: Uuid,
@@ -26,8 +27,10 @@ pub async fn create_with_summary(
     title: &str,
     blocks: Vec<Block>,
     summary: &str,
+    standard: Option<&str>,
 ) -> laravel::Result<DocumentViewDto> {
     let new_version = compile_for_saving(&blocks, AuthorshipDto::person(creator.id, summary))?;
+    let standard_hash = standard.map(|_| blocks::standard_fingerprint(&blocks));
 
     db::transaction(async |_| {
         let document = create!(Document {
@@ -35,6 +38,8 @@ pub async fn create_with_summary(
             team_id,
             kind,
             title,
+            standard,
+            standard_hash,
         })
         .await?;
         let version = versioning::ops::save_draft(versionable(document.id), VersionBump::Build, new_version).await?;
@@ -72,6 +77,9 @@ pub async fn revise_with(
     else {
         return Ok(None);
     };
+    if let Some(refusal) = locked(&document, &blocks) {
+        return Err(laravel::Error::new(422, refusal));
+    }
 
     let version = versioning::ops::save_draft(versionable(document.id), bump, new_version).await?;
 
@@ -96,6 +104,11 @@ pub async fn save_edit(
     }
     if let Err(problems) = blocks::compile(&blocks) {
         return Ok(Some(Err(EditRefusal::Invalid(problems.to_string()))));
+    }
+    if let Some(document) = Document::query().filter(Document::id.eq(id)).first().await?
+        && let Some(refusal) = locked(&document, &blocks)
+    {
+        return Ok(Some(Err(refusal)));
     }
 
     Ok(revise_with(
@@ -132,6 +145,19 @@ pub async fn restore(
         &format!("Restored version {}", from.number),
     )
     .await
+}
+
+/// (ai) Why this tree can't be saved on this document: it is on standard terms and the tree changes them.
+fn locked(document: &Document, blocks: &[Block]) -> Option<EditRefusal> {
+    let kept = document.standard_hash.as_deref()? == blocks::standard_fingerprint(blocks);
+    (!kept).then(|| EditRefusal::Locked(format!("{} terms", document.standard.as_deref().unwrap_or("standard"))))
+}
+
+/// (ai) Whether this tree keeps the document's standard terms as they were (always true without a standard).
+pub async fn keeps_standard(id: Uuid, blocks: &[Block]) -> laravel::Result<bool> {
+    let document = Document::query().filter(Document::id.eq(id)).first().await?;
+
+    Ok(document.is_none_or(|document| locked(&document, blocks).is_none()))
 }
 
 fn compile_for_saving(blocks: &[Block], by: AuthorshipDto) -> laravel::Result<NewVersionDto> {
@@ -192,6 +218,7 @@ pub async fn rename(team_id: Uuid, id: Uuid, author: &User, name: &str) -> larav
                 heading: None,
                 content: title,
                 children: Vec::new(),
+                amends: None,
             },
         ),
     }

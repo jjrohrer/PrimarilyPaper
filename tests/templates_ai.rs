@@ -143,6 +143,7 @@ fn cover_page_fields_print_by_name_and_stay_at_the_top_level() {
             vec![blocks::Span::Text { text: value.into() }]
         },
         children: vec![],
+        amends: None,
     };
     let clause = |children| blocks::Block {
         id: "c".into(),
@@ -150,6 +151,7 @@ fn cover_page_fields_print_by_name_and_stay_at_the_top_level() {
         heading: None,
         content: vec![blocks::Span::Text { text: "Terms.".into() }],
         children,
+        amends: None,
     };
 
     let compiled = blocks::compile(&[

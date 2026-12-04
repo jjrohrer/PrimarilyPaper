@@ -4,7 +4,7 @@
 
 use serde::{Deserialize, Serialize};
 
-use super::blocks::{self, Block, Problems, Span};
+use super::blocks::{self, Amendment, Block, BlockKind, Effect, Problems, Span};
 
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 #[serde(tag = "kind", rename_all = "snake_case")]
@@ -21,6 +21,14 @@ pub enum Edit {
     },
     Delete {
         section_id: String,
+    },
+    /// (ai) Adds a Change (with the new block id `section_id`) that `effect`s the section `target`: how an agreement
+    /// on locked standard terms says what it does differently.
+    AddChange {
+        section_id: String,
+        target: String,
+        effect: Effect,
+        content: Vec<Span>,
     },
 }
 
@@ -47,7 +55,10 @@ pub enum EditProblem {
 impl Edit {
     pub fn section_id(&self) -> &str {
         match self {
-            Edit::Reword { section_id, .. } | Edit::Move { section_id, .. } | Edit::Delete { section_id } => section_id,
+            Edit::Reword { section_id, .. }
+            | Edit::Move { section_id, .. }
+            | Edit::Delete { section_id }
+            | Edit::AddChange { section_id, .. } => section_id,
         }
     }
 }
@@ -86,6 +97,27 @@ pub fn apply(blocks: &[Block], edit: &Edit) -> Result<Vec<Block>, EditProblem> {
         }
         Edit::Delete { section_id } => {
             remove(&mut tree, section_id).ok_or_else(|| EditProblem::UnknownSection(section_id.clone()))?;
+        }
+        Edit::AddChange {
+            section_id,
+            target,
+            effect,
+            content,
+        } => {
+            if find(&tree, target).is_none() {
+                return Err(EditProblem::UnknownSection(target.clone()));
+            }
+            tree.push(Block {
+                id: section_id.clone(),
+                kind: BlockKind::Change,
+                heading: None,
+                content: content.clone(),
+                children: Vec::new(),
+                amends: Some(Amendment {
+                    target: target.clone(),
+                    effect: *effect,
+                }),
+            });
         }
     }
 
