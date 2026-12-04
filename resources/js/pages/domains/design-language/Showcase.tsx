@@ -114,8 +114,12 @@ export default function Showcase({ fingerprint }: { fingerprint: Fingerprint }) 
                 or the{' '}
                 <Link href="/admin/ui/agreement" className="underline">
                     agreement-on-standard-terms mockup
+                </Link>{' '}
+                (and its{' '}
+                <Link href="/admin/ui/explainers" className="underline">
+                    explainer concepts
                 </Link>
-                , or see every{' '}
+                ) , or see every{' '}
                 <Link href="/admin/ui/mail" className="underline">
                     email the app sends
                 </Link>

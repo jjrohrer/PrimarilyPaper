@@ -3,6 +3,7 @@
 
 pub mod agreement_mockup;
 pub mod editor_mockup;
+pub mod explainers;
 pub mod mail_previews;
 
 use laravel::inertia::{self, Page, props};

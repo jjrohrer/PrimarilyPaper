@@ -1,6 +1,6 @@
 import { useState, type ReactNode } from 'react';
 
-import { Badge, Button, Card, ClauseText, flash, jumpTo, Page, SlideOver } from '../../../ui';
+import { Badge, Button, Card, LinkButton, ClauseText, flash, jumpTo, Page, SlideOver } from '../../../ui';
 import type { Section } from '../../../ui';
 import type { Preview } from '../templates/TemplatePreview';
 
@@ -78,6 +78,9 @@ export default function AgreementMockup({ preview }: { preview: Preview }) {
             title="Acme – Cloud Service Agreement"
             aside={
                 <div className="flex gap-2">
+                    <LinkButton variant="secondary" href="/admin/ui/explainers">
+                        Explainer concepts
+                    </LinkButton>
                     <Button variant="secondary" onClick={() => setExplained(true)}>
                         How this works
                     </Button>

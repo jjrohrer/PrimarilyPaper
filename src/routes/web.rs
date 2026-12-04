@@ -112,6 +112,7 @@ pub fn routes(route: &mut Router) {
             route.get("/admin/ui", design_language::show);
             route.get("/admin/ui/editor", design_language::editor_mockup::show);
             route.get("/admin/ui/agreement", design_language::agreement_mockup::show);
+            route.get("/admin/ui/explainers", design_language::explainers::show);
             route.get("/admin/ui/mail", design_language::mail_previews::index);
             route.get("/admin/ui/mail/{email}", design_language::mail_previews::show);
         });
