@@ -1,3 +1,5 @@
+import { Form } from '@inertiajs/react';
+
 /** (ai) Who signs an agreement and where each of them is: waiting, opened, signed (with the typed name), declined. */
 
 export type SignerState = 'waiting' | 'viewed' | 'signed' | 'declined';
@@ -12,11 +14,18 @@ export interface Signer {
     signed_at: string | null;
     signed_name: string | null;
     decline_reason: string | null;
+    reminded_at: string | null;
+    /** (ai) The sender's team may send a reminder now (once a day at most). */
+    can_remind: boolean;
 }
 
 export const when = (at: string) => new Date(at).toLocaleString(undefined, { dateStyle: 'medium', timeStyle: 'short' });
 
-export function SignerList({ signers }: { signers: Signer[] }) {
+/**
+ * (ai) `remindAt`: where to post a reminder for a signer, given their id; only the sender's team gets this, on an open
+ * request.
+ */
+export function SignerList({ signers, remindAt }: { signers: Signer[]; remindAt?: (signer: string) => string }) {
     return (
         <ul className="divide-y divide-stone-200">
             {signers.map((signer) => (
@@ -34,6 +43,7 @@ export function SignerList({ signers }: { signers: Signer[] }) {
                     </span>
                     <span className="text-right">
                         <SignerStatus signer={signer} />
+                        {remindAt && <Reminder signer={signer} action={remindAt(signer.id)} />}
                     </span>
                 </li>
             ))}
@@ -54,4 +64,28 @@ function SignerStatus({ signer }: { signer: Signer }) {
         );
     if (signer.state === 'viewed') return <span className="text-stone-600">Opened, not signed yet</span>;
     return <span className="text-stone-500">Waiting</span>;
+}
+
+function Reminder({ signer, action }: { signer: Signer; action: string }) {
+    if (signer.state === 'signed' || signer.state === 'declined') return null;
+
+    return (
+        <span className="block text-xs text-stone-500">
+            {signer.reminded_at && <>Reminded {when(signer.reminded_at)}</>}
+            {signer.can_remind && (
+                <Form action={action} method="post" options={{ preserveScroll: true }} className="inline">
+                    {({ processing }) => (
+                        <button
+                            type="submit"
+                            disabled={processing}
+                            title="Email them a fresh link (it replaces the earlier one)"
+                            className="ml-2 cursor-pointer underline hover:text-stone-900"
+                        >
+                            {signer.reminded_at ? 'Remind again' : 'Send a reminder'}
+                        </button>
+                    )}
+                </Form>
+            )}
+        </span>
+    );
 }

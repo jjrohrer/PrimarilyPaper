@@ -4,9 +4,11 @@ use laravel::model::create;
 use laravel::str::{self, Uuid};
 use laravel::url;
 
-use super::mail::{SignatureRequestEmail, SignedCopyEmail};
+use laravel::time::{Dates, ToSpan};
+
+use super::mail::{SignatureReminderEmail, SignatureRequestEmail, SignedCopyEmail};
 use super::models::{SignatureRequest, Signer};
-use super::{NewSignerDto, RequestState, SendRefusal, SignRefusal, SignerKey, record, status};
+use super::{NewSignerDto, RemindRefusal, RequestState, SendRefusal, SignRefusal, SignerKey, record, status};
 use crate::domains::inbox::{self, InboxTone, NewInboxItemDto};
 use crate::domains::{documents, hashing};
 use crate::models::User;
@@ -65,6 +67,7 @@ pub async fn send(
             name: signer.name.trim(),
             email: email.as_str(),
             token_hash: hashing::sha256(&token),
+            reminders: 0,
         })
         .await?;
         // (ai) Someone with an account (the sender, a colleague) can also sign from inside the app.
@@ -227,6 +230,94 @@ pub async fn cancel(team_id: Uuid, document_id: Uuid, id: Uuid) -> laravel::Resu
         .await?;
 
     Ok(true)
+}
+
+/// (ai) The sender's team reminds one signer who hasn't signed: a fresh link by email, at most once a day. Returns
+/// the signer's name. None when the request or signer isn't the team's.
+pub async fn remind(
+    team_id: Uuid,
+    document_id: Uuid,
+    request_id: Uuid,
+    signer_id: Uuid,
+) -> laravel::Result<Option<Result<String, RemindRefusal>>> {
+    let Some(request) = SignatureRequest::query()
+        .filter(SignatureRequest::id.eq(request_id))
+        .filter(SignatureRequest::team_id.eq(team_id))
+        .filter(SignatureRequest::document_id.eq(document_id))
+        .first()
+        .await?
+    else {
+        return Ok(None);
+    };
+    let Some(signer) = Signer::query()
+        .filter(Signer::id.eq(signer_id))
+        .filter(Signer::signature_request_id.eq(request.id))
+        .first()
+        .await?
+    else {
+        return Ok(None);
+    };
+    if request.state() != RequestState::Open {
+        return Ok(Some(Err(RemindRefusal::Closed)));
+    }
+    if !signer.pending() {
+        return Ok(Some(Err(RemindRefusal::Done(signer.name))));
+    }
+    if !signer.remindable() {
+        return Ok(Some(Err(RemindRefusal::TooSoon(signer.name))));
+    }
+    send_reminder(&request, &signer).await?;
+
+    Ok(Some(Ok(signer.name)))
+}
+
+/// (ai) Run hourly by the scheduler: anyone on an open request who still hasn't signed three days after their last
+/// email gets a reminder, up to three reminders in all, so a forgotten request nudges itself along without nagging.
+pub async fn send_due_reminders() -> laravel::Result<()> {
+    let due_before = laravel::now().minus(3.days()).timestamp();
+    for request in SignatureRequest::query()
+        .filter(SignatureRequest::completed_at.is_null())
+        .filter(SignatureRequest::declined_at.is_null())
+        .filter(SignatureRequest::cancelled_at.is_null())
+        .get()
+        .await?
+    {
+        for signer in signers_of(request.id).await? {
+            if signer.pending() && signer.reminders < 3 && signer.last_emailed() <= due_before {
+                send_reminder(&request, &signer).await?;
+            }
+        }
+    }
+
+    Ok(())
+}
+
+/// (ai) Only a hash of each link is stored, so a reminder carries a new link and the earlier one stops working.
+async fn send_reminder(request: &SignatureRequest, signer: &Signer) -> laravel::Result<()> {
+    let token = str::random(48);
+    Signer::query()
+        .filter(Signer::id.eq(signer.id))
+        .update()
+        .token_hash(hashing::sha256(&token))
+        .reminded_at(laravel::now())
+        .reminders(signer.reminders + 1)
+        .await?;
+    let sender = User::find(request.sent_by)
+        .await?
+        .map(|user| user.name)
+        .unwrap_or_default();
+
+    mail::to(signer.email.as_str())
+        .queue(SignatureReminderEmail {
+            sender,
+            title: request.title.clone(),
+            version: request.version.clone(),
+            party: signer.party.clone(),
+            hash: request.content_hash.clone(),
+            url: url::to(&format!("/sign/{token}")),
+            sent_on: request.created_at.format("%b %-d, %Y"),
+        })
+        .await
 }
 
 /// (ai) A signer and their request, by emailed link or by signed-in account. An account reaches a signer only when

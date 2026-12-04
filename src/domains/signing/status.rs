@@ -91,7 +91,16 @@ pub async fn page(viewer: &User, team_id: Uuid, document_id: Uuid) -> laravel::R
             sent_at: request.created_at,
             state,
             completed_at: request.completed_at,
-            signers: signers.into_iter().map(|signer| signer.into_dto(true)).collect(),
+            signers: signers
+                .into_iter()
+                .map(|signer| {
+                    let can_remind = state == RequestState::Open && signer.remindable();
+                    super::SignerDto {
+                        can_remind,
+                        ..signer.into_dto(true)
+                    }
+                })
+                .collect(),
         });
     }
 

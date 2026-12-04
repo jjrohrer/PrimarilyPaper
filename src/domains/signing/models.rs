@@ -1,6 +1,6 @@
 use laravel::model::model;
 use laravel::str::Uuid;
-use laravel::time::Timestamp;
+use laravel::time::{Dates, Timestamp, ToSpan};
 
 use super::{RequestState, SignerDto, SignerState};
 
@@ -52,11 +52,27 @@ pub(super) struct Signer {
     pub signed_user_agent: Option<String>,
     pub declined_at: Option<Timestamp>,
     pub decline_reason: Option<String>,
+    pub reminded_at: Option<Timestamp>,
+    pub reminders: i32,
     pub created_at: Timestamp,
     pub updated_at: Timestamp,
 }
 
 impl Signer {
+    pub(super) fn pending(&self) -> bool {
+        self.signed_at.is_none() && self.declined_at.is_none()
+    }
+
+    /// (ai) When this signer last got an email with their link: the request itself, or the latest reminder.
+    pub(super) fn last_emailed(&self) -> Timestamp {
+        self.reminded_at.unwrap_or(self.created_at)
+    }
+
+    /// (ai) The sender may remind someone once a day at most, counting the original email.
+    pub(super) fn remindable(&self) -> bool {
+        self.pending() && self.last_emailed().plus(24.hours()).is_past()
+    }
+
     pub(super) fn into_dto(self, with_email: bool) -> SignerDto {
         let state = if self.signed_at.is_some() {
             SignerState::Signed
@@ -78,6 +94,8 @@ impl Signer {
             signed_at: self.signed_at,
             signed_name: self.signed_name,
             decline_reason: self.decline_reason,
+            reminded_at: self.reminded_at,
+            can_remind: false,
         }
     }
 }

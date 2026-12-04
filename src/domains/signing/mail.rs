@@ -15,6 +15,24 @@ pub struct SignatureRequestEmail {
     pub url: String,
 }
 
+/// (ai) To a signer who hasn't signed yet: the same request again, with a fresh link that replaces the earlier one
+/// (only a hash of each link is kept, so the old one can't be re-sent).
+#[derive(Mailable, Serialize)]
+#[mail(
+    subject = "Reminder: {sender} asks you to sign {title}",
+    view = "mail.signature-reminder"
+)]
+pub struct SignatureReminderEmail {
+    pub sender: String,
+    pub title: String,
+    pub version: String,
+    pub party: String,
+    pub hash: String,
+    pub url: String,
+    /// (ai) When the request first went out, e.g. "Dec 1, 2026".
+    pub sent_on: String,
+}
+
 /// (ai) To everyone, once all have signed: who signed when, with the signed text and the signature record attached,
 /// so anyone can check the hash with `shasum -a 256` without trusting us.
 #[derive(Mailable, Serialize)]

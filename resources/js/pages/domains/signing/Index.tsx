@@ -54,8 +54,9 @@ export default function Index({ signing, me }: Props) {
         <Page eyebrow="Signatures" title={title}>
             <p className="mb-6 max-w-2xl text-sm text-stone-600">
                 Send the published version for signature. Each signer gets a link by email, reads the exact text with
-                its fingerprint, and signs by typing their name; no account needed. When everyone has signed, they all
-                get the signed text.{' '}
+                its fingerprint, and signs by typing their name; no account needed. Anyone who hasn&apos;t signed after
+                3 days gets a reminder (up to 3), and you can remind them yourself once a day. When everyone has signed,
+                they all get the signed text.{' '}
                 <Link href={`/agreements/${id}/edit`} className="underline">
                     Edit the agreement
                 </Link>{' '}
@@ -273,7 +274,14 @@ function RequestCard({ agreement, request }: { agreement: string; request: Signa
                     {request.version}; withdraw it and send again to have {request.superseded_by} signed instead.
                 </p>
             )}
-            <SignerList signers={request.signers} />
+            <SignerList
+                signers={request.signers}
+                remindAt={
+                    request.state === 'open'
+                        ? (signer) => `/agreements/${agreement}/signatures/${request.id}/signers/${signer}/reminders`
+                        : undefined
+                }
+            />
             <div className="mt-3 flex flex-wrap items-center justify-between gap-3">
                 <p className="font-mono text-xs break-all text-stone-500">sha256 {request.content_hash}</p>
                 <Link href={`/agreements/${agreement}/signatures/${request.id}`} className="text-sm underline">

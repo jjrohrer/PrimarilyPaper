@@ -2,12 +2,14 @@
 //! last signature sends everyone the signed text.
 
 use app::domains::documents::blocks::{Block, Span};
-use app::domains::signing::mail::{SignatureRequestEmail, SignedCopyEmail};
+use app::domains::signing;
+use app::domains::signing::mail::{SignatureReminderEmail, SignatureRequestEmail, SignedCopyEmail};
 use app::domains::{documents, teams};
 use app::models::User;
 use laravel::mail;
 use laravel::str::Uuid;
 use laravel::testing::prelude::*;
+use laravel::time::ToSpan;
 use serde_json::json;
 
 struct Started {
@@ -82,6 +84,24 @@ async fn send(app: &Application, started: &Started) -> laravel::testing::TestRes
             ("signers[1][email]", "Alex@Globex.test"),
         ])
         .await
+}
+
+/// (ai) The newest request's id and its two signers' ids, from the sender's signing page.
+async fn ids(app: &Application, started: &Started) -> (String, [String; 2]) {
+    let page = app
+        .get(format!("/agreements/{}/signatures", started.id))
+        .acting_as(&started.user)
+        .await
+        .assert_inertia();
+    let at = |path: &str| page.prop(path).and_then(|id| id.as_str()).unwrap().to_string();
+
+    (
+        at("signing.requests.0.id"),
+        [
+            at("signing.requests.0.signers.0.id"),
+            at("signing.requests.0.signers.1.id"),
+        ],
+    )
 }
 
 fn token_of(url: &str) -> String {
@@ -414,6 +434,87 @@ async fn a_signer_with_an_account_signs_inside_the_app(app: Application) -> lara
         .await
         .assert_inertia()
         .equals("to_sign", json!([]));
+
+    Ok(())
+}
+
+#[laravel::test]
+async fn unsigned_signers_get_reminders_with_a_fresh_link(app: Application) -> laravel::Result<()> {
+    let mail = mail::fake();
+    let started = start_nda(&app, true).await?;
+    send(&app, &started).await.assert_redirect();
+    let invitations = mail.queued::<SignatureRequestEmail>();
+    let sam = token_of(&invitations[0].mailable().url);
+    let old_alex = token_of(&invitations[1].mailable().url);
+    let signatures = format!("/agreements/{}/signatures", started.id);
+    let (request, [_, alex_id]) = ids(&app, &started).await;
+    let remind_alex = format!("{signatures}/{request}/signers/{alex_id}/reminders");
+
+    // (ai) Not within a day of the first email.
+    app.post(&remind_alex)
+        .acting_as(&started.user)
+        .from(&signatures)
+        .await
+        .assert_session_has(
+            "status",
+            "Alex Kim was emailed in the last day. You can remind them once a day.",
+        );
+    let stranger = User::factory().create().await?;
+    app.post(&remind_alex).acting_as(&stranger).await.assert_not_found();
+
+    app.travel(25.hours());
+    app.get(&signatures)
+        .acting_as(&started.user)
+        .await
+        .assert_inertia()
+        .equals("signing.requests.0.signers.1.can_remind", true);
+    app.post(&remind_alex)
+        .acting_as(&started.user)
+        .from(&signatures)
+        .await
+        .assert_session_has(
+            "status",
+            "Reminded Alex Kim. Their new link replaces the one in earlier emails.",
+        );
+    let reminders = mail.queued::<SignatureReminderEmail>();
+    assert_eq!(reminders.len(), 1);
+    let new_alex = token_of(&reminders[0].mailable().url);
+    assert_ne!(new_alex, old_alex);
+    app.get(format!("/sign/{old_alex}")).await.assert_not_found();
+    app.get(format!("/sign/{new_alex}"))
+        .await
+        .assert_inertia()
+        .equals("signing.me.name", "Alex Kim");
+    app.get(&signatures)
+        .acting_as(&started.user)
+        .await
+        .assert_inertia()
+        .equals("signing.requests.0.signers.1.can_remind", false);
+
+    // (ai) Sam signs; three days on, only Alex is reminded automatically, and only once per three days.
+    app.post(format!("/sign/{sam}"))
+        .form([("name", "Sam Rivera"), ("consent", "1")])
+        .await
+        .assert_redirect();
+    signing::ops::send_due_reminders().await?;
+    assert_eq!(
+        mail.queued::<SignatureReminderEmail>().len(),
+        1,
+        "too soon after the last one"
+    );
+    app.travel(73.hours());
+    signing::ops::send_due_reminders().await?;
+    signing::ops::send_due_reminders().await?;
+    let reminders = mail.queued::<SignatureReminderEmail>();
+    assert_eq!(reminders.len(), 2);
+    assert_eq!(reminders[1].mailable().party, "Party 2");
+
+    let (_, [sam_id, _]) = ids(&app, &started).await;
+    app.post(format!("{signatures}/{request}/signers/{sam_id}/reminders"))
+        .acting_as(&started.user)
+        .from(&signatures)
+        .await
+        .assert_session_has("status", "Sam Rivera has already signed or declined.");
 
     Ok(())
 }

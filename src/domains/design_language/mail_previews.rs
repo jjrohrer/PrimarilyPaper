@@ -8,7 +8,7 @@ use laravel::prelude::*;
 use laravel::url;
 use serde::Serialize;
 
-use crate::domains::signing::mail::{SignatureRequestEmail, SignedCopyEmail};
+use crate::domains::signing::mail::{SignatureReminderEmail, SignatureRequestEmail, SignedCopyEmail};
 use crate::domains::teams::mail::{AddedToTeamEmail, TeamInvitationEmail};
 use crate::domains::users;
 use crate::models::User;
@@ -20,7 +20,7 @@ struct PreviewDto {
     subject: String,
 }
 
-const SLUGS: [(&str, &str); 6] = [
+const SLUGS: [(&str, &str); 7] = [
     (
         "verify-email",
         "Verify your email (sent at sign-up and after changing your email)",
@@ -32,6 +32,10 @@ const SLUGS: [(&str, &str); 6] = [
     ("added-to-team", "Added to a team (someone who already has an account)"),
     ("team-invitation", "Invited to a team (an address with no account yet)"),
     ("signature-request", "Please sign (to each signer, with their own link)"),
+    (
+        "signature-reminder",
+        "Reminder to sign (on request, or after 3 days; with a new link)",
+    ),
     (
         "signed-copy",
         "Signed by everyone (to every signer and the sender, with the signed text attached)",
@@ -80,6 +84,15 @@ fn sample(slug: &str) -> laravel::Result<Email> {
             party: "Customer".to_string(),
             hash: SAMPLE_HASH.to_string(),
             url: url::to("/sign/sample"),
+        }),
+        "signature-reminder" => mail::render(SignatureReminderEmail {
+            sender: "Sam Rivera".to_string(),
+            title: "Acme – Cloud Service Agreement".to_string(),
+            version: "1.0".to_string(),
+            party: "Customer".to_string(),
+            hash: SAMPLE_HASH.to_string(),
+            url: url::to("/sign/sample"),
+            sent_on: "Dec 1, 2026".to_string(),
         }),
         "signed-copy" => mail::render(SignedCopyEmail {
             title: "Acme – Cloud Service Agreement".to_string(),

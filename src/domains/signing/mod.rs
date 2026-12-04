@@ -12,6 +12,7 @@ mod models;
 pub mod ops;
 pub mod pages;
 mod record;
+pub mod reminder_pages;
 pub mod sign_pages;
 pub mod status;
 
@@ -68,6 +69,9 @@ pub struct SignerDto {
     pub signed_at: Option<Timestamp>,
     pub signed_name: Option<String>,
     pub decline_reason: Option<String>,
+    pub reminded_at: Option<Timestamp>,
+    /// (ai) Whether the sender's team can send a reminder now; always false on the signer's own page.
+    pub can_remind: bool,
 }
 
 #[derive(Clone, Debug, PartialEq, Serialize)]
@@ -181,6 +185,16 @@ pub enum SendRefusal {
     AlreadyOut,
     #[error("Each signer needs their own email address.")]
     SameEmailTwice,
+}
+
+#[derive(Debug, PartialEq, thiserror::Error)]
+pub enum RemindRefusal {
+    #[error("This request is closed, so there's no one to remind.")]
+    Closed,
+    #[error("{0} has already signed or declined.")]
+    Done(String),
+    #[error("{0} was emailed in the last day. You can remind them once a day.")]
+    TooSoon(String),
 }
 
 #[derive(Debug, PartialEq, thiserror::Error)]

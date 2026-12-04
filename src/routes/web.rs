@@ -90,6 +90,12 @@ pub fn routes(route: &mut Router) {
                 .middleware(Throttle::per_minute(6).bucket("signature-send"));
             route.get("/agreements/{agreement}/signatures/{request}", signing::pages::show);
             route.delete("/agreements/{agreement}/signatures/{request}", signing::pages::destroy);
+            route
+                .post(
+                    "/agreements/{agreement}/signatures/{request}/signers/{signer}/reminders",
+                    signing::reminder_pages::store,
+                )
+                .middleware(Throttle::per_minute(6).bucket("signature-remind"));
             route.get(
                 "/agreements/{agreement}/signatures/{request}/files/{file}",
                 signing::file_pages::show,
