@@ -61,3 +61,19 @@ dialog.slide-over[open]::backdrop {
         transform: translateY(-6px);
     }
 }
+
+/* (ai) Explainer carousel: each picture eases in when switched to. */
+.explainer-slide {
+    animation: explainer-in 0.3s ease-out;
+}
+@keyframes explainer-in {
+    from {
+        opacity: 0;
+        transform: translateX(12px);
+    }
+}
+@media (prefers-reduced-motion: reduce) {
+    .explainer-slide {
+        animation: none;
+    }
+}

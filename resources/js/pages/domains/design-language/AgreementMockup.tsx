@@ -1,5 +1,6 @@
 import { useState, type ReactNode } from 'react';
 
+import { ExplainerCarousel } from '../../../explainers/ExplainerCarousel';
 import { Badge, Button, Card, LinkButton, ClauseText, flash, jumpTo, Page, SlideOver } from '../../../ui';
 import type { Section } from '../../../ui';
 import type { Preview } from '../templates/TemplatePreview';
@@ -53,7 +54,6 @@ export default function AgreementMockup({ preview }: { preview: Preview }) {
     const fields = sections.filter((section) => section.kind === 'field');
     const terms = sections.filter((section) => section.kind !== 'field');
     const [values, setValues] = useState<Record<string, string>>(SAMPLE);
-    const [explained, setExplained] = useState(true);
     const [reading, setReading] = useState<{ at?: string; from: string } | null>(null);
     const filled = fields.filter((field) => values[field.heading ?? '']?.trim()).length;
     const byId = new Map(terms.map((section) => [section.id, section]));
@@ -81,9 +81,6 @@ export default function AgreementMockup({ preview }: { preview: Preview }) {
                     <LinkButton variant="secondary" href="/admin/ui/explainers">
                         Explainer concepts
                     </LinkButton>
-                    <Button variant="secondary" onClick={() => setExplained(true)}>
-                        How this works
-                    </Button>
                     <Button disabled>Publish 1.0</Button>
                 </div>
             }
@@ -93,7 +90,7 @@ export default function AgreementMockup({ preview }: { preview: Preview }) {
                 under the rule that standard terms are used as published and never edited.
             </p>
 
-            {explained && <HowItWorks onClose={() => setExplained(false)} />}
+            <ExplainerCarousel />
 
             <div className="grid gap-8 lg:grid-cols-[minmax(0,1fr)_16rem]">
                 <div className="space-y-8">
@@ -266,64 +263,6 @@ export default function AgreementMockup({ preview }: { preview: Preview }) {
                 </div>
             </SlideOver>
         </Page>
-    );
-}
-
-function HowItWorks({ onClose }: { onClose: () => void }) {
-    const parts = [
-        {
-            title: 'Cover Page',
-            body: 'The details of your deal: the parties, dates, fees, Governing Law. You fill these in.',
-        },
-        {
-            title: 'Standard Terms',
-            body: 'A published, lawyer-written agreement (here Common Paper’s), used word for word. Nobody edits it, so nobody has to re-read it.',
-        },
-        {
-            title: 'Changes',
-            body: 'Anything this deal does differently, listed on its own and pointing at the section it changes. Changes win.',
-        },
-    ];
-
-    return (
-        <section
-            aria-labelledby="how-title"
-            className="mb-8 rounded-lg border border-indigo-200 bg-indigo-50/60 p-5 text-sm text-stone-700"
-        >
-            <div className="mb-4 flex items-start justify-between gap-4">
-                <div>
-                    <h2 id="how-title" className="text-base font-semibold text-stone-900">
-                        How an agreement on standard terms works
-                    </h2>
-                    <p className="mt-1 max-w-2xl">
-                        Instead of marking up a long contract, both sides start from the same public terms and only
-                        write down what&apos;s specific to them. Reviewing takes minutes, because the only new words are
-                        on the Cover Page and in the Changes.
-                    </p>
-                </div>
-                <button
-                    type="button"
-                    aria-label="Hide this explanation"
-                    onClick={onClose}
-                    className="rounded px-1 text-stone-500 hover:bg-white hover:text-stone-900"
-                >
-                    ✕
-                </button>
-            </div>
-            <ol className="grid gap-3 md:grid-cols-3">
-                {parts.map((part, index) => (
-                    <li key={part.title} className="rounded-md bg-white p-4 ring-1 ring-indigo-100">
-                        <p className="mb-1 font-semibold text-stone-900">
-                            <span className="mr-2 inline-flex size-6 items-center justify-center rounded-full bg-indigo-600 text-xs text-white">
-                                {index + 1}
-                            </span>
-                            {part.title}
-                        </p>
-                        <p>{part.body}</p>
-                    </li>
-                ))}
-            </ol>
-        </section>
     );
 }
 
