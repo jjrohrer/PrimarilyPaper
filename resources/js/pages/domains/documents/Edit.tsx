@@ -8,7 +8,11 @@ import {
     type SectionRevision,
     type View,
 } from '../../../editor/AgreementEditor';
+import { CoverPage, withFields } from '../../../editor/CoverPage';
+import { StandardAgreement } from '../../../editor/StandardAgreement';
+import { ExplainerCarousel } from '../../../explainers/ExplainerCarousel';
 import { Page } from '../../../ui';
+import type { Section } from '../../../ui';
 
 interface EditorProps {
     id: string;
@@ -18,6 +22,9 @@ interface EditorProps {
     content_hash: string;
     published: string | null;
     blocks: Block[];
+    sections: Section[];
+    /** (ai) The standard terms this agreement is built on (locked), or null when written from scratch. */
+    standard: string | null;
 }
 
 type SaveState =
@@ -46,6 +53,13 @@ export default function Edit({ editor, history }: { editor: EditorProps; history
     const inFlight = useRef(false);
     const historyRef = useRef(historyFor);
     historyRef.current = historyFor;
+    // (ai) The Cover Page fields are edited in their own panel; the block editor gets the rest of the tree, and each
+    // save puts the two back together.
+    const [fields, setFields] = useState(() => editor.blocks.filter((block) => block.kind === 'field'));
+    const body = useRef(editor.blocks.filter((block) => block.kind !== 'field'));
+    const fieldsRef = useRef(fields);
+    // (ai) On standard terms, Changes are edited in their own part too; they sit at the end of the tree.
+    const [changes, setChanges] = useState(() => editor.blocks.filter((block) => block.kind === 'change'));
 
     useEffect(() => {
         if (!inFlight.current) base.current = editor.version_id;
@@ -85,6 +99,10 @@ export default function Edit({ editor, history }: { editor: EditorProps; history
                             kind: 'refused',
                             message: `Not saved: the agreement changed elsewhere. Showing the latest (${saved.version}).`,
                         });
+                        body.current = saved.blocks.filter((block) => block.kind !== 'field');
+                        fieldsRef.current = saved.blocks.filter((block) => block.kind === 'field');
+                        setFields(fieldsRef.current);
+                        setChanges(saved.blocks.filter((block) => block.kind === 'change'));
                         setGeneration((count) => count + 1);
                     } else {
                         setState({ kind: 'saved', version: saved.version });
@@ -100,10 +118,27 @@ export default function Edit({ editor, history }: { editor: EditorProps; history
         );
     };
 
+    const save = (blocks: Block[], summary: string) => {
+        pending.current = { blocks, summaries: [...(pending.current?.summaries ?? []), summary] };
+        flush();
+    };
+
+    const changeFields = (next: Block[], summary: string) => {
+        fieldsRef.current = next;
+        setFields(next);
+        save(withFields(body.current, next), summary);
+    };
+
+    const changeChanges = (next: Block[], summary: string) => {
+        setChanges(next);
+        body.current = [...body.current.filter((block) => block.kind !== 'change'), ...next];
+        save(withFields(body.current, fieldsRef.current), summary);
+    };
+
     const persistence = {
         save: (blocks: Block[], summary: string) => {
-            pending.current = { blocks, summaries: [...(pending.current?.summaries ?? []), summary] };
-            flush();
+            body.current = blocks;
+            save(withFields(blocks, fieldsRef.current), summary);
         },
         history: history ?? null,
         historyFor,
@@ -131,7 +166,33 @@ export default function Edit({ editor, history }: { editor: EditorProps; history
                 </Link>
                 . Each section&apos;s history shows who changed what.
             </p>
-            <AgreementEditor key={generation} blocks={editor.blocks} view={view} persistence={persistence} />
+            {editor.standard ? (
+                <>
+                    {view === 'editor' && <ExplainerCarousel />}
+                    <StandardAgreement
+                        key={generation}
+                        standard={editor.standard}
+                        fields={fields}
+                        changes={changes}
+                        sections={editor.sections}
+                        printout={view === 'printout'}
+                        onFields={changeFields}
+                        onChanges={changeChanges}
+                    />
+                </>
+            ) : (
+                <>
+                    {fields.length > 0 && (
+                        <CoverPage
+                            key={generation}
+                            fields={fields}
+                            locked={view === 'printout'}
+                            onChange={changeFields}
+                        />
+                    )}
+                    <AgreementEditor key={generation} blocks={body.current} view={view} persistence={persistence} />
+                </>
+            )}
         </Page>
     );
 }
@@ -169,6 +230,7 @@ function canonical(blocks: Block[]): string {
             block.heading ?? null,
             block.content.map((span) => (span.type === 'ref' ? ['ref', span.target] : ['text', span.text])),
             tidy(block.children ?? []),
+            block.amends ? [block.amends.target, block.amends.effect] : null,
         ]);
     return JSON.stringify(tidy(blocks));
 }

@@ -1,0 +1,722 @@
+{
+    "slug": "common-paper-design-partner-agreement",
+    "title": "Design Partner Agreement",
+    "summary": "An early customer uses a product in development and gives feedback.",
+    "category": "Before a deal",
+    "publisher": "Common Paper",
+    "source_url": "https://github.com/CommonPaper/Design-Partner-Agreement",
+    "license": "CC BY 4.0",
+    "license_url": "https://creativecommons.org/licenses/by/4.0/",
+    "source_heading": "Design Partner Agreement",
+    "blocks": [
+        {
+            "id": "title",
+            "kind": "title",
+            "content": [
+                {
+                    "type": "text",
+                    "text": "Design Partner Agreement"
+                }
+            ]
+        },
+        {
+            "id": "cover-provider",
+            "kind": "field",
+            "heading": "Provider",
+            "content": []
+        },
+        {
+            "id": "cover-partner",
+            "kind": "field",
+            "heading": "Partner",
+            "content": []
+        },
+        {
+            "id": "cover-effective-date",
+            "kind": "field",
+            "heading": "Effective Date",
+            "content": []
+        },
+        {
+            "id": "cover-program",
+            "kind": "field",
+            "heading": "Program",
+            "content": []
+        },
+        {
+            "id": "cover-term",
+            "kind": "field",
+            "heading": "Term",
+            "content": []
+        },
+        {
+            "id": "cover-fees",
+            "kind": "field",
+            "heading": "Fees",
+            "content": []
+        },
+        {
+            "id": "cover-governing-law",
+            "kind": "field",
+            "heading": "Governing Law",
+            "content": []
+        },
+        {
+            "id": "cover-chosen-courts",
+            "kind": "field",
+            "heading": "Chosen Courts",
+            "content": []
+        },
+        {
+            "id": "cover-notice-address",
+            "kind": "field",
+            "heading": "Notice Address",
+            "content": []
+        },
+        {
+            "id": "s1",
+            "kind": "clause",
+            "content": [],
+            "heading": "Design Partner Overview",
+            "children": [
+                {
+                    "id": "s1-1",
+                    "kind": "clause",
+                    "content": [
+                        {
+                            "type": "text",
+                            "text": "Partner would like to be one of the first users of the Product. During the Term, Partner will have early access to the Product for its internal business purposes and to give Feedback to Provider and participate in the Program, so long as Partner complies with the terms of this Agreement."
+                        }
+                    ],
+                    "heading": "Product Access",
+                    "children": []
+                },
+                {
+                    "id": "s1-2",
+                    "kind": "clause",
+                    "content": [
+                        {
+                            "type": "text",
+                            "text": "The purpose of the Program is for Provider to develop, build, and improve the Product for general use by all of Provider's customers or users. Partner will give Feedback to Provider on a mutually agreed schedule and will participate in the Program."
+                        }
+                    ],
+                    "heading": "Program and Feedback",
+                    "children": []
+                },
+                {
+                    "id": "s1-3",
+                    "kind": "clause",
+                    "content": [
+                        {
+                            "type": "text",
+                            "text": "Provider will develop and improve the Product and may use all Feedback and insight about the Product from the Program freely without any restriction or obligation. Partner will not give any Feedback that Provider cannot use in this manner or for the purpose."
+                        }
+                    ],
+                    "heading": "Product Improvement",
+                    "children": []
+                }
+            ]
+        },
+        {
+            "id": "s2",
+            "kind": "clause",
+            "content": [],
+            "heading": "Fees and Costs",
+            "children": [
+                {
+                    "id": "s2-1",
+                    "kind": "clause",
+                    "content": [
+                        {
+                            "type": "text",
+                            "text": "Partner will pay Provider the Fees, if any."
+                        }
+                    ],
+                    "children": []
+                }
+            ]
+        },
+        {
+            "id": "s3",
+            "kind": "clause",
+            "content": [],
+            "heading": "Term & Termination",
+            "children": [
+                {
+                    "id": "s3-1",
+                    "kind": "clause",
+                    "content": [
+                        {
+                            "type": "text",
+                            "text": "This Agreement will start on the Effective Date and continue for the Term. Provider and Partner may mutually agree to extend the Term, including by email communication."
+                        }
+                    ],
+                    "heading": "Agreement Term",
+                    "children": []
+                },
+                {
+                    "id": "s3-2",
+                    "kind": "clause",
+                    "content": [
+                        {
+                            "type": "text",
+                            "text": "Either party may terminate this Agreement for any or no reason. To terminate this Agreement, the terminating party must notify the other party about termination by giving the other party 30 days advance notice."
+                        }
+                    ],
+                    "heading": "Termination",
+                    "children": []
+                },
+                {
+                    "id": "s3-3",
+                    "kind": "clause",
+                    "content": [
+                        {
+                            "type": "text",
+                            "text": "Upon expiration or termination of the Agreement:"
+                        }
+                    ],
+                    "heading": "Effect of Termination",
+                    "children": [
+                        {
+                            "id": "s3-3-1",
+                            "kind": "clause",
+                            "content": [
+                                {
+                                    "type": "text",
+                                    "text": "Partner will no longer have any right to access or use the Product. Partner will no longer be required to provide Feedback or participate in the Program under the Agreement."
+                                }
+                            ],
+                            "children": []
+                        },
+                        {
+                            "id": "s3-3-2",
+                            "kind": "clause",
+                            "content": [
+                                {
+                                    "type": "text",
+                                    "text": "Each Recipient will return or destroy Discloser’s Confidential Information in its possession or control."
+                                }
+                            ],
+                            "children": []
+                        }
+                    ]
+                },
+                {
+                    "id": "s3-4",
+                    "kind": "clause",
+                    "content": [],
+                    "heading": "Survival",
+                    "children": [
+                        {
+                            "id": "s3-4-1",
+                            "kind": "clause",
+                            "content": [
+                                {
+                                    "type": "text",
+                                    "text": "The following sections will survive expiration or termination of the Agreement: "
+                                },
+                                {
+                                    "type": "ref",
+                                    "target": "s1-3"
+                                },
+                                {
+                                    "type": "text",
+                                    "text": " (Product Improvement), "
+                                },
+                                {
+                                    "type": "ref",
+                                    "target": "s3-3"
+                                },
+                                {
+                                    "type": "text",
+                                    "text": " (Effect of Termination), "
+                                },
+                                {
+                                    "type": "ref",
+                                    "target": "s3-4"
+                                },
+                                {
+                                    "type": "text",
+                                    "text": " (Survival), "
+                                },
+                                {
+                                    "type": "ref",
+                                    "target": "s4"
+                                },
+                                {
+                                    "type": "text",
+                                    "text": " (Disclaimer of Warranties), "
+                                },
+                                {
+                                    "type": "ref",
+                                    "target": "s5"
+                                },
+                                {
+                                    "type": "text",
+                                    "text": " (Confidentiality), "
+                                },
+                                {
+                                    "type": "ref",
+                                    "target": "s6"
+                                },
+                                {
+                                    "type": "text",
+                                    "text": " (Intellectual Property), "
+                                },
+                                {
+                                    "type": "ref",
+                                    "target": "s7"
+                                },
+                                {
+                                    "type": "text",
+                                    "text": " (General Terms), "
+                                },
+                                {
+                                    "type": "ref",
+                                    "target": "s8"
+                                },
+                                {
+                                    "type": "text",
+                                    "text": " (Definitions), and the portions of a Cover Page referenced by these sections."
+                                }
+                            ],
+                            "children": []
+                        },
+                        {
+                            "id": "s3-4-2",
+                            "kind": "clause",
+                            "content": [
+                                {
+                                    "type": "text",
+                                    "text": "Each Recipient may retain Discloser’s Confidential Information in accordance with its standard backup or record retention policies maintained in the ordinary course of business or as required by Applicable Laws, in which case "
+                                },
+                                {
+                                    "type": "ref",
+                                    "target": "s5"
+                                },
+                                {
+                                    "type": "text",
+                                    "text": " (Confidentiality) will continue to apply to retained Confidential Information."
+                                }
+                            ],
+                            "children": []
+                        }
+                    ]
+                }
+            ]
+        },
+        {
+            "id": "s4",
+            "kind": "clause",
+            "content": [],
+            "heading": "Disclaimer of Warranties",
+            "children": [
+                {
+                    "id": "s4-1",
+                    "kind": "clause",
+                    "content": [
+                        {
+                            "type": "text",
+                            "text": "Provider and Partner each disclaim all warranties, whether express or implied, including the implied warranties of merchantability, fitness for a particular purpose, title, and non-infringement. These disclaimers apply to the maximum extent permitted by Applicable Laws."
+                        }
+                    ],
+                    "children": []
+                }
+            ]
+        },
+        {
+            "id": "s5",
+            "kind": "clause",
+            "content": [],
+            "heading": "Confidentiality",
+            "children": [
+                {
+                    "id": "s5-1",
+                    "kind": "clause",
+                    "content": [
+                        {
+                            "type": "text",
+                            "text": "Unless otherwise authorized in the Agreement, Recipient will (a) only use Discloser’s Confidential Information to fulfill its obligations or exercise its rights under this Agreement; and (b) not disclose Discloser’s Confidential Information to anyone else. In addition, Recipient will protect Discloser’s Confidential Information using at least the same protections Recipient uses for its own similar information but no less than a reasonable standard of care."
+                        }
+                    ],
+                    "heading": "Non-Use and Non-Disclosure",
+                    "children": []
+                },
+                {
+                    "id": "s5-2",
+                    "kind": "clause",
+                    "content": [
+                        {
+                            "type": "text",
+                            "text": "Confidential Information does not include information that (a) Recipient knew without any obligation of confidentiality before disclosure by Discloser; (b) is or becomes publicly known and generally available through no fault of Recipient; (c) Recipient receives under no obligation of confidentiality from someone else who is authorized to make the disclosure; or (d) Recipient independently developed without use of or reference to Discloser’s Confidential Information. In addition, Feedback does not constitute Partner's Confidential Information and Provider may use Partner's Confidential Information to provide the Product."
+                        }
+                    ],
+                    "heading": "Exclusions",
+                    "children": []
+                },
+                {
+                    "id": "s5-3",
+                    "kind": "clause",
+                    "content": [
+                        {
+                            "type": "text",
+                            "text": "Recipient may disclose Discloser’s Confidential Information to the extent required by Applicable Laws if, unless prohibited by Applicable Laws, Recipient provides the Discloser reasonable advance notice of the required disclosure and reasonably cooperates, at the Discloser’s expense, with the Discloser’s efforts to obtain confidential treatment for the Confidential Information."
+                        }
+                    ],
+                    "heading": "Required Disclosures",
+                    "children": []
+                },
+                {
+                    "id": "s5-4",
+                    "kind": "clause",
+                    "content": [
+                        {
+                            "type": "text",
+                            "text": "Recipient may disclose Discloser’s Confidential Information to Users, employees, advisors, contractors, and representatives who each have a need to know the Confidential Information, but only if the person or entity is bound by confidentiality obligations at least as protective as those in this "
+                        },
+                        {
+                            "type": "ref",
+                            "target": "s5"
+                        },
+                        {
+                            "type": "text",
+                            "text": " and Recipient remains responsible for everyone’s compliance with the terms of this "
+                        },
+                        {
+                            "type": "ref",
+                            "target": "s5"
+                        },
+                        {
+                            "type": "text",
+                            "text": "."
+                        }
+                    ],
+                    "heading": "Permitted Disclosures",
+                    "children": []
+                }
+            ]
+        },
+        {
+            "id": "s6",
+            "kind": "clause",
+            "content": [],
+            "heading": "Intellectual Property",
+            "children": [
+                {
+                    "id": "s6-1",
+                    "kind": "clause",
+                    "content": [
+                        {
+                            "type": "text",
+                            "text": "Except for the limited license to access the Product in "
+                        },
+                        {
+                            "type": "ref",
+                            "target": "s1-1"
+                        },
+                        {
+                            "type": "text",
+                            "text": " (Product Access), Provider retains all right, title, and interest in and to the Product, including any aspects, features, or functionality created in response to Feedback or Partner's participation in the Program, whether developed before or after the Effective Date. Each Discloser retains all right, title, and interest in and to its Confidential Information."
+                        }
+                    ],
+                    "heading": "Reservation of Rights",
+                    "children": []
+                },
+                {
+                    "id": "s6-2",
+                    "kind": "clause",
+                    "content": [
+                        {
+                            "type": "text",
+                            "text": "Provider owns all Feedback. Partner hereby assigns to Provider all its right, title, and interest in and to Feedback and will reasonably cooperate with Provider as needed to establish, prove, or defend Provider's ownership of Feedback."
+                        }
+                    ],
+                    "heading": "Ownership",
+                    "children": []
+                }
+            ]
+        },
+        {
+            "id": "s7",
+            "kind": "clause",
+            "content": [],
+            "heading": "General Terms",
+            "children": [
+                {
+                    "id": "s7-1",
+                    "kind": "clause",
+                    "content": [
+                        {
+                            "type": "text",
+                            "text": "This Agreement is the only agreement between the parties about its subject and this Agreement supersedes all prior or contemporaneous statements (whether in writing or not) about its subject."
+                        }
+                    ],
+                    "heading": "Entire Agreement",
+                    "children": []
+                },
+                {
+                    "id": "s7-2",
+                    "kind": "clause",
+                    "content": [
+                        {
+                            "type": "text",
+                            "text": "Any waiver, modification, or change to the Agreement must be in writing and signed or electronically accepted by each party. If any term of this Agreement is determined to be invalid or unenforceable by a relevant court or governing body, the remaining terms of this Agreement will remain in full force and effect. The failure of a party to enforce a term or to exercise an option or right in this Agreement will not constitute a waiver by that party of the term, option, or right."
+                        }
+                    ],
+                    "heading": "Modifications, Severability, and Waiver",
+                    "children": []
+                },
+                {
+                    "id": "s7-3",
+                    "kind": "clause",
+                    "content": [
+                        {
+                            "type": "text",
+                            "text": "The Governing Law will govern all interpretations and disputes about this Agreement, without regard to its conflict of laws provisions. The parties will bring any legal suit, action, or proceeding about this Agreement in the Chosen Courts and each party irrevocably submits to the exclusive jurisdiction of the Chosen Courts."
+                        }
+                    ],
+                    "heading": "Governing Law and Chosen Courts",
+                    "children": []
+                },
+                {
+                    "id": "s7-4",
+                    "kind": "clause",
+                    "content": [
+                        {
+                            "type": "text",
+                            "text": "Despite "
+                        },
+                        {
+                            "type": "ref",
+                            "target": "s7-3"
+                        },
+                        {
+                            "type": "text",
+                            "text": " (Governing Law and Chosen Courts), a breach of "
+                        },
+                        {
+                            "type": "ref",
+                            "target": "s5"
+                        },
+                        {
+                            "type": "text",
+                            "text": " (Confidentiality) or the violation of a party’s intellectual property rights may cause irreparable harm for which monetary damages cannot adequately compensate. As a result, upon the actual or threatened breach of "
+                        },
+                        {
+                            "type": "ref",
+                            "target": "s5"
+                        },
+                        {
+                            "type": "text",
+                            "text": " (Confidentiality) or violation of a party’s intellectual property rights, the non-breaching or non-violating party may seek appropriate equitable relief, including an injunction, in any court of competent jurisdiction without the need to post a bond and without limiting its other rights or remedies."
+                        }
+                    ],
+                    "heading": "Injunctive Relief",
+                    "children": []
+                },
+                {
+                    "id": "s7-5",
+                    "kind": "clause",
+                    "content": [
+                        {
+                            "type": "text",
+                            "text": "Except as expressly permitted by this Agreement, Partner will not (and will not allow anyone else to): (a) reverse engineer, decompile, or attempt to discover any source code or underlying ideas or algorithms of the Product (except to the extent Applicable Laws prohibit this restriction); (b) provide, sell, transfer, sublicense, lend, distribute, rent, or otherwise allow others to access or use the Product; (c) remove any proprietary notices or labels; (d) copy, modify, or create derivative works of the Product; (e) conduct security or vulnerability tests on, interfere with the operation of, cause performance degradation of, or circumvent access restrictions of the Product; (f) access accounts, information, data, or portions of the Product to which Partner does not have explicit authorization; (g) use the Product to develop a competing service or product; (h) use the Product with activity prohibited by Applicable Laws; (i) use the Product to obtain unauthorized access to anyone else’s networks or equipment; or (j) upload, submit, or otherwise make available to the Product any information or content to which Partner does not have the proper rights."
+                        }
+                    ],
+                    "heading": "Restrictions",
+                    "children": []
+                },
+                {
+                    "id": "s7-6",
+                    "kind": "clause",
+                    "content": [
+                        {
+                            "type": "text",
+                            "text": "Except where the Agreement provides for an exclusive remedy, seeking or exercising a remedy does not limit the other rights or remedies available to a party."
+                        }
+                    ],
+                    "heading": "Non-Exhaustive Remedies",
+                    "children": []
+                },
+                {
+                    "id": "s7-7",
+                    "kind": "clause",
+                    "content": [
+                        {
+                            "type": "text",
+                            "text": "Neither party may assign any rights or obligations under this Agreement without the prior written consent of the other party. However, either party may assign this Agreement upon notice if the assigning party undergoes a merger, change of control, reorganization, or sale of all or substantially all its equity, business, or assets to which this Agreement relates. Any attempted but non-permitted assignment is void. This Agreement will be binding upon and inure to the benefit of the parties and their permitted successors and assigns."
+                        }
+                    ],
+                    "heading": "Assignment",
+                    "children": []
+                },
+                {
+                    "id": "s7-8",
+                    "kind": "clause",
+                    "content": [
+                        {
+                            "type": "text",
+                            "text": "Any notice, request, or approval about the Agreement must be in writing and sent to the Notice Address. Notices will be deemed given (a) upon confirmed delivery if by email, registered or certified mail, or personal delivery; or (b) two days after mailing if by overnight commercial delivery."
+                        }
+                    ],
+                    "heading": "Notices",
+                    "children": []
+                },
+                {
+                    "id": "s7-9",
+                    "kind": "clause",
+                    "content": [
+                        {
+                            "type": "text",
+                            "text": "The parties are independent contractors, not agents, partners, or joint venturers. Neither party is authorized to bind the other to any liability or obligation."
+                        }
+                    ],
+                    "heading": "Independent Contractors",
+                    "children": []
+                },
+                {
+                    "id": "s7-10",
+                    "kind": "clause",
+                    "content": [
+                        {
+                            "type": "text",
+                            "text": "There are no third-party beneficiaries of this Agreement."
+                        }
+                    ],
+                    "heading": "No Third-Party Beneficiary",
+                    "children": []
+                },
+                {
+                    "id": "s7-11",
+                    "kind": "clause",
+                    "content": [
+                        {
+                            "type": "text",
+                            "text": "Section titles are for convenience and reference only. All uses of \"including\" and similar phrases are non-exhaustive and without limitation. The United Nations Convention for the International Sale of Goods and the Uniform Computer Information Transaction Act do not apply to this Agreement."
+                        }
+                    ],
+                    "heading": "Titles and Interpretation",
+                    "children": []
+                },
+                {
+                    "id": "s7-12",
+                    "kind": "clause",
+                    "content": [
+                        {
+                            "type": "text",
+                            "text": "This Agreement may be signed in counterparts, including by electronic copies or acceptance mechanism. Each copy will be deemed an original and all copies, when taken together, will be the same agreement."
+                        }
+                    ],
+                    "heading": "Signature",
+                    "children": []
+                }
+            ]
+        },
+        {
+            "id": "s8",
+            "kind": "clause",
+            "content": [],
+            "heading": "Definitions",
+            "children": [
+                {
+                    "id": "s8-1",
+                    "kind": "clause",
+                    "content": [
+                        {
+                            "type": "text",
+                            "text": "\"Agreement\" means these Standard Terms, the Cover Page between Provider and Partner, and the policies and documents referenced in or attached to the Cover Page."
+                        }
+                    ],
+                    "children": []
+                },
+                {
+                    "id": "s8-2",
+                    "kind": "clause",
+                    "content": [
+                        {
+                            "type": "text",
+                            "text": "\"Applicable Laws\" means the laws, rules, regulations, court orders, and other binding requirements of a relevant government authority that apply to or govern Provider or Partner."
+                        }
+                    ],
+                    "children": []
+                },
+                {
+                    "id": "s8-3",
+                    "kind": "clause",
+                    "content": [
+                        {
+                            "type": "text",
+                            "text": "\"Confidential Information\" means information in any form disclosed by or on behalf of a Discloser, including before the Effective Date, to a Recipient in connection with this Agreement that (a) the Discloser identifies as \"confidential\", \"proprietary\", or the like; or (b) should be reasonably understood as confidential or proprietary due to its nature and the circumstances of its disclosure. Confidential Information includes the existence of this Agreement and the information on each Cover Page. Provider's Confidential Information includes non-public information about the Product."
+                        }
+                    ],
+                    "children": []
+                },
+                {
+                    "id": "s8-4",
+                    "kind": "clause",
+                    "content": [
+                        {
+                            "type": "text",
+                            "text": "\"Cover Page\" means a document that is signed or electronically accepted by the parties that incorporates these Standard Terms and identifies Provider and Partner."
+                        }
+                    ],
+                    "children": []
+                },
+                {
+                    "id": "s8-5",
+                    "kind": "clause",
+                    "content": [
+                        {
+                            "type": "text",
+                            "text": "\"Discloser\" means a party to this Agreement when the party is providing or disclosing Confidential Information to the other party."
+                        }
+                    ],
+                    "children": []
+                },
+                {
+                    "id": "s8-6",
+                    "kind": "clause",
+                    "content": [
+                        {
+                            "type": "text",
+                            "text": "\"Feedback\" means suggestions, feedback, or comments about the Product or related offerings."
+                        }
+                    ],
+                    "children": []
+                },
+                {
+                    "id": "s8-7",
+                    "kind": "clause",
+                    "content": [
+                        {
+                            "type": "text",
+                            "text": "\"Product\" means the product or services described in the Cover Page."
+                        }
+                    ],
+                    "children": []
+                },
+                {
+                    "id": "s8-8",
+                    "kind": "clause",
+                    "content": [
+                        {
+                            "type": "text",
+                            "text": "\"Recipient\" means a party to this Agreement when the party receives Confidential Information from the other party."
+                        }
+                    ],
+                    "children": []
+                }
+            ]
+        },
+        {
+            "id": "attribution",
+            "kind": "paragraph",
+            "content": [
+                {
+                    "type": "text",
+                    "text": "Based on the Common Paper Design Partner Agreement (https://github.com/CommonPaper/Design-Partner-Agreement), used under the Creative Commons Attribution 4.0 licence (https://creativecommons.org/licenses/by/4.0/). Changes made since are recorded in this agreement's version history."
+                }
+            ]
+        }
+    ]
+}

@@ -1,6 +1,6 @@
 import { Link, usePage } from '@inertiajs/react';
 
-import { Card, HashFingerprint, LinkButton, Wordmark } from '../ui';
+import { Card, CopyBox, HashFingerprint, LinkButton, Wordmark } from '../ui';
 import type { Fingerprint, SharedProps } from '../ui';
 
 interface Props {
@@ -80,9 +80,9 @@ export default function Welcome({ sample_clause, fingerprint }: Props) {
                             <HashFingerprint fingerprint={fingerprint} />
                         </div>
                         <p className="mt-4 text-sm text-stone-600">Check it on a Mac or Linux:</p>
-                        <pre className="mt-1 overflow-x-auto rounded bg-stone-900 px-3 py-2 font-mono text-xs text-stone-100">
-                            {`printf '%s\\n' "${sample_clause}" | shasum -a 256`}
-                        </pre>
+                        <div className="mt-1">
+                            <CopyBox text={`printf '%s\\n' "${sample_clause}" | shasum -a 256`} />
+                        </div>
                     </Card>
                 </section>
             </main>

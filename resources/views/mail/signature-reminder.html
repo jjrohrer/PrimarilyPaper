@@ -1,0 +1,19 @@
+{#- (ai) `SignatureReminderEmail`: a signer still hasn't signed; their link again (a new one, replacing the old). -#}
+{% extends "laravel::mail.message" %}
+{% import "laravel::mail.components" as mail %}
+
+{% block content %}
+    <h1>A reminder to sign {{ title }}</h1>
+    <p>On {{ sent_on }}, {{ sender }} asked you to sign <strong>{{ title }}</strong>, version {{ version }}, for the {{ party }}. It's still waiting for your signature.</p>
+
+    {{ mail.button("Read and sign", url) }}
+
+    <p>This link replaces the one in earlier emails, which no longer works. The text you'll sign is unchanged; its SHA-256 fingerprint is:</p>
+    <p style="font-family: ui-monospace, Menlo, monospace; font-size: 12px; word-break: break-all;">{{ hash }}</p>
+    <p>If you'd rather not sign, you can decline from the same page, and the sender will be told.</p>
+    <p>Thanks,<br>The {{ app_name }} team</p>
+{% endblock %}
+
+{% block subcopy %}
+    {% call mail.subcopy() %}If the button doesn't work, paste this link into your browser: <a href="{{ url }}">{{ url }}</a>{% endcall %}
+{% endblock %}

@@ -16,7 +16,7 @@ export type ResolvedSpan = { type: 'text'; text: string } | { type: 'ref'; targe
 
 export interface Section {
     id: string;
-    kind: 'title' | 'clause' | 'paragraph';
+    kind: 'title' | 'clause' | 'paragraph' | 'field' | 'change';
     depth: number;
     parent_id: string | null;
     label: string | null;
@@ -24,6 +24,8 @@ export interface Section {
     heading: string | null;
     text: string;
     spans: ResolvedSpan[];
+    /** (ai) On a Change: the section it changes (by id and today's number) and how. */
+    amends?: { target: string; effect: 'replaces' | 'adds_to' | 'removes'; reference: string } | null;
 }
 
 export type Severity = 'info' | 'concern' | 'blocker';
@@ -37,6 +39,8 @@ export interface Viewer {
     id: number;
     name: string;
     email: string;
+    /** (ai) Whether the email address has been confirmed by link. */
+    email_verified: boolean;
     is_admin: boolean;
 }
 

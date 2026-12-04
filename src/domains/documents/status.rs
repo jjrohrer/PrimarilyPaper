@@ -10,13 +10,33 @@ use super::{
 use crate::domains::versioning::{self, PublishedDto, VersionDto};
 use crate::models::User;
 
+/// (ai) The team's agreements, newest first, without archived ones.
 pub async fn list_for_team(team_id: Uuid) -> laravel::Result<Vec<DocumentSummaryDto>> {
-    let documents = Document::query()
-        .filter(Document::team_id.eq(team_id))
-        .order_by(Document::created_at.desc())
-        .get()
-        .await?;
+    summaries(
+        Document::query()
+            .filter(Document::team_id.eq(team_id))
+            .filter(Document::archived_at.is_null())
+            .order_by(Document::created_at.desc())
+            .get()
+            .await?,
+    )
+    .await
+}
 
+/// (ai) The team's archived agreements, most recently archived first.
+pub async fn archived_for_team(team_id: Uuid) -> laravel::Result<Vec<DocumentSummaryDto>> {
+    summaries(
+        Document::query()
+            .filter(Document::team_id.eq(team_id))
+            .filter(!Document::archived_at.is_null())
+            .order_by(Document::archived_at.desc())
+            .get()
+            .await?,
+    )
+    .await
+}
+
+async fn summaries(documents: Vec<Document>) -> laravel::Result<Vec<DocumentSummaryDto>> {
     let mut summaries = Vec::with_capacity(documents.len());
     for document in documents {
         let Some(version) = versioning::status::latest(versionable(document.id)).await? else {
@@ -79,7 +99,36 @@ pub(super) fn view(document: Document, version: VersionDto) -> laravel::Result<D
         sections: compiled.sections,
         canonical_text: compiled.canonical_text,
         content_hash: compiled.content_hash,
+        standard: document.standard,
     })
+}
+
+/// (ai) The newest published version of one of the team's documents, as it reads; None when it is missing, another
+/// team's, or nothing is published yet. This is what gets sent for signature.
+pub async fn published_in_team(team_id: Uuid, id: Uuid) -> laravel::Result<Option<DocumentViewDto>> {
+    let Some(document) = Document::query()
+        .filter(Document::id.eq(id))
+        .filter(Document::team_id.eq(team_id))
+        .first()
+        .await?
+    else {
+        return Ok(None);
+    };
+
+    match versioning::status::latest_published(versionable(document.id)).await? {
+        Some(version) => Ok(Some(view(document, version)?)),
+        None => Ok(None),
+    }
+}
+
+/// (ai) A document as it read at one of its versions (a signed or out-for-signature version); None when the version
+/// isn't this document's. Refuses, like every view, if the stored version no longer compiles to its hash.
+pub async fn view_at(id: Uuid, version_id: Uuid) -> laravel::Result<Option<DocumentViewDto>> {
+    let (Some(document), Some(version)) = (Document::find(id).await?, version_of(id, version_id).await?) else {
+        return Ok(None);
+    };
+
+    Ok(Some(view(document, version)?))
 }
 
 /// (ai) The block tree saved in one version, for editing and for applying suggested edits.
@@ -182,6 +231,8 @@ pub async fn editor(team_id: Uuid, id: Uuid) -> laravel::Result<Option<EditorDto
         content_hash: view.content_hash,
         published: published.map(|version| short(&version.number)),
         blocks,
+        sections: view.sections,
+        standard: view.standard,
     }))
 }
 

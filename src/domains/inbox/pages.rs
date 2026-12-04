@@ -5,10 +5,22 @@ use laravel::str::Uuid;
 use super::{ops, status};
 use crate::models::User;
 
-pub async fn index(Authenticated(user): Authenticated<User>) -> laravel::Result<Page> {
-    let items = status::recent(&user, 50).await?;
+/// (ai) `?view=archived` shows archived notes instead of the inbox.
+#[laravel::query]
+pub struct InboxQuery {
+    view: Option<String>,
+}
 
-    Ok(inertia::render("domains/inbox/Index", props! { items }))
+pub async fn index(Authenticated(user): Authenticated<User>, Query(query): Query<InboxQuery>) -> laravel::Result<Page> {
+    let archived_view = query.view.as_deref() == Some("archived");
+    let items = if archived_view {
+        status::archived(&user, 50).await?
+    } else {
+        status::recent(&user, 50).await?
+    };
+    let view = if archived_view { "archived" } else { "inbox" };
+
+    Ok(inertia::render("domains/inbox/Index", props! { items, view }))
 }
 
 /// (ai) Opening a note marks it read and goes where it points (or back to the inbox).

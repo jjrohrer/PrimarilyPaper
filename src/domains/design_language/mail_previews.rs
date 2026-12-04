@@ -8,6 +8,7 @@ use laravel::prelude::*;
 use laravel::url;
 use serde::Serialize;
 
+use crate::domains::signing::mail::{SignatureReminderEmail, SignatureRequestEmail, SignedCopyEmail};
 use crate::domains::teams::mail::{AddedToTeamEmail, TeamInvitationEmail};
 use crate::domains::users;
 use crate::models::User;
@@ -19,7 +20,7 @@ struct PreviewDto {
     subject: String,
 }
 
-const SLUGS: [(&str, &str); 4] = [
+const SLUGS: [(&str, &str); 7] = [
     (
         "verify-email",
         "Verify your email (sent at sign-up and after changing your email)",
@@ -30,6 +31,15 @@ const SLUGS: [(&str, &str); 4] = [
     ),
     ("added-to-team", "Added to a team (someone who already has an account)"),
     ("team-invitation", "Invited to a team (an address with no account yet)"),
+    ("signature-request", "Please sign (to each signer, with their own link)"),
+    (
+        "signature-reminder",
+        "Reminder to sign (on request, or after 3 days; with a new link)",
+    ),
+    (
+        "signed-copy",
+        "Signed by everyone (to every signer and the sender, with the signed text attached)",
+    ),
 ];
 
 pub async fn index(Authenticated(user): Authenticated<User>) -> laravel::Result<Page> {
@@ -58,12 +68,44 @@ pub async fn show(Authenticated(user): Authenticated<User>, Params(slug): Params
     sample(&slug)
 }
 
+const SAMPLE_HASH: &str = "9f2c4e1ab37d05c8e6f1a2b3c4d5e6f708192a3b4c5d6e7f8091a2b3c4d5e6f7";
+
 fn sample(slug: &str) -> laravel::Result<Email> {
     match slug {
         "added-to-team" => mail::render(AddedToTeamEmail {
             inviter: "Sam Rivera".to_string(),
             team: "Acme Legal".to_string(),
             url: url::to("/teams/sample"),
+        }),
+        "signature-request" => mail::render(SignatureRequestEmail {
+            sender: "Sam Rivera".to_string(),
+            title: "Acme – Cloud Service Agreement".to_string(),
+            version: "1.0".to_string(),
+            party: "Customer".to_string(),
+            hash: SAMPLE_HASH.to_string(),
+            url: url::to("/sign/sample"),
+        }),
+        "signature-reminder" => mail::render(SignatureReminderEmail {
+            sender: "Sam Rivera".to_string(),
+            title: "Acme – Cloud Service Agreement".to_string(),
+            version: "1.0".to_string(),
+            party: "Customer".to_string(),
+            hash: SAMPLE_HASH.to_string(),
+            url: url::to("/sign/sample"),
+            sent_on: "Dec 1, 2026".to_string(),
+        }),
+        "signed-copy" => mail::render(SignedCopyEmail {
+            title: "Acme – Cloud Service Agreement".to_string(),
+            version: "1.0".to_string(),
+            hash: SAMPLE_HASH.to_string(),
+            file_name: "Acme – Cloud Service Agreement v1.0.txt".to_string(),
+            record_name: "Acme – Cloud Service Agreement v1.0 signatures.txt".to_string(),
+            signatures: vec![
+                "Sam Rivera for Provider (Acme, Inc.), 2026-12-04 15:02:11 UTC".to_string(),
+                "Alex Kim for Customer (Globex), 2026-12-04 16:40:03 UTC".to_string(),
+            ],
+            text: laravel::mail::Attachment::from_bytes(b"Sample signed text\n".to_vec(), "sample.txt"),
+            record: laravel::mail::Attachment::from_bytes(b"Sample signature record\n".to_vec(), "record.txt"),
         }),
         "team-invitation" => mail::render(TeamInvitationEmail {
             inviter: "Sam Rivera".to_string(),

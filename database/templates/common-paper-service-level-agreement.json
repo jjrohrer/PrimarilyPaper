@@ -1,0 +1,316 @@
+{
+    "slug": "common-paper-service-level-agreement",
+    "title": "Service Level Agreement",
+    "summary": "Uptime and support commitments, with service credits when they're missed.",
+    "category": "Selling software",
+    "publisher": "Common Paper",
+    "source_url": "https://github.com/CommonPaper/SLA",
+    "license": "CC BY 4.0",
+    "license_url": "https://creativecommons.org/licenses/by/4.0/",
+    "source_heading": "Service Level Agreement",
+    "blocks": [
+        {
+            "id": "title",
+            "kind": "title",
+            "content": [
+                {
+                    "type": "text",
+                    "text": "Service Level Agreement"
+                }
+            ]
+        },
+        {
+            "id": "cover-provider",
+            "kind": "field",
+            "heading": "Provider",
+            "content": []
+        },
+        {
+            "id": "cover-customer",
+            "kind": "field",
+            "heading": "Customer",
+            "content": []
+        },
+        {
+            "id": "cover-subscription-period",
+            "kind": "field",
+            "heading": "Subscription Period",
+            "content": []
+        },
+        {
+            "id": "cover-target-uptime",
+            "kind": "field",
+            "heading": "Target Uptime",
+            "content": []
+        },
+        {
+            "id": "cover-target-response-time",
+            "kind": "field",
+            "heading": "Target Response Time",
+            "content": []
+        },
+        {
+            "id": "cover-support-channel",
+            "kind": "field",
+            "heading": "Support Channel",
+            "content": []
+        },
+        {
+            "id": "cover-scheduled-downtime",
+            "kind": "field",
+            "heading": "Scheduled Downtime",
+            "content": []
+        },
+        {
+            "id": "cover-uptime-credit",
+            "kind": "field",
+            "heading": "Uptime Credit",
+            "content": []
+        },
+        {
+            "id": "cover-response-time-credit",
+            "kind": "field",
+            "heading": "Response Time Credit",
+            "content": []
+        },
+        {
+            "id": "s1",
+            "kind": "clause",
+            "content": [],
+            "heading": "Uptime",
+            "children": [
+                {
+                    "id": "s1-1",
+                    "kind": "clause",
+                    "content": [
+                        {
+                            "type": "text",
+                            "text": "If there is a Target Uptime, Provider will use commercially reasonable efforts to make the Cloud Service available for at least the Target Uptime as calculated each calendar month."
+                        }
+                    ],
+                    "heading": "Target Uptime",
+                    "children": []
+                },
+                {
+                    "id": "s1-2",
+                    "kind": "clause",
+                    "content": [
+                        {
+                            "type": "text",
+                            "text": "Provider and Customer agree to calculate availability of the Cloud Service as the total number of Available Minutes minus the number of Downtime Minutes, divided by the total number of Available Minutes, measured in a calendar month. If the Subscription Period includes a partial month, the numerator and denominator will only include the days that are part of the Subscription Period for that month."
+                        }
+                    ],
+                    "heading": "Calculating Uptime",
+                    "children": []
+                }
+            ]
+        },
+        {
+            "id": "s2",
+            "kind": "clause",
+            "content": [],
+            "heading": "Response Time",
+            "children": [
+                {
+                    "id": "s2-1",
+                    "kind": "clause",
+                    "content": [
+                        {
+                            "type": "text",
+                            "text": "If there is a Target Response Time, Provider will use commercially reasonable efforts to respond to support requests sent to the Support Channel within the Target Response Time."
+                        }
+                    ],
+                    "heading": "Target Response Time",
+                    "children": []
+                },
+                {
+                    "id": "s2-2",
+                    "kind": "clause",
+                    "content": [
+                        {
+                            "type": "text",
+                            "text": "Provider and Customer agree to calculate Provider’s response time as the total time between when Customer submits a support request to the Support Channel and when Provider or Provider’s support representative specifically acknowledges the request. An automated response is not a specific acknowledgement for purposes of this SLA."
+                        }
+                    ],
+                    "heading": "Calculating Response Time",
+                    "children": []
+                }
+            ]
+        },
+        {
+            "id": "s3",
+            "kind": "clause",
+            "content": [],
+            "heading": "Remedies",
+            "children": [
+                {
+                    "id": "s3-1",
+                    "kind": "clause",
+                    "content": [
+                        {
+                            "type": "text",
+                            "text": "If there is a Target Uptime and Cloud Service availability falls below the Target Uptime, Customer is eligible to receive an Uptime Credit. If there is a Target Response Time and neither Provider nor Provider’s support representative acknowledge a support request submitted to the Support Channel within the Target Response Time, Customer is eligible to receive a Response Time Credit. Service Credits only apply towards future Cloud Service Fees owed by Customer to Provider."
+                        }
+                    ],
+                    "heading": "Service Credit",
+                    "children": []
+                },
+                {
+                    "id": "s3-2",
+                    "kind": "clause",
+                    "content": [
+                        {
+                            "type": "text",
+                            "text": "To receive a Service Credit, Customer must notify Provider within 7 days of the end of the month in which Customer believes the Service Credit was earned, otherwise Service Credit eligibility will expire for that month."
+                        }
+                    ],
+                    "heading": "Requesting A Service Credit",
+                    "children": [
+                        {
+                            "id": "s3-2-1",
+                            "kind": "clause",
+                            "content": [
+                                {
+                                    "type": "text",
+                                    "text": "For Uptime Credit, Customer must include information about when it was unable to access the Cloud Service. Customer may be required to provide additional details about its attempts to access the Cloud Service. If Provider can verify Cloud Service unavailability in its internal monitoring systems and the disruption does not qualify as Excluded Minutes or Scheduled Downtime, Provider will calculate and issue the applicable Uptime Credit on Customer’s account to apply towards a future invoice."
+                                }
+                            ],
+                            "children": []
+                        },
+                        {
+                            "id": "s3-2-2",
+                            "kind": "clause",
+                            "content": [
+                                {
+                                    "type": "text",
+                                    "text": "For Response Time Credit, Customer must include information about when and how Customer contacted Provider. Customer may be required to provide additional details about the related incident and its attempts to receive support. If Provider can verify neither Provider nor Provider’s support representative responded to Customer’s support request within the Target Response Time, Provider will calculate and issue the applicable Response Time Credit on Customer’s account to apply towards a future invoice."
+                                }
+                            ],
+                            "children": []
+                        }
+                    ]
+                },
+                {
+                    "id": "s3-3",
+                    "kind": "clause",
+                    "content": [
+                        {
+                            "type": "text",
+                            "text": "Service Credits may not be exchanged for, or converted to, monetary amounts. Service Credits do not earn interest. Service Credits will not accumulate within a single Subscription Period in an amount more than 8% of Cloud Service Fees for that Subscription Period. Service Credits expire when the applicable Order Form ends."
+                        }
+                    ],
+                    "heading": "Service Credit Limitations",
+                    "children": []
+                },
+                {
+                    "id": "s3-4",
+                    "kind": "clause",
+                    "content": [
+                        {
+                            "type": "text",
+                            "text": "If the Cloud Service does not meet the Target Uptime for two (2) out of any three (3) consecutive months and Customer notified Provider of the failures within 7 days of the end of each impacted month, Customer may immediately terminate the affected Order Form by giving written notice to Provider. If Customer terminates an Order Form under this section, Provider will pay to Customer a prorated refund of prepaid fees for the remainder of the Subscription Period."
+                        }
+                    ],
+                    "heading": "Termination",
+                    "children": []
+                },
+                {
+                    "id": "s3-5",
+                    "kind": "clause",
+                    "content": [
+                        {
+                            "type": "text",
+                            "text": "This SLA describes Customer’s exclusive remedy and Provider’s entire liability for any failure of the Cloud Service to meet the Target Uptime and for any inability to meet the Target Response Time."
+                        }
+                    ],
+                    "heading": "Exclusive Remedy",
+                    "children": []
+                }
+            ]
+        },
+        {
+            "id": "s4",
+            "kind": "clause",
+            "content": [],
+            "heading": "Definitions",
+            "children": [
+                {
+                    "id": "s4-1",
+                    "kind": "clause",
+                    "content": [
+                        {
+                            "type": "text",
+                            "text": "\"Available Minutes\" means the total number of minutes in a calendar month, minus Excluded Minutes and Scheduled Downtime."
+                        }
+                    ],
+                    "children": []
+                },
+                {
+                    "id": "s4-2",
+                    "kind": "clause",
+                    "content": [
+                        {
+                            "type": "text",
+                            "text": "\"Downtime Minutes\" means the total number of minutes in a calendar month when the Cloud Service is not available to Customer, as confirmed by Provider’s internal monitoring systems, minus Excluded Minutes and Scheduled Downtime."
+                        }
+                    ],
+                    "children": []
+                },
+                {
+                    "id": "s4-3",
+                    "kind": "clause",
+                    "content": [
+                        {
+                            "type": "text",
+                            "text": "\"Excluded Minutes\" means when the Cloud Service is not available because of (a) a Force Majeure Event; (b) general Internet connectivity issues; (c) equipment or software made available by anyone other than Provider and that is not within Provider’s reasonable control; or (d) Customer’s use of the Cloud Service in a manner not authorized by the Agreement."
+                        }
+                    ],
+                    "children": []
+                },
+                {
+                    "id": "s4-4",
+                    "kind": "clause",
+                    "content": [
+                        {
+                            "type": "text",
+                            "text": "\"Service Credit\" means the accrued Uptime Credit plus the accrued Response Time Credit."
+                        }
+                    ],
+                    "children": []
+                },
+                {
+                    "id": "s4-5",
+                    "kind": "clause",
+                    "content": [
+                        {
+                            "type": "text",
+                            "text": "\"SLA\" means these SLA Standard Terms as incorporated into the applicable Order Form."
+                        }
+                    ],
+                    "children": []
+                },
+                {
+                    "id": "s4-6",
+                    "kind": "clause",
+                    "content": [
+                        {
+                            "type": "text",
+                            "text": "\"SLA Standard Terms\" means these Common Paper Service Level Agreement Standard Terms Version 2.0, which are posted at ."
+                        }
+                    ],
+                    "children": []
+                }
+            ]
+        },
+        {
+            "id": "attribution",
+            "kind": "paragraph",
+            "content": [
+                {
+                    "type": "text",
+                    "text": "Based on the Common Paper Service Level Agreement (https://github.com/CommonPaper/SLA), used under the Creative Commons Attribution 4.0 licence (https://creativecommons.org/licenses/by/4.0/). Changes made since are recorded in this agreement's version history."
+                }
+            ]
+        }
+    ]
+}

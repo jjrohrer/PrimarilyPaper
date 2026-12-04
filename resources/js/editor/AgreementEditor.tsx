@@ -18,10 +18,12 @@ import type { SharedProps, WordChange } from '../ui';
 
 export interface Block {
     id: string;
-    kind: 'title' | 'clause' | 'paragraph';
+    kind: 'title' | 'clause' | 'paragraph' | 'field' | 'change';
     heading?: string | null;
     content: Span[];
     children: Block[];
+    /** (ai) On a Change: the section of the standard terms it changes, and how. */
+    amends?: { target: string; effect: 'replaces' | 'adds_to' | 'removes' } | null;
 }
 
 interface Numbered {

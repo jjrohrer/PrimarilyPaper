@@ -3,6 +3,7 @@ use serde::Deserialize;
 use serde_json::{Value, json};
 
 use super::handler::Caller;
+use crate::domains::documents::blocks::Effect;
 use crate::domains::documents::edits::{self, Edit, Placement};
 use crate::domains::documents::{self, DocumentViewDto};
 use crate::domains::reviews::{self, IncomingFindingDto, NewReviewDto};
@@ -11,7 +12,12 @@ use crate::domains::suggestions::{self, NewClusterDto, NewSuggestionDto};
 pub const INSTRUCTIONS: &str = "Contracts are trees of numbered clauses. Read an agreement with get_agreement, \
 then post one review with post_review, or propose concrete edits with suggest_changes. Cite sections by their \
 number (\"2.1\") or id, and pass back the content_hash you read so your work is pinned to that exact version. \
-People accept or reject suggestions; read their comments with list_suggestions and answer with comment_on_cluster.";
+People accept or reject suggestions; read their comments with list_suggestions and answer with comment_on_cluster. \
+Sections of kind \"field\" are the Cover Page: values the terms use by name (heading \"Governing Law\", text \
+\"Delaware\"). Flag blank ones that matter in a review, and propose a value by rewording the field by its id. \
+When get_agreement shows a `standard`, the agreement is built on those published terms, which are locked: don't \
+reword, move or delete them. Propose what should differ as a Change (kind add_change, naming the section and an \
+effect); Changes win over the Cover Page and the standard terms.";
 
 pub fn definitions() -> Value {
     json!([
@@ -77,7 +83,7 @@ pub fn definitions() -> Value {
         {
             "name": "suggest_changes",
             "title": "Suggest changes",
-            "description": "Proposes a cluster of edits (reword, move or delete sections) to the version you read. A person accepts or rejects each one, or the whole cluster. Each edit must apply on its own to that version. Moving or deleting a section takes everything nested under it.",
+            "description": "Proposes a cluster of edits (reword, move or delete sections, or add a Change) to the version you read. A person accepts or rejects each one, or the whole cluster. Each edit must apply on its own to that version. Moving or deleting a section takes everything nested under it. On an agreement with `standard` terms, those terms are locked: only Cover Page fields and Changes can be reworded, and add_change is how to alter a standard section.",
             "inputSchema": {
                 "type": "object",
                 "properties": {
@@ -91,9 +97,10 @@ pub fn definitions() -> Value {
                         "items": {
                             "type": "object",
                             "properties": {
-                                "kind": { "type": "string", "enum": ["reword", "move", "delete"] },
-                                "section": { "type": "string", "description": "The section to change: a number such as \"2.1\" or an id." },
-                                "text": { "type": "string", "description": "reword only: the section's complete new text (not its sub-clauses). Write references to other sections as {{2.1}} so they renumber themselves." },
+                                "kind": { "type": "string", "enum": ["reword", "move", "delete", "add_change"] },
+                                "section": { "type": "string", "description": "The section to change: a number such as \"2.1\" or an id. For add_change, the section of the standard terms the new Change is about." },
+                                "text": { "type": "string", "description": "reword: the section's complete new text (not its sub-clauses). add_change: what this agreement says instead or in addition (omit when removing). Write references to other sections as {{2.1}} so they renumber themselves." },
+                                "effect": { "type": "string", "enum": ["replaces", "adds_to", "removes"], "description": "add_change only: whether the Change replaces the section, adds to it, or removes it." },
                                 "heading": { "type": "string", "description": "reword only, optional: a new heading." },
                                 "where": { "type": "string", "enum": ["before", "after", "inside"], "description": "move only." },
                                 "target": { "type": "string", "description": "move only: the section to move before, after or inside." },
@@ -144,12 +151,16 @@ pub async fn call(caller: &Caller<'_>, name: &str, arguments: Value) -> laravel:
                 "title": document.title,
                 "version": document.version,
                 "content_hash": document.content_hash,
+                "standard": document.standard,
                 "sections": document.sections.iter().map(|section| json!({
                     "id": section.id,
+                    "kind": section.kind,
                     "number": section.reference.as_deref().map(|reference| reference.trim_start_matches("Section ")),
+                    "label": section.label,
                     "heading": section.heading,
                     "text": section.text,
                     "depth": section.depth,
+                    "amends": section.amends,
                 })).collect::<Vec<_>>(),
                 "canonical_text": document.canonical_text,
             })),
@@ -275,6 +286,8 @@ struct IncomingSuggestion {
     #[serde(default)]
     target: Option<String>,
     #[serde(default)]
+    effect: Option<String>,
+    #[serde(default)]
     rationale: String,
 }
 
@@ -349,7 +362,27 @@ fn to_edit(document: &DocumentViewDto, incoming: &IncomingSuggestion) -> Result<
             Ok(Edit::Move { section_id, placement })
         }
         "delete" => Ok(Edit::Delete { section_id }),
-        other => Err(format!("unknown kind `{other}`; use reword, move or delete.")),
+        "add_change" => {
+            let effect = match incoming.effect.as_deref() {
+                Some("replaces") => Effect::Replaces,
+                Some("adds_to") => Effect::AddsTo,
+                Some("removes") => Effect::Removes,
+                _ => return Err("an add_change needs `effect`: replaces, adds_to or removes.".to_string()),
+            };
+            let text = incoming.text.as_deref().unwrap_or_default();
+            let content =
+                edits::spans_from_text(text, |key| document.find_section(key).map(|section| section.id.clone()))
+                    .map_err(|key| format!("the reference {{{{{key}}}}} is not a section of this agreement."))?;
+            Ok(Edit::AddChange {
+                section_id: format!("change-{}", &laravel::str::uuid().simple().to_string()[..8]),
+                target: section_id,
+                effect,
+                content,
+            })
+        }
+        other => Err(format!(
+            "unknown kind `{other}`; use reword, move, delete or add_change."
+        )),
     }
 }
 

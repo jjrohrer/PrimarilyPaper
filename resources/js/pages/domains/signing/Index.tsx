@@ -1,0 +1,293 @@
+import { Form, Link } from '@inertiajs/react';
+import { useState } from 'react';
+
+import { Badge, Button, Card, LinkButton, Page, TextField } from '../../../ui';
+import { SignerList, when, type Signer } from '../../../signing/SignerList';
+
+type RequestState = 'open' | 'completed' | 'declined' | 'cancelled';
+interface SignatureRequest {
+    id: string;
+    version: string;
+    content_hash: string;
+    sent_by: string;
+    sent_at: string;
+    state: RequestState;
+    completed_at: string | null;
+    superseded_by: string | null;
+    /** (ai) The viewer's own unsigned row on this open request, signable right here. */
+    mine: string | null;
+    signers: Signer[];
+}
+
+interface Props {
+    signing: {
+        id: string;
+        title: string;
+        sendable: {
+            version: string;
+            content_hash: string;
+            parties: { party: string; organization: string | null }[];
+            unfilled: string[];
+        } | null;
+        unpublished_drafts: boolean;
+        requests: SignatureRequest[];
+    };
+    me: { name: string; email: string };
+}
+
+const requestBadge: Record<RequestState, { tone: 'neutral' | 'info' | 'concern' | 'blocker'; label: string }> = {
+    open: { tone: 'info', label: 'Out for signature' },
+    completed: { tone: 'neutral', label: '✓ Signed by everyone' },
+    declined: { tone: 'blocker', label: 'Declined' },
+    cancelled: { tone: 'neutral', label: 'Withdrawn' },
+};
+
+/**
+ * (ai) Sending an agreement for signature. Only a published version goes out, pinned by its SHA-256, so drafts made
+ * afterwards don't change what people sign. Each signer gets their own emailed link and needs no account.
+ */
+export default function Index({ signing, me }: Props) {
+    const { id, title, sendable, unpublished_drafts, requests } = signing;
+    const open = requests.find((request) => request.state === 'open');
+
+    return (
+        <Page eyebrow="Signatures" title={title}>
+            <p className="mb-6 max-w-2xl text-sm text-stone-600">
+                Send the published version for signature. Each signer gets a link by email, reads the exact text with
+                its fingerprint, and signs by typing their name; no account needed. Anyone who hasn&apos;t signed after
+                3 days gets a reminder (up to 3), and you can remind them yourself once a day. When everyone has signed,
+                they all get the signed text.{' '}
+                <Link href={`/agreements/${id}/edit`} className="underline">
+                    Edit the agreement
+                </Link>{' '}
+                ·{' '}
+                <Link href={`/agreements/${id}/versions`} className="underline">
+                    Versions
+                </Link>
+            </p>
+
+            <div className="space-y-6">
+                {open && <RequestCard agreement={id} request={open} />}
+
+                {!sendable ? (
+                    <Card title="Nothing to sign yet">
+                        <p className="text-sm text-stone-600">
+                            Only a published version can be signed, so that everyone signs the same fixed text.{' '}
+                            <Link href={`/agreements/${id}/versions`} className="underline">
+                                Publish a version
+                            </Link>{' '}
+                            first.
+                        </p>
+                    </Card>
+                ) : (
+                    !open && (
+                        <SendForm agreement={id} sendable={sendable} unpublishedDrafts={unpublished_drafts} me={me} />
+                    )
+                )}
+
+                {requests
+                    .filter((request) => request !== open)
+                    .map((request) => (
+                        <RequestCard key={request.id} agreement={id} request={request} />
+                    ))}
+            </div>
+        </Page>
+    );
+}
+
+interface Row {
+    key: number;
+    party: string;
+    organization: string;
+    name: string;
+    email: string;
+}
+
+function SendForm({
+    agreement,
+    sendable,
+    unpublishedDrafts,
+    me,
+}: {
+    agreement: string;
+    sendable: NonNullable<Props['signing']['sendable']>;
+    unpublishedDrafts: boolean;
+    me: Props['me'];
+}) {
+    const [rows, setRows] = useState<Row[]>(() =>
+        sendable.parties.map((party, index) => ({
+            key: index,
+            party: party.party,
+            organization: party.organization ?? '',
+            name: index === 0 ? me.name : '',
+            email: index === 0 ? me.email : '',
+        })),
+    );
+    const change = (key: number, patch: Partial<Row>) =>
+        setRows((current) => current.map((row) => (row.key === key ? { ...row, ...patch } : row)));
+
+    return (
+        <Card title={`Send version ${sendable.version} for signature`}>
+            {unpublishedDrafts && (
+                <p className="mb-3 rounded-md bg-amber-50 px-3 py-2 text-sm text-amber-900 ring-1 ring-amber-300">
+                    There are drafts since version {sendable.version}; they won&apos;t be included.{' '}
+                    <Link href={`/agreements/${agreement}/versions`} className="underline">
+                        Publish them first
+                    </Link>{' '}
+                    to send them.
+                </p>
+            )}
+            {sendable.unfilled.length > 0 && (
+                <p className="mb-3 rounded-md bg-amber-50 px-3 py-2 text-sm text-amber-900 ring-1 ring-amber-300">
+                    The Cover Page in version {sendable.version} leaves{' '}
+                    {sendable.unfilled.length === 1 ? 'a field' : 'fields'} blank: {sendable.unfilled.join(', ')}. You
+                    can still send it.
+                </p>
+            )}
+            <Form action={`/agreements/${agreement}/signatures`} method="post" className="space-y-4">
+                {({ errors, processing }) => (
+                    <>
+                        {rows.map((row, index) => (
+                            <fieldset
+                                key={row.key}
+                                className="grid gap-3 rounded-md border border-stone-200 p-3 sm:grid-cols-2"
+                            >
+                                <legend className="flex items-center gap-2 px-1 text-sm font-semibold">
+                                    Signer {index + 1}
+                                    {rows.length > 1 && (
+                                        <button
+                                            type="button"
+                                            onClick={() => setRows((current) => current.filter((each) => each !== row))}
+                                            className="text-xs font-normal text-stone-500 underline hover:text-red-700"
+                                        >
+                                            Remove
+                                        </button>
+                                    )}
+                                </legend>
+                                <TextField
+                                    label="Signs for (party)"
+                                    name={`signers[${index}][party]`}
+                                    value={row.party}
+                                    onChange={(event) => change(row.key, { party: event.target.value })}
+                                    error={errors[`signers.${index}.party`]}
+                                    required
+                                />
+                                <TextField
+                                    label="Organization (optional)"
+                                    name={`signers[${index}][organization]`}
+                                    value={row.organization}
+                                    onChange={(event) => change(row.key, { organization: event.target.value })}
+                                    error={errors[`signers.${index}.organization`]}
+                                />
+                                <TextField
+                                    label="Name"
+                                    name={`signers[${index}][name]`}
+                                    value={row.name}
+                                    onChange={(event) => change(row.key, { name: event.target.value })}
+                                    error={errors[`signers.${index}.name`]}
+                                    autoComplete="off"
+                                    required
+                                />
+                                <TextField
+                                    label="Email"
+                                    type="email"
+                                    name={`signers[${index}][email]`}
+                                    value={row.email}
+                                    onChange={(event) => change(row.key, { email: event.target.value })}
+                                    error={errors[`signers.${index}.email`]}
+                                    autoComplete="off"
+                                    required
+                                />
+                            </fieldset>
+                        ))}
+                        {rows.length < 6 && (
+                            <button
+                                type="button"
+                                onClick={() =>
+                                    setRows((current) => [
+                                        ...current,
+                                        {
+                                            key: Math.max(-1, ...current.map((row) => row.key)) + 1,
+                                            party: current[current.length - 1]?.party ?? '',
+                                            organization: current[current.length - 1]?.organization ?? '',
+                                            name: '',
+                                            email: '',
+                                        },
+                                    ])
+                                }
+                                className="text-sm text-stone-600 underline hover:text-stone-900"
+                            >
+                                + Add a signer
+                            </button>
+                        )}
+                        <div className="flex flex-wrap items-center justify-between gap-3 border-t border-stone-200 pt-4">
+                            <p className="font-mono text-xs break-all text-stone-500">sha256 {sendable.content_hash}</p>
+                            <Button type="submit" disabled={processing}>
+                                Send for signature
+                            </Button>
+                        </div>
+                    </>
+                )}
+            </Form>
+        </Card>
+    );
+}
+
+function RequestCard({ agreement, request }: { agreement: string; request: SignatureRequest }) {
+    const badge = requestBadge[request.state];
+    const signed = request.signers.filter((signer) => signer.state === 'signed').length;
+
+    return (
+        <Card
+            muted={request.state === 'cancelled'}
+            title={
+                <span className="flex flex-wrap items-center gap-2">
+                    Version {request.version}
+                    <Badge tone={badge.tone}>{badge.label}</Badge>
+                    <span className="font-normal text-stone-500">
+                        sent by {request.sent_by}, {when(request.sent_at)} · {signed} of {request.signers.length} signed
+                    </span>
+                </span>
+            }
+            action={
+                request.state === 'open' && (
+                    <span className="flex flex-wrap items-center gap-2">
+                        {request.mine && <LinkButton href={`/signatures/${request.mine}`}>Sign now</LinkButton>}
+                        <Form
+                            action={`/agreements/${agreement}/signatures/${request.id}`}
+                            method="delete"
+                            options={{ preserveScroll: true }}
+                        >
+                            {({ processing }) => (
+                                <Button type="submit" variant="danger" disabled={processing}>
+                                    Withdraw
+                                </Button>
+                            )}
+                        </Form>
+                    </span>
+                )
+            }
+        >
+            {request.superseded_by && (
+                <p className="mb-3 rounded-md bg-amber-50 px-3 py-2 text-sm text-amber-900 ring-1 ring-amber-300">
+                    Version {request.superseded_by} has been published since. This request is still for version{' '}
+                    {request.version}; withdraw it and send again to have {request.superseded_by} signed instead.
+                </p>
+            )}
+            <SignerList
+                signers={request.signers}
+                remindAt={
+                    request.state === 'open'
+                        ? (signer) => `/agreements/${agreement}/signatures/${request.id}/signers/${signer}/reminders`
+                        : undefined
+                }
+            />
+            <div className="mt-3 flex flex-wrap items-center justify-between gap-3">
+                <p className="font-mono text-xs break-all text-stone-500">sha256 {request.content_hash}</p>
+                <Link href={`/agreements/${agreement}/signatures/${request.id}`} className="text-sm underline">
+                    {request.state === 'completed' ? 'Signed copy and files' : 'View with signatures'}
+                </Link>
+            </div>
+        </Card>
+    );
+}

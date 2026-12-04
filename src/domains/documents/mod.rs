@@ -1,6 +1,7 @@
 //! (ai) Documents: agreements, standards and reusable clauses, each a tree of blocks. Content is stored
 //! only as versions in the versioning domain; this domain owns the document record and the block compiler.
 
+pub mod archive_pages;
 pub mod blocks;
 pub mod changes;
 pub mod diff;
@@ -85,6 +86,9 @@ pub struct EditorDto {
     pub content_hash: String,
     pub published: Option<String>,
     pub blocks: Vec<blocks::Block>,
+    /// (ai) The numbered sections, for picking what a Change points at and for reading the locked terms.
+    pub sections: Vec<SectionDto>,
+    pub standard: Option<String>,
 }
 
 /// (ai) Why an edit from the editor was not saved.
@@ -125,6 +129,8 @@ pub enum EditRefusal {
     Stale(String),
     #[error("That change would not leave a valid agreement: {0}")]
     Invalid(String),
+    #[error("The {0} are used exactly as published, so they can't be edited here. Add a Change instead.")]
+    Locked(String),
 }
 
 /// (ai) One version in one section's history: what happened to the section, who did it, and how it then read.
@@ -159,6 +165,9 @@ pub struct DocumentViewDto {
     pub sections: Vec<SectionDto>,
     pub canonical_text: String,
     pub content_hash: String,
+    /// (ai) The standard terms this agreement is built on ("Common Paper Cloud Service Agreement"), which are
+    /// locked; None for an agreement written from scratch.
+    pub standard: Option<String>,
 }
 
 impl DocumentViewDto {

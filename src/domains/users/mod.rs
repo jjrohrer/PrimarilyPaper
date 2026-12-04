@@ -28,5 +28,6 @@ pub struct ViewerDto {
     pub id: i64,
     pub name: String,
     pub email: String,
+    pub email_verified: bool,
     pub is_admin: bool,
 }

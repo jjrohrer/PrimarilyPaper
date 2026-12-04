@@ -22,6 +22,7 @@ pub fn viewer(user: &User) -> ViewerDto {
         id: user.id,
         name: user.name.clone(),
         email: user.email.clone(),
+        email_verified: user.email_verified_at.is_some(),
         is_admin: user.is_admin,
     }
 }

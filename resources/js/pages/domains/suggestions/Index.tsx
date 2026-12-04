@@ -1,6 +1,6 @@
 import { Form, Link } from '@inertiajs/react';
 
-import { Badge, Button, Card, HashFingerprint, Page, TextArea, WordDiff } from '../../../ui';
+import { AskAi, Badge, Button, Card, HashFingerprint, Page, TextArea, WordDiff } from '../../../ui';
 import type { Fingerprint, WordChange } from '../../../ui';
 
 type Status = 'open' | 'accepted' | 'rejected' | 'superseded';
@@ -8,7 +8,7 @@ type Status = 'open' | 'accepted' | 'rejected' | 'superseded';
 interface Suggestion {
     id: string;
     position: number;
-    kind: 'reword' | 'move' | 'delete';
+    kind: 'reword' | 'move' | 'delete' | 'add_change';
     section_id: string;
     section: string | null;
     rationale: string;
@@ -44,7 +44,7 @@ interface Props {
     fingerprint: Fingerprint;
 }
 
-const kindLabel = { reword: 'Reword', move: 'Move', delete: 'Delete' };
+const kindLabel = { reword: 'Reword', move: 'Move', delete: 'Delete', add_change: 'Add a Change' };
 
 export default function Index({ agreement, clusters, fingerprint }: Props) {
     const base = `/agreements/${agreement.id}`;
@@ -65,13 +65,9 @@ export default function Index({ agreement, clusters, fingerprint }: Props) {
             </p>
 
             {clusters.length === 0 && (
-                <Card title="No suggestions yet" muted>
-                    <p className="text-sm text-stone-600">
-                        Ask Claude Code or Codex to suggest changes to this agreement. They use the{' '}
-                        <code className="font-mono text-xs">suggest_changes</code> tool, and each pass lands here as a
-                        cluster.
-                    </p>
-                </Card>
+                <div className="mb-6">
+                    <AskAi title={agreement.title} task="suggest" />
+                </div>
             )}
 
             <div className="space-y-6">
@@ -123,7 +119,9 @@ function SuggestionRow({ suggestion, action }: { suggestion: Suggestion; action:
                 )}
             </div>
 
-            {suggestion.kind === 'reword' && suggestion.words.length > 0 && <WordDiff words={suggestion.words} />}
+            {(suggestion.kind === 'reword' || suggestion.kind === 'add_change') && suggestion.words.length > 0 && (
+                <WordDiff words={suggestion.words} />
+            )}
             {suggestion.kind === 'move' && suggestion.moves_to && (
                 <p className="text-sm">
                     Moves {suggestion.section} with everything under it, to become {suggestion.moves_to}.

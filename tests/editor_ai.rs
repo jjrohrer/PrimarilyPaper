@@ -210,6 +210,7 @@ async fn an_added_clause_has_its_own_history_and_does_not_move_the_ones_it_renum
             text: "Each party may use AI tools of its own choosing.".to_string(),
         }],
         children: Vec::new(),
+        amends: None,
     };
     // (ai) Before "Use of AI Tools", so it and every section after it renumber.
     blocks.insert(3, added);

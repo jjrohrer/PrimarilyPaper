@@ -15,7 +15,22 @@ pub async fn create(
     title: &str,
     blocks: Vec<Block>,
 ) -> laravel::Result<DocumentViewDto> {
-    let new_version = compile_for_saving(&blocks, AuthorshipDto::person(creator.id, "Created"))?;
+    create_with_summary(creator, team_id, kind, title, blocks, "Created", None).await
+}
+
+/// (ai) Like `create`, with the first version's summary saying where it came from ("Started from …"). With a
+/// `standard` (its name), the agreement is on those standard terms: their text is fingerprinted now and locked.
+pub async fn create_with_summary(
+    creator: &User,
+    team_id: Uuid,
+    kind: DocumentKind,
+    title: &str,
+    blocks: Vec<Block>,
+    summary: &str,
+    standard: Option<&str>,
+) -> laravel::Result<DocumentViewDto> {
+    let new_version = compile_for_saving(&blocks, AuthorshipDto::person(creator.id, summary))?;
+    let standard_hash = standard.map(|_| blocks::standard_fingerprint(&blocks));
 
     db::transaction(async |_| {
         let document = create!(Document {
@@ -23,6 +38,8 @@ pub async fn create(
             team_id,
             kind,
             title,
+            standard,
+            standard_hash,
         })
         .await?;
         let version = versioning::ops::save_draft(versionable(document.id), VersionBump::Build, new_version).await?;
@@ -60,6 +77,9 @@ pub async fn revise_with(
     else {
         return Ok(None);
     };
+    if let Some(refusal) = locked(&document, &blocks) {
+        return Err(laravel::Error::new(422, refusal));
+    }
 
     let version = versioning::ops::save_draft(versionable(document.id), bump, new_version).await?;
 
@@ -84,6 +104,11 @@ pub async fn save_edit(
     }
     if let Err(problems) = blocks::compile(&blocks) {
         return Ok(Some(Err(EditRefusal::Invalid(problems.to_string()))));
+    }
+    if let Some(document) = Document::query().filter(Document::id.eq(id)).first().await?
+        && let Some(refusal) = locked(&document, &blocks)
+    {
+        return Ok(Some(Err(refusal)));
     }
 
     Ok(revise_with(
@@ -122,6 +147,19 @@ pub async fn restore(
     .await
 }
 
+/// (ai) Why this tree can't be saved on this document: it is on standard terms and the tree changes them.
+fn locked(document: &Document, blocks: &[Block]) -> Option<EditRefusal> {
+    let kept = document.standard_hash.as_deref()? == blocks::standard_fingerprint(blocks);
+    (!kept).then(|| EditRefusal::Locked(format!("{} terms", document.standard.as_deref().unwrap_or("standard"))))
+}
+
+/// (ai) Whether this tree keeps the document's standard terms as they were (always true without a standard).
+pub async fn keeps_standard(id: Uuid, blocks: &[Block]) -> laravel::Result<bool> {
+    let document = Document::query().filter(Document::id.eq(id)).first().await?;
+
+    Ok(document.is_none_or(|document| locked(&document, blocks).is_none()))
+}
+
 fn compile_for_saving(blocks: &[Block], by: AuthorshipDto) -> laravel::Result<NewVersionDto> {
     let compiled = blocks::compile(blocks).map_err(|problems| laravel::Error::new(422, problems))?;
 
@@ -158,4 +196,57 @@ pub async fn publish(
             Err(refusal) => Err(refusal),
         },
     ))
+}
+
+/// (ai) Renames an agreement: its name in lists and the title line of its text, saved as a draft like any edit.
+/// None when the agreement is missing or another team's.
+pub async fn rename(team_id: Uuid, id: Uuid, author: &User, name: &str) -> laravel::Result<Option<DocumentViewDto>> {
+    let Some(current) = status::current_in_team(team_id, id).await? else {
+        return Ok(None);
+    };
+    let Some(mut blocks) = status::blocks_at(current.version_id).await? else {
+        return Ok(None);
+    };
+    let title = vec![blocks::Span::Text { text: name.to_string() }];
+    match blocks.iter_mut().find(|block| block.kind == blocks::BlockKind::Title) {
+        Some(block) => block.content = title,
+        None => blocks.insert(
+            0,
+            Block {
+                id: "title".to_string(),
+                kind: blocks::BlockKind::Title,
+                heading: None,
+                content: title,
+                children: Vec::new(),
+                amends: None,
+            },
+        ),
+    }
+    Document::query()
+        .filter(Document::id.eq(id))
+        .update()
+        .title(name)
+        .await?;
+
+    revise_with(
+        team_id,
+        id,
+        VersionBump::Build,
+        blocks,
+        AuthorshipDto::person(author.id, &format!("Renamed to “{name}”")),
+    )
+    .await
+}
+
+/// (ai) Archives or restores an agreement. False when it is missing or another team's.
+pub async fn set_archived(team_id: Uuid, id: Uuid, archived: bool) -> laravel::Result<bool> {
+    let archived_at = archived.then(laravel::now);
+    let changed = Document::query()
+        .filter(Document::id.eq(id))
+        .filter(Document::team_id.eq(team_id))
+        .update()
+        .archived_at(archived_at)
+        .await?;
+
+    Ok(changed > 0)
 }

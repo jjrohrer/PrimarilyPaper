@@ -1,4 +1,4 @@
-import { Badge, Card, ClauseText, HashFingerprint, Page } from '../../../ui';
+import { AskAi, Badge, Card, ClauseText, HashFingerprint, Page } from '../../../ui';
 import type { Fingerprint, Section, Severity } from '../../../ui';
 
 interface Finding {
@@ -45,12 +45,13 @@ export default function Compare({ agreement, reviews, fingerprint }: Props) {
             title={agreement.title}
             aside={<HashFingerprint fingerprint={fingerprint} />}
         >
+            <div className="mb-6">
+                <AskAi title={agreement.title} task="review" />
+            </div>
             <div className="mb-8 grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
                 {reviews.length === 0 && (
                     <Card title="No reviews yet" muted>
-                        <p className="text-sm text-stone-600">
-                            Ask Claude Code or Codex to review this agreement over MCP. Each review lands here.
-                        </p>
+                        <p className="text-sm text-stone-600">Each review lands here, from any AI you connect.</p>
                     </Card>
                 )}
                 {reviews.map((review) => (

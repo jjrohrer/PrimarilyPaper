@@ -4,7 +4,7 @@ use laravel::prelude::*;
 use laravel::rate_limit::Limit;
 
 use crate::domains::users::{admin, auth_pages, profile, verification_pages};
-use crate::domains::{access, design_language, documents, inbox, reviews, suggestions, teams};
+use crate::domains::{access, design_language, documents, inbox, reviews, signing, suggestions, teams, templates};
 use crate::http::handlers::welcome;
 
 pub fn routes(route: &mut Router) {
@@ -15,6 +15,20 @@ pub fn routes(route: &mut Router) {
         access::protected_resource,
     );
     route.get("/.well-known/oauth-authorization-server", access::authorization_server);
+
+    // (ai) A signer's emailed link works without an account; the unguessable token in the path is the key.
+    route
+        .get("/sign/{token}", signing::sign_pages::show)
+        .middleware(Throttle::per_minute(30).bucket("sign-view"));
+    route
+        .post("/sign/{token}", signing::sign_pages::store)
+        .middleware(Throttle::per_minute(6).bucket("sign"));
+    route
+        .post("/sign/{token}/decline", signing::decline_pages::store)
+        .middleware(Throttle::per_minute(6).bucket("sign"));
+    route
+        .get("/sign/{token}/files/{file}", signing::file_pages::show_for_link)
+        .middleware(Throttle::per_minute(30).bucket("sign-view"));
 
     route.middleware(RedirectIfAuthenticated).group(|route| {
         route.get("/login", auth_pages::show_login);
@@ -58,12 +72,42 @@ pub fn routes(route: &mut Router) {
         .middleware(RequireVerifiedEmail)
         .group(|route| {
             route.get("/agreements", documents::pages::index);
+            route.get("/templates", templates::pages::index);
+            route.get("/templates/{template}", templates::pages::show);
+            route.post("/templates/{template}/agreements", templates::pages::store);
             route.get("/agreements/{agreement}/reviews", reviews::pages::index);
+            route.put("/agreements/{agreement}", documents::pages::update);
+            route.post("/agreements/{agreement}/archive", documents::archive_pages::store);
+            route.delete("/agreements/{agreement}/archive", documents::archive_pages::destroy);
             route.get("/agreements/{agreement}/edit", documents::editor_pages::show);
             route.post("/agreements/{agreement}/drafts", documents::draft_pages::store);
             route.post("/agreements/{agreement}/restores", documents::restore_pages::store);
             route.get("/agreements/{agreement}/versions", documents::publication_pages::index);
             route.post("/agreements/{agreement}/versions", documents::publication_pages::store);
+            route.get("/agreements/{agreement}/signatures", signing::pages::index);
+            route
+                .post("/agreements/{agreement}/signatures", signing::pages::store)
+                .middleware(Throttle::per_minute(6).bucket("signature-send"));
+            route.get("/agreements/{agreement}/signatures/{request}", signing::pages::show);
+            route.delete("/agreements/{agreement}/signatures/{request}", signing::pages::destroy);
+            route
+                .post(
+                    "/agreements/{agreement}/signatures/{request}/signers/{signer}/reminders",
+                    signing::reminder_pages::store,
+                )
+                .middleware(Throttle::per_minute(6).bucket("signature-remind"));
+            route.get(
+                "/agreements/{agreement}/signatures/{request}/files/{file}",
+                signing::file_pages::show,
+            );
+            route.get("/signatures/{signer}/files/{file}", signing::file_pages::show_signed_in);
+            route.get("/signatures/{signer}", signing::account_pages::show);
+            route
+                .post("/signatures/{signer}", signing::account_pages::store)
+                .middleware(Throttle::per_minute(6).bucket("sign"));
+            route
+                .post("/signatures/{signer}/decline", signing::decline_pages::store_signed_in)
+                .middleware(Throttle::per_minute(6).bucket("sign"));
             route.get("/agreements/{agreement}/suggestions", suggestions::pages::index);
             route.put(
                 "/agreements/{agreement}/suggestions/{suggestion}",
@@ -82,6 +126,9 @@ pub fn routes(route: &mut Router) {
             route.get("/inbox", inbox::pages::index);
             route.put("/inbox", inbox::pages::read_all);
             route.put("/inbox/{item}", inbox::pages::update);
+            route.delete("/inbox/{item}/read", inbox::read_pages::destroy);
+            route.post("/inbox/{item}/archive", inbox::archive_pages::store);
+            route.delete("/inbox/{item}/archive", inbox::archive_pages::destroy);
             route.get("/oauth/authorize", access::oauth_pages::show);
             route.post("/oauth/authorize", access::oauth_pages::store);
             route.delete("/profile/tokens/{token}", profile::destroy_token);
@@ -102,6 +149,8 @@ pub fn routes(route: &mut Router) {
             route.put("/admin/users/{account}", admin::update);
             route.get("/admin/ui", design_language::show);
             route.get("/admin/ui/editor", design_language::editor_mockup::show);
+            route.get("/admin/ui/agreement", design_language::agreement_mockup::show);
+            route.get("/admin/ui/explainers", design_language::explainers::show);
             route.get("/admin/ui/mail", design_language::mail_previews::index);
             route.get("/admin/ui/mail/{email}", design_language::mail_previews::show);
         });

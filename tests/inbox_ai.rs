@@ -108,3 +108,61 @@ async fn marking_all_read_clears_the_count(app: Application) -> laravel::Result<
 
     Ok(())
 }
+
+#[laravel::test]
+async fn a_note_can_be_marked_unread_archived_and_restored(app: Application) -> laravel::Result<()> {
+    use app::domains::inbox::{InboxTone, NewInboxItemDto, ops, status};
+
+    let me = User::factory().create().await?;
+    let stranger = User::factory().create().await?;
+    ops::deliver(
+        me.id,
+        NewInboxItemDto {
+            tone: InboxTone::Info,
+            title: "Review finished".into(),
+            body: None,
+            link: None,
+        },
+    )
+    .await?;
+    let item = status::recent(&me, 10).await?.remove(0).id;
+    let unread = async |user: &User| status::unread_count(user).await.unwrap();
+
+    app.put(format!("/inbox/{item}")).acting_as(&me).await.assert_redirect();
+    assert_eq!(unread(&me).await, 0);
+    app.delete(format!("/inbox/{item}/read"))
+        .acting_as(&stranger)
+        .await
+        .assert_not_found();
+    app.delete(format!("/inbox/{item}/read"))
+        .acting_as(&me)
+        .await
+        .assert_redirect();
+    assert_eq!(unread(&me).await, 1);
+
+    app.post(format!("/inbox/{item}/archive"))
+        .acting_as(&stranger)
+        .await
+        .assert_not_found();
+    app.post(format!("/inbox/{item}/archive"))
+        .acting_as(&me)
+        .await
+        .assert_redirect();
+    assert_eq!(unread(&me).await, 0);
+    assert!(status::recent(&me, 10).await?.is_empty());
+    app.get("/inbox?view=archived")
+        .acting_as(&me)
+        .await
+        .assert_inertia()
+        .equals("view", "archived")
+        .equals("items.0.title", "Review finished")
+        .equals("items.0.read", true);
+
+    app.delete(format!("/inbox/{item}/archive"))
+        .acting_as(&me)
+        .await
+        .assert_redirect();
+    assert_eq!(status::recent(&me, 10).await?.len(), 1);
+
+    Ok(())
+}

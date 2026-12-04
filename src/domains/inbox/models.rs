@@ -13,6 +13,7 @@ pub(super) struct InboxItem {
     pub body: Option<String>,
     pub link: Option<String>,
     pub read_at: Option<Timestamp>,
+    pub archived_at: Option<Timestamp>,
     pub created_at: Timestamp,
     pub updated_at: Timestamp,
 }
@@ -26,6 +27,7 @@ impl InboxItem {
             body: self.body,
             link: self.link,
             read: self.read_at.is_some(),
+            archived: self.archived_at.is_some(),
             created_at: self.created_at,
         }
     }

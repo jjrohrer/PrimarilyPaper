@@ -58,6 +58,9 @@ const pages = [
         },
     },
     { slug: 'versions', title: 'Versions', find: { from: '/agreements', link: /\/agreements\/[^/]+\/versions$/ } },
+    { slug: 'template-preview', title: 'Templates › Mutual NDA', path: '/templates/common-paper-mutual-nda' },
+    // (ai) Starts a new agreement from the template each run (archive or delete it afterwards).
+    { slug: 'template-agreement-edit', title: 'Agreement from a template › Editor', start: 'common-paper-mutual-nda' },
     { slug: 'profile', title: 'Profile', path: '/profile' },
     { slug: 'teams', title: 'Teams', path: '/teams' },
     { slug: 'team', title: 'Team', find: { from: '/teams', link: /\/teams\/[0-9a-f-]{36}$/ } },
@@ -77,7 +80,7 @@ await signIn(await member.newPage());
 
 for (const page of pages) {
     const tab = await (page.guest ? guest : member).newPage();
-    const url = page.path ?? (await resolve(tab, page.find));
+    const url = page.path ?? (page.start ? await start(tab, page.start) : await resolve(tab, page.find));
     await tab.goto(baseUrl + url, { waitUntil: 'networkidle' });
     await page.prepare?.(tab);
     await addBanner(tab, `${phase} — ${effort} — ${date} — ${page.title}`);
@@ -94,6 +97,17 @@ async function signIn(tab) {
     await tab.fill('input[name=password]', password);
     await Promise.all([tab.waitForURL((url) => !url.pathname.startsWith('/login')), tab.click('button[type=submit]')]);
     await tab.close();
+}
+
+async function start(tab, template) {
+    await tab.goto(`${baseUrl}/templates/${template}`, { waitUntil: 'networkidle' });
+    await tab.getByRole('button', { name: 'Use this template' }).click();
+    await tab.fill('dialog input[name=name]', 'Acme – Mutual NDA');
+    await Promise.all([
+        tab.waitForURL((url) => url.pathname.endsWith('/edit')),
+        tab.press('dialog input[name=name]', 'Enter'),
+    ]);
+    return new URL(tab.url()).pathname;
 }
 
 async function resolve(tab, { from, link }) {

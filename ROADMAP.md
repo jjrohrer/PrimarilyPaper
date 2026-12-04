@@ -14,6 +14,11 @@
 | Review comparison page | Reviews from several AIs lined up clause by clause |
 | Design language | Reusable UI kit (`resources/js/ui`) shown on `/admin/ui` |
 | User management | Sign up, sign in, sign out, password reset, profile, MCP tokens |
+| Ask an AI, from the page | AI reviews and Suggestions pages show the connect command and a ready-made request naming the agreement, with Copy |
+| Rename and archive agreements | Rename (name and title line, saved as a draft); Archive hides from the list and MCP, nothing deleted; Restore from Archived |
+| Start from a template | `/templates`: seven Common Paper standard agreements (CC BY 4.0: Mutual NDA, AI Addendum, Cloud Service, SLA, Pilot, Design Partner, Professional Services) converted to block trees with live cross-references; preview, name, start; or start blank. New accounts see it straight away |
+| Settings: view, then Edit | Profile, password, tokens, new team and invite show data first; forms open in a Modal |
+| Account menu and team banner | Name opens Profile / Switch team / Sign out; Switch team page; team banner with more than one team; Editor/Printout segmented control |
 | Inbox and invitation emails | A bell with unread count and an inbox page; joining a team (added, or by signing up after an invitation) leaves a note; invitations send branded emails (also previewed at `/admin/ui/mail`) |
 | MCP browser sign-in | `claude mcp add --transport http primarilypaper <app>/api/mcp`, then approve in the browser and pick a team (OAuth 2.1 + PKCE, dynamic registration); hour-long tokens that renew; disconnect on the profile |
 | Email verification and rate limits | New accounts confirm their email before using the app (and after changing it); limits on sign-in, sign-up, reset and verification emails, and 120 MCP calls a minute per user; amber "please wait" notes; branded emails previewed at `/admin/ui/mail` |
@@ -28,6 +33,16 @@
 | Publishing with collapsed versions | `/agreements/{id}/versions`: drafts collapse into one published version (1.0, 1.1, 2.0) described by its net change per section; no-net-change drafts publish nothing |
 | Block editor mockup | `/admin/ui/editor`: in-place editing (TipTap) with reference links, drag and drop, animated moves, keyboard shortcuts, undo, per-section version history with restore, defined terms, printout view |
 | AI suggestion clusters | AIs propose reword / move / delete clusters over MCP (`suggest_changes`, `list_suggestions`, `comment_on_cluster`); people accept or reject one or all, and comment; accepting saves a new version and supersedes competing suggestions; `/agreements/{id}/suggestions` |
+| Cover Page fields | Common Paper templates start with their Cover Page fields (parties, dates, Governing Law…); fill them in per agreement; they print as "Name: value" |
+| UX pass | Copy buttons wherever something is meant to be pasted; pointer cursor on everything clickable; notices float and fade instead of pushing the page; team shown as a chip in the top bar; previews open in a slide-over (✕, Close, Esc) and flash what you came from |
+| Inbox: unread and archive | Mark an item unread; archive and restore; Inbox / Archived views |
+| Standard terms locked, deals made with Changes | Template agreements show three parts: Cover Page, Standard Terms (locked, read in a slide-over) and Changes (replaces / adds to / removes a section, by id). The server refuses any save, restore or AI suggestion that alters the standard; AIs propose `add_change` instead. Changes print after a precedence line |
+| References in Changes, and reading with Changes | A Change's text can refer to sections (`{{4.4}}` when adding; click to edit and `{{` / `@` picks from a list); the terms slide-over reads "With our Changes" (replaced and removed sections struck, each Change in place) or "As published" |
+| Signatures (first slice) | `/agreements/{id}/signatures`: send the newest **published** version (pinned by id and SHA-256) to signers suggested from the Cover Page's parties; each gets an emailed link (no account), reads the exact text with its fingerprint, types their name and consents; IP and browser recorded; decline with a reason; withdraw; notes in the sender's inbox; when everyone has signed, everyone is emailed the signed text as a `.txt` whose `shasum -a 256` matches |
+| Signing inside the app | A signer with an account (matched by their verified email) gets an inbox note and a "Waiting for your signature" card, and signs at `/signatures/{id}` with the same page and record as the emailed link; "Sign now" on the Signatures page; agreement list shows Out for signature / ✓ Signed / Declined |
+| Signature block and signature record | Signed copy page (`/agreements/{id}/signatures/{request}`): the exact text, then a signature block (party, typed signature on a line, name, when), outside the hashed text; downloads of the signed text (`shasum` = the hash) and a plain-text signature record (who, for whom, when, email, IP); both attached to the completion email and downloadable from a signer's page |
+| Signing reminders | "Send a reminder" beside each unsigned signer, once a day at most; anyone unsigned 3 days after their last email is reminded automatically (hourly scheduler, up to 3 reminders). A reminder carries a fresh link that replaces the old one, since only link hashes are stored |
+| Explainers | Five pictures of "standard terms + Cover Page + Changes" in one carousel (remembers the last one, folds away) on templates, an empty agreement list and the agreement page; also `/admin/ui/explainers` |
 | First screens and design playbook | Landing page with a live, `shasum`-checkable fingerprint; product name and wordmark on sign-in and the app bar; `docs/design-playbook.md` |
 
 ## In progress
@@ -40,7 +55,9 @@
 
 | Item | Why |
 |---|---|
-| (choose from Later) | Everything in Next is done |
+| Signatures, next slice | A hash-chained signing log: each signature record's own hash, chained per agreement, so a removed or altered record shows |
+| Lock older template agreements | Agreements started from a template before the lock never recorded their standard, so they stay freely editable |
+| Simplify the GitHub rules for a solo developer | Approvals and stale approvals cost clicks on every merge |
 
 ## Later
 
@@ -48,7 +65,6 @@
 |---|---|
 | Block editor, next slices | Live numbering from the server compiler, defined-term checks; whole-agreement roll back on the Versions page |
 | Defined terms as symbols | Errors and warnings: undefined, unused, lowercase use |
-| Modifications to standard terms | Structured patches compiled to amendment language, plus a consolidated view |
 | Lockfile (after open standards) | Each published version records the exact versions and hashes of the standards it uses; nothing to lock until standards are imported |
 | Open standards imported unchanged | Common Paper (CC BY 4.0), pinned by version, drafts offered on upstream updates |
 | Promote / Current and subscriptions | Specific version, minor only, minor and modest, always current |

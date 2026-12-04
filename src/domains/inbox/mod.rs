@@ -1,10 +1,12 @@
 //! (ai) Inbox: each person's notes inside the app, behind the bell in the top bar, like Jutly's bell inbox. Other
 //! domains post to it (an invitation, later a finished AI review); a note stays unread until it is opened, and
-//! opening it goes to its link. Email is sent separately by whoever posts, so a note works with or without one.
+//! opening it goes to its link. A note can be marked unread again, or archived out of the way. Email is sent separately by whoever posts, so a note works with or without one.
 
+pub mod archive_pages;
 mod models;
 pub mod ops;
 pub mod pages;
+pub mod read_pages;
 pub mod status;
 
 use laravel::str::Uuid;
@@ -37,5 +39,6 @@ pub struct InboxItemDto {
     pub body: Option<String>,
     pub link: Option<String>,
     pub read: bool,
+    pub archived: bool,
     pub created_at: Timestamp,
 }

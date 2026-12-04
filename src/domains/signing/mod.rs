@@ -1,0 +1,210 @@
+//! (ai) Signing: sending one published version of an agreement to the people who sign it, and recording each
+//! signature. A request pins the version's id, number and SHA-256, so what people sign can't move under them;
+//! drafts and later versions don't touch it. Each signer gets an emailed link and needs no account. Signing records
+//! the typed name, the time, and the IP address and browser it came from; once everyone has signed, everyone gets
+//! the signed text as a plain-text file whose `shasum -a 256` is the hash on the page.
+
+pub mod account_pages;
+pub mod decline_pages;
+pub mod file_pages;
+pub mod mail;
+mod models;
+pub mod ops;
+pub mod pages;
+mod record;
+pub mod reminder_pages;
+pub mod sign_pages;
+pub mod status;
+
+use laravel::str::Uuid;
+use laravel::time::Timestamp;
+use serde::Serialize;
+
+use crate::domains::documents::blocks::SectionDto;
+use crate::domains::hashing::FingerprintDto;
+
+/// (ai) How a signer is reached: the token from their emailed link, or their signed-in account and signer id.
+#[derive(Clone, Copy)]
+pub enum SignerKey<'a> {
+    Token(&'a str),
+    Account(&'a crate::models::User, Uuid),
+}
+
+/// (ai) One person asked to sign, and the side they sign for ("Provider", for "Acme, Inc.").
+#[derive(Clone, Debug, PartialEq)]
+pub struct NewSignerDto {
+    pub party: String,
+    pub organization: Option<String>,
+    pub name: String,
+    pub email: String,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "snake_case")]
+pub enum RequestState {
+    Open,
+    Completed,
+    Declined,
+    Cancelled,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "snake_case")]
+pub enum SignerState {
+    Waiting,
+    Viewed,
+    Signed,
+    Declined,
+}
+
+#[derive(Clone, Debug, PartialEq, Serialize)]
+pub struct SignerDto {
+    pub id: Uuid,
+    pub party: String,
+    pub organization: Option<String>,
+    pub name: String,
+    /// (ai) Shown to the sender's team only; None on the signing page, where signers see each other's names.
+    pub email: Option<String>,
+    pub state: SignerState,
+    pub signed_at: Option<Timestamp>,
+    pub signed_name: Option<String>,
+    pub decline_reason: Option<String>,
+    pub reminded_at: Option<Timestamp>,
+    /// (ai) Whether the sender's team can send a reminder now; always false on the signer's own page.
+    pub can_remind: bool,
+}
+
+#[derive(Clone, Debug, PartialEq, Serialize)]
+pub struct SignatureRequestDto {
+    pub id: Uuid,
+    pub version: String,
+    pub content_hash: String,
+    pub sent_by: String,
+    pub sent_at: Timestamp,
+    pub state: RequestState,
+    pub completed_at: Option<Timestamp>,
+    /// (ai) The viewer's own unsigned row on this open request, so they can sign from the app.
+    pub mine: Option<Uuid>,
+    /// (ai) A newer version has been published since this went out; the request still stands for its own version.
+    pub superseded_by: Option<String>,
+    pub signers: Vec<SignerDto>,
+}
+
+/// (ai) A side of the agreement, suggested from the Cover Page ("Provider: Acme, Inc.").
+#[derive(Clone, Debug, PartialEq, Serialize)]
+pub struct PartyDto {
+    pub party: String,
+    pub organization: Option<String>,
+}
+
+/// (ai) What would be sent for signature right now: the newest published version.
+#[derive(Clone, Debug, PartialEq, Serialize)]
+pub struct SendableDto {
+    pub version: String,
+    pub content_hash: String,
+    pub parties: Vec<PartyDto>,
+    /// (ai) Cover Page fields left blank in that version, worth filling in (and publishing) before anyone signs.
+    pub unfilled: Vec<String>,
+}
+
+/// (ai) An agreement's signing page: what can be sent, and every request so far, newest first.
+#[derive(Clone, Debug, PartialEq, Serialize)]
+pub struct SigningPageDto {
+    pub id: Uuid,
+    pub title: String,
+    pub sendable: Option<SendableDto>,
+    /// (ai) Drafts saved since the newest published version, which signing won't include.
+    pub unpublished_drafts: bool,
+    pub requests: Vec<SignatureRequestDto>,
+}
+
+/// (ai) Download links for a completed request's two files, by file name.
+#[derive(Clone, Debug, PartialEq, Serialize)]
+pub struct SignedFilesDto {
+    pub text_name: String,
+    pub text_url: String,
+    pub record_name: String,
+    pub record_url: String,
+}
+
+/// (ai) Which of a completed request's files to download.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum SignedFile {
+    Text,
+    Record,
+}
+
+/// (ai) One signature request as a signed copy: the exact text, then the signature block, and the files once
+/// everyone has signed. For the sender's team.
+#[derive(Clone, Debug, Serialize)]
+pub struct SignedCopyDto {
+    pub document_id: Uuid,
+    pub title: String,
+    pub version: String,
+    pub sent_by: String,
+    pub state: RequestState,
+    pub completed_at: Option<Timestamp>,
+    pub signers: Vec<SignerDto>,
+    pub sections: Vec<SectionDto>,
+    pub fingerprint: FingerprintDto,
+    pub files: Option<SignedFilesDto>,
+}
+
+/// (ai) What a signer sees behind their link: the exact version, its hash and fingerprint, and who else signs.
+#[derive(Clone, Debug, Serialize)]
+pub struct SignerViewDto {
+    /// (ai) Where the Sign and Decline forms post: `/sign/{token}` or `/signatures/{signer}`.
+    pub action: String,
+    pub title: String,
+    pub version: String,
+    pub sent_by: String,
+    pub state: RequestState,
+    pub me: SignerDto,
+    pub signers: Vec<SignerDto>,
+    pub sections: Vec<SectionDto>,
+    pub fingerprint: FingerprintDto,
+    /// (ai) The signed text and signature record, once everyone has signed.
+    pub files: Option<SignedFilesDto>,
+}
+
+/// (ai) An agreement waiting for the viewer's signature.
+#[derive(Clone, Debug, PartialEq, Serialize)]
+pub struct WaitingDto {
+    pub signer_id: Uuid,
+    pub title: String,
+    pub version: String,
+    pub party: String,
+}
+
+#[derive(Debug, PartialEq, thiserror::Error)]
+pub enum SendRefusal {
+    #[error("Publish a version first: only a published version can be sent for signature.")]
+    NotPublished,
+    #[error("This agreement is already out for signature. Cancel that request to send a new one.")]
+    AlreadyOut,
+    #[error("Each signer needs their own email address.")]
+    SameEmailTwice,
+}
+
+#[derive(Debug, PartialEq, thiserror::Error)]
+pub enum RemindRefusal {
+    #[error("This request is closed, so there's no one to remind.")]
+    Closed,
+    #[error("{0} has already signed or declined.")]
+    Done(String),
+    #[error("{0} was emailed in the last day. You can remind them once a day.")]
+    TooSoon(String),
+}
+
+#[derive(Debug, PartialEq, thiserror::Error)]
+pub enum SignRefusal {
+    #[error("You have already signed this agreement.")]
+    AlreadySigned,
+    #[error("This request is closed: {0}.")]
+    Closed(&'static str),
+    #[error(
+        "The agreement no longer matches the version that was sent, so it can't be signed. Ask the sender to send it again."
+    )]
+    Changed,
+}

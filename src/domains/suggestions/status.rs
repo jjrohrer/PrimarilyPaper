@@ -109,9 +109,15 @@ fn view(suggestion: Suggestion, against: &[Block], changed_since: bool) -> Sugge
     let edit = suggestion.edit.0;
     let before = blocks::compile(against).ok();
     let reference = |compiled: &CompiledDto, id: &str| compiled.find(id).and_then(|section| section.reference.clone());
-    let section = before
-        .as_ref()
-        .and_then(|compiled| reference(compiled, edit.section_id()));
+    let section = match &edit {
+        Edit::AddChange { target, effect, .. } => before
+            .as_ref()
+            .and_then(|compiled| reference(compiled, target))
+            .map(|target| format!("A new Change ({} {target})", effect.words())),
+        _ => before
+            .as_ref()
+            .and_then(|compiled| reference(compiled, edit.section_id())),
+    };
 
     let mut words = Vec::new();
     let mut moves_to = None;
@@ -136,6 +142,7 @@ fn view(suggestion: Suggestion, against: &[Block], changed_since: bool) -> Sugge
                         .as_ref()
                         .and_then(|compiled| reference(compiled, edit.section_id()));
                 }
+                Edit::AddChange { .. } => words = diff::words("", &text(&after)),
                 Edit::Delete { section_id } => {
                     if let Some(compiled) = &before {
                         removes = compiled
@@ -157,6 +164,7 @@ fn view(suggestion: Suggestion, against: &[Block], changed_since: bool) -> Sugge
             Edit::Reword { .. } => "reword",
             Edit::Move { .. } => "move",
             Edit::Delete { .. } => "delete",
+            Edit::AddChange { .. } => "add_change",
         },
         section_id: edit.section_id().to_string(),
         section,
