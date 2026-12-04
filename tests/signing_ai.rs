@@ -1,0 +1,286 @@
+//! (ai) Signing: a published version goes out for signature, each signer signs through their emailed link, and the
+//! last signature sends everyone the signed text.
+
+use app::domains::documents::blocks::{Block, Span};
+use app::domains::signing::mail::{SignatureRequestEmail, SignedCopyEmail};
+use app::domains::{documents, teams};
+use app::models::User;
+use laravel::mail;
+use laravel::str::Uuid;
+use laravel::testing::prelude::*;
+use serde_json::json;
+
+struct Started {
+    user: User,
+    team: Uuid,
+    id: Uuid,
+}
+
+async fn start_nda(app: &Application, publish: bool) -> laravel::Result<Started> {
+    let mut user = User::factory().create().await?;
+    let team = teams::ops::create_team(&mut user, "Mine", true).await?;
+    app.post("/templates/common-paper-mutual-nda/agreements")
+        .acting_as(&user)
+        .form([("name", "Acme NDA")])
+        .await
+        .assert_redirect();
+    let id = documents::status::list_for_team(team.id).await?[0].id;
+    let started = Started {
+        user,
+        team: team.id,
+        id,
+    };
+    if publish {
+        fill(app, &started, "cover-party-1", "Acme, Inc.").await?;
+        publish_minor(app, &started).await?;
+    }
+
+    Ok(started)
+}
+
+async fn fill(app: &Application, started: &Started, field: &str, value: &str) -> laravel::Result<()> {
+    let view = documents::status::current_in_team(started.team, started.id)
+        .await?
+        .unwrap();
+    let mut tree: Vec<Block> = documents::status::blocks_at(view.version_id).await?.unwrap();
+    tree.iter_mut().find(|block| block.id == field).unwrap().content = vec![Span::Text { text: value.into() }];
+    app.post(format!("/agreements/{}/drafts", started.id))
+        .acting_as(&started.user)
+        .json(json!({
+            "base_version_id": view.version_id,
+            "blocks": serde_json::to_string(&tree).unwrap(),
+            "summary": format!("Filled in {field}"),
+        }))
+        .await
+        .assert_redirect();
+
+    Ok(())
+}
+
+async fn publish_minor(app: &Application, started: &Started) -> laravel::Result<()> {
+    app.post(format!("/agreements/{}/versions", started.id))
+        .acting_as(&started.user)
+        .form([("bump", "minor")])
+        .await
+        .assert_redirect();
+
+    Ok(())
+}
+
+async fn send(app: &Application, started: &Started) -> laravel::testing::TestResponse {
+    app.post(format!("/agreements/{}/signatures", started.id))
+        .acting_as(&started.user)
+        .from(&format!("/agreements/{}/signatures", started.id))
+        .form([
+            ("signers[0][party]", "Party 1"),
+            ("signers[0][organization]", "Acme, Inc."),
+            ("signers[0][name]", "Sam Rivera"),
+            ("signers[0][email]", "sam@acme.test"),
+            ("signers[1][party]", "Party 2"),
+            ("signers[1][organization]", "Globex"),
+            ("signers[1][name]", "Alex Kim"),
+            ("signers[1][email]", "Alex@Globex.test"),
+        ])
+        .await
+}
+
+fn token_of(url: &str) -> String {
+    url.rsplit('/').next().unwrap().to_string()
+}
+
+#[laravel::test]
+async fn everyone_signs_the_published_version_and_gets_the_signed_text(app: Application) -> laravel::Result<()> {
+    let mail = mail::fake();
+    let started = start_nda(&app, true).await?;
+    let published = documents::status::published_in_team(started.team, started.id)
+        .await?
+        .unwrap();
+
+    let page = app
+        .get(format!("/agreements/{}/signatures", started.id))
+        .acting_as(&started.user)
+        .await
+        .assert_inertia();
+    page.component("domains/signing/Index")
+        .equals("signing.sendable.version", "1.0")
+        .equals("signing.sendable.parties.0.party", "Party 1")
+        .equals("signing.sendable.parties.0.organization", "Acme, Inc.")
+        .equals("signing.sendable.parties.1.organization", json!(null));
+
+    send(&app, &started).await.assert_session_has(
+        "status",
+        "Sent for signature. Each signer has an email with their link.",
+    );
+    send(&app, &started).await.assert_session_has(
+        "status",
+        "This agreement is already out for signature. Cancel that request to send a new one.",
+    );
+
+    let invitations = mail.queued::<SignatureRequestEmail>();
+    assert_eq!(
+        invitations.len(),
+        2,
+        "one email per signer, and none for the refused second send"
+    );
+    assert_eq!(invitations[0].mailable().hash, published.content_hash);
+    let sam = token_of(&invitations[0].mailable().url);
+    let alex = token_of(&invitations[1].mailable().url);
+
+    app.get(format!("/sign/{sam}"))
+        .await
+        .assert_inertia()
+        .component("domains/signing/Sign")
+        .equals("signing.me.name", "Sam Rivera")
+        .equals("signing.me.email", json!(null))
+        .equals("signing.fingerprint.hash", published.content_hash.as_str())
+        .equals("signing.state", "open");
+    app.get("/sign/not-a-real-token").await.assert_not_found();
+
+    // (ai) No consent, no signature.
+    app.post(format!("/sign/{sam}"))
+        .from(&format!("/sign/{sam}"))
+        .form([("name", "Sam Rivera")])
+        .await
+        .assert_redirect_back_with_errors(&["consent"]);
+    app.post(format!("/sign/{sam}"))
+        .form([("name", "Sam Rivera"), ("consent", "1")])
+        .await
+        .assert_redirect();
+    app.post(format!("/sign/{sam}"))
+        .form([("name", "Sam Rivera"), ("consent", "1")])
+        .await
+        .assert_session_has("status", "You have already signed this agreement.");
+    assert!(
+        mail.queued::<SignedCopyEmail>().is_empty(),
+        "not everyone has signed yet"
+    );
+
+    let page = app
+        .get(format!("/agreements/{}/signatures", started.id))
+        .acting_as(&started.user)
+        .await
+        .assert_inertia();
+    page.equals("signing.requests.0.state", "open")
+        .equals("signing.requests.0.signers.0.state", "signed")
+        .equals("signing.requests.0.signers.1.state", "waiting")
+        .equals("signing.requests.0.signers.1.email", "alex@globex.test");
+
+    app.post(format!("/sign/{alex}"))
+        .form([("name", "Alex Kim"), ("consent", "on")])
+        .await
+        .assert_redirect();
+
+    let copies = mail.queued::<SignedCopyEmail>();
+    assert_eq!(copies.len(), 3, "both signers and the sender");
+    assert_eq!(copies[0].mailable().hash, published.content_hash);
+    assert_eq!(copies[0].mailable().file_name, "Acme NDA v1.0.txt");
+    assert!(copies[0].mailable().signatures[1].starts_with("Alex Kim for Party 2 (Globex), "));
+
+    let page = app
+        .get(format!("/agreements/{}/signatures", started.id))
+        .acting_as(&started.user)
+        .await
+        .assert_inertia();
+    page.equals("signing.requests.0.state", "completed");
+    app.get("/inbox")
+        .acting_as(&started.user)
+        .await
+        .assert_inertia()
+        .equals("items.0.title", "Everyone signed Acme NDA");
+
+    Ok(())
+}
+
+#[laravel::test]
+async fn only_a_published_version_goes_out_and_later_drafts_dont_change_it(app: Application) -> laravel::Result<()> {
+    let mail = mail::fake();
+    let started = start_nda(&app, false).await?;
+    send(&app, &started).await.assert_session_has(
+        "status",
+        "Publish a version first: only a published version can be sent for signature.",
+    );
+
+    publish_minor(&app, &started).await?;
+    send(&app, &started).await.assert_redirect();
+    fill(&app, &started, "cover-purpose", "Evaluating a partnership").await?;
+    publish_minor(&app, &started).await?;
+
+    let page = app
+        .get(format!("/agreements/{}/signatures", started.id))
+        .acting_as(&started.user)
+        .await
+        .assert_inertia();
+    page.equals("signing.requests.0.version", "1.0")
+        .equals("signing.requests.0.superseded_by", "1.1")
+        .equals("signing.sendable.version", "1.1");
+
+    // (ai) Another team can't see or withdraw it.
+    let mut stranger = User::factory().create().await?;
+    teams::ops::create_team(&mut stranger, "Theirs", true).await?;
+    app.get(format!("/agreements/{}/signatures", started.id))
+        .acting_as(&stranger)
+        .await
+        .assert_not_found();
+
+    let request = page
+        .prop("signing.requests.0.id")
+        .and_then(|id| id.as_str())
+        .unwrap()
+        .to_string();
+    app.delete(format!("/agreements/{}/signatures/{request}", started.id))
+        .acting_as(&stranger)
+        .await
+        .assert_not_found();
+    app.delete(format!("/agreements/{}/signatures/{request}", started.id))
+        .acting_as(&started.user)
+        .await
+        .assert_redirect();
+
+    let token = token_of(&mail.queued::<SignatureRequestEmail>()[0].mailable().url);
+    app.post(format!("/sign/{token}"))
+        .form([("name", "Sam Rivera"), ("consent", "1")])
+        .await
+        .assert_session_has("status", "This request is closed: the sender withdrew it.");
+
+    Ok(())
+}
+
+#[laravel::test]
+async fn declining_closes_the_request_and_tells_the_sender(app: Application) -> laravel::Result<()> {
+    let mail = mail::fake();
+    let started = start_nda(&app, true).await?;
+    send(&app, &started).await.assert_redirect();
+    let invitations = mail.queued::<SignatureRequestEmail>();
+    let alex = token_of(&invitations[1].mailable().url);
+    let sam = token_of(&invitations[0].mailable().url);
+
+    app.post(format!("/sign/{alex}/decline"))
+        .form([("reason", "We need a longer term.")])
+        .await
+        .assert_session_has("status", "You declined to sign. The sender has been told.");
+    app.post(format!("/sign/{sam}"))
+        .form([("name", "Sam Rivera"), ("consent", "1")])
+        .await
+        .assert_session_has("status", "This request is closed: someone declined to sign.");
+
+    app.get("/inbox")
+        .acting_as(&started.user)
+        .await
+        .assert_inertia()
+        .equals("items.0.title", "Alex Kim declined to sign Acme NDA")
+        .equals("items.0.body", "“We need a longer term.”");
+    app.get(format!("/agreements/{}/signatures", started.id))
+        .acting_as(&started.user)
+        .await
+        .assert_inertia()
+        .equals("signing.requests.0.state", "declined")
+        .equals("signing.requests.0.signers.1.decline_reason", "We need a longer term.");
+
+    // (ai) A declined request no longer blocks sending again.
+    send(&app, &started).await.assert_session_has(
+        "status",
+        "Sent for signature. Each signer has an email with their link.",
+    );
+
+    Ok(())
+}

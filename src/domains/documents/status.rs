@@ -103,6 +103,34 @@ pub(super) fn view(document: Document, version: VersionDto) -> laravel::Result<D
     })
 }
 
+/// (ai) The newest published version of one of the team's documents, as it reads; None when it is missing, another
+/// team's, or nothing is published yet. This is what gets sent for signature.
+pub async fn published_in_team(team_id: Uuid, id: Uuid) -> laravel::Result<Option<DocumentViewDto>> {
+    let Some(document) = Document::query()
+        .filter(Document::id.eq(id))
+        .filter(Document::team_id.eq(team_id))
+        .first()
+        .await?
+    else {
+        return Ok(None);
+    };
+
+    match versioning::status::latest_published(versionable(document.id)).await? {
+        Some(version) => Ok(Some(view(document, version)?)),
+        None => Ok(None),
+    }
+}
+
+/// (ai) A document as it read at one of its versions (a signed or out-for-signature version); None when the version
+/// isn't this document's. Refuses, like every view, if the stored version no longer compiles to its hash.
+pub async fn view_at(id: Uuid, version_id: Uuid) -> laravel::Result<Option<DocumentViewDto>> {
+    let (Some(document), Some(version)) = (Document::find(id).await?, version_of(id, version_id).await?) else {
+        return Ok(None);
+    };
+
+    Ok(Some(view(document, version)?))
+}
+
 /// (ai) The block tree saved in one version, for editing and for applying suggested edits.
 pub async fn blocks_at(version_id: Uuid) -> laravel::Result<Option<Vec<Block>>> {
     match versioning::status::find(version_id).await? {

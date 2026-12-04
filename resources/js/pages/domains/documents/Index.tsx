@@ -54,6 +54,9 @@ export default function AgreementsIndex({ agreements, archived }: { agreements: 
                                 <Link href={`/agreements/${agreement.id}/versions`} className="underline">
                                     Versions
                                 </Link>
+                                <Link href={`/agreements/${agreement.id}/signatures`} className="underline">
+                                    Signatures
+                                </Link>
                                 <Link href={`/agreements/${agreement.id}/suggestions`} className="underline">
                                     Suggestions
                                 </Link>

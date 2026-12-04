@@ -50,8 +50,12 @@ export default function Versions({ publications }: Props) {
                 . See also{' '}
                 <Link href={`/agreements/${id}/suggestions`} className="underline">
                     Suggestions
-                </Link>
-                .
+                </Link>{' '}
+                and{' '}
+                <Link href={`/agreements/${id}/signatures`} className="underline">
+                    Signatures
+                </Link>{' '}
+                (only a published version can be signed).
             </p>
 
             {pending ? (

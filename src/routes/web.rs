@@ -4,7 +4,7 @@ use laravel::prelude::*;
 use laravel::rate_limit::Limit;
 
 use crate::domains::users::{admin, auth_pages, profile, verification_pages};
-use crate::domains::{access, design_language, documents, inbox, reviews, suggestions, teams, templates};
+use crate::domains::{access, design_language, documents, inbox, reviews, signing, suggestions, teams, templates};
 use crate::http::handlers::welcome;
 
 pub fn routes(route: &mut Router) {
@@ -15,6 +15,17 @@ pub fn routes(route: &mut Router) {
         access::protected_resource,
     );
     route.get("/.well-known/oauth-authorization-server", access::authorization_server);
+
+    // (ai) A signer's emailed link works without an account; the unguessable token in the path is the key.
+    route
+        .get("/sign/{token}", signing::sign_pages::show)
+        .middleware(Throttle::per_minute(30).bucket("sign-view"));
+    route
+        .post("/sign/{token}", signing::sign_pages::store)
+        .middleware(Throttle::per_minute(6).bucket("sign"));
+    route
+        .post("/sign/{token}/decline", signing::decline_pages::store)
+        .middleware(Throttle::per_minute(6).bucket("sign"));
 
     route.middleware(RedirectIfAuthenticated).group(|route| {
         route.get("/login", auth_pages::show_login);
@@ -70,6 +81,11 @@ pub fn routes(route: &mut Router) {
             route.post("/agreements/{agreement}/restores", documents::restore_pages::store);
             route.get("/agreements/{agreement}/versions", documents::publication_pages::index);
             route.post("/agreements/{agreement}/versions", documents::publication_pages::store);
+            route.get("/agreements/{agreement}/signatures", signing::pages::index);
+            route
+                .post("/agreements/{agreement}/signatures", signing::pages::store)
+                .middleware(Throttle::per_minute(6).bucket("signature-send"));
+            route.delete("/agreements/{agreement}/signatures/{request}", signing::pages::destroy);
             route.get("/agreements/{agreement}/suggestions", suggestions::pages::index);
             route.put(
                 "/agreements/{agreement}/suggestions/{suggestion}",

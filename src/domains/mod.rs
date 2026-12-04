@@ -5,6 +5,7 @@ pub mod hashing;
 pub mod inbox;
 pub mod mcp;
 pub mod reviews;
+pub mod signing;
 pub mod suggestions;
 pub mod teams;
 pub mod templates;
