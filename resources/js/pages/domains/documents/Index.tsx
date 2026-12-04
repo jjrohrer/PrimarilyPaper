@@ -1,7 +1,7 @@
 import { Form, Link, router, usePage } from '@inertiajs/react';
 import { useState } from 'react';
 
-import { Button, Card, LinkButton, Modal, ModalButtons, Page, Table, TextField } from '../../../ui';
+import { Badge, Button, Card, LinkButton, Modal, ModalButtons, Page, Table, TextField } from '../../../ui';
 import type { SharedProps } from '../../../ui';
 import { ExplainerCarousel } from '../../../explainers/ExplainerCarousel';
 
@@ -13,7 +13,34 @@ interface Agreement {
     published: string | null;
 }
 
-export default function AgreementsIndex({ agreements, archived }: { agreements: Agreement[]; archived: Agreement[] }) {
+type SigningState = 'open' | 'completed' | 'declined';
+
+interface ToSign {
+    signer_id: string;
+    title: string;
+    version: string;
+    party: string;
+}
+
+const signingBadge: Record<SigningState, { tone: 'neutral' | 'info' | 'blocker'; label: string }> = {
+    open: { tone: 'info', label: 'Out for signature' },
+    completed: { tone: 'neutral', label: '✓ Signed' },
+    declined: { tone: 'blocker', label: 'Declined' },
+};
+
+export default function AgreementsIndex({
+    agreements,
+    archived,
+    signatures,
+    to_sign,
+}: {
+    agreements: Agreement[];
+    archived: Agreement[];
+    /** (ai) Each agreement's newest signature request, by agreement id (withdrawn ones left out). */
+    signatures: Record<string, SigningState>;
+    /** (ai) Agreements waiting for the viewer's own signature, on any team. */
+    to_sign: ToSign[];
+}) {
     const { current_team } = usePage<SharedProps>().props;
     const [renaming, setRenaming] = useState<Agreement | null>(null);
     const [archiving, setArchiving] = useState<Agreement | null>(null);
@@ -25,6 +52,28 @@ export default function AgreementsIndex({ agreements, archived }: { agreements: 
             title="Agreements"
             aside={agreements.length > 0 && <LinkButton href="/templates">New agreement</LinkButton>}
         >
+            {to_sign.length > 0 && (
+                <div className="mb-6">
+                    <Card title="Waiting for your signature">
+                        <ul className="divide-y divide-stone-200">
+                            {to_sign.map((each) => (
+                                <li
+                                    key={each.signer_id}
+                                    className="flex flex-wrap items-center justify-between gap-3 py-2 text-sm"
+                                >
+                                    <span>
+                                        <span className="font-medium">{each.title}</span>{' '}
+                                        <span className="text-stone-500">
+                                            · version {each.version} · for {each.party}
+                                        </span>
+                                    </span>
+                                    <LinkButton href={`/signatures/${each.signer_id}`}>Read and sign</LinkButton>
+                                </li>
+                            ))}
+                        </ul>
+                    </Card>
+                </div>
+            )}
             {agreements.length === 0 ? (
                 <>
                     <ExplainerCarousel />
@@ -41,7 +90,16 @@ export default function AgreementsIndex({ agreements, archived }: { agreements: 
                 <Table head={['Title', 'Published', 'Draft', 'Hash', '']}>
                     {agreements.map((agreement) => (
                         <tr key={agreement.id}>
-                            <td className="px-3 py-2 font-medium">{agreement.title}</td>
+                            <td className="px-3 py-2 font-medium">
+                                {agreement.title}
+                                {signatures[agreement.id] && (
+                                    <span className="ml-2 align-middle">
+                                        <Badge tone={signingBadge[signatures[agreement.id]].tone}>
+                                            {signingBadge[signatures[agreement.id]].label}
+                                        </Badge>
+                                    </span>
+                                )}
+                            </td>
                             <td className="px-3 py-2 tabular-nums">{agreement.published ?? '—'}</td>
                             <td className="px-3 py-2 text-stone-500 tabular-nums">{agreement.version}</td>
                             <td className="px-3 py-2 font-mono text-xs text-stone-500">

@@ -1,7 +1,7 @@
 import { Form, Link } from '@inertiajs/react';
 import { useState } from 'react';
 
-import { Badge, Button, Card, Page, TextField } from '../../../ui';
+import { Badge, Button, Card, LinkButton, Page, TextField } from '../../../ui';
 import { SignerList, when, type Signer } from '../../../signing/SignerList';
 
 type RequestState = 'open' | 'completed' | 'declined' | 'cancelled';
@@ -14,6 +14,8 @@ interface SignatureRequest {
     state: RequestState;
     completed_at: string | null;
     superseded_by: string | null;
+    /** (ai) The viewer's own unsigned row on this open request, signable right here. */
+    mine: string | null;
     signers: Signer[];
 }
 
@@ -248,17 +250,20 @@ function RequestCard({ agreement, request }: { agreement: string; request: Signa
             }
             action={
                 request.state === 'open' && (
-                    <Form
-                        action={`/agreements/${agreement}/signatures/${request.id}`}
-                        method="delete"
-                        options={{ preserveScroll: true }}
-                    >
-                        {({ processing }) => (
-                            <Button type="submit" variant="danger" disabled={processing}>
-                                Withdraw
-                            </Button>
-                        )}
-                    </Form>
+                    <span className="flex flex-wrap items-center gap-2">
+                        {request.mine && <LinkButton href={`/signatures/${request.mine}`}>Sign now</LinkButton>}
+                        <Form
+                            action={`/agreements/${agreement}/signatures/${request.id}`}
+                            method="delete"
+                            options={{ preserveScroll: true }}
+                        >
+                            {({ processing }) => (
+                                <Button type="submit" variant="danger" disabled={processing}>
+                                    Withdraw
+                                </Button>
+                            )}
+                        </Form>
+                    </span>
                 )
             }
         >

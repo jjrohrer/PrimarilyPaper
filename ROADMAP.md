@@ -39,6 +39,7 @@
 | Standard terms locked, deals made with Changes | Template agreements show three parts: Cover Page, Standard Terms (locked, read in a slide-over) and Changes (replaces / adds to / removes a section, by id). The server refuses any save, restore or AI suggestion that alters the standard; AIs propose `add_change` instead. Changes print after a precedence line |
 | References in Changes, and reading with Changes | A Change's text can refer to sections (`{{4.4}}` when adding; click to edit and `{{` / `@` picks from a list); the terms slide-over reads "With our Changes" (replaced and removed sections struck, each Change in place) or "As published" |
 | Signatures (first slice) | `/agreements/{id}/signatures`: send the newest **published** version (pinned by id and SHA-256) to signers suggested from the Cover Page's parties; each gets an emailed link (no account), reads the exact text with its fingerprint, types their name and consents; IP and browser recorded; decline with a reason; withdraw; notes in the sender's inbox; when everyone has signed, everyone is emailed the signed text as a `.txt` whose `shasum -a 256` matches |
+| Signing inside the app | A signer with an account (matched by their verified email) gets an inbox note and a "Waiting for your signature" card, and signs at `/signatures/{id}` with the same page and record as the emailed link; "Sign now" on the Signatures page; agreement list shows Out for signature / ✓ Signed / Declined |
 | Explainers | Five pictures of "standard terms + Cover Page + Changes" in one carousel (remembers the last one, folds away) on templates, an empty agreement list and the agreement page; also `/admin/ui/explainers` |
 | First screens and design playbook | Landing page with a live, `shasum`-checkable fingerprint; product name and wordmark on sign-in and the app bar; `docs/design-playbook.md` |
 
@@ -52,7 +53,7 @@
 
 | Item | Why |
 |---|---|
-| Signatures, next slices | Sign from inside the app when you're a signer (no email round trip); "Signed" on the agreement list; reminders; a signature block in the printout; hash-chained signing log |
+| Signatures, next slices | Reminders; a signature block in the printout and the signed `.txt`; a hash-chained signing log |
 | Lock older template agreements | Agreements started from a template before the lock never recorded their standard, so they stay freely editable |
 | Simplify the GitHub rules for a solo developer | Approvals and stale approvals cost clicks on every merge |
 

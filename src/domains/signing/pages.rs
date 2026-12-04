@@ -31,7 +31,7 @@ pub struct NewSigner {
 
 pub async fn index(Authenticated(user): Authenticated<User>, Params(agreement): Params<Uuid>) -> laravel::Result<Page> {
     let team = member_team(&user, agreement).await?;
-    let signing = status::page(team, agreement).await?.or_abort(404)?;
+    let signing = status::page(&user, team, agreement).await?.or_abort(404)?;
     let me = props_me(&user);
 
     Ok(inertia::render("domains/signing/Index", props! { signing, me }))

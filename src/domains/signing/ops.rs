@@ -6,7 +6,7 @@ use laravel::url;
 
 use super::mail::{SignatureRequestEmail, SignedCopyEmail};
 use super::models::{SignatureRequest, Signer};
-use super::{NewSignerDto, RequestState, SendRefusal, SignRefusal, status};
+use super::{NewSignerDto, RequestState, SendRefusal, SignRefusal, SignerKey, status};
 use crate::domains::inbox::{self, InboxTone, NewInboxItemDto};
 use crate::domains::{documents, hashing};
 use crate::models::User;
@@ -53,7 +53,7 @@ pub async fn send(
     for (position, signer) in signers.into_iter().enumerate() {
         let token = str::random(48);
         let email = signer.email.trim().to_lowercase();
-        create!(Signer {
+        let row = create!(Signer {
             signature_request_id: request.id,
             position: position as i32,
             party: signer.party.trim(),
@@ -67,6 +67,23 @@ pub async fn send(
             token_hash: hashing::sha256(&token),
         })
         .await?;
+        // (ai) Someone with an account (the sender, a colleague) can also sign from inside the app.
+        if let Some(account) = User::first_where(User::email.eq(email.as_str())).await? {
+            inbox::ops::deliver(
+                account.id,
+                NewInboxItemDto {
+                    tone: InboxTone::Info,
+                    title: format!("Please sign {}", current.title),
+                    body: Some(format!(
+                        "{} asks you to sign version {version} for the {}.",
+                        sender.name,
+                        signer.party.trim()
+                    )),
+                    link: Some(format!("/signatures/{}", row.id)),
+                },
+            )
+            .await?;
+        }
         mail::to(email.as_str())
             .queue(SignatureRequestEmail {
                 sender: sender.name.clone(),
@@ -82,14 +99,17 @@ pub async fn send(
     Ok(Some(Ok(request.id)))
 }
 
-/// (ai) Notes the first time a signer opens their link, so the sender can see it was read.
-pub async fn mark_viewed(token: &str) -> laravel::Result<()> {
-    Signer::query()
-        .filter(Signer::token_hash.eq(hashing::sha256(token)))
-        .filter(Signer::viewed_at.is_null())
-        .update()
-        .viewed_at(laravel::now())
-        .await?;
+/// (ai) Notes the first time a signer opens their link (or their signing page in the app), so the sender can see
+/// it was read.
+pub async fn mark_viewed(key: SignerKey<'_>) -> laravel::Result<()> {
+    if let Some((signer, _)) = find(key).await? {
+        Signer::query()
+            .filter(Signer::id.eq(signer.id))
+            .filter(Signer::viewed_at.is_null())
+            .update()
+            .viewed_at(laravel::now())
+            .await?;
+    }
 
     Ok(())
 }
@@ -98,12 +118,12 @@ pub async fn mark_viewed(token: &str) -> laravel::Result<()> {
 /// no longer compiles to the hash that was sent. The last signature completes the request and sends everyone the
 /// signed copy. None when the link is unknown.
 pub async fn sign(
-    token: &str,
+    key: SignerKey<'_>,
     typed_name: &str,
     ip: &str,
     user_agent: Option<&str>,
 ) -> laravel::Result<Option<Result<(), SignRefusal>>> {
-    let Some((signer, request)) = by_token(token).await? else {
+    let Some((signer, request)) = find(key).await? else {
         return Ok(None);
     };
     if signer.signed_at.is_some() {
@@ -151,8 +171,8 @@ pub async fn sign(
 }
 
 /// (ai) Declines to sign, which closes the request for everyone; the sender hears why.
-pub async fn decline(token: &str, reason: Option<&str>) -> laravel::Result<Option<Result<(), SignRefusal>>> {
-    let Some((signer, request)) = by_token(token).await? else {
+pub async fn decline(key: SignerKey<'_>, reason: Option<&str>) -> laravel::Result<Option<Result<(), SignRefusal>>> {
+    let Some((signer, request)) = find(key).await? else {
         return Ok(None);
     };
     if signer.signed_at.is_some() {
@@ -209,13 +229,45 @@ pub async fn cancel(team_id: Uuid, document_id: Uuid, id: Uuid) -> laravel::Resu
     Ok(true)
 }
 
-pub(super) async fn by_token(token: &str) -> laravel::Result<Option<(Signer, SignatureRequest)>> {
-    let Some(signer) = Signer::first_where(Signer::token_hash.eq(hashing::sha256(token))).await? else {
+/// (ai) A signer and their request, by emailed link or by signed-in account. An account reaches a signer only when
+/// its (verified) email is the one the request was sent to, exactly as if the email had been opened.
+pub(super) async fn find(key: SignerKey<'_>) -> laravel::Result<Option<(Signer, SignatureRequest)>> {
+    let signer = match key {
+        SignerKey::Token(token) => Signer::first_where(Signer::token_hash.eq(hashing::sha256(token))).await?,
+        SignerKey::Account(user, id) => {
+            Signer::query()
+                .filter(Signer::id.eq(id))
+                .filter(Signer::email.eq(user.email.to_lowercase()))
+                .first()
+                .await?
+        }
+    };
+    let Some(signer) = signer else {
         return Ok(None);
     };
     let request = SignatureRequest::find(signer.signature_request_id).await?;
 
     Ok(request.map(|request| (signer, request)))
+}
+
+/// (ai) The open, unsigned signer rows sent to this person's email: "waiting for you to sign".
+pub(super) async fn waiting_for(user: &User) -> laravel::Result<Vec<(Signer, SignatureRequest)>> {
+    let mut waiting = Vec::new();
+    for signer in Signer::query()
+        .filter(Signer::email.eq(user.email.to_lowercase()))
+        .filter(Signer::signed_at.is_null())
+        .filter(Signer::declined_at.is_null())
+        .get()
+        .await?
+    {
+        if let Some(request) = SignatureRequest::find(signer.signature_request_id).await?
+            && request.state() == RequestState::Open
+        {
+            waiting.push((signer, request));
+        }
+    }
+
+    Ok(waiting)
 }
 
 pub(super) async fn signers_of(request_id: Uuid) -> laravel::Result<Vec<Signer>> {

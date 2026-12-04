@@ -86,6 +86,13 @@ pub fn routes(route: &mut Router) {
                 .post("/agreements/{agreement}/signatures", signing::pages::store)
                 .middleware(Throttle::per_minute(6).bucket("signature-send"));
             route.delete("/agreements/{agreement}/signatures/{request}", signing::pages::destroy);
+            route.get("/signatures/{signer}", signing::account_pages::show);
+            route
+                .post("/signatures/{signer}", signing::account_pages::store)
+                .middleware(Throttle::per_minute(6).bucket("sign"));
+            route
+                .post("/signatures/{signer}/decline", signing::decline_pages::store_signed_in)
+                .middleware(Throttle::per_minute(6).bucket("sign"));
             route.get("/agreements/{agreement}/suggestions", suggestions::pages::index);
             route.put(
                 "/agreements/{agreement}/suggestions/{suggestion}",

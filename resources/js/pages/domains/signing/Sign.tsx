@@ -6,8 +6,9 @@ import type { Fingerprint, Section } from '../../../ui';
 import { SignerList, when, type Signer } from '../../../signing/SignerList';
 
 interface Props {
-    token: string;
     signing: {
+        /** (ai) Where Sign and Decline post: the emailed link's address, or the signer's page in the app. */
+        action: string;
         title: string;
         version: string;
         sent_by: string;
@@ -23,8 +24,8 @@ interface Props {
  * (ai) What a signer sees behind their emailed link: the exact published version, in the order it is hashed, with
  * its fingerprint; who else signs; and, at the end, their signature (typed name and consent) or a way to decline.
  */
-export default function Sign({ token, signing }: Props) {
-    const { title, version, sent_by, state, me, signers, sections, fingerprint } = signing;
+export default function Sign({ signing }: Props) {
+    const { action, title, version, sent_by, state, me, signers, sections, fingerprint } = signing;
     const canSign = state === 'open' && me.state !== 'signed' && me.state !== 'declined';
 
     return (
@@ -49,7 +50,7 @@ export default function Sign({ token, signing }: Props) {
                 ))}
             </article>
 
-            {canSign && <SignatureForm token={token} me={me} version={version} hash={fingerprint.hash} />}
+            {canSign && <SignatureForm action={action} me={me} version={version} hash={fingerprint.hash} />}
         </Page>
     );
 }
@@ -76,14 +77,14 @@ function Outcome({ state, me }: { state: Props['signing']['state']; me: Signer }
     );
 }
 
-function SignatureForm({ token, me, version, hash }: { token: string; me: Signer; version: string; hash: string }) {
+function SignatureForm({ action, me, version, hash }: { action: string; me: Signer; version: string; hash: string }) {
     const [declining, setDeclining] = useState(false);
 
     return (
         <div className="mt-8">
             <Card title={`Sign for ${me.party}${me.organization ? ` (${me.organization})` : ''}`}>
                 {declining ? (
-                    <Form action={`/sign/${token}/decline`} method="post" className="space-y-3">
+                    <Form action={`${action}/decline`} method="post" className="space-y-3">
                         {({ errors, processing }) => (
                             <>
                                 <TextArea
@@ -104,7 +105,7 @@ function SignatureForm({ token, me, version, hash }: { token: string; me: Signer
                         )}
                     </Form>
                 ) : (
-                    <Form action={`/sign/${token}`} method="post" className="space-y-4">
+                    <Form action={action} method="post" className="space-y-4">
                         {({ errors, processing }) => (
                             <>
                                 <TextField

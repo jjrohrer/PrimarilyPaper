@@ -1,13 +1,15 @@
 use laravel::str::Uuid;
 
 use super::models::SignatureRequest;
-use super::{PartyDto, RequestState, SendableDto, SignatureRequestDto, SignerViewDto, SigningPageDto, ops};
+use super::{
+    PartyDto, RequestState, SendableDto, SignatureRequestDto, SignerKey, SignerViewDto, SigningPageDto, WaitingDto, ops,
+};
 use crate::domains::documents::blocks::BlockKind;
 use crate::domains::{documents, hashing};
 use crate::models::User;
 
 /// (ai) An agreement's signing page; None when the agreement is missing or another team's.
-pub async fn page(team_id: Uuid, document_id: Uuid) -> laravel::Result<Option<SigningPageDto>> {
+pub async fn page(viewer: &User, team_id: Uuid, document_id: Uuid) -> laravel::Result<Option<SigningPageDto>> {
     let Some(current) = documents::status::current_in_team(team_id, document_id).await? else {
         return Ok(None);
     };
@@ -66,8 +68,19 @@ pub async fn page(team_id: Uuid, document_id: Uuid) -> laravel::Result<Option<Si
             .map(|user| user.name)
             .unwrap_or_default();
         let signers = ops::signers_of(request.id).await?;
+        let viewer_email = viewer.email.to_lowercase();
+        let mine = signers
+            .iter()
+            .find(|signer| {
+                state == RequestState::Open
+                    && signer.email == viewer_email
+                    && signer.signed_at.is_none()
+                    && signer.declined_at.is_none()
+            })
+            .map(|signer| signer.id);
         requests.push(SignatureRequestDto {
             id: request.id,
+            mine,
             superseded_by: latest
                 .clone()
                 .filter(|latest| state == RequestState::Open && *latest != request.version),
@@ -90,9 +103,13 @@ pub async fn page(team_id: Uuid, document_id: Uuid) -> laravel::Result<Option<Si
     }))
 }
 
-/// (ai) What a signer's link shows; None when the link is unknown.
-pub async fn for_signer(token: &str) -> laravel::Result<Option<SignerViewDto>> {
-    let Some((signer, request)) = ops::by_token(token).await? else {
+/// (ai) What a signer's link (or their page in the app) shows; None when the signer can't be reached that way.
+pub async fn for_signer(key: SignerKey<'_>) -> laravel::Result<Option<SignerViewDto>> {
+    let action = match key {
+        SignerKey::Token(token) => format!("/sign/{token}"),
+        SignerKey::Account(_, id) => format!("/signatures/{id}"),
+    };
+    let Some((signer, request)) = ops::find(key).await? else {
         return Ok(None);
     };
     let Some(view) = documents::status::view_at(request.document_id, request.version_id).await? else {
@@ -115,6 +132,7 @@ pub async fn for_signer(token: &str) -> laravel::Result<Option<SignerViewDto>> {
         .ok_or_else(|| laravel::Error::msg("(ai) a signer is among their request's signers"))?;
 
     Ok(Some(SignerViewDto {
+        action,
         fingerprint: hashing::fingerprint(&request.content_hash),
         title: request.title.clone(),
         version: request.version.clone(),
@@ -140,4 +158,36 @@ pub(super) async fn open_request(document_id: Uuid) -> laravel::Result<Option<Uu
 /// (ai) Published versions read as "1.0", "1.1"; the store keeps all three parts.
 pub(super) fn short(number: &str) -> String {
     number.strip_suffix(".0").unwrap_or(number).to_string()
+}
+
+/// (ai) Where each of the team's agreements stands on signing, for the agreement list: the newest request's state.
+pub async fn states_for(team_id: Uuid) -> laravel::Result<std::collections::HashMap<Uuid, RequestState>> {
+    let mut states = std::collections::HashMap::new();
+    for request in SignatureRequest::query()
+        .filter(SignatureRequest::team_id.eq(team_id))
+        .order_by(SignatureRequest::created_at.asc())
+        .get()
+        .await?
+    {
+        let state = request.state();
+        if state != RequestState::Cancelled {
+            states.insert(request.document_id, state);
+        }
+    }
+
+    Ok(states)
+}
+
+/// (ai) Agreements waiting for this person's signature, on any team, for the agreement list.
+pub async fn waiting_for(user: &User) -> laravel::Result<Vec<WaitingDto>> {
+    Ok(ops::waiting_for(user)
+        .await?
+        .into_iter()
+        .map(|(signer, request)| WaitingDto {
+            signer_id: signer.id,
+            title: request.title,
+            version: request.version,
+            party: signer.party,
+        })
+        .collect())
 }

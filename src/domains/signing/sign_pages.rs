@@ -5,39 +5,43 @@ use laravel::inertia::{self, Page, props};
 use laravel::prelude::*;
 use laravel::validation::ValidRequest;
 
-use super::{ops, status};
+use super::{SignRefusal, SignerKey, ops, status};
 
 #[laravel::input]
 #[validate(anyone)]
 pub struct Signature {
     #[validate(required, max_length(200))]
-    name: String,
+    pub(super) name: String,
+    /// (ai) Consent to sign electronically: the rule is the point, the value is always true once it passes.
     #[validate(accepted)]
+    #[allow(dead_code)]
     consent: bool,
 }
 
 pub async fn show(Params(token): Params<String>) -> laravel::Result<Page> {
-    let signing = status::for_signer(&token).await?.or_abort(404)?;
-    ops::mark_viewed(&token).await?;
+    ops::mark_viewed(SignerKey::Token(&token)).await?;
+    let signing = status::for_signer(SignerKey::Token(&token)).await?.or_abort(404)?;
 
-    Ok(inertia::render("domains/signing/Sign", props! { signing, token }))
+    Ok(inertia::render("domains/signing/Sign", props! { signing }))
 }
 
 pub async fn store(Params(token): Params<String>, input: ValidRequest<Signature>) -> laravel::Result<Redirect> {
     let (form, request) = input.into_parts();
-    let _ = form.consent;
-    let message = match ops::sign(
-        &token,
+    let result = ops::sign(
+        SignerKey::Token(&token),
         &form.name,
         &request.ip().to_string(),
         request.header("user-agent"),
     )
     .await?
-    .or_abort(404)?
-    {
+    .or_abort(404)?;
+
+    Ok(Redirect::back().with("status", outcome(result)))
+}
+
+pub(super) fn outcome(result: Result<(), SignRefusal>) -> String {
+    match result {
         Ok(()) => "Signed. Thank you! Once everyone has signed, you'll get the signed copy by email.".to_string(),
         Err(refusal) => refusal.to_string(),
-    };
-
-    Ok(Redirect::back().with("status", message))
+    }
 }

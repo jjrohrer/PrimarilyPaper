@@ -133,7 +133,8 @@ async fn everyone_signs_the_published_version_and_gets_the_signed_text(app: Appl
         .equals("signing.me.name", "Sam Rivera")
         .equals("signing.me.email", json!(null))
         .equals("signing.fingerprint.hash", published.content_hash.as_str())
-        .equals("signing.state", "open");
+        .equals("signing.state", "open")
+        .equals("signing.me.state", "viewed");
     app.get("/sign/not-a-real-token").await.assert_not_found();
 
     // (ai) No consent, no signature.
@@ -281,6 +282,93 @@ async fn declining_closes_the_request_and_tells_the_sender(app: Application) -> 
         "status",
         "Sent for signature. Each signer has an email with their link.",
     );
+
+    Ok(())
+}
+
+#[laravel::test]
+async fn a_signer_with_an_account_signs_inside_the_app(app: Application) -> laravel::Result<()> {
+    let mail = mail::fake();
+    let started = start_nda(&app, true).await?;
+    let me = started.user.email.to_uppercase();
+    app.post(format!("/agreements/{}/signatures", started.id))
+        .acting_as(&started.user)
+        .form([
+            ("signers[0][party]", "Party 1"),
+            ("signers[0][name]", started.user.name.as_str()),
+            ("signers[0][email]", me.as_str()),
+            ("signers[1][party]", "Party 2"),
+            ("signers[1][name]", "Alex Kim"),
+            ("signers[1][email]", "alex@globex.test"),
+        ])
+        .await
+        .assert_redirect();
+    assert_eq!(
+        mail.queued::<SignatureRequestEmail>().len(),
+        2,
+        "the email goes out too"
+    );
+
+    // (ai) The inbox note and the agreement list both lead to the signing page in the app.
+    let inbox = app.get("/inbox").acting_as(&started.user).await.assert_inertia();
+    inbox.equals("items.0.title", "Please sign Acme NDA");
+    let link = inbox
+        .prop("items.0.link")
+        .and_then(|link| link.as_str())
+        .unwrap()
+        .to_string();
+    let list = app.get("/agreements").acting_as(&started.user).await.assert_inertia();
+    list.equals(format!("signatures.{}", started.id).as_str(), "open")
+        .equals("to_sign.0.title", "Acme NDA")
+        .equals("to_sign.0.party", "Party 1");
+    let signer = list
+        .prop("to_sign.0.signer_id")
+        .and_then(|id| id.as_str())
+        .unwrap()
+        .to_string();
+    assert_eq!(link, format!("/signatures/{signer}"));
+    app.get(format!("/agreements/{}/signatures", started.id))
+        .acting_as(&started.user)
+        .await
+        .assert_inertia()
+        .equals("signing.requests.0.mine", signer.as_str());
+
+    // (ai) Only the person it was sent to: a colleague on the same team gets nothing.
+    let colleague = User::factory().create().await?;
+    app.get(&link).acting_as(&colleague).await.assert_not_found();
+    app.post(&link)
+        .acting_as(&colleague)
+        .form([("name", "Someone Else"), ("consent", "1")])
+        .await
+        .assert_not_found();
+
+    app.get(&link)
+        .acting_as(&started.user)
+        .await
+        .assert_inertia()
+        .component("domains/signing/Sign")
+        .equals("signing.action", link.as_str())
+        .equals("signing.me.state", "viewed");
+    app.post(&link)
+        .acting_as(&started.user)
+        .form([("name", started.user.name.as_str()), ("consent", "1")])
+        .await
+        .assert_session_has(
+            "status",
+            "Signed. Thank you! Once everyone has signed, you'll get the signed copy by email.",
+        );
+
+    app.get(format!("/agreements/{}/signatures", started.id))
+        .acting_as(&started.user)
+        .await
+        .assert_inertia()
+        .equals("signing.requests.0.mine", json!(null))
+        .equals("signing.requests.0.signers.0.state", "signed");
+    app.get("/agreements")
+        .acting_as(&started.user)
+        .await
+        .assert_inertia()
+        .equals("to_sign", json!([]));
 
     Ok(())
 }

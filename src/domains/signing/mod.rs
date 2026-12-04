@@ -4,6 +4,7 @@
 //! the typed name, the time, and the IP address and browser it came from; once everyone has signed, everyone gets
 //! the signed text as a plain-text file whose `shasum -a 256` is the hash on the page.
 
+pub mod account_pages;
 pub mod decline_pages;
 pub mod mail;
 mod models;
@@ -18,6 +19,13 @@ use serde::Serialize;
 
 use crate::domains::documents::blocks::SectionDto;
 use crate::domains::hashing::FingerprintDto;
+
+/// (ai) How a signer is reached: the token from their emailed link, or their signed-in account and signer id.
+#[derive(Clone, Copy)]
+pub enum SignerKey<'a> {
+    Token(&'a str),
+    Account(&'a crate::models::User, Uuid),
+}
 
 /// (ai) One person asked to sign, and the side they sign for ("Provider", for "Acme, Inc.").
 #[derive(Clone, Debug, PartialEq)]
@@ -69,6 +77,8 @@ pub struct SignatureRequestDto {
     pub sent_at: Timestamp,
     pub state: RequestState,
     pub completed_at: Option<Timestamp>,
+    /// (ai) The viewer's own unsigned row on this open request, so they can sign from the app.
+    pub mine: Option<Uuid>,
     /// (ai) A newer version has been published since this went out; the request still stands for its own version.
     pub superseded_by: Option<String>,
     pub signers: Vec<SignerDto>,
@@ -105,6 +115,8 @@ pub struct SigningPageDto {
 /// (ai) What a signer sees behind their link: the exact version, its hash and fingerprint, and who else signs.
 #[derive(Clone, Debug, Serialize)]
 pub struct SignerViewDto {
+    /// (ai) Where the Sign and Decline forms post: `/sign/{token}` or `/signatures/{signer}`.
+    pub action: String,
     pub title: String,
     pub version: String,
     pub sent_by: String,
@@ -113,6 +125,15 @@ pub struct SignerViewDto {
     pub signers: Vec<SignerDto>,
     pub sections: Vec<SectionDto>,
     pub fingerprint: FingerprintDto,
+}
+
+/// (ai) An agreement waiting for the viewer's signature.
+#[derive(Clone, Debug, PartialEq, Serialize)]
+pub struct WaitingDto {
+    pub signer_id: Uuid,
+    pub title: String,
+    pub version: String,
+    pub party: String,
 }
 
 #[derive(Debug, PartialEq, thiserror::Error)]
