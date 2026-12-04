@@ -110,6 +110,10 @@ export default function Showcase({ fingerprint }: { fingerprint: Fingerprint }) 
                 <code className="font-mono text-sm">docs/design-playbook.md</code>. Try the{' '}
                 <Link href="/admin/ui/editor" className="underline">
                     block editor mockup
+                </Link>{' '}
+                or the{' '}
+                <Link href="/admin/ui/agreement" className="underline">
+                    agreement-on-standard-terms mockup
                 </Link>
                 , or see every{' '}
                 <Link href="/admin/ui/mail" className="underline">

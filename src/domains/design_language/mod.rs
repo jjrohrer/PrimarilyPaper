@@ -1,6 +1,7 @@
 //! (ai) Design language: the one page that shows every reusable UI component from `resources/js/ui` with
 //! sample data, so screens are assembled from the same parts and look like one product.
 
+pub mod agreement_mockup;
 pub mod editor_mockup;
 pub mod mail_previews;
 

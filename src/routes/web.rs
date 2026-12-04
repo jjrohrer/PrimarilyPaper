@@ -111,6 +111,7 @@ pub fn routes(route: &mut Router) {
             route.put("/admin/users/{account}", admin::update);
             route.get("/admin/ui", design_language::show);
             route.get("/admin/ui/editor", design_language::editor_mockup::show);
+            route.get("/admin/ui/agreement", design_language::agreement_mockup::show);
             route.get("/admin/ui/mail", design_language::mail_previews::index);
             route.get("/admin/ui/mail/{email}", design_language::mail_previews::show);
         });
