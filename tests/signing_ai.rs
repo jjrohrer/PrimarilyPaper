@@ -518,3 +518,77 @@ async fn unsigned_signers_get_reminders_with_a_fresh_link(app: Application) -> l
 
     Ok(())
 }
+
+#[laravel::test]
+async fn each_signature_record_names_the_one_before_it(app: Application) -> laravel::Result<()> {
+    let mail = mail::fake();
+    let started = start_nda(&app, true).await?;
+    for round in 0..2 {
+        send(&app, &started).await.assert_redirect();
+        let invitations = mail.queued::<SignatureRequestEmail>();
+        for invitation in &invitations[round * 2..] {
+            let token = token_of(&invitation.mailable().url);
+            app.post(format!("/sign/{token}"))
+                .form([("name", "Signed Name"), ("consent", "1")])
+                .await
+                .assert_redirect();
+        }
+    }
+
+    let page = app
+        .get(format!("/agreements/{}/signatures", started.id))
+        .acting_as(&started.user)
+        .await
+        .assert_inertia();
+    page.equals("signing.log.intact", true)
+        .equals("signing.log.entries.0.number", 1)
+        .equals("signing.log.entries.0.previous_record_hash", json!(null))
+        .equals("signing.log.entries.1.number", 2);
+    let at = |path: &str| page.prop(path).and_then(|value| value.as_str()).unwrap().to_string();
+    let first_hash = at("signing.log.entries.0.record_hash");
+    assert_eq!(at("signing.log.entries.1.previous_record_hash"), first_hash);
+    let (first, second) = (
+        at("signing.log.entries.0.request_id"),
+        at("signing.log.entries.1.request_id"),
+    );
+
+    // (ai) The records people download are the logged ones: their shasum is the logged hash, and the second names
+    // the first.
+    let base = format!("/agreements/{}/signatures", started.id);
+    let record = |id: String| {
+        let app = &app;
+        let user = &started.user;
+        let url = format!("{base}/{id}/files/record");
+        async move { app.get(url).acting_as(user).await.assert_ok().text() }
+    };
+    let first_record = record(first.clone()).await;
+    assert_eq!(app::domains::hashing::sha256(&first_record), first_hash);
+    assert!(
+        first_record
+            .contains("Record:     1 in this agreement's signing log\nPrevious:   none; this is the first record\n")
+    );
+    assert!(record(second).await.contains(&format!("Previous:   {first_hash}\n")));
+    let copies = mail.queued::<SignedCopyEmail>();
+    assert_eq!(
+        copies.last().unwrap().mailable().record_hash,
+        at("signing.log.entries.1.record_hash")
+    );
+
+    // (ai) Rewriting an earlier record breaks the log where it happened.
+    laravel::db::table("signature_requests")
+        .filter(laravel::db::col("id").eq(Uuid::parse_str(&first).unwrap()))
+        .update(laravel::db::values! { record: "SIGNATURE RECORD\n\nsomething else" })
+        .await?;
+    app.get(format!("/agreements/{}/signatures", started.id))
+        .acting_as(&started.user)
+        .await
+        .assert_inertia()
+        .equals("signing.log.intact", false)
+        .equals(
+            "signing.log.entries.0.problem",
+            "This record has changed since it was sent.",
+        )
+        .equals("signing.log.entries.1.problem", json!(null));
+
+    Ok(())
+}

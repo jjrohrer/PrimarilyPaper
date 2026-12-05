@@ -87,6 +87,9 @@ pub struct SignatureRequestDto {
     pub mine: Option<Uuid>,
     /// (ai) A newer version has been published since this went out; the request still stands for its own version.
     pub superseded_by: Option<String>,
+    /// (ai) This request's place in the signing log, once everyone has signed.
+    pub record_number: Option<i32>,
+    pub record_hash: Option<String>,
     pub signers: Vec<SignerDto>,
 }
 
@@ -116,6 +119,27 @@ pub struct SigningPageDto {
     /// (ai) Drafts saved since the newest published version, which signing won't include.
     pub unpublished_drafts: bool,
     pub requests: Vec<SignatureRequestDto>,
+    pub log: SigningLogDto,
+}
+
+/// (ai) An agreement's signing log, checked: each completed request's record, in order, linked by hashes.
+#[derive(Clone, Debug, PartialEq, Serialize)]
+pub struct SigningLogDto {
+    pub entries: Vec<LogEntryDto>,
+    /// (ai) Every record still hashes to what was logged, and each names the one before it.
+    pub intact: bool,
+}
+
+#[derive(Clone, Debug, PartialEq, Serialize)]
+pub struct LogEntryDto {
+    pub request_id: Uuid,
+    pub number: i32,
+    pub version: String,
+    pub completed_at: Option<Timestamp>,
+    pub record_hash: String,
+    pub previous_record_hash: Option<String>,
+    /// (ai) What's wrong with this entry, when the check fails here.
+    pub problem: Option<String>,
 }
 
 /// (ai) Download links for a completed request's two files, by file name.
@@ -149,6 +173,8 @@ pub struct SignedCopyDto {
     pub sections: Vec<SectionDto>,
     pub fingerprint: FingerprintDto,
     pub files: Option<SignedFilesDto>,
+    pub record_number: Option<i32>,
+    pub record_hash: Option<String>,
 }
 
 /// (ai) What a signer sees behind their link: the exact version, its hash and fingerprint, and who else signs.

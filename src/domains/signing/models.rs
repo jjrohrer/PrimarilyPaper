@@ -17,6 +17,10 @@ pub(super) struct SignatureRequest {
     pub completed_at: Option<Timestamp>,
     pub declined_at: Option<Timestamp>,
     pub cancelled_at: Option<Timestamp>,
+    pub record: Option<String>,
+    pub record_number: Option<i32>,
+    pub previous_record_hash: Option<String>,
+    pub record_hash: Option<String>,
     pub created_at: Timestamp,
     pub updated_at: Timestamp,
 }

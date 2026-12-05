@@ -16,7 +16,19 @@ interface SignatureRequest {
     superseded_by: string | null;
     /** (ai) The viewer's own unsigned row on this open request, signable right here. */
     mine: string | null;
+    record_number: number | null;
+    record_hash: string | null;
     signers: Signer[];
+}
+
+interface LogEntry {
+    request_id: string;
+    number: number;
+    version: string;
+    completed_at: string | null;
+    record_hash: string;
+    previous_record_hash: string | null;
+    problem: string | null;
 }
 
 interface Props {
@@ -31,6 +43,7 @@ interface Props {
         } | null;
         unpublished_drafts: boolean;
         requests: SignatureRequest[];
+        log: { entries: LogEntry[]; intact: boolean };
     };
     me: { name: string; email: string };
 }
@@ -47,7 +60,7 @@ const requestBadge: Record<RequestState, { tone: 'neutral' | 'info' | 'concern' 
  * afterwards don't change what people sign. Each signer gets their own emailed link and needs no account.
  */
 export default function Index({ signing, me }: Props) {
-    const { id, title, sendable, unpublished_drafts, requests } = signing;
+    const { id, title, sendable, unpublished_drafts, requests, log } = signing;
     const open = requests.find((request) => request.state === 'open');
 
     return (
@@ -90,6 +103,8 @@ export default function Index({ signing, me }: Props) {
                     .map((request) => (
                         <RequestCard key={request.id} agreement={id} request={request} />
                     ))}
+
+                {log.entries.length > 0 && <SigningLog agreement={id} log={log} />}
             </div>
         </Page>
     );
@@ -283,11 +298,66 @@ function RequestCard({ agreement, request }: { agreement: string; request: Signa
                 }
             />
             <div className="mt-3 flex flex-wrap items-center justify-between gap-3">
-                <p className="font-mono text-xs break-all text-stone-500">sha256 {request.content_hash}</p>
+                <p className="font-mono text-xs break-all text-stone-500">
+                    sha256 {request.content_hash}
+                    {request.record_number && (
+                        <span className="font-sans"> · record {request.record_number} in the signing log</span>
+                    )}
+                </p>
                 <Link href={`/agreements/${agreement}/signatures/${request.id}`} className="text-sm underline">
                     {request.state === 'completed' ? 'Signed copy and files' : 'View with signatures'}
                 </Link>
             </div>
+        </Card>
+    );
+}
+
+/**
+ * (ai) The agreement's signing log: each completed request's signature record, in order. Every record names the
+ * SHA-256 of the one before it, and everyone who signed was emailed theirs, so a dropped or rewritten record breaks
+ * a link anyone holding a copy can check with `shasum -a 256`.
+ */
+function SigningLog({ agreement, log }: { agreement: string; log: Props['signing']['log'] }) {
+    return (
+        <Card
+            title={
+                <span className="flex flex-wrap items-center gap-2">
+                    Signing log
+                    <Badge tone={log.intact ? 'neutral' : 'blocker'}>
+                        {log.intact ? '✓ Every record checks out' : 'A record doesn’t check out'}
+                    </Badge>
+                </span>
+            }
+        >
+            <p className="mb-3 text-sm text-stone-600">
+                Each signature record names the SHA-256 of the one before it, and every signer was emailed theirs. So a
+                record can&apos;t be dropped or changed without it showing here, and in the copies people keep.
+            </p>
+            <ol className="divide-y divide-stone-200">
+                {log.entries.map((entry) => (
+                    <li key={entry.request_id} className="py-2 text-sm">
+                        <span className="flex flex-wrap items-baseline justify-between gap-x-4">
+                            <span>
+                                <span className="font-medium">Record {entry.number}</span> · version {entry.version}
+                                {entry.completed_at && <>, signed by everyone {when(entry.completed_at)}</>}
+                            </span>
+                            <a
+                                href={`/agreements/${agreement}/signatures/${entry.request_id}/files/record`}
+                                className="text-stone-600 underline hover:text-stone-900"
+                            >
+                                Download record
+                            </a>
+                        </span>
+                        <span className="block font-mono text-xs break-all text-stone-500">
+                            sha256 {entry.record_hash}
+                        </span>
+                        <span className="block font-mono text-xs break-all text-stone-400">
+                            previous {entry.previous_record_hash ?? 'none (first record)'}
+                        </span>
+                        {entry.problem && <span className="block text-red-700">{entry.problem}</span>}
+                    </li>
+                ))}
+            </ol>
         </Card>
     );
 }

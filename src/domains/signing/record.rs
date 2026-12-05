@@ -1,6 +1,9 @@
 //! (ai) The two files a signed agreement is kept as. The signed text is exactly the canonical text that was hashed,
 //! so `shasum -a 256` on it prints the hash everyone signed. The signature record says who signed it, for whom and
 //! when; it sits beside the text rather than inside it, because adding signatures to the text would change its hash.
+//!
+//! Records form a signing log per agreement: each one names the SHA-256 of the record before it. Everyone who signed
+//! keeps a copy of their record, so dropping or rewriting an earlier record breaks a link someone can check.
 
 use laravel::time::{Dates, Timestamp};
 
@@ -38,6 +41,16 @@ pub(super) fn record(request: &SignatureRequest, sender: &str, signers: &[Signer
     out.push_str(&format!("Sent by:    {sender}, {}\n", utc(request.created_at)));
     if let Some(at) = request.completed_at {
         out.push_str(&format!("Completed:  {}\n", utc(at)));
+    }
+    if let Some(number) = request.record_number {
+        out.push_str(&format!("Record:     {number} in this agreement's signing log\n"));
+        out.push_str(&format!(
+            "Previous:   {}\n",
+            request
+                .previous_record_hash
+                .as_deref()
+                .unwrap_or("none; this is the first record")
+        ));
     }
 
     for (index, signer) in signers.iter().enumerate() {

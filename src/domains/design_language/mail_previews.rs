@@ -100,6 +100,7 @@ fn sample(slug: &str) -> laravel::Result<Email> {
             hash: SAMPLE_HASH.to_string(),
             file_name: "Acme – Cloud Service Agreement v1.0.txt".to_string(),
             record_name: "Acme – Cloud Service Agreement v1.0 signatures.txt".to_string(),
+            record_hash: "5d41402abc4b2a76b9719d911017c592ae0f4a2c9e3b8f7e1d6c0b5a49382716".to_string(),
             signatures: vec![
                 "Sam Rivera for Provider (Acme, Inc.), 2026-12-04 15:02:11 UTC".to_string(),
                 "Alex Kim for Customer (Globex), 2026-12-04 16:40:03 UTC".to_string(),

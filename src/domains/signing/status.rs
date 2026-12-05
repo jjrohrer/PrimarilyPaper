@@ -2,8 +2,8 @@ use laravel::str::Uuid;
 
 use super::models::SignatureRequest;
 use super::{
-    PartyDto, RequestState, SendableDto, SignatureRequestDto, SignedCopyDto, SignedFile, SignedFilesDto, SignerKey,
-    SignerViewDto, SigningPageDto, WaitingDto, ops, record,
+    LogEntryDto, PartyDto, RequestState, SendableDto, SignatureRequestDto, SignedCopyDto, SignedFile, SignedFilesDto,
+    SignerKey, SignerViewDto, SigningLogDto, SigningPageDto, WaitingDto, ops, record,
 };
 use crate::domains::documents::blocks::BlockKind;
 use crate::domains::{documents, hashing};
@@ -56,13 +56,14 @@ pub async fn page(viewer: &User, team_id: Uuid, document_id: Uuid) -> laravel::R
     });
     let latest = sendable.as_ref().map(|sendable| sendable.version.clone());
 
-    let mut requests = Vec::new();
-    for request in SignatureRequest::query()
+    let all = SignatureRequest::query()
         .filter(SignatureRequest::document_id.eq(document_id))
         .order_by(SignatureRequest::created_at.desc())
         .get()
-        .await?
-    {
+        .await?;
+    let log = check_log(&all);
+    let mut requests = Vec::new();
+    for request in all {
         let state = request.state();
         let sent_by = User::find(request.sent_by)
             .await?
@@ -85,6 +86,8 @@ pub async fn page(viewer: &User, team_id: Uuid, document_id: Uuid) -> laravel::R
             superseded_by: latest
                 .clone()
                 .filter(|latest| state == RequestState::Open && *latest != request.version),
+            record_number: request.record_number,
+            record_hash: request.record_hash,
             version: request.version,
             content_hash: request.content_hash,
             sent_by,
@@ -110,7 +113,49 @@ pub async fn page(viewer: &User, team_id: Uuid, document_id: Uuid) -> laravel::R
         sendable,
         unpublished_drafts,
         requests,
+        log,
     }))
+}
+
+/// (ai) Walks an agreement's signing log in order. Each record must still hash to what was logged when it was sent,
+/// carry the next number, and name the record before it. The first failure is marked; later entries can't be
+/// vouched for after a break, so the log as a whole is then not intact.
+fn check_log(requests: &[SignatureRequest]) -> SigningLogDto {
+    let mut logged: Vec<_> = requests
+        .iter()
+        .filter(|request| request.record_number.is_some())
+        .collect();
+    logged.sort_by_key(|request| request.record_number);
+
+    let mut entries = Vec::new();
+    let mut intact = true;
+    let mut previous: Option<&str> = None;
+    for (index, request) in logged.into_iter().enumerate() {
+        let number = request.record_number.unwrap_or_default();
+        let record_hash = request.record_hash.clone().unwrap_or_default();
+        let problem = if number != index as i32 + 1 {
+            Some(format!("Record {} is missing from the log.", index + 1))
+        } else if request.record.as_deref().map(hashing::sha256).as_deref() != Some(record_hash.as_str()) {
+            Some("This record has changed since it was sent.".to_string())
+        } else if request.previous_record_hash.as_deref() != previous {
+            Some(format!("This record doesn't name record {index} as the one before it."))
+        } else {
+            None
+        };
+        intact &= problem.is_none();
+        entries.push(LogEntryDto {
+            request_id: request.id,
+            number,
+            version: request.version.clone(),
+            completed_at: request.completed_at,
+            previous_record_hash: request.previous_record_hash.clone(),
+            problem,
+            record_hash,
+        });
+        previous = request.record_hash.as_deref();
+    }
+
+    SigningLogDto { entries, intact }
 }
 
 /// (ai) What a signer's link (or their page in the app) shows; None when the signer can't be reached that way.
@@ -233,6 +278,8 @@ pub async fn copy(team_id: Uuid, document_id: Uuid, id: Uuid) -> laravel::Result
         signers,
         sections: view.sections,
         fingerprint: hashing::fingerprint(&request.content_hash),
+        record_number: request.record_number,
+        record_hash: request.record_hash.clone(),
     }))
 }
 

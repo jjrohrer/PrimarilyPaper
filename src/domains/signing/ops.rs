@@ -378,13 +378,24 @@ fn closed(request: &SignatureRequest) -> Option<&'static str> {
     }
 }
 
-/// (ai) Everyone signed: close the request, email each signer (and the sender) the signed text and the signature
-/// record, and tell the sender.
+/// (ai) Everyone signed: close the request, add its signature record to the agreement's signing log, email each
+/// signer (and the sender) the signed text and the record, and tell the sender.
 async fn complete(request: &SignatureRequest, signers: &[Signer]) -> laravel::Result<()> {
+    // (ai) Only one request per agreement is open at a time, so two completions can't race for the same place.
+    let previous = SignatureRequest::query()
+        .filter(SignatureRequest::document_id.eq(request.document_id))
+        .filter(SignatureRequest::record_number.is_not_null())
+        .order_by(SignatureRequest::record_number.desc())
+        .first()
+        .await?;
     SignatureRequest::query()
         .filter(SignatureRequest::id.eq(request.id))
         .update()
         .completed_at(laravel::now())
+        .record_number(Some(
+            previous.as_ref().and_then(|each| each.record_number).unwrap_or(0) + 1,
+        ))
+        .previous_record_hash(previous.and_then(|each| each.record_hash))
         .await?;
     let request = SignatureRequest::find(request.id)
         .await?
@@ -392,6 +403,14 @@ async fn complete(request: &SignatureRequest, signers: &[Signer]) -> laravel::Re
     let [(text_name, text), (record_name, record)] = signed_files(&request)
         .await?
         .ok_or_else(|| laravel::Error::msg("(ai) a completed request has its files"))?;
+    // (ai) Kept exactly as sent: later edits to a name or email elsewhere can't change a record people hold.
+    let record_hash = hashing::sha256(&record);
+    SignatureRequest::query()
+        .filter(SignatureRequest::id.eq(request.id))
+        .update()
+        .record(Some(record.clone()))
+        .record_hash(Some(record_hash.clone()))
+        .await?;
 
     let mut recipients: Vec<String> = signers.iter().map(|signer| signer.email.clone()).collect();
     if let Some(sender) = User::find(request.sent_by).await? {
@@ -407,6 +426,7 @@ async fn complete(request: &SignatureRequest, signers: &[Signer]) -> laravel::Re
                 hash: request.content_hash.clone(),
                 file_name: text_name.clone(),
                 record_name: record_name.clone(),
+                record_hash: record_hash.clone(),
                 signatures: signers.iter().map(record::summary_line).collect(),
                 text: Attachment::from_bytes(text.clone().into_bytes(), text_name.clone()),
                 record: Attachment::from_bytes(record.clone().into_bytes(), record_name.clone()),
@@ -436,6 +456,12 @@ pub(super) async fn signed_files(request: &SignatureRequest) -> laravel::Result<
     let Some(view) = documents::status::view_at(request.document_id, request.version_id).await? else {
         return Ok(None);
     };
+    if let Some(record) = &request.record {
+        return Ok(Some([
+            (record::text_name(request), view.canonical_text),
+            (record::record_name(request), record.clone()),
+        ]));
+    }
     let sender = match User::find(request.sent_by).await? {
         Some(user) => format!("{} ({})", user.name, user.email),
         None => "a former user".to_string(),

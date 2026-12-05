@@ -17,6 +17,8 @@ interface Props {
         sections: Section[];
         fingerprint: Fingerprint;
         files: SignedFiles | null;
+        record_number: number | null;
+        record_hash: string | null;
     };
 }
 
@@ -52,6 +54,12 @@ export default function Show({ copy }: Props) {
                 ))}
             </article>
             <SignatureBlock signers={copy.signers} hash={copy.fingerprint.hash} files={copy.files} />
+            {copy.record_number && copy.record_hash && (
+                <p className="mt-3 text-xs text-stone-500">
+                    The signature record is record {copy.record_number} in this agreement&apos;s signing log. Its
+                    SHA-256 is <span className="font-mono break-all">{copy.record_hash}</span>.
+                </p>
+            )}
         </Page>
     );
 }

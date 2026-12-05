@@ -43,6 +43,8 @@ pub struct SignedCopyEmail {
     pub hash: String,
     pub file_name: String,
     pub record_name: String,
+    /// (ai) The signature record's own SHA-256, which the agreement's next record will name.
+    pub record_hash: String,
     pub signatures: Vec<String>,
     #[serde(skip)]
     #[mail(attach)]
