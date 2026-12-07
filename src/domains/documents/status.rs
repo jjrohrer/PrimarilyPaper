@@ -309,3 +309,14 @@ pub async fn section_history(
 
     Ok(Some(history))
 }
+
+/// (ai) The standard an agreement started on and the fingerprint to lock, for agreements made before the lock
+/// existed: (name, fingerprint) when its first version says "Started from the <standard> (<licence>)" and its
+/// standard terms are still exactly as they started. None for agreements written from scratch, and for ones whose
+/// terms were edited before the lock, so altered text is never locked in as the standard.
+pub fn standard_to_lock(first_summary: &str, first: &[Block], latest: &[Block]) -> Option<(String, String)> {
+    let (name, _licence) = first_summary.strip_prefix("Started from the ")?.rsplit_once(" (")?;
+    let fingerprint = blocks::standard_fingerprint(first);
+
+    (fingerprint == blocks::standard_fingerprint(latest)).then(|| (name.to_string(), fingerprint))
+}

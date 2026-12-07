@@ -41,6 +41,8 @@
 | Signatures (first slice) | `/agreements/{id}/signatures`: send the newest **published** version (pinned by id and SHA-256) to signers suggested from the Cover Page's parties; each gets an emailed link (no account), reads the exact text with its fingerprint, types their name and consents; IP and browser recorded; decline with a reason; withdraw; notes in the sender's inbox; when everyone has signed, everyone is emailed the signed text as a `.txt` whose `shasum -a 256` matches |
 | Signing inside the app | A signer with an account (matched by their verified email) gets an inbox note and a "Waiting for your signature" card, and signs at `/signatures/{id}` with the same page and record as the emailed link; "Sign now" on the Signatures page; agreement list shows Out for signature / ✓ Signed / Declined |
 | Signature block and signature record | Signed copy page (`/agreements/{id}/signatures/{request}`): the exact text, then a signature block (party, typed signature on a line, name, when), outside the hashed text; downloads of the signed text (`shasum` = the hash) and a plain-text signature record (who, for whom, when, email, IP); both attached to the completion email and downloadable from a signer's page |
+| Older template agreements locked | Agreements started from a template before the lock are locked too (a migration), as long as their standard terms are untouched; any edited before the lock are logged and left editable |
+| Brand name | `APP_NAME` (PrincipallyPaper) is the header wordmark, page titles and email sender; PrimarilyPaper stays the code name |
 | Signing log | Each completed request's signature record is kept exactly as sent, numbered per agreement, and names the previous record's SHA-256; its own SHA-256 is in the completion email. The Signatures page checks the chain ("✓ Every record checks out") and marks where it breaks |
 | Signing reminders | "Send a reminder" beside each unsigned signer, once a day at most; anyone unsigned 3 days after their last email is reminded automatically (hourly scheduler, up to 3 reminders). A reminder carries a fresh link that replaces the old one, since only link hashes are stored |
 | Explainers | Five pictures of "standard terms + Cover Page + Changes" in one carousel (remembers the last one, folds away) on templates, an empty agreement list and the agreement page; also `/admin/ui/explainers` |
@@ -56,7 +58,6 @@
 
 | Item | Why |
 |---|---|
-| Lock older template agreements | Agreements started from a template before the lock never recorded their standard, so they stay freely editable |
 | Simplify the GitHub rules for a solo developer | Approvals and stale approvals cost clicks on every merge |
 
 ## Later

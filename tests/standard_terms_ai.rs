@@ -284,3 +284,26 @@ fn a_change_can_refer_to_another_section_by_id_and_prints_its_number() {
         compiled.canonical_text
     );
 }
+
+#[test]
+fn agreements_started_before_the_lock_are_locked_only_while_their_terms_are_untouched() {
+    let summary = "Started from the Common Paper Mutual Non-Disclosure Agreement (CC BY 4.0)";
+    let started = vec![
+        clause("use", "Use", "Only for the Purpose."),
+        clause("term", "Term", "Two years."),
+    ];
+    let mut with_a_change = started.clone();
+    with_a_change.push(change("c1", "term", Effect::Replaces, "Three years."));
+
+    let (standard, fingerprint) = documents::status::standard_to_lock(summary, &started, &with_a_change).unwrap();
+    assert_eq!(standard, "Common Paper Mutual Non-Disclosure Agreement");
+    assert_eq!(fingerprint, blocks::standard_fingerprint(&started));
+
+    let mut edited = started.clone();
+    edited[1] = clause("term", "Term", "Three years.");
+    assert_eq!(documents::status::standard_to_lock(summary, &started, &edited), None);
+    assert_eq!(
+        documents::status::standard_to_lock("Started a blank agreement", &started, &started),
+        None
+    );
+}
