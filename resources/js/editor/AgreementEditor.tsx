@@ -3,7 +3,7 @@ import { useEffect, useLayoutEffect, useMemo, useRef, useState, type Dispatch, t
 
 import { changedWords, ClauseEditor, diffWords, shortcut, type Move, type Span, type Start } from './ClauseEditor';
 import { Badge, Button, Card, DefinedTerm, jumpTo, SECTION_GO, SectionRef, SegmentedControl, WordDiff } from '../ui';
-import type { SharedProps, WordChange } from '../ui';
+import type { Section, SharedProps, WordChange } from '../ui';
 
 /**
  * (ai) The block editor: the handle and its menu (every action carries the sub-clauses), drag and drop, in-place
@@ -61,15 +61,23 @@ export interface Persistence {
     loadHistory: (sectionId: string) => void;
 }
 
+/** (ai) The newest saved tree and the server compiler's numbering of it (`documents::EditorDto`). */
+export interface Compiled {
+    blocks: Block[];
+    sections: Pick<Section, 'id' | 'label' | 'reference' | 'depth'>[];
+}
+
 interface Props {
     blocks: Block[];
     view: View;
     persistence?: Persistence;
+    /** (ai) The server's numbering of the newest saved tree; numbers shown come from it whenever it matches. */
+    compiled?: Compiled;
     /** (ai) Offered as "Reset" in the mockup only. */
     resetTo?: Block[];
 }
 
-export function AgreementEditor({ blocks: initial, view, persistence, resetTo }: Props) {
+export function AgreementEditor({ blocks: initial, view, persistence, resetTo, compiled }: Props) {
     const [blocks, setBlocks] = useState<Block[]>(initial);
     const [editing, setEditing] = useState<string | null>(null);
     // (ai) A clause clicked while another is still saving (click-away flashes Save first) opens as soon as it closes.
@@ -96,7 +104,17 @@ export function AgreementEditor({ blocks: initial, view, persistence, resetTo }:
     // a change made in between.
     const latest = useRef(blocks);
 
-    const numbers = useMemo(() => numberAll(blocks), [blocks]);
+    // (ai) The numbers that get hashed and signed are the server compiler's. While a change is on its way to the
+    // server the editor shows its own guess (same rules) so nothing waits; once the save lands, the server's
+    // numbering of that exact tree replaces it.
+    const [numbers, numbering] = useMemo((): [Record<string, Numbered>, 'server' | 'editor'] => {
+        if (!compiled || canonical(compiled.blocks) !== canonical(blocks)) return [numberAll(blocks), 'editor'];
+        const fromServer: Record<string, Numbered> = {};
+        for (const section of compiled.sections) {
+            fromServer[section.id] = { label: section.label, reference: section.reference, depth: section.depth };
+        }
+        return [fromServer, 'server'];
+    }, [blocks, compiled]);
     const terms = useMemo(() => definedTerms(blocks), [blocks]);
 
     // (ai) FLIP: remember where every section sat before a change, then glide each one from there to its new place.
@@ -331,6 +349,8 @@ export function AgreementEditor({ blocks: initial, view, persistence, resetTo }:
 
     return (
         <>
+            {/* (ai) Which numbering is on screen, for checks: the server's, or the editor's guess while saving. */}
+            <span hidden data-numbering={numbering} />
             {note && (
                 <p className="mb-4 text-sm text-stone-600">
                     {note}
@@ -984,6 +1004,20 @@ function Printout({ blocks, numbers }: { blocks: Block[]; numbers: Record<string
 }
 
 // (ai) Tree helpers. Every operation returns a new tree and carries the block's whole subtree with it.
+
+/** (ai) The tree as a string that ignores how it was written (absent vs null heading, key order). */
+export function canonical(blocks: Block[]): string {
+    const tidy = (list: Block[]): unknown[] =>
+        list.map((block) => [
+            block.id,
+            block.kind,
+            block.heading ?? null,
+            block.content.map((span) => (span.type === 'ref' ? ['ref', span.target] : ['text', span.text])),
+            tidy(block.children ?? []),
+            block.amends ? [block.amends.target, block.amends.effect] : null,
+        ]);
+    return JSON.stringify(tidy(blocks));
+}
 
 function numberAll(blocks: Block[], path: number[] = [], into: Record<string, Numbered> = {}) {
     let ordinal = 0;

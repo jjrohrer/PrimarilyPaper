@@ -1,8 +1,9 @@
 import { Link, router } from '@inertiajs/react';
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 
 import {
     AgreementEditor,
+    canonical,
     ViewToggle,
     type Block,
     type SectionRevision,
@@ -60,6 +61,12 @@ export default function Edit({ editor, history }: { editor: EditorProps; history
     const fieldsRef = useRef(fields);
     // (ai) On standard terms, Changes are edited in their own part too; they sit at the end of the tree.
     const [changes, setChanges] = useState(() => editor.blocks.filter((block) => block.kind === 'change'));
+
+    // (ai) The server's numbering of the newest saved tree, which the editor shows whenever its tree matches.
+    const compiled = useMemo(
+        () => ({ blocks: editor.blocks.filter((block) => block.kind !== 'field'), sections: editor.sections }),
+        [editor.blocks, editor.sections],
+    );
 
     useEffect(() => {
         if (!inFlight.current) base.current = editor.version_id;
@@ -190,7 +197,13 @@ export default function Edit({ editor, history }: { editor: EditorProps; history
                             onChange={changeFields}
                         />
                     )}
-                    <AgreementEditor key={generation} blocks={body.current} view={view} persistence={persistence} />
+                    <AgreementEditor
+                        key={generation}
+                        blocks={body.current}
+                        view={view}
+                        persistence={persistence}
+                        compiled={compiled}
+                    />
                 </>
             )}
         </Page>
@@ -219,18 +232,4 @@ function SaveStatus({ state }: { state: SaveState }) {
             {text}
         </p>
     );
-}
-
-/** (ai) The tree as a string that ignores how it was written (absent vs null heading, key order). */
-function canonical(blocks: Block[]): string {
-    const tidy = (list: Block[]): unknown[] =>
-        list.map((block) => [
-            block.id,
-            block.kind,
-            block.heading ?? null,
-            block.content.map((span) => (span.type === 'ref' ? ['ref', span.target] : ['text', span.text])),
-            tidy(block.children ?? []),
-            block.amends ? [block.amends.target, block.amends.effect] : null,
-        ]);
-    return JSON.stringify(tidy(blocks));
 }

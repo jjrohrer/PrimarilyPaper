@@ -41,6 +41,7 @@
 | Signatures (first slice) | `/agreements/{id}/signatures`: send the newest **published** version (pinned by id and SHA-256) to signers suggested from the Cover Page's parties; each gets an emailed link (no account), reads the exact text with its fingerprint, types their name and consents; IP and browser recorded; decline with a reason; withdraw; notes in the sender's inbox; when everyone has signed, everyone is emailed the signed text as a `.txt` whose `shasum -a 256` matches |
 | Signing inside the app | A signer with an account (matched by their verified email) gets an inbox note and a "Waiting for your signature" card, and signs at `/signatures/{id}` with the same page and record as the emailed link; "Sign now" on the Signatures page; agreement list shows Out for signature / ✓ Signed / Declined |
 | Signature block and signature record | Signed copy page (`/agreements/{id}/signatures/{request}`): the exact text, then a signature block (party, typed signature on a line, name, when), outside the hashed text; downloads of the signed text (`shasum` = the hash) and a plain-text signature record (who, for whom, when, email, IP); both attached to the completion email and downloadable from a signer's page |
+| Live numbering from the server | The editor shows the server compiler's numbers (the ones hashed and signed) for every saved draft; its own guess fills in only while a change is on its way |
 | Roll back from the Versions page | "Roll back to 1.0" on each published version saves its text as a new draft (nothing lost; publish to make it official); "Current text" marks the version the agreement reads as |
 | Older template agreements locked | Agreements started from a template before the lock are locked too (a migration), as long as their standard terms are untouched; any edited before the lock are logged and left editable |
 | Brand name | `APP_NAME` (PrincipallyPaper) is the header wordmark, page titles and email sender; PrimarilyPaper stays the code name |
@@ -65,7 +66,7 @@
 
 | Item | Notes |
 |---|---|
-| Block editor, next slices | Live numbering from the server compiler, defined-term checks |
+| Block editor, next slices | Defined-term checks |
 | Defined terms as symbols | Errors and warnings: undefined, unused, lowercase use |
 | Lockfile (after open standards) | Each published version records the exact versions and hashes of the standards it uses; nothing to lock until standards are imported |
 | Open standards imported unchanged | Common Paper (CC BY 4.0), pinned by version, drafts offered on upstream updates |
