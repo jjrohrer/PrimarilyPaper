@@ -185,6 +185,8 @@ async fn everyone_signs_the_published_version_and_gets_the_signed_text(app: Appl
         .equals("signing.requests.0.signers.0.state", "signed")
         .equals("signing.requests.0.signers.1.state", "waiting")
         .equals("signing.requests.0.signers.1.email", "alex@globex.test");
+    // (ai) Nothing to print as a signed copy until everyone has signed.
+    app.get(format!("/sign/{sam}/printout")).await.assert_not_found();
 
     app.post(format!("/sign/{alex}"))
         .form([("name", "Alex Kim"), ("consent", "on")])
@@ -253,6 +255,23 @@ async fn everyone_signs_the_published_version_and_gets_the_signed_text(app: Appl
     let from_link = app.get(format!("/sign/{alex}/files/record")).await.assert_ok().text();
     assert_eq!(from_link, record);
     app.get(format!("/sign/{alex}/files/nonsense")).await.assert_not_found();
+
+    // (ai) The signed copy prints with its signature block and record, for the team and through a signer's link.
+    let printed = app.get(format!("{base}/printout")).acting_as(&started.user).await;
+    printed
+        .assert_inertia()
+        .component("domains/verification/Printout")
+        .equals("printout.fingerprint.hash", published.content_hash.as_str())
+        .has_count("printout.signed.signers", 2)
+        .equals("printout.signed.signers.1.signed_name", "Alex Kim")
+        .equals("printout.signed.record_number", 1)
+        .equals("printout.text_url", format!("{base}/files/text").as_str());
+    app.get(format!("/sign/{alex}/printout"))
+        .await
+        .assert_inertia()
+        .equals("printout.signed.signers.0.email", json!(null))
+        .equals("printout.text_url", format!("/sign/{alex}/files/text").as_str());
+    app.get(format!("{base}/printout")).await.assert_redirect();
     assert_eq!(copies[0].mailable().record_name, "Acme NDA v1.0 signatures.txt");
     app.get("/inbox")
         .acting_as(&started.user)

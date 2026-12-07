@@ -6,6 +6,7 @@ use laravel::prelude::*;
 use laravel::str::Uuid;
 
 use super::status;
+use crate::domains::signing::SignerKey;
 use crate::domains::{documents, teams};
 use crate::models::User;
 
@@ -15,6 +16,36 @@ pub async fn show(
 ) -> laravel::Result<Page> {
     let team = member_team(&user, agreement).await?;
     let printout = status::printout(team, agreement, version).await?.or_abort(404)?;
+
+    Ok(inertia::render("domains/verification/Printout", props! { printout }))
+}
+
+/// (ai) A signed copy's printout, for the sender's team.
+pub async fn signed(
+    Authenticated(user): Authenticated<User>,
+    Params((agreement, request)): Params<(Uuid, Uuid)>,
+) -> laravel::Result<Page> {
+    let team = member_team(&user, agreement).await?;
+    let printout = status::signed_printout(team, agreement, request).await?.or_abort(404)?;
+
+    Ok(inertia::render("domains/verification/Printout", props! { printout }))
+}
+
+/// (ai) A signed copy's printout through a signer's emailed link.
+pub async fn for_link(Params(token): Params<String>) -> laravel::Result<Page> {
+    let printout = status::signer_printout(SignerKey::Token(&token)).await?.or_abort(404)?;
+
+    Ok(inertia::render("domains/verification/Printout", props! { printout }))
+}
+
+/// (ai) A signed copy's printout from a signer's page in the app.
+pub async fn for_signer(
+    Authenticated(user): Authenticated<User>,
+    Params(signer): Params<Uuid>,
+) -> laravel::Result<Page> {
+    let printout = status::signer_printout(SignerKey::Account(&user, signer))
+        .await?
+        .or_abort(404)?;
 
     Ok(inertia::render("domains/verification/Printout", props! { printout }))
 }

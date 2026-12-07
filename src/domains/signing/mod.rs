@@ -173,6 +173,8 @@ pub enum SignedFile {
 #[derive(Clone, Debug, Serialize)]
 pub struct SignedCopyDto {
     pub document_id: Uuid,
+    #[serde(skip)]
+    pub version_id: Uuid,
     pub title: String,
     pub version: String,
     pub sent_by: String,
@@ -201,6 +203,13 @@ pub struct SignerViewDto {
     pub fingerprint: FingerprintDto,
     /// (ai) The signed text and signature record, once everyone has signed.
     pub files: Option<SignedFilesDto>,
+    pub completed_at: Option<Timestamp>,
+    pub record_number: Option<i32>,
+    pub record_hash: Option<String>,
+    #[serde(skip)]
+    pub document_id: Uuid,
+    #[serde(skip)]
+    pub version_id: Uuid,
 }
 
 /// (ai) An agreement waiting for the viewer's signature.

@@ -1,4 +1,4 @@
-import { Form } from '@inertiajs/react';
+import { Form, Link } from '@inertiajs/react';
 import { useState } from 'react';
 
 import { Button, Card, ClauseText, HashFingerprint, Page, TextArea, TextField } from '../../../ui';
@@ -48,6 +48,14 @@ export default function Sign({ signing }: Props) {
             </article>
 
             <SignatureBlock signers={signers} hash={fingerprint.hash} files={files} />
+            {files && (
+                <p className="mt-3 text-sm">
+                    <Link href={`${action}/printout`} className="underline">
+                        Printout and PDF
+                    </Link>{' '}
+                    <span className="text-stone-500">with the signatures and a code anyone can scan to check it</span>
+                </p>
+            )}
 
             {canSign && <SignatureForm action={action} me={me} version={version} hash={fingerprint.hash} />}
         </Page>

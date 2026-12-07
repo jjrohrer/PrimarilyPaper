@@ -14,7 +14,7 @@ use serde::Serialize;
 
 use crate::domains::documents::blocks::SectionDto;
 use crate::domains::hashing::FingerprintDto;
-use crate::domains::signing::CompletedDto;
+use crate::domains::signing::{CompletedDto, SignerDto};
 
 /// (ai) One published version a hash belongs to, and its completed signatures.
 #[derive(Clone, Debug, PartialEq, Serialize)]
@@ -50,4 +50,18 @@ pub struct PrintoutDto {
     pub text_url: String,
     pub text_name: String,
     pub signatures: Vec<CompletedDto>,
+    /// (ai) Where the toolbar's back link goes, and what it says.
+    pub back_url: String,
+    pub back_label: String,
+    /// (ai) On a signed copy's printout: the signature block and the signature record.
+    pub signed: Option<SignedPrintDto>,
+}
+
+/// (ai) A signed copy's signatures, printed after the text (never inside it: the text is what was hashed).
+#[derive(Clone, Debug, PartialEq, Serialize)]
+pub struct SignedPrintDto {
+    pub signers: Vec<SignerDto>,
+    pub completed_at: Timestamp,
+    pub record_number: Option<i32>,
+    pub record_hash: Option<String>,
 }

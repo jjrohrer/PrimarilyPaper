@@ -45,6 +45,15 @@ export default function Show({ copy }: Props) {
                 <Link href={`/agreements/${copy.document_id}/signatures`} className="underline">
                     All signature requests
                 </Link>
+                {copy.files && (
+                    <>
+                        {' '}
+                        ·{' '}
+                        <Link href={copy.files.text_url.replace(/\/files\/text$/, '/printout')} className="underline">
+                            Printout and PDF
+                        </Link>
+                    </>
+                )}
             </p>
             <article className="space-y-3 rounded-lg border border-stone-200 bg-white p-6 leading-relaxed sm:p-8">
                 {copy.sections.map((section) => (

@@ -2,7 +2,8 @@ import { Link } from '@inertiajs/react';
 
 import { ClauseText, HashFingerprint } from '../../../ui';
 import type { Fingerprint, Section } from '../../../ui';
-import { when } from '../../../signing/SignerList';
+import { SignatureBlock } from '../../../signing/SignatureBlock';
+import { when, type Signer } from '../../../signing/SignerList';
 
 interface Props {
     printout: {
@@ -18,6 +19,15 @@ interface Props {
         text_url: string;
         text_name: string;
         signatures: { completed_at: string; signers: number; record_number: number | null }[];
+        back_url: string;
+        back_label: string;
+        /** (ai) On a signed copy: the signature block and the signature record. */
+        signed: {
+            signers: Signer[];
+            completed_at: string;
+            record_number: number | null;
+            record_hash: string | null;
+        } | null;
     };
 }
 
@@ -26,16 +36,17 @@ interface Props {
  * the public verify page, and how anyone can check the copy. A footer with the hash repeats on every printed page.
  */
 export default function Printout({ printout }: Props) {
-    const { document_id, title, version, published_at, sections, fingerprint, verify_url, qr, text_url, text_name } =
+    const { title, version, published_at, sections, fingerprint, verify_url, qr, text_url, text_name, signed } =
         printout;
 
     return (
         <div className="min-h-screen bg-stone-100 py-8 print:bg-white print:py-0">
             <div className="mx-auto mb-4 flex max-w-[210mm] flex-wrap items-center justify-between gap-3 px-4 text-sm print:hidden">
-                <Link href={`/agreements/${document_id}/versions`} className="underline">
-                    ← Versions
+                <Link href={printout.back_url} className="underline">
+                    ← {printout.back_label}
                 </Link>
                 <span className="flex flex-wrap items-center gap-3">
+                    {signed && <span className="text-stone-500">Signed copy</span>}
                     <a href={text_url} download={text_name} className="underline">
                         Download the text (.txt)
                     </a>
@@ -80,7 +91,24 @@ export default function Printout({ printout }: Props) {
                         ))}
                 </div>
 
-                {printout.signatures.length > 0 && (
+                {signed && (
+                    <div className="break-inside-avoid">
+                        <SignatureBlock signers={signed.signers} hash={fingerprint.hash} files={null} />
+                        <p className="mt-3 text-xs text-stone-600">
+                            Signed by everyone {when(signed.completed_at)}.
+                            {signed.record_number && signed.record_hash && (
+                                <>
+                                    {' '}
+                                    The signature record is record {signed.record_number} in this agreement&apos;s
+                                    signing log; its SHA-256 is{' '}
+                                    <span className="font-mono break-all">{signed.record_hash}</span>.
+                                </>
+                            )}
+                        </p>
+                    </div>
+                )}
+
+                {!signed && printout.signatures.length > 0 && (
                     <section className="mt-8 border-t border-stone-300 pt-4 text-sm break-inside-avoid">
                         {printout.signatures.map((signed, index) => (
                             <p key={index}>

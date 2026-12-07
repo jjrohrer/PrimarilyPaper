@@ -189,6 +189,11 @@ pub async fn for_signer(key: SignerKey<'_>) -> laravel::Result<Option<SignerView
     let files = files(&request, &action);
     Ok(Some(SignerViewDto {
         files,
+        completed_at: request.completed_at,
+        record_number: request.record_number,
+        record_hash: request.record_hash.clone(),
+        document_id: request.document_id,
+        version_id: request.version_id,
         action,
         fingerprint: hashing::fingerprint(&request.content_hash),
         title: request.title.clone(),
@@ -268,6 +273,7 @@ pub async fn copy(team_id: Uuid, document_id: Uuid, id: Uuid) -> laravel::Result
         .collect();
 
     Ok(Some(SignedCopyDto {
+        version_id: request.version_id,
         files: files(&request, &format!("/agreements/{document_id}/signatures/{id}")),
         document_id,
         title: request.title.clone(),

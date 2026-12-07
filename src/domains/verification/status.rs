@@ -1,8 +1,9 @@
 use laravel::str::Uuid;
 use laravel::url;
 
-use super::{MatchDto, PrintoutDto, VerifyDto};
+use super::{MatchDto, PrintoutDto, SignedPrintDto, VerifyDto};
 use crate::domains::documents::{self, DocumentViewDto};
+use crate::domains::signing::SignerKey;
 use crate::domains::versioning::VersionStatus;
 use crate::domains::{hashing, signing};
 
@@ -43,26 +44,109 @@ pub async fn printout(team_id: Uuid, document_id: Uuid, version_id: Uuid) -> lar
     let Some(view) = published_view(team_id, document_id, version_id).await? else {
         return Ok(None);
     };
-    let published_at = documents::status::version_of(document_id, version_id)
+    let text_name = text_name(&view.title, &short(&view.version));
+    let layout = Layout {
+        text_url: format!("/agreements/{document_id}/versions/{version_id}/text"),
+        text_name,
+        back_url: format!("/agreements/{document_id}/versions"),
+        back_label: "Versions".to_string(),
+        signed: None,
+    };
+
+    Ok(Some(lay_out(view, layout).await?))
+}
+
+/// (ai) A signed copy for the sender's team, ready to print with its signatures; None until everyone has signed.
+pub async fn signed_printout(
+    team_id: Uuid,
+    document_id: Uuid,
+    request_id: Uuid,
+) -> laravel::Result<Option<PrintoutDto>> {
+    let Some(copy) = signing::status::copy(team_id, document_id, request_id).await? else {
+        return Ok(None);
+    };
+    let (Some(files), Some(completed_at)) = (copy.files, copy.completed_at) else {
+        return Ok(None);
+    };
+    let Some(view) = documents::status::view_at(document_id, copy.version_id).await? else {
+        return Ok(None);
+    };
+    let layout = Layout {
+        text_url: files.text_url,
+        text_name: files.text_name,
+        back_url: format!("/agreements/{document_id}/signatures/{request_id}"),
+        back_label: "Signed copy".to_string(),
+        signed: Some(SignedPrintDto {
+            signers: copy.signers,
+            completed_at,
+            record_number: copy.record_number,
+            record_hash: copy.record_hash,
+        }),
+    };
+
+    Ok(Some(lay_out(view, layout).await?))
+}
+
+/// (ai) A signed copy for one of its signers (through their link or their account), with its signatures; None until
+/// everyone has signed, or when the signer can't be reached that way.
+pub async fn signer_printout(key: SignerKey<'_>) -> laravel::Result<Option<PrintoutDto>> {
+    let Some(signer) = signing::status::for_signer(key).await? else {
+        return Ok(None);
+    };
+    let (Some(files), Some(completed_at)) = (signer.files, signer.completed_at) else {
+        return Ok(None);
+    };
+    let Some(view) = documents::status::view_at(signer.document_id, signer.version_id).await? else {
+        return Ok(None);
+    };
+    let layout = Layout {
+        text_url: files.text_url,
+        text_name: files.text_name,
+        back_url: signer.action,
+        back_label: "Back".to_string(),
+        signed: Some(SignedPrintDto {
+            signers: signer.signers,
+            completed_at,
+            record_number: signer.record_number,
+            record_hash: signer.record_hash,
+        }),
+    };
+
+    Ok(Some(lay_out(view, layout).await?))
+}
+
+/// (ai) What differs between printouts: where the text downloads from, where "back" goes, and any signatures.
+struct Layout {
+    text_url: String,
+    text_name: String,
+    back_url: String,
+    back_label: String,
+    signed: Option<SignedPrintDto>,
+}
+
+async fn lay_out(view: DocumentViewDto, layout: Layout) -> laravel::Result<PrintoutDto> {
+    let published_at = documents::status::version_of(view.id, view.version_id)
         .await?
         .map(|version| version.created_at)
         .ok_or_else(|| laravel::Error::msg("(ai) a viewed version exists"))?;
     let verify_url = url::to(&format!("/verify/{}", view.content_hash));
-    let version = short(&view.version);
 
-    Ok(Some(PrintoutDto {
+    Ok(PrintoutDto {
         qr: hashing::qr_svg(&verify_url),
-        text_url: format!("/agreements/{document_id}/versions/{version_id}/text"),
-        text_name: text_name(&view.title, &version),
-        signatures: signing::status::completed_for_version(version_id).await?,
+        signatures: signing::status::completed_for_version(view.version_id).await?,
         fingerprint: hashing::fingerprint(&view.content_hash),
-        document_id,
+        document_id: view.id,
+        version: short(&view.version),
         title: view.title,
-        version,
         published_at,
         sections: view.sections,
         verify_url,
-    }))
+        text_url: layout.text_url,
+        text_name: layout.text_name,
+        back_url: layout.back_url,
+        back_label: layout.back_label,
+        signed: layout.signed,
+    })
 }
 
 /// (ai) The exact canonical text of one of the team's published versions, as (file name, text): what is hashed.

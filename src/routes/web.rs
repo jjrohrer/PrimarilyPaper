@@ -32,6 +32,9 @@ pub fn routes(route: &mut Router) {
     route
         .get("/sign/{token}/files/{file}", signing::file_pages::show_for_link)
         .middleware(Throttle::per_minute(30).bucket("sign-view"));
+    route
+        .get("/sign/{token}/printout", verification::printout_pages::for_link)
+        .middleware(Throttle::per_minute(30).bucket("sign-view"));
 
     // (ai) Anyone can check a copy: which published version a hash is, and whether it was signed. Never the text.
     route
@@ -143,6 +146,14 @@ pub fn routes(route: &mut Router) {
             );
             route.get("/signatures/{signer}/files/{file}", signing::file_pages::show_signed_in);
             route.get("/signatures/{signer}", signing::account_pages::show);
+            route.get(
+                "/signatures/{signer}/printout",
+                verification::printout_pages::for_signer,
+            );
+            route.get(
+                "/agreements/{agreement}/signatures/{request}/printout",
+                verification::printout_pages::signed,
+            );
             route
                 .post("/signatures/{signer}", signing::account_pages::store)
                 .middleware(Throttle::per_minute(6).bucket("sign"));
