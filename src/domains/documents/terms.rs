@@ -1,0 +1,281 @@
+//! (ai) Defined-term checks over a compiled agreement. A defined term is a quoted phrase that is defined where it
+//! appears (`"Purpose" means …`, `"Train" or "Training" means …`, `(the "Effective Date")`) or a Cover Page field's
+//! name. Three things are flagged: a term defined but never used, a multi-word term written in lowercase (which
+//! reads as ordinary words, not the defined term), and a Title Case phrase used as if defined but defined nowhere.
+//! These are warnings, never refusals: legal drafting has good reasons to break each rule now and then.
+
+use std::collections::{BTreeMap, HashSet};
+use std::sync::LazyLock;
+
+use regex::Regex;
+use serde::Serialize;
+
+use super::blocks::{BlockKind, SectionDto};
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Serialize)]
+#[serde(rename_all = "snake_case")]
+pub enum TermIssueKind {
+    Undefined,
+    Lowercase,
+    Unused,
+}
+
+/// (ai) One defined-term warning, at the section it is about.
+#[derive(Clone, Debug, PartialEq, Serialize)]
+pub struct TermIssueDto {
+    pub kind: TermIssueKind,
+    pub term: String,
+    pub section_id: String,
+    pub reference: Option<String>,
+    pub message: String,
+}
+
+static QUOTED: LazyLock<Regex> = LazyLock::new(|| Regex::new(r#""([^"\n]{1,80})""#).unwrap());
+static URL: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"https?://\S+").unwrap());
+static TITLE_CASE: LazyLock<Regex> =
+    LazyLock::new(|| Regex::new(r"\b[A-Z][A-Za-z\-]*(?:[ \t]+[A-Z][A-Za-z\-]*)+\b").unwrap());
+
+/// (ai) Parts of every agreement here, named by the app rather than defined in the text.
+const BUILT_IN: [&str; 3] = ["Cover Page", "Standard Terms", "Changes"];
+
+/// (ai) Words that mark a proper name (a country, a law, a body) rather than a defined term.
+const NAME_WORDS: [&str; 14] = [
+    "Act",
+    "Commission",
+    "Convention",
+    "Council",
+    "Court",
+    "Department",
+    "European",
+    "Kingdom",
+    "Nations",
+    "Office",
+    "Regulation",
+    "States",
+    "Union",
+    "United",
+];
+
+pub fn check(sections: &[SectionDto]) -> Vec<TermIssueDto> {
+    let texts: Vec<String> = sections.iter().map(|section| plain_quotes(&section.text)).collect();
+    let where_is = |index: usize| (sections[index].id.clone(), place(&sections[index]));
+
+    // (ai) Every definition, in document order; the first one wins where a term is defined twice.
+    let mut defined: BTreeMap<String, usize> = BTreeMap::new();
+    let mut definitions: BTreeMap<String, usize> = BTreeMap::new();
+    for (index, section) in sections.iter().enumerate() {
+        if section.kind == BlockKind::Field
+            && let Some(name) = &section.heading
+        {
+            defined.entry(name.clone()).or_insert(index);
+            continue;
+        }
+        for term in definitions_in(&texts[index]) {
+            *definitions.entry(term.clone()).or_default() += 1;
+            defined.entry(term).or_insert(index);
+        }
+    }
+
+    let mut issues = Vec::new();
+    let everything: String = sections
+        .iter()
+        .zip(&texts)
+        .map(|(section, text)| format!("{}\n{text}\n", section.heading.as_deref().unwrap_or("")))
+        .collect();
+
+    for (term, &index) in &defined {
+        if sections[index].kind == BlockKind::Field {
+            continue;
+        }
+        let uses = use_pattern(term).find_iter(&everything).count();
+        if uses <= definitions.get(term).copied().unwrap_or(0) {
+            let (section_id, reference) = where_is(index);
+            issues.push(TermIssueDto {
+                kind: TermIssueKind::Unused,
+                message: format!("\"{term}\" is defined{} but never used.", at(&reference)),
+                term: term.clone(),
+                section_id,
+                reference,
+            });
+        }
+    }
+
+    for (term, _) in defined.iter().filter(|(term, _)| term.contains(' ')) {
+        let lower = term.to_lowercase();
+        if lower == *term {
+            continue;
+        }
+        let pattern = Regex::new(&format!(r"\b{}s?\b", regex::escape(&lower))).unwrap();
+        for (index, text) in texts.iter().enumerate() {
+            if pattern.is_match(text) {
+                let (section_id, reference) = where_is(index);
+                issues.push(TermIssueDto {
+                    kind: TermIssueKind::Lowercase,
+                    message: format!(
+                        "{} says \"{lower}\" in lowercase; the defined term is \"{term}\".",
+                        reference.as_deref().unwrap_or("This section")
+                    ),
+                    term: term.clone(),
+                    section_id,
+                    reference,
+                });
+            }
+        }
+    }
+
+    let mut known: HashSet<&str> = defined.keys().map(String::as_str).collect();
+    known.extend(BUILT_IN);
+    let title = sections
+        .iter()
+        .find(|section| section.kind == BlockKind::Title)
+        .map(|section| section.text.clone())
+        .unwrap_or_default();
+    let mut undefined: BTreeMap<String, (usize, usize)> = BTreeMap::new();
+    for (index, text) in texts.iter().enumerate() {
+        if matches!(sections[index].kind, BlockKind::Title | BlockKind::Field) {
+            continue;
+        }
+        for phrase in title_case_phrases(text) {
+            if is_known(&phrase, &known) || is_name(&phrase) || title.contains(&phrase) {
+                continue;
+            }
+            undefined.entry(phrase).or_insert((index, 0)).1 += 1;
+        }
+    }
+    for (term, (index, count)) in undefined {
+        let (section_id, reference) = where_is(index);
+        let times = if count > 1 {
+            format!(" ({count} times)")
+        } else {
+            String::new()
+        };
+        issues.push(TermIssueDto {
+            kind: TermIssueKind::Undefined,
+            message: format!(
+                "\"{term}\" reads like a defined term{}{times} but isn't defined in this agreement. Define it, or ignore this if it's a name.",
+                at(&reference)
+            ),
+            term,
+            section_id,
+            reference,
+        });
+    }
+
+    issues.sort_by(|a, b| a.kind.cmp(&b.kind).then_with(|| a.term.cmp(&b.term)));
+    issues
+}
+
+/// (ai) The terms a section defines: quoted phrases followed by "means" (or by another quoted phrase that is, as in
+/// `"Train" or "Training" means`), or quoted inside parentheses (`(the "Effective Date")`).
+fn definitions_in(text: &str) -> Vec<String> {
+    let quoted: Vec<_> = QUOTED.captures_iter(text).collect();
+    let mut terms = Vec::new();
+    for (position, capture) in quoted.iter().enumerate() {
+        let whole = capture.get(0).unwrap();
+        let term = capture[1].trim();
+        if !term.starts_with(|first: char| first.is_uppercase()) {
+            continue;
+        }
+        let after = text[whole.end()..].trim_start();
+        let before = &text[..whole.start()];
+        let means = after.starts_with("means");
+        let chained = (after.starts_with("or \"") || after.starts_with("and \""))
+            && quoted
+                .get(position + 1)
+                .is_some_and(|next| text[next.get(0).unwrap().end()..].trim_start().starts_with("means"));
+        let parenthetical = before.rfind('(') > before.rfind(')');
+        if means || chained || parenthetical {
+            terms.push(term.to_string());
+        }
+    }
+    terms
+}
+
+/// (ai) A term as used: whole words, also as a plural or possessive ("Models", "Model's", "Model(s)",
+/// "Activities").
+fn use_pattern(term: &str) -> Regex {
+    let plural = term
+        .strip_suffix('y')
+        .map(|stem| format!(r"|\b{}ies\b", regex::escape(stem)))
+        .unwrap_or_default();
+    Regex::new(&format!(r"\b{}(?:s\b|'s\b|\(s\)|\b){plural}", regex::escape(term))).unwrap()
+}
+
+/// (ai) Title Case phrases of two words or more, outside quotes and links. A sentence's first word is capitalised
+/// anyway, so it is dropped there ("Each Party" is just "Party").
+fn title_case_phrases(text: &str) -> Vec<String> {
+    let cleared = URL.replace_all(text, |caps: &regex::Captures| " ".repeat(caps[0].len()));
+    let cleared = QUOTED.replace_all(&cleared, |caps: &regex::Captures| " ".repeat(caps[0].len()));
+
+    TITLE_CASE
+        .find_iter(&cleared)
+        .filter_map(|found| {
+            let before = cleared[..found.start()].trim_end();
+            let starts_sentence =
+                before.is_empty() || before.ends_with(['.', ':', ';', '?', '!', '(']) || before.ends_with("\u{2014}");
+            if is_name(found.as_str()) {
+                return None;
+            }
+            let mut words: Vec<&str> = found.as_str().split_whitespace().collect();
+            if starts_sentence {
+                words.remove(0);
+            }
+            (words.len() >= 2).then(|| words.join(" "))
+        })
+        .collect()
+}
+
+/// (ai) Whether a Title Case phrase is a defined term (or its plural), or is made only of defined terms one after
+/// another, as in "Customer Affiliate" (the Cover Page's Customer, and Affiliate) or "Provider Feedback".
+fn is_known(phrase: &str, known: &HashSet<&str>) -> bool {
+    let words: Vec<&str> = phrase.split_whitespace().collect();
+    // (ai) covered[i]: the first i words split into defined terms.
+    let mut covered = vec![false; words.len() + 1];
+    covered[0] = true;
+    for end in 1..=words.len() {
+        covered[end] = (0..end).any(|start| covered[start] && is_term(&words[start..end].join(" "), known));
+    }
+    covered[words.len()]
+}
+
+fn is_term(words: &str, known: &HashSet<&str>) -> bool {
+    let singulars = [
+        Some(words.to_string()),
+        words.strip_suffix('s').map(str::to_string),
+        words.strip_suffix("ies").map(|stem| format!("{stem}y")),
+    ];
+    singulars
+        .into_iter()
+        .flatten()
+        .any(|each| known.contains(each.as_str()))
+}
+
+/// (ai) Names the checks shouldn't chase: shouting capitals ("AS IS"), credits ("Common Paper …", "Creative
+/// Commons …") and proper names of places, laws and bodies.
+fn is_name(phrase: &str) -> bool {
+    phrase
+        .split_whitespace()
+        .all(|word| !word.chars().any(char::is_lowercase))
+        || phrase.starts_with("Common Paper")
+        || phrase.starts_with("Creative Commons")
+        || phrase.split_whitespace().any(|word| NAME_WORDS.contains(&word))
+}
+
+fn plain_quotes(text: &str) -> String {
+    text.replace(['\u{201c}', '\u{201d}'], "\"")
+}
+
+fn place(section: &SectionDto) -> Option<String> {
+    section.reference.clone().or_else(|| match section.kind {
+        BlockKind::Field => section.heading.as_ref().map(|name| format!("Cover Page: {name}")),
+        BlockKind::Change => section.label.clone(),
+        _ => None,
+    })
+}
+
+fn at(reference: &Option<String>) -> String {
+    reference
+        .as_ref()
+        .map(|reference| format!(" in {reference}"))
+        .unwrap_or_default()
+}

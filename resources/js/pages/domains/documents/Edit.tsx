@@ -11,6 +11,7 @@ import {
 } from '../../../editor/AgreementEditor';
 import { CoverPage, withFields } from '../../../editor/CoverPage';
 import { StandardAgreement } from '../../../editor/StandardAgreement';
+import { TermIssues, type TermIssue } from '../../../editor/TermIssues';
 import { ExplainerCarousel } from '../../../explainers/ExplainerCarousel';
 import { Page } from '../../../ui';
 import type { Section } from '../../../ui';
@@ -26,6 +27,7 @@ interface EditorProps {
     sections: Section[];
     /** (ai) The standard terms this agreement is built on (locked), or null when written from scratch. */
     standard: string | null;
+    term_issues: TermIssue[];
 }
 
 type SaveState =
@@ -206,6 +208,7 @@ export default function Edit({ editor, history }: { editor: EditorProps; history
                     />
                 </>
             )}
+            {view === 'editor' && <TermIssues issues={editor.term_issues} onStandard={editor.standard !== null} />}
         </Page>
     );
 }

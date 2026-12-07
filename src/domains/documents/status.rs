@@ -1,8 +1,9 @@
 use laravel::str::Uuid;
 
-use super::blocks::{self, Block};
+use super::blocks::{self, Block, BlockKind, SectionDto};
 use super::changes;
 use super::models::Document;
+use super::terms;
 use super::{
     DocumentSummaryDto, DocumentViewDto, EditorDto, PendingDto, PublicationDto, PublicationsDto, SectionRevisionDto,
     versionable,
@@ -226,6 +227,7 @@ pub async fn editor(team_id: Uuid, id: Uuid) -> laravel::Result<Option<EditorDto
     };
     let blocks = blocks_at(view.version_id).await?.unwrap_or_default();
     let published = versioning::status::latest_published(versionable(id)).await?;
+    let term_issues = term_issues(&view.sections, view.standard.is_some());
 
     Ok(Some(EditorDto {
         id: view.id,
@@ -237,7 +239,23 @@ pub async fn editor(team_id: Uuid, id: Uuid) -> laravel::Result<Option<EditorDto
         blocks,
         sections: view.sections,
         standard: view.standard,
+        term_issues,
     }))
+}
+
+/// (ai) Defined-term warnings for the editor. On standard terms only the parts people write (Cover Page and
+/// Changes) are theirs to fix, so warnings about the locked text itself are left out.
+fn term_issues(sections: &[SectionDto], on_standard: bool) -> Vec<terms::TermIssueDto> {
+    terms::check(sections)
+        .into_iter()
+        .filter(|issue| {
+            !on_standard
+                || sections
+                    .iter()
+                    .find(|section| section.id == issue.section_id)
+                    .is_some_and(|section| matches!(section.kind, BlockKind::Field | BlockKind::Change))
+        })
+        .collect()
 }
 
 /// (ai) One of this document's versions, or None when the id belongs to something else.

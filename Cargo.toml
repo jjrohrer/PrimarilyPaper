@@ -12,6 +12,7 @@ name = "app"
 [dependencies]
 base64 = "0.22.1"
 hex = "0.4.3"
+regex = "1"
 laravel-rust = { version = "0.1", features = ["database-postgres", "redis", "ses", "sqs"] }
 mimalloc = "0.1"
 serde = { version = "1", features = ["derive"] }

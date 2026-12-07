@@ -307,3 +307,40 @@ fn agreements_started_before_the_lock_are_locked_only_while_their_terms_are_unto
         None
     );
 }
+
+#[laravel::test]
+async fn on_standard_terms_only_the_cover_page_and_changes_are_checked_for_defined_terms(
+    app: Application,
+) -> laravel::Result<()> {
+    let started = start_nda(&app).await?;
+    let editor = documents::status::editor(started.team, started.id).await?.unwrap();
+    // (ai) Common Paper's own text has lowercase uses of its terms; those aren't this agreement's to fix.
+    assert_eq!(editor.term_issues, vec![]);
+
+    let target = editor
+        .blocks
+        .iter()
+        .find(|block| block.kind == BlockKind::Clause)
+        .unwrap()
+        .id
+        .clone();
+    let mut tree = editor.blocks.clone();
+    tree.push(change(
+        "c1",
+        &target,
+        Effect::AddsTo,
+        "The receiving party also deletes copies on request.",
+    ));
+    save(&app, &started, &tree).await?;
+
+    let issues = documents::status::editor(started.team, started.id)
+        .await?
+        .unwrap()
+        .term_issues;
+    assert_eq!(issues.len(), 1, "{issues:?}");
+    assert_eq!(issues[0].section_id, "c1");
+    assert_eq!(issues[0].term, "Receiving Party");
+    assert_eq!(issues[0].reference.as_deref(), Some("Change 1"));
+
+    Ok(())
+}

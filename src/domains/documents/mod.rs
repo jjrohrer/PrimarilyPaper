@@ -14,6 +14,7 @@ pub mod pages;
 pub mod publication_pages;
 pub mod restore_pages;
 pub mod status;
+pub mod terms;
 
 use laravel::str::Uuid;
 use serde::{Deserialize, Serialize};
@@ -95,6 +96,8 @@ pub struct EditorDto {
     /// (ai) The numbered sections, for picking what a Change points at and for reading the locked terms.
     pub sections: Vec<SectionDto>,
     pub standard: Option<String>,
+    /// (ai) Defined terms that are unused, written in lowercase, or used but never defined (`terms::check`).
+    pub term_issues: Vec<terms::TermIssueDto>,
 }
 
 /// (ai) Why an edit from the editor was not saved.

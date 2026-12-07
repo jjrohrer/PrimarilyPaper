@@ -399,7 +399,9 @@ export function AgreementEditor({ blocks: initial, view, persistence, resetTo, c
                         Add a clause
                     </Button>
                 )}
-                <Badge>{Object.keys(terms).length} defined terms</Badge>
+                <Badge>
+                    {Object.keys(terms).length} defined term{Object.keys(terms).length === 1 ? '' : 's'}
+                </Badge>
                 {resetTo && (
                     <Button
                         variant="secondary"
