@@ -2,7 +2,7 @@ use laravel::str::Uuid;
 
 use super::models::{ClusterComment, Suggestion, SuggestionCluster};
 use super::{ClusterViewDto, SuggestionStatus, SuggestionViewDto};
-use crate::domains::documents::blocks::{self, Block, CompiledDto};
+use crate::domains::documents::blocks::{self, Block, BlockKind, CompiledDto};
 use crate::domains::documents::edits::{self, Edit};
 use crate::domains::documents::{self, DocumentViewDto};
 use crate::domains::documents::{diff, terms};
@@ -115,9 +115,15 @@ fn view(suggestion: Suggestion, against: &[Block], changed_since: bool) -> Sugge
             .and_then(|compiled| reference(compiled, target))
             .map(|target| format!("A new Change ({} {target})", effect.words())),
         Edit::RenameTerm { from, to, .. } => Some(format!("\u{201c}{from}\u{201d} \u{2192} \u{201c}{to}\u{201d}")),
-        _ => before
-            .as_ref()
-            .and_then(|compiled| reference(compiled, edit.section_id())),
+        // (ai) Cover Page fields have no number; they are named by the field instead.
+        _ => before.as_ref().and_then(|compiled| {
+            compiled.find(edit.section_id()).and_then(|section| {
+                section.reference.clone().or_else(|| {
+                    (section.kind == BlockKind::Field)
+                        .then(|| format!("Cover Page: {}", section.heading.as_deref().unwrap_or("a field")))
+                })
+            })
+        }),
     };
 
     let mut words = Vec::new();

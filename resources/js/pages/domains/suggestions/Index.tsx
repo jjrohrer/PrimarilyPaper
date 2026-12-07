@@ -63,7 +63,11 @@ export default function Index({ agreement, clusters, fingerprint }: Props) {
             aside={<HashFingerprint fingerprint={fingerprint} showArt={false} />}
         >
             <p className="mb-6 text-sm text-stone-600">
-                AIs propose changes in clusters. Accept or reject each one, or a whole cluster; accepting saves a new
+                AIs, and the other side through{' '}
+                <Link href={`${base}/review-invitations`} className="underline">
+                    counterparty review
+                </Link>
+                , propose changes in clusters. Accept or reject each one, or a whole cluster; accepting saves a new
                 version. See also{' '}
                 <Link href={`${base}/reviews`} className="underline">
                     AI reviews

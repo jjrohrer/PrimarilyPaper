@@ -4,7 +4,9 @@ use laravel::prelude::*;
 use laravel::rate_limit::Limit;
 
 use crate::domains::users::{admin, auth_pages, profile, verification_pages};
-use crate::domains::{access, design_language, documents, inbox, reviews, signing, suggestions, teams, templates};
+use crate::domains::{
+    access, counterparty, design_language, documents, inbox, reviews, signing, suggestions, teams, templates,
+};
 use crate::http::handlers::welcome;
 
 pub fn routes(route: &mut Router) {
@@ -29,6 +31,14 @@ pub fn routes(route: &mut Router) {
     route
         .get("/sign/{token}/files/{file}", signing::file_pages::show_for_link)
         .middleware(Throttle::per_minute(30).bucket("sign-view"));
+
+    // (ai) The other side's emailed link to review before signing; like signing, the token in the path is the key.
+    route
+        .get("/review/{token}", counterparty::review_pages::show)
+        .middleware(Throttle::per_minute(30).bucket("review-view"));
+    route
+        .post("/review/{token}", counterparty::review_pages::store)
+        .middleware(Throttle::per_minute(6).bucket("review-respond"));
 
     route.middleware(RedirectIfAuthenticated).group(|route| {
         route.get("/login", auth_pages::show_login);
@@ -88,6 +98,10 @@ pub fn routes(route: &mut Router) {
             );
             route.get("/agreements/{agreement}/versions", documents::publication_pages::index);
             route.post("/agreements/{agreement}/versions", documents::publication_pages::store);
+            route.get("/agreements/{agreement}/review-invitations", counterparty::pages::index);
+            route
+                .post("/agreements/{agreement}/review-invitations", counterparty::pages::store)
+                .middleware(Throttle::per_minute(6).bucket("review-invite"));
             route.get("/agreements/{agreement}/signatures", signing::pages::index);
             route
                 .post("/agreements/{agreement}/signatures", signing::pages::store)

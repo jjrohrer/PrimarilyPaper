@@ -1,4 +1,5 @@
 pub mod access;
+pub mod counterparty;
 pub mod design_language;
 pub mod documents;
 pub mod hashing;

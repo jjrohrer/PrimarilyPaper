@@ -8,6 +8,7 @@ use laravel::prelude::*;
 use laravel::url;
 use serde::Serialize;
 
+use crate::domains::counterparty::mail::ReviewInvitationEmail;
 use crate::domains::signing::mail::{SignatureReminderEmail, SignatureRequestEmail, SignedCopyEmail};
 use crate::domains::teams::mail::{AddedToTeamEmail, TeamInvitationEmail};
 use crate::domains::users;
@@ -20,7 +21,7 @@ struct PreviewDto {
     subject: String,
 }
 
-const SLUGS: [(&str, &str); 7] = [
+const SLUGS: [(&str, &str); 8] = [
     (
         "verify-email",
         "Verify your email (sent at sign-up and after changing your email)",
@@ -31,6 +32,10 @@ const SLUGS: [(&str, &str); 7] = [
     ),
     ("added-to-team", "Added to a team (someone who already has an account)"),
     ("team-invitation", "Invited to a team (an address with no account yet)"),
+    (
+        "review-invitation",
+        "Please review (to the other side, before signing; with their own link)",
+    ),
     ("signature-request", "Please sign (to each signer, with their own link)"),
     (
         "signature-reminder",
@@ -84,6 +89,14 @@ fn sample(slug: &str) -> laravel::Result<Email> {
             party: "Customer".to_string(),
             hash: SAMPLE_HASH.to_string(),
             url: url::to("/sign/sample"),
+        }),
+        "review-invitation" => mail::render(ReviewInvitationEmail {
+            sender: "Sam Rivera".to_string(),
+            title: "Acme – Cloud Service Agreement".to_string(),
+            version: "1.0".to_string(),
+            hash: SAMPLE_HASH.to_string(),
+            message: Some("Here's our standard agreement. Flag anything your legal team needs changed.".to_string()),
+            url: url::to("/review/sample"),
         }),
         "signature-reminder" => mail::render(SignatureReminderEmail {
             sender: "Sam Rivera".to_string(),

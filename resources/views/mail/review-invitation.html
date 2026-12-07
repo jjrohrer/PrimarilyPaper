@@ -1,0 +1,20 @@
+{#- (ai) `ReviewInvitationEmail`: a link to read one published version and propose changes. No account needed. -#}
+{% extends "laravel::mail.message" %}
+{% import "laravel::mail.components" as mail %}
+
+{% block content %}
+    <h1>Please review {{ title }}</h1>
+    <p>{{ sender }} asks you to review <strong>{{ title }}</strong>, version {{ version }}, before anyone signs.</p>
+    {% if message %}<p style="border-left: 3px solid #d6d3d1; padding-left: 12px; color: #44403c;">{{ message }}</p>{% endif %}
+
+    {{ mail.button("Read and respond", url) }}
+
+    <p>You can propose changes to any section, with your reasons, or say it's ready to sign. Nothing changes until {{ sender }} accepts. The version you'll read has this SHA-256 fingerprint:</p>
+    <p style="font-family: ui-monospace, Menlo, monospace; font-size: 12px; word-break: break-all;">{{ hash }}</p>
+    <p>This link is yours alone, so please don't forward it. If you weren't expecting this, you can ignore it.</p>
+    <p>Thanks,<br>The {{ app_name }} team</p>
+{% endblock %}
+
+{% block subcopy %}
+    {% call mail.subcopy() %}If the button doesn't work, paste this link into your browser: <a href="{{ url }}">{{ url }}</a>{% endcall %}
+{% endblock %}

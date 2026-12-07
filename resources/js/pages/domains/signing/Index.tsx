@@ -76,6 +76,10 @@ export default function Index({ signing, me }: Props) {
                 ·{' '}
                 <Link href={`/agreements/${id}/versions`} className="underline">
                     Versions
+                </Link>{' '}
+                ·{' '}
+                <Link href={`/agreements/${id}/review-invitations`} className="underline">
+                    Ask the other side to review first
                 </Link>
             </p>
 

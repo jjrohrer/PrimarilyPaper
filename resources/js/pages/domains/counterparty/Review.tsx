@@ -1,0 +1,281 @@
+import { router } from '@inertiajs/react';
+import { useState } from 'react';
+
+import { Button, Card, ClauseText, HashFingerprint, Page, TextArea } from '../../../ui';
+import type { Fingerprint, Section } from '../../../ui';
+import { when } from '../../../signing/SignerList';
+
+type Effect = 'replaces' | 'adds_to' | 'removes';
+
+interface Proposal {
+    key: number;
+    section_id: string;
+    /** (ai) Only on standard terms: what the Change does to the section. */
+    effect: Effect | null;
+    text: string;
+    reason: string;
+}
+
+interface Props {
+    review: {
+        action: string;
+        title: string;
+        version: string;
+        sent_by: string;
+        message: string | null;
+        standard: string | null;
+        sections: Section[];
+        fingerprint: Fingerprint;
+        responded: { responded_at: string; ready_to_sign: boolean; proposals: number; response: string | null } | null;
+    };
+}
+
+const effects: { value: Effect; label: string; field: string }[] = [
+    { value: 'replaces', label: 'Replace it', field: 'What it should say instead' },
+    { value: 'adds_to', label: 'Add to it', field: 'What to add' },
+    { value: 'removes', label: 'Remove it', field: '' },
+];
+
+/**
+ * (ai) What the other side sees behind their review link: the exact published version with its fingerprint, a way to
+ * propose a change beside each section (on standard terms, a Change that replaces, adds to or removes it), and one
+ * answer at the end: send the proposals, or say it's ready to sign.
+ */
+export default function Review({ review }: Props) {
+    const { action, title, version, sent_by, message, standard, sections, fingerprint, responded } = review;
+    const [proposals, setProposals] = useState<Proposal[]>([]);
+    const [drafting, setDrafting] = useState<string | null>(null);
+    const [note, setNote] = useState('');
+    const [error, setError] = useState<string | null>(null);
+    const [sending, setSending] = useState(false);
+    const byId = new Map(sections.map((section) => [section.id, section]));
+    const takesChange = (section: Section) =>
+        standard !== null && (section.kind === 'clause' || section.kind === 'paragraph');
+
+    const send = (ready: boolean) => {
+        setSending(true);
+        setError(null);
+        router.post(
+            action,
+            {
+                proposals: JSON.stringify(
+                    proposals.map(({ section_id, effect, text, reason }) => ({ section_id, effect, text, reason })),
+                ),
+                response: note,
+                ready,
+            },
+            {
+                preserveScroll: true,
+                onSuccess: () => {
+                    setProposals([]);
+                    setNote('');
+                },
+                onError: (errors) => setError(errors.proposals ?? Object.values(errors)[0] ?? 'Please try again.'),
+                onFinish: () => setSending(false),
+            },
+        );
+    };
+
+    return (
+        <Page
+            eyebrow={`${sent_by} asks you to review · version ${version}`}
+            title={title}
+            aside={<HashFingerprint fingerprint={fingerprint} />}
+        >
+            {message && (
+                <p className="mb-4 max-w-2xl border-l-2 border-stone-300 pl-3 text-sm text-stone-700">
+                    <span className="font-medium">{sent_by}:</span> {message}
+                </p>
+            )}
+            {responded && (
+                <p className="mb-4 rounded-md bg-emerald-50 px-4 py-3 text-sm text-emerald-900 ring-1 ring-emerald-200">
+                    You answered on {when(responded.responded_at)}:{' '}
+                    {responded.proposals > 0
+                        ? `${responded.proposals} proposed change${responded.proposals === 1 ? '' : 's'}`
+                        : 'ready to sign'}
+                    . {sent_by} has been told. You can propose more below if you need to.
+                </p>
+            )}
+            <p className="mb-6 max-w-2xl text-sm text-stone-600">
+                Read it through, and use <span className="font-medium">Propose a change</span> beside any section you
+                want different, with your reason.
+                {standard &&
+                    ` It's built on the ${standard}, which stay exactly as published: you propose Changes that replace, add to or remove a section.`}{' '}
+                Nothing changes until {sent_by} accepts.
+            </p>
+
+            <article className="space-y-3 rounded-lg border border-stone-200 bg-white p-6 leading-relaxed sm:p-8">
+                {sections.map((section) => (
+                    <div
+                        key={section.id}
+                        id={`section-${section.id}`}
+                        className="group"
+                        style={{ marginLeft: `${Math.max(0, section.depth - 1) * 1.5}rem` }}
+                    >
+                        <ClauseText section={section} />
+                        {section.kind !== 'title' &&
+                            (drafting === section.id ? (
+                                <ProposalForm
+                                    section={section}
+                                    takesChange={takesChange(section)}
+                                    onCancel={() => setDrafting(null)}
+                                    onAdd={(proposal) => {
+                                        setProposals((current) => [
+                                            ...current,
+                                            { ...proposal, key: Date.now(), section_id: section.id },
+                                        ]);
+                                        setDrafting(null);
+                                    }}
+                                />
+                            ) : (
+                                <button
+                                    type="button"
+                                    onClick={() => setDrafting(section.id)}
+                                    className="cursor-pointer text-xs text-stone-500 underline opacity-60 group-hover:opacity-100 hover:text-stone-900"
+                                >
+                                    Propose a change
+                                </button>
+                            ))}
+                    </div>
+                ))}
+            </article>
+
+            <div className="mt-8 space-y-6">
+                {proposals.length > 0 && (
+                    <Card title={`Your proposals (${proposals.length})`}>
+                        <ul className="divide-y divide-stone-200 text-sm">
+                            {proposals.map((proposal) => {
+                                const section = byId.get(proposal.section_id);
+                                return (
+                                    <li key={proposal.key} className="space-y-1 py-2">
+                                        <div className="flex flex-wrap items-baseline justify-between gap-2">
+                                            <span className="font-medium">
+                                                {place(section)}
+                                                {proposal.effect &&
+                                                    ` · ${effects.find((each) => each.value === proposal.effect)?.label.toLowerCase()}`}
+                                            </span>
+                                            <button
+                                                type="button"
+                                                onClick={() =>
+                                                    setProposals((current) =>
+                                                        current.filter((each) => each !== proposal),
+                                                    )
+                                                }
+                                                className="cursor-pointer text-xs text-stone-500 underline hover:text-red-700"
+                                            >
+                                                Remove
+                                            </button>
+                                        </div>
+                                        {proposal.text && <p className="whitespace-pre-wrap">{proposal.text}</p>}
+                                        {proposal.reason && <p className="text-stone-600">Why: {proposal.reason}</p>}
+                                    </li>
+                                );
+                            })}
+                        </ul>
+                    </Card>
+                )}
+
+                <Card title="Your answer">
+                    <div className="space-y-3">
+                        <TextArea
+                            label={`A note for ${sent_by} (optional)`}
+                            name="response"
+                            rows={3}
+                            value={note}
+                            onChange={(event) => setNote(event.target.value)}
+                        />
+                        {error && <p className="text-sm text-red-700">{error}</p>}
+                        <div className="flex flex-wrap justify-end gap-2">
+                            {proposals.length > 0 ? (
+                                <Button type="button" disabled={sending} onClick={() => send(false)}>
+                                    Send {proposals.length} proposal{proposals.length === 1 ? '' : 's'}
+                                </Button>
+                            ) : (
+                                <Button type="button" disabled={sending} onClick={() => send(true)}>
+                                    It&apos;s ready to sign
+                                </Button>
+                            )}
+                        </div>
+                    </div>
+                </Card>
+            </div>
+        </Page>
+    );
+}
+
+function ProposalForm({
+    section,
+    takesChange,
+    onCancel,
+    onAdd,
+}: {
+    section: Section;
+    takesChange: boolean;
+    onCancel: () => void;
+    onAdd: (proposal: Omit<Proposal, 'key' | 'section_id'>) => void;
+}) {
+    const [effect, setEffect] = useState<Effect>('replaces');
+    const [text, setText] = useState(takesChange ? '' : section.text);
+    const [reason, setReason] = useState('');
+    const removing = takesChange && effect === 'removes';
+    const label = takesChange
+        ? (effects.find((each) => each.value === effect)?.field ?? '')
+        : section.kind === 'field'
+          ? `New value for ${section.heading}`
+          : 'New wording';
+
+    return (
+        <div className="mt-2 space-y-3 rounded-md border border-stone-200 bg-stone-50 p-3 text-sm">
+            {takesChange && (
+                <fieldset className="flex flex-wrap gap-4">
+                    <legend className="sr-only">What the change does</legend>
+                    {effects.map((each) => (
+                        <label key={each.value} className="flex items-center gap-1">
+                            <input
+                                type="radio"
+                                name={`effect-${section.id}`}
+                                checked={effect === each.value}
+                                onChange={() => setEffect(each.value)}
+                            />
+                            {each.label}
+                        </label>
+                    ))}
+                </fieldset>
+            )}
+            {!removing && (
+                <TextArea
+                    label={label}
+                    name="text"
+                    rows={4}
+                    value={text}
+                    onChange={(event) => setText(event.target.value)}
+                />
+            )}
+            <TextArea
+                label="Why (optional)"
+                name="reason"
+                rows={2}
+                value={reason}
+                onChange={(event) => setReason(event.target.value)}
+            />
+            <div className="flex justify-end gap-2">
+                <Button type="button" variant="secondary" onClick={onCancel}>
+                    Cancel
+                </Button>
+                <Button
+                    type="button"
+                    disabled={!removing && text.trim() === ''}
+                    onClick={() => onAdd({ effect: takesChange ? effect : null, text: removing ? '' : text, reason })}
+                >
+                    Add proposal
+                </Button>
+            </div>
+        </div>
+    );
+}
+
+function place(section: Section | undefined) {
+    if (!section) return 'A section';
+    if (section.kind === 'field') return `Cover Page: ${section.heading}`;
+    return section.reference ?? section.label ?? section.heading ?? 'A section';
+}

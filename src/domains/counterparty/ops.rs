@@ -1,0 +1,240 @@
+use laravel::mail;
+use laravel::model::create;
+use laravel::str::{self, Uuid};
+use laravel::url;
+
+use super::mail::ReviewInvitationEmail;
+use super::models::ReviewInvitation;
+use super::{InviteRefusal, NewInvitationDto, ProposalDto, RespondRefusal, status};
+use crate::domains::documents::blocks::{BlockKind, Effect};
+use crate::domains::documents::edits::{self, Edit};
+use crate::domains::documents::{self, DocumentViewDto};
+use crate::domains::hashing;
+use crate::domains::inbox::{self, InboxTone, NewInboxItemDto};
+use crate::domains::suggestions::{self, NewClusterDto, NewSuggestionDto, SuggestionRefusal};
+use crate::models::User;
+
+/// (ai) Invites someone on the other side to review the newest published version of one of the team's agreements:
+/// an emailed link to that exact version. None when the agreement is missing or another team's.
+pub async fn invite(
+    team_id: Uuid,
+    document_id: Uuid,
+    sender: &User,
+    invitation: NewInvitationDto,
+) -> laravel::Result<Option<Result<Uuid, InviteRefusal>>> {
+    let Some(current) = documents::status::current_in_team(team_id, document_id).await? else {
+        return Ok(None);
+    };
+    let Some(published) = documents::status::published_in_team(team_id, document_id).await? else {
+        return Ok(Some(Err(InviteRefusal::NotPublished)));
+    };
+
+    let token = str::random(48);
+    let version = published
+        .version
+        .strip_suffix(".0")
+        .unwrap_or(&published.version)
+        .to_string();
+    let message = invitation
+        .message
+        .as_deref()
+        .map(str::trim)
+        .filter(|message| !message.is_empty())
+        .map(str::to_string);
+    let row = create!(ReviewInvitation {
+        team_id,
+        document_id,
+        version_id: published.version_id,
+        version: version.as_str(),
+        content_hash: published.content_hash.as_str(),
+        title: current.title.as_str(),
+        invited_by: sender.id,
+        name: invitation.name.trim(),
+        email: invitation.email.trim().to_lowercase(),
+        organization: invitation
+            .organization
+            .as_deref()
+            .map(str::trim)
+            .filter(|value| !value.is_empty()),
+        message: message.clone(),
+        token_hash: hashing::sha256(&token),
+        ready_to_sign: false,
+        proposals: 0,
+    })
+    .await?;
+
+    mail::to(row.email.as_str())
+        .queue(ReviewInvitationEmail {
+            sender: sender.name.clone(),
+            title: current.title.clone(),
+            version,
+            hash: published.content_hash.clone(),
+            message,
+            url: url::to(&format!("/review/{token}")),
+        })
+        .await?;
+
+    Ok(Some(Ok(row.id)))
+}
+
+pub async fn mark_viewed(token: &str) -> laravel::Result<()> {
+    ReviewInvitation::query()
+        .filter(ReviewInvitation::token_hash.eq(hashing::sha256(token)))
+        .filter(ReviewInvitation::viewed_at.is_null())
+        .update()
+        .viewed_at(laravel::now())
+        .await?;
+
+    Ok(())
+}
+
+/// (ai) The other side's answer: their proposals (as one suggestion cluster for the sender to decide on), a note,
+/// and whether they're ready to sign. They may answer again; the invitation keeps the latest answer, and each set of
+/// proposals is its own cluster. Returns how many changes were proposed. None when the link is unknown.
+pub async fn respond(
+    token: &str,
+    proposals: Vec<ProposalDto>,
+    response: Option<&str>,
+    ready_to_sign: bool,
+) -> laravel::Result<Option<Result<usize, RespondRefusal>>> {
+    let Some(invitation) = status::find(token).await? else {
+        return Ok(None);
+    };
+    let Some(view) = documents::status::view_at(invitation.document_id, invitation.version_id).await? else {
+        return Ok(None);
+    };
+    let response = response.map(str::trim).filter(|text| !text.is_empty());
+    if proposals.is_empty() && !ready_to_sign {
+        return Ok(Some(Err(RespondRefusal::Empty)));
+    }
+
+    let mut suggestions = Vec::with_capacity(proposals.len());
+    for (index, proposal) in proposals.iter().enumerate() {
+        match to_edit(&view, proposal) {
+            Ok(edit) => suggestions.push(NewSuggestionDto {
+                edit,
+                rationale: proposal.reason.trim().to_string(),
+            }),
+            Err(problem) => {
+                return Ok(Some(Err(RespondRefusal::Invalid {
+                    position: index + 1,
+                    problem,
+                })));
+            }
+        }
+    }
+
+    let count = suggestions.len();
+    let inviter = User::find(invitation.invited_by)
+        .await?
+        .ok_or_else(|| laravel::Error::msg("(ai) an invitation's sender exists (cascade on delete)"))?;
+    if count > 0 {
+        let cluster = NewClusterDto {
+            reviewer: invitation.who(),
+            client: "counterparty review".to_string(),
+            reviewed_hash: view.content_hash.clone(),
+            summary: response
+                .map(str::to_string)
+                .unwrap_or_else(|| format!("Proposed {count} change{}.", plural(count))),
+            suggestions,
+        };
+        match suggestions::ops::propose(&inviter, &view, cluster).await? {
+            Ok(_) => {}
+            Err(SuggestionRefusal::Invalid { position, problem }) => {
+                return Ok(Some(Err(RespondRefusal::Invalid { position, problem })));
+            }
+            Err(refusal) => {
+                return Ok(Some(Err(RespondRefusal::Invalid {
+                    position: 1,
+                    problem: refusal.to_string(),
+                })));
+            }
+        }
+    }
+
+    ReviewInvitation::query()
+        .filter(ReviewInvitation::id.eq(invitation.id))
+        .update()
+        .responded_at(laravel::now())
+        .ready_to_sign(ready_to_sign && count == 0)
+        .proposals(count as i32)
+        .response(response.map(str::to_string))
+        .await?;
+
+    let (title, link) = if count > 0 {
+        (
+            format!(
+                "{} proposed {count} change{} to {}",
+                invitation.who(),
+                plural(count),
+                invitation.title
+            ),
+            format!("/agreements/{}/suggestions", invitation.document_id),
+        )
+    } else {
+        (
+            format!("{} is ready to sign {}", invitation.who(), invitation.title),
+            format!("/agreements/{}/signatures", invitation.document_id),
+        )
+    };
+    inbox::ops::deliver(
+        inviter.id,
+        NewInboxItemDto {
+            tone: if count > 0 {
+                InboxTone::Warning
+            } else {
+                InboxTone::Success
+            },
+            title,
+            body: response.map(|text| format!("\u{201c}{text}\u{201d}")),
+            link: Some(link),
+        },
+    )
+    .await?;
+
+    Ok(Some(Ok(count)))
+}
+
+/// (ai) A proposal as an edit to the version they read. On standard terms, a section of the terms takes a Change;
+/// Cover Page values, existing Changes and anything in an agreement written from scratch are reworded.
+fn to_edit(view: &DocumentViewDto, proposal: &ProposalDto) -> Result<Edit, String> {
+    let section = view
+        .sections
+        .iter()
+        .find(|section| section.id == proposal.section_id)
+        .ok_or("that section isn't in the version you read.")?;
+    let content = edits::spans_from_text(proposal.text.trim(), |key| {
+        view.find_section(key).map(|section| section.id.clone())
+    })
+    .map_err(|key| format!("{{{{{key}}}}} isn't a section of this agreement."))?;
+    let standard_section = view.standard.is_some() && matches!(section.kind, BlockKind::Clause | BlockKind::Paragraph);
+
+    if standard_section {
+        let effect = proposal.effect.unwrap_or(Effect::Replaces);
+        if effect != Effect::Removes && proposal.text.trim().is_empty() {
+            return Err("say what it should say instead, or propose removing it.".to_string());
+        }
+        return Ok(Edit::AddChange {
+            section_id: format!("change-{}", &str::uuid().simple().to_string()[..8]),
+            target: section.id.clone(),
+            effect,
+            content,
+        });
+    }
+    if section.kind == BlockKind::Title {
+        return Err("the title can't be changed this way.".to_string());
+    }
+    if proposal.text.trim().is_empty() && section.kind != BlockKind::Field {
+        return Err("say what it should say instead.".to_string());
+    }
+
+    Ok(Edit::Reword {
+        section_id: section.id.clone(),
+        content,
+        heading: None,
+    })
+}
+
+fn plural(count: usize) -> &'static str {
+    if count == 1 { "" } else { "s" }
+}
