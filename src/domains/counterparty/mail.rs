@@ -14,3 +14,21 @@ pub struct ReviewInvitationEmail {
     pub message: Option<String>,
     pub url: String,
 }
+
+/// (ai) To the other side, when the sender says what they decided: which proposals were accepted, which weren't,
+/// which are still open, a note, and a fresh link (to a newer published version, when there is one).
+#[derive(Mailable, Serialize)]
+#[mail(subject = "{sender} answered your review of {title}", view = "mail.review-update")]
+pub struct ReviewUpdateEmail {
+    pub sender: String,
+    pub title: String,
+    pub version: String,
+    /// (ai) Whether the link now shows a newer version than the one they reviewed.
+    pub newer: bool,
+    pub hash: String,
+    pub accepted: Vec<String>,
+    pub declined: Vec<String>,
+    pub open: Vec<String>,
+    pub note: Option<String>,
+    pub url: String,
+}

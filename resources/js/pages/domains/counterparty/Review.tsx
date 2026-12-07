@@ -3,6 +3,7 @@ import { useState } from 'react';
 
 import { Button, Card, ClauseText, HashFingerprint, Page, TextArea } from '../../../ui';
 import type { Fingerprint, Section } from '../../../ui';
+import { Decisions, type Decision } from '../../../counterparty/Decisions';
 import { when } from '../../../signing/SignerList';
 
 type Effect = 'replaces' | 'adds_to' | 'removes';
@@ -27,6 +28,7 @@ interface Props {
         sections: Section[];
         fingerprint: Fingerprint;
         responded: { responded_at: string; ready_to_sign: boolean; proposals: number; response: string | null } | null;
+        decisions: Decision[];
     };
 }
 
@@ -42,7 +44,7 @@ const effects: { value: Effect; label: string; field: string }[] = [
  * answer at the end: send the proposals, or say it's ready to sign.
  */
 export default function Review({ review }: Props) {
-    const { action, title, version, sent_by, message, standard, sections, fingerprint, responded } = review;
+    const { action, title, version, sent_by, message, standard, sections, fingerprint, responded, decisions } = review;
     const [proposals, setProposals] = useState<Proposal[]>([]);
     const [drafting, setDrafting] = useState<string | null>(null);
     const [note, setNote] = useState('');
@@ -96,11 +98,18 @@ export default function Review({ review }: Props) {
                     . {sent_by} has been told. You can propose more below if you need to.
                 </p>
             )}
+            {decisions.length > 0 && (
+                <div className="mb-6">
+                    <Card title={`What ${sent_by} decided about your proposals`}>
+                        <Decisions decisions={decisions} />
+                    </Card>
+                </div>
+            )}
             <p className="mb-6 max-w-2xl text-sm text-stone-600">
                 Read it through, and use <span className="font-medium">Propose a change</span> beside any section you
                 want different, with your reason.
                 {standard &&
-                    ` It's built on the ${standard}, which stay exactly as published: you propose Changes that replace, add to or remove a section.`}{' '}
+                    ` It's built on the standard terms of the ${standard}, which stay exactly as published: you propose Changes that replace, add to or remove a section.`}{' '}
                 Nothing changes until {sent_by} accepts.
             </p>
 

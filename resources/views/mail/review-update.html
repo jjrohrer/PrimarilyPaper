@@ -1,0 +1,29 @@
+{#- (ai) `ReviewUpdateEmail`: what the sender decided on the other side's proposals, with a fresh link. -#}
+{% extends "laravel::mail.message" %}
+{% import "laravel::mail.components" as mail %}
+
+{% block content %}
+    <h1>{{ sender }} answered your review</h1>
+    <p>Here's what {{ sender }} decided about the changes you proposed to <strong>{{ title }}</strong>.</p>
+    {% if note %}<p style="border-left: 3px solid #d6d3d1; padding-left: 12px; color: #44403c;">{{ note }}</p>{% endif %}
+
+    {% if accepted %}<p><strong>Accepted</strong></p><ul>{% for item in accepted %}<li>{{ item }}</li>{% endfor %}</ul>{% endif %}
+    {% if declined %}<p><strong>Not accepted</strong></p><ul>{% for item in declined %}<li>{{ item }}</li>{% endfor %}</ul>{% endif %}
+    {% if open %}<p><strong>Still being considered</strong></p><ul>{% for item in open %}<li>{{ item }}</li>{% endfor %}</ul>{% endif %}
+
+    {% if newer %}
+    <p>They've published version {{ version }}, which your link now shows. You can review it again, or say it's ready to sign.</p>
+    {{ mail.button("Review version " ~ version, url) }}
+    {% else %}
+    {{ mail.button("Open the agreement", url) }}
+    {% endif %}
+
+    <p>The version behind this link has this SHA-256 fingerprint:</p>
+    <p style="font-family: ui-monospace, Menlo, monospace; font-size: 12px; word-break: break-all;">{{ hash }}</p>
+    <p>This new link replaces the one in earlier emails, which no longer works. It's yours alone, so please don't forward it.</p>
+    <p>Thanks,<br>The {{ app_name }} team</p>
+{% endblock %}
+
+{% block subcopy %}
+    {% call mail.subcopy() %}If the button doesn't work, paste this link into your browser: <a href="{{ url }}">{{ url }}</a>{% endcall %}
+{% endblock %}

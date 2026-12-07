@@ -1,7 +1,7 @@
 //! (ai) Counterparty review: the other side reads a published version through their emailed link and proposes
 //! changes (which arrive as suggestions for the sender to decide on) or says it's ready to sign.
 
-use app::domains::counterparty::mail::ReviewInvitationEmail;
+use app::domains::counterparty::mail::{ReviewInvitationEmail, ReviewUpdateEmail};
 use app::domains::documents::blocks::{Block, BlockKind, Span};
 use app::domains::{documents, inbox, suggestions, teams};
 use app::models::User;
@@ -160,9 +160,12 @@ async fn the_other_side_proposes_changes_that_arrive_as_suggestions(app: Applica
         .equals("review.invitations.0.ready_to_sign", false)
         .equals("review.invitations.0.response", "Two small things.");
 
-    // (ai) Accepting saves a draft with the Change and the new Cover Page value; the standard stays as it was.
+    // (ai) Accept the Change, reject the new Cover Page value: the draft has the Change, the standard is untouched.
     let ids: Vec<_> = clusters[0].suggestions.iter().map(|each| each.id).collect();
-    suggestions::ops::accept(started.team, started.id, &started.user, &ids)
+    suggestions::ops::accept(started.team, started.id, &started.user, &ids[..1])
+        .await?
+        .unwrap();
+    suggestions::ops::reject(started.team, started.id, &ids[1..])
         .await?
         .unwrap();
     let current = documents::status::current_in_team(started.team, started.id)
@@ -174,7 +177,81 @@ async fn the_other_side_proposes_changes_that_arrive_as_suggestions(app: Applica
             .iter()
             .any(|section| section.kind == BlockKind::Change && section.text == "Two years, not five.")
     );
-    assert!(current.canonical_text.contains("Acme Holdings, Inc."));
+    assert!(!current.canonical_text.contains("Acme Holdings, Inc."));
+
+    // (ai) Tell them: an email listing what was decided, with a fresh link; the old one stops working.
+    let page = format!("/agreements/{}/review-invitations", started.id);
+    let listing = app.get(&page).acting_as(&started.user).await;
+    let listing = listing.assert_inertia();
+    let listing = listing
+        .equals("review.invitations.0.decisions.0.status", "accepted")
+        .equals("review.invitations.0.decisions.1.status", "rejected")
+        .equals("review.invitations.0.decisions.1.section", "Cover Page: Party 1")
+        .equals("review.invitations.0.newer_version", json!(null));
+    let invitation = listing
+        .prop("review.invitations.0.id")
+        .and_then(|id| id.as_str())
+        .unwrap()
+        .to_string();
+    let updates = format!("{page}/{invitation}/updates");
+    app.post(&updates)
+        .acting_as(&started.user)
+        .from(&page)
+        .form([("note", "The term is fine at two years.")])
+        .await
+        .assert_session_has(
+            "status",
+            "Sent. They have an email with what you decided and a fresh link.",
+        );
+    let update = mail.queued::<ReviewUpdateEmail>();
+    assert_eq!(update.len(), 1);
+    let email = update[0].mailable();
+    assert!(!email.newer);
+    assert_eq!(email.accepted.len(), 1);
+    assert!(
+        email.accepted[0].contains("Two years, not five."),
+        "{:?}",
+        email.accepted
+    );
+    assert_eq!(
+        email.declined,
+        vec!["Cover Page: Party 1: Acme Holdings, Inc.".to_string()]
+    );
+    assert_eq!(email.note.as_deref(), Some("The term is fine at two years."));
+    app.get(format!("/review/{token}")).await.assert_not_found();
+    let token = token_of(&email.url);
+    app.get(format!("/review/{token}"))
+        .await
+        .assert_inertia()
+        .equals("review.version", "1.0")
+        .equals("review.decisions.0.status", "accepted");
+
+    // (ai) Publish 1.1 with the accepted Change: the next update moves their link to it, for a fresh review.
+    app.post(format!("/agreements/{}/versions", started.id))
+        .acting_as(&started.user)
+        .form([("bump", "minor")])
+        .await
+        .assert_redirect();
+    app.get(&page)
+        .acting_as(&started.user)
+        .await
+        .assert_inertia()
+        .equals("review.invitations.0.newer_version", "1.1");
+    app.post(&updates)
+        .acting_as(&started.user)
+        .form([("note", "")])
+        .await
+        .assert_redirect();
+    let queued = mail.queued::<ReviewUpdateEmail>();
+    let email = queued[1].mailable();
+    assert!(email.newer);
+    assert_eq!(email.version, "1.1");
+    app.get(format!("/review/{}", token_of(&email.url)))
+        .await
+        .assert_inertia()
+        .equals("review.version", "1.1")
+        .equals("review.responded", json!(null))
+        .equals("review.decisions.0.status", "accepted");
 
     Ok(())
 }
@@ -200,6 +277,24 @@ async fn the_other_side_can_say_it_is_ready_to_sign_and_strangers_see_nothing(ap
         .await?
         .unwrap();
     assert!(clusters.is_empty());
+
+    let page = format!("/agreements/{}/review-invitations", started.id);
+    let listing = app.get(&page).acting_as(&started.user).await;
+    let invitation = listing
+        .assert_inertia()
+        .prop("review.invitations.0.id")
+        .and_then(|id| id.as_str())
+        .unwrap()
+        .to_string();
+    app.post(format!("{page}/{invitation}/updates"))
+        .acting_as(&started.user)
+        .from(&page)
+        .form([("note", "")])
+        .await
+        .assert_session_has(
+            "status",
+            "There's nothing to tell them yet: they haven't proposed anything, and no newer version is published.",
+        );
 
     let mut stranger = User::factory().create().await?;
     teams::ops::create_team(&mut stranger, "Elsewhere", true).await?;

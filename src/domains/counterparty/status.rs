@@ -1,8 +1,9 @@
 use laravel::str::Uuid;
 
 use super::models::ReviewInvitation;
-use super::{InvitationDto, ResponseDto, ReviewPageDto, ReviewerViewDto};
-use crate::domains::{documents, hashing};
+use super::{DecisionDto, InvitationDto, ResponseDto, ReviewPageDto, ReviewerViewDto};
+use crate::domains::documents::diff::Change;
+use crate::domains::{documents, hashing, suggestions};
 use crate::models::User;
 
 /// (ai) An agreement's counterparty review page; None when the agreement is missing or another team's.
@@ -31,7 +32,12 @@ pub async fn page(team_id: Uuid, document_id: Uuid) -> laravel::Result<Option<Re
             .await?
             .map(|user| user.name)
             .unwrap_or_default();
+        let decisions = decisions(team_id, document_id, invitation.cluster_id).await?;
+        let newer_version = sendable.clone().filter(|newest| *newest != invitation.version);
         invitations.push(InvitationDto {
+            decisions,
+            update_sent_at: invitation.update_sent_at,
+            newer_version,
             id: invitation.id,
             name: invitation.name,
             email: invitation.email,
@@ -68,7 +74,10 @@ pub async fn for_reviewer(token: &str) -> laravel::Result<Option<ReviewerViewDto
         .map(|user| user.name)
         .unwrap_or_default();
 
+    let decisions = decisions(invitation.team_id, invitation.document_id, invitation.cluster_id).await?;
+
     Ok(Some(ReviewerViewDto {
+        decisions,
         action: format!("/review/{token}"),
         title: invitation.title,
         version: invitation.version,
@@ -88,4 +97,45 @@ pub async fn for_reviewer(token: &str) -> laravel::Result<Option<ReviewerViewDto
 
 pub(super) async fn find(token: &str) -> laravel::Result<Option<ReviewInvitation>> {
     ReviewInvitation::first_where(ReviewInvitation::token_hash.eq(hashing::sha256(token))).await
+}
+
+/// (ai) What became of each proposal in the cluster their answer became, in the order they made them.
+pub(super) async fn decisions(
+    team_id: Uuid,
+    document_id: Uuid,
+    cluster_id: Option<Uuid>,
+) -> laravel::Result<Vec<DecisionDto>> {
+    let Some(cluster_id) = cluster_id else {
+        return Ok(Vec::new());
+    };
+    let Some((_, clusters)) = suggestions::status::for_document(team_id, document_id).await? else {
+        return Ok(Vec::new());
+    };
+
+    Ok(clusters
+        .into_iter()
+        .find(|cluster| cluster.id == cluster_id)
+        .map(|cluster| {
+            cluster
+                .suggestions
+                .into_iter()
+                .map(|suggestion| DecisionDto {
+                    section: suggestion.section.unwrap_or(suggestion.section_id),
+                    text: suggestion
+                        .words
+                        .iter()
+                        .filter(|word| word.change != Change::Removed)
+                        .map(|word| word.text.as_str())
+                        .collect::<Vec<_>>()
+                        .join(" "),
+                    reason: suggestion.rationale,
+                    status: suggestion.status,
+                })
+                .collect()
+        })
+        .unwrap_or_default())
+}
+
+pub(super) fn short(number: &str) -> String {
+    number.strip_suffix(".0").unwrap_or(number).to_string()
 }

@@ -1,6 +1,7 @@
 import { Form, Link } from '@inertiajs/react';
 
 import { Badge, Button, Card, Page, TextArea, TextField } from '../../../ui';
+import { Decisions, type Decision } from '../../../counterparty/Decisions';
 import { when } from '../../../signing/SignerList';
 
 interface Invitation {
@@ -16,6 +17,9 @@ interface Invitation {
     ready_to_sign: boolean;
     proposals: number;
     response: string | null;
+    decisions: Decision[];
+    update_sent_at: string | null;
+    newer_version: string | null;
 }
 
 interface Props {
@@ -127,8 +131,6 @@ export default function Index({ review }: Props) {
 }
 
 function InvitationRow({ agreement, invitation }: { agreement: string; invitation: Invitation }) {
-    const answered = invitation.responded_at !== null;
-
     return (
         <li className="space-y-1 py-3 text-sm">
             <div className="flex flex-wrap items-center gap-2">
@@ -143,14 +145,23 @@ function InvitationRow({ agreement, invitation }: { agreement: string; invitatio
                 Version {invitation.version}, sent by {invitation.invited_by} {when(invitation.sent_at)}
                 {invitation.viewed_at && ` · opened ${when(invitation.viewed_at)}`}
                 {invitation.responded_at && ` · answered ${when(invitation.responded_at)}`}
+                {invitation.update_sent_at && ` · update sent ${when(invitation.update_sent_at)}`}
             </p>
             {invitation.response && (
                 <p className="border-l-2 border-stone-300 pl-3 text-stone-700">{invitation.response}</p>
             )}
-            {answered && invitation.proposals > 0 && (
-                <Link href={`/agreements/${agreement}/suggestions`} className="underline">
-                    Review their proposals
-                </Link>
+            {invitation.decisions.length > 0 && (
+                <div className="space-y-2 pt-1">
+                    <Decisions decisions={invitation.decisions} />
+                    {invitation.decisions.some((decision) => decision.status === 'open') && (
+                        <Link href={`/agreements/${agreement}/suggestions`} className="underline">
+                            Review their proposals
+                        </Link>
+                    )}
+                </div>
+            )}
+            {(invitation.decisions.length > 0 || invitation.newer_version) && (
+                <Update agreement={agreement} invitation={invitation} />
             )}
         </li>
     );
@@ -167,4 +178,40 @@ function Status({ invitation }: { invitation: Invitation }) {
     if (invitation.responded_at && invitation.ready_to_sign) return <Badge tone="info">✓ Ready to sign</Badge>;
     if (invitation.viewed_at) return <Badge>Reading</Badge>;
     return <Badge>Not opened yet</Badge>;
+}
+
+/**
+ * (ai) Emails the other side what was decided on their proposals, with a fresh link; when a newer version has been
+ * published, the link moves to it so they can review it again.
+ */
+function Update({ agreement, invitation }: { agreement: string; invitation: Invitation }) {
+    const open = invitation.decisions.filter((decision) => decision.status === 'open').length;
+
+    return (
+        <Form
+            action={`/agreements/${agreement}/review-invitations/${invitation.id}/updates`}
+            method="post"
+            resetOnSuccess
+            options={{ preserveScroll: true }}
+            className="mt-2 space-y-2 rounded-md bg-stone-50 p-3"
+        >
+            {({ errors, processing }) => (
+                <>
+                    <p className="text-stone-600">
+                        {invitation.newer_version
+                            ? `Tell ${invitation.name} what you decided, and send them version ${invitation.newer_version} to review.`
+                            : `Tell ${invitation.name} what you decided.`}
+                        {open > 0 &&
+                            ` ${open} of their proposals ${open === 1 ? 'is' : 'are'} still open; the email says so.`}
+                    </p>
+                    <TextArea label="A note for them (optional)" name="note" rows={2} error={errors.note} />
+                    <div className="flex justify-end">
+                        <Button type="submit" variant="secondary" disabled={processing}>
+                            Send them an update
+                        </Button>
+                    </div>
+                </>
+            )}
+        </Form>
+    );
 }

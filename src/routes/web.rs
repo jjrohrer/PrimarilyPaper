@@ -102,6 +102,12 @@ pub fn routes(route: &mut Router) {
             route
                 .post("/agreements/{agreement}/review-invitations", counterparty::pages::store)
                 .middleware(Throttle::per_minute(6).bucket("review-invite"));
+            route
+                .post(
+                    "/agreements/{agreement}/review-invitations/{invitation}/updates",
+                    counterparty::update_pages::store,
+                )
+                .middleware(Throttle::per_minute(6).bucket("review-invite"));
             route.get("/agreements/{agreement}/signatures", signing::pages::index);
             route
                 .post("/agreements/{agreement}/signatures", signing::pages::store)

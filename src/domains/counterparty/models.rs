@@ -22,6 +22,8 @@ pub(super) struct ReviewInvitation {
     pub ready_to_sign: bool,
     pub proposals: i32,
     pub response: Option<String>,
+    pub cluster_id: Option<Uuid>,
+    pub update_sent_at: Option<Timestamp>,
     pub created_at: Timestamp,
     pub updated_at: Timestamp,
 }

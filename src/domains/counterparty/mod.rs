@@ -10,6 +10,7 @@ pub mod ops;
 pub mod pages;
 pub mod review_pages;
 pub mod status;
+pub mod update_pages;
 
 use laravel::str::Uuid;
 use laravel::time::Timestamp;
@@ -17,6 +18,7 @@ use serde::{Deserialize, Serialize};
 
 use crate::domains::documents::blocks::{Effect, SectionDto};
 use crate::domains::hashing::FingerprintDto;
+use crate::domains::suggestions::SuggestionStatus;
 
 /// (ai) Who to invite, and an optional note that goes in the email.
 #[derive(Clone, Debug, PartialEq)]
@@ -42,6 +44,22 @@ pub struct InvitationDto {
     pub ready_to_sign: bool,
     pub proposals: i32,
     pub response: Option<String>,
+    /// (ai) What the sender decided on each of their latest proposals.
+    pub decisions: Vec<DecisionDto>,
+    pub update_sent_at: Option<Timestamp>,
+    /// (ai) A version published since they were sent theirs, which an update would move their link to.
+    pub newer_version: Option<String>,
+}
+
+/// (ai) One of the other side's proposals and what became of it.
+#[derive(Clone, Debug, PartialEq, Serialize)]
+pub struct DecisionDto {
+    /// (ai) Where: "A new Change (replaces Section 1)", "Cover Page: Party 2", "Section 3".
+    pub section: String,
+    /// (ai) Their proposed text, as it would read.
+    pub text: String,
+    pub reason: String,
+    pub status: SuggestionStatus,
 }
 
 /// (ai) An agreement's counterparty review page: what would be sent, and every invitation so far.
@@ -76,6 +94,7 @@ pub struct ReviewerViewDto {
     pub sections: Vec<SectionDto>,
     pub fingerprint: FingerprintDto,
     pub responded: Option<ResponseDto>,
+    pub decisions: Vec<DecisionDto>,
 }
 
 /// (ai) One change the other side proposes to a section, as they typed it. On standard terms `effect` says whether
@@ -95,6 +114,12 @@ pub struct ProposalDto {
 pub enum InviteRefusal {
     #[error("Publish a version first: the other side reviews a fixed, published version.")]
     NotPublished,
+}
+
+#[derive(Debug, thiserror::Error)]
+pub enum UpdateRefusal {
+    #[error("There's nothing to tell them yet: they haven't proposed anything, and no newer version is published.")]
+    NothingToTell,
 }
 
 #[derive(Debug, thiserror::Error)]

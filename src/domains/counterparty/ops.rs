@@ -1,17 +1,18 @@
 use laravel::mail;
 use laravel::model::create;
 use laravel::str::{self, Uuid};
+use laravel::time::Timestamp;
 use laravel::url;
 
-use super::mail::ReviewInvitationEmail;
+use super::mail::{ReviewInvitationEmail, ReviewUpdateEmail};
 use super::models::ReviewInvitation;
-use super::{InviteRefusal, NewInvitationDto, ProposalDto, RespondRefusal, status};
+use super::{InviteRefusal, NewInvitationDto, ProposalDto, RespondRefusal, UpdateRefusal, status};
 use crate::domains::documents::blocks::{BlockKind, Effect};
 use crate::domains::documents::edits::{self, Edit};
 use crate::domains::documents::{self, DocumentViewDto};
 use crate::domains::hashing;
 use crate::domains::inbox::{self, InboxTone, NewInboxItemDto};
-use crate::domains::suggestions::{self, NewClusterDto, NewSuggestionDto, SuggestionRefusal};
+use crate::domains::suggestions::{self, NewClusterDto, NewSuggestionDto, SuggestionRefusal, SuggestionStatus};
 use crate::models::User;
 
 /// (ai) Invites someone on the other side to review the newest published version of one of the team's agreements:
@@ -128,6 +129,7 @@ pub async fn respond(
     let inviter = User::find(invitation.invited_by)
         .await?
         .ok_or_else(|| laravel::Error::msg("(ai) an invitation's sender exists (cascade on delete)"))?;
+    let mut cluster_id = None;
     if count > 0 {
         let cluster = NewClusterDto {
             reviewer: invitation.who(),
@@ -139,7 +141,7 @@ pub async fn respond(
             suggestions,
         };
         match suggestions::ops::propose(&inviter, &view, cluster).await? {
-            Ok(_) => {}
+            Ok(id) => cluster_id = Some(id),
             Err(SuggestionRefusal::Invalid { position, problem }) => {
                 return Ok(Some(Err(RespondRefusal::Invalid { position, problem })));
             }
@@ -159,6 +161,8 @@ pub async fn respond(
         .ready_to_sign(ready_to_sign && count == 0)
         .proposals(count as i32)
         .response(response.map(str::to_string))
+        // (ai) A later "ready to sign" keeps the decisions on their earlier proposals in view.
+        .cluster_id(cluster_id.or(invitation.cluster_id))
         .await?;
 
     let (title, link) = if count > 0 {
@@ -193,6 +197,97 @@ pub async fn respond(
     .await?;
 
     Ok(Some(Ok(count)))
+}
+
+/// (ai) Tells the other side what was decided on their proposals, by email with a fresh link (the old one stops
+/// working, since only link hashes are kept). If a newer version has been published, their link moves to it and
+/// their earlier answer is cleared, so they review it afresh. None when the invitation isn't this agreement's.
+pub async fn send_update(
+    team_id: Uuid,
+    document_id: Uuid,
+    invitation_id: Uuid,
+    sender: &User,
+    note: Option<&str>,
+) -> laravel::Result<Option<Result<(), UpdateRefusal>>> {
+    let Some(invitation) = ReviewInvitation::query()
+        .filter(ReviewInvitation::id.eq(invitation_id))
+        .filter(ReviewInvitation::team_id.eq(team_id))
+        .filter(ReviewInvitation::document_id.eq(document_id))
+        .first()
+        .await?
+    else {
+        return Ok(None);
+    };
+    let Some(published) = documents::status::published_in_team(team_id, document_id).await? else {
+        return Ok(None);
+    };
+    let decisions = status::decisions(team_id, document_id, invitation.cluster_id).await?;
+    let newer = published.version_id != invitation.version_id;
+    if decisions.is_empty() && !newer {
+        return Ok(Some(Err(UpdateRefusal::NothingToTell)));
+    }
+
+    let token = str::random(48);
+    let version = status::short(&published.version);
+    let query = ReviewInvitation::query().filter(ReviewInvitation::id.eq(invitation.id));
+    if newer {
+        query
+            .update()
+            .token_hash(hashing::sha256(&token))
+            .update_sent_at(laravel::now())
+            .version_id(published.version_id)
+            .version(version.clone())
+            .content_hash(published.content_hash.clone())
+            .viewed_at(None::<Timestamp>)
+            .responded_at(None::<Timestamp>)
+            .ready_to_sign(false)
+            .proposals(0)
+            .response(None::<String>)
+            .await?;
+    } else {
+        query
+            .update()
+            .token_hash(hashing::sha256(&token))
+            .update_sent_at(laravel::now())
+            .await?;
+    }
+
+    let line = |decision: &super::DecisionDto| {
+        let text: String = decision.text.chars().take(160).collect();
+        let more = if decision.text.chars().count() > 160 { "…" } else { "" };
+        if text.is_empty() {
+            decision.section.clone()
+        } else {
+            format!("{}: {text}{more}", decision.section)
+        }
+    };
+    let pick = |wanted: &[SuggestionStatus]| -> Vec<String> {
+        decisions
+            .iter()
+            .filter(|each| wanted.contains(&each.status))
+            .map(line)
+            .collect()
+    };
+    mail::to(invitation.email.as_str())
+        .queue(ReviewUpdateEmail {
+            sender: sender.name.clone(),
+            title: invitation.title.clone(),
+            version,
+            newer,
+            hash: if newer {
+                published.content_hash.clone()
+            } else {
+                invitation.content_hash.clone()
+            },
+            accepted: pick(&[SuggestionStatus::Accepted]),
+            declined: pick(&[SuggestionStatus::Rejected, SuggestionStatus::Superseded]),
+            open: pick(&[SuggestionStatus::Open]),
+            note: note.map(str::trim).filter(|note| !note.is_empty()).map(str::to_string),
+            url: url::to(&format!("/review/{token}")),
+        })
+        .await?;
+
+    Ok(Some(Ok(())))
 }
 
 /// (ai) A proposal as an edit to the version they read. On standard terms, a section of the terms takes a Change;
