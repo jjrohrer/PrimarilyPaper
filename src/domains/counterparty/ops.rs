@@ -1,12 +1,14 @@
 use laravel::mail;
 use laravel::model::create;
 use laravel::str::{self, Uuid};
-use laravel::time::Timestamp;
+use laravel::time::{Dates, Timestamp, ToSpan};
 use laravel::url;
 
-use super::mail::{ReviewInvitationEmail, ReviewUpdateEmail};
+use super::mail::{ReviewInvitationEmail, ReviewReminderEmail, ReviewUpdateEmail, ReviewWithdrawnEmail};
 use super::models::ReviewInvitation;
-use super::{InviteRefusal, NewInvitationDto, ProposalDto, RespondRefusal, UpdateRefusal, status};
+use super::{
+    InviteRefusal, NewInvitationDto, ProposalDto, RemindRefusal, RespondRefusal, UpdateRefusal, WithdrawRefusal, status,
+};
 use crate::domains::documents::blocks::{BlockKind, Effect};
 use crate::domains::documents::edits::{self, Edit};
 use crate::domains::documents::{self, DocumentViewDto};
@@ -61,6 +63,7 @@ pub async fn invite(
         token_hash: hashing::sha256(&token),
         ready_to_sign: false,
         proposals: 0,
+        reminders: 0,
     })
     .await?;
 
@@ -104,6 +107,12 @@ pub async fn respond(
     let Some(view) = documents::status::view_at(invitation.document_id, invitation.version_id).await? else {
         return Ok(None);
     };
+    let inviter = User::find(invitation.invited_by)
+        .await?
+        .ok_or_else(|| laravel::Error::msg("(ai) an invitation's sender exists (cascade on delete)"))?;
+    if invitation.withdrawn_at.is_some() {
+        return Ok(Some(Err(RespondRefusal::Withdrawn(inviter.name))));
+    }
     let response = response.map(str::trim).filter(|text| !text.is_empty());
     if proposals.is_empty() && !ready_to_sign {
         return Ok(Some(Err(RespondRefusal::Empty)));
@@ -126,9 +135,6 @@ pub async fn respond(
     }
 
     let count = suggestions.len();
-    let inviter = User::find(invitation.invited_by)
-        .await?
-        .ok_or_else(|| laravel::Error::msg("(ai) an invitation's sender exists (cascade on delete)"))?;
     let mut cluster_id = None;
     if count > 0 {
         let cluster = NewClusterDto {
@@ -209,15 +215,12 @@ pub async fn send_update(
     sender: &User,
     note: Option<&str>,
 ) -> laravel::Result<Option<Result<(), UpdateRefusal>>> {
-    let Some(invitation) = ReviewInvitation::query()
-        .filter(ReviewInvitation::id.eq(invitation_id))
-        .filter(ReviewInvitation::team_id.eq(team_id))
-        .filter(ReviewInvitation::document_id.eq(document_id))
-        .first()
-        .await?
-    else {
+    let Some(invitation) = of_agreement(team_id, document_id, invitation_id).await? else {
         return Ok(None);
     };
+    if invitation.withdrawn_at.is_some() {
+        return Ok(Some(Err(UpdateRefusal::Withdrawn)));
+    }
     let Some(published) = documents::status::published_in_team(team_id, document_id).await? else {
         return Ok(None);
     };
@@ -288,6 +291,123 @@ pub async fn send_update(
         .await?;
 
     Ok(Some(Ok(())))
+}
+
+/// (ai) Reminds the other side, by hand, that they haven't answered yet: their link again, at most once a day. Returns
+/// their name. None when the invitation isn't this agreement's.
+pub async fn remind(
+    team_id: Uuid,
+    document_id: Uuid,
+    invitation_id: Uuid,
+) -> laravel::Result<Option<Result<String, RemindRefusal>>> {
+    let Some(invitation) = of_agreement(team_id, document_id, invitation_id).await? else {
+        return Ok(None);
+    };
+    if invitation.withdrawn_at.is_some() {
+        return Ok(Some(Err(RemindRefusal::Withdrawn)));
+    }
+    if invitation.responded_at.is_some() {
+        return Ok(Some(Err(RemindRefusal::Answered(invitation.name))));
+    }
+    if !invitation.remindable() {
+        return Ok(Some(Err(RemindRefusal::TooSoon(invitation.name))));
+    }
+    send_reminder(&invitation).await?;
+
+    Ok(Some(Ok(invitation.name)))
+}
+
+/// (ai) Run hourly by the scheduler: anyone who still hasn't answered three days after their last email gets a
+/// reminder, two at most (counting any sent by hand). A review is a favour, so it nudges less than signing does.
+pub async fn send_due_reminders() -> laravel::Result<()> {
+    let due_before = laravel::now().minus(3.days()).timestamp();
+    for invitation in ReviewInvitation::query()
+        .filter(ReviewInvitation::responded_at.is_null())
+        .filter(ReviewInvitation::withdrawn_at.is_null())
+        .filter(ReviewInvitation::reminders.lt(2))
+        .get()
+        .await?
+    {
+        if invitation.last_emailed() <= due_before {
+            send_reminder(&invitation).await?;
+        }
+    }
+
+    Ok(())
+}
+
+/// (ai) Only a hash of each link is stored, so a reminder carries a new link and the earlier one stops working.
+async fn send_reminder(invitation: &ReviewInvitation) -> laravel::Result<()> {
+    let token = str::random(48);
+    ReviewInvitation::query()
+        .filter(ReviewInvitation::id.eq(invitation.id))
+        .update()
+        .token_hash(hashing::sha256(&token))
+        .reminded_at(laravel::now())
+        .reminders(invitation.reminders + 1)
+        .await?;
+    let sender = User::find(invitation.invited_by)
+        .await?
+        .map(|user| user.name)
+        .unwrap_or_default();
+
+    mail::to(invitation.email.as_str())
+        .queue(ReviewReminderEmail {
+            sender,
+            title: invitation.title.clone(),
+            version: invitation.version.clone(),
+            hash: invitation.content_hash.clone(),
+            url: url::to(&format!("/review/{token}")),
+            sent_on: invitation.created_at.format("%b %-d, %Y"),
+        })
+        .await
+}
+
+/// (ai) Withdraws an invitation: their link then only says it was withdrawn, and they're told by email. Proposals
+/// they already sent stay on the Suggestions page to decide on. Returns their name. None when the invitation isn't
+/// this agreement's.
+pub async fn withdraw(
+    team_id: Uuid,
+    document_id: Uuid,
+    invitation_id: Uuid,
+    sender: &User,
+    note: Option<&str>,
+) -> laravel::Result<Option<Result<String, WithdrawRefusal>>> {
+    let Some(invitation) = of_agreement(team_id, document_id, invitation_id).await? else {
+        return Ok(None);
+    };
+    if invitation.withdrawn_at.is_some() {
+        return Ok(Some(Err(WithdrawRefusal::Already)));
+    }
+    ReviewInvitation::query()
+        .filter(ReviewInvitation::id.eq(invitation.id))
+        .update()
+        .withdrawn_at(laravel::now())
+        .await?;
+
+    mail::to(invitation.email.as_str())
+        .queue(ReviewWithdrawnEmail {
+            sender: sender.name.clone(),
+            title: invitation.title.clone(),
+            version: invitation.version.clone(),
+            note: note.map(str::trim).filter(|note| !note.is_empty()).map(str::to_string),
+        })
+        .await?;
+
+    Ok(Some(Ok(invitation.name)))
+}
+
+async fn of_agreement(
+    team_id: Uuid,
+    document_id: Uuid,
+    invitation_id: Uuid,
+) -> laravel::Result<Option<ReviewInvitation>> {
+    ReviewInvitation::query()
+        .filter(ReviewInvitation::id.eq(invitation_id))
+        .filter(ReviewInvitation::team_id.eq(team_id))
+        .filter(ReviewInvitation::document_id.eq(document_id))
+        .first()
+        .await
 }
 
 /// (ai) A proposal as an edit to the version they read. On standard terms, a section of the terms takes a Change;

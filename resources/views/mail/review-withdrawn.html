@@ -1,0 +1,11 @@
+{#- (ai) `ReviewWithdrawnEmail`: the sender withdrew the request for review; the link now only says so. -#}
+{% extends "laravel::mail.message" %}
+{% import "laravel::mail.components" as mail %}
+
+{% block content %}
+    <h1>{{ sender }} withdrew the request</h1>
+    <p>{{ sender }} no longer needs your review of <strong>{{ title }}</strong>, version {{ version }}. The link in earlier emails no longer opens it, and there's nothing more you need to do.</p>
+    {% if note %}<p style="border-left: 3px solid #d6d3d1; padding-left: 12px; color: #44403c;">{{ note }}</p>{% endif %}
+    <p>If you think this is a mistake, reply to {{ sender }} directly.</p>
+    <p>Thanks,<br>The {{ app_name }} team</p>
+{% endblock %}

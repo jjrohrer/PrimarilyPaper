@@ -2,7 +2,7 @@ mod inspire;
 
 use laravel::schedule::{self, Schedule};
 
-use crate::domains::signing;
+use crate::domains::{counterparty, signing};
 
 #[schedule::tasks]
 fn schedule(schedule: &mut Schedule) {
@@ -11,6 +11,11 @@ fn schedule(schedule: &mut Schedule) {
     schedule
         .call(signing::ops::send_due_reminders)
         .name("signing-reminders")
+        .hourly()
+        .on_one_runner();
+    schedule
+        .call(counterparty::ops::send_due_reminders)
+        .name("review-reminders")
         .hourly()
         .on_one_runner();
 }

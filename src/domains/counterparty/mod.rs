@@ -2,15 +2,19 @@
 //! emailed link (no account needed) and either proposes changes, each with a reason, or says it's ready to sign.
 //! Their proposals arrive as a suggestion cluster, so the sender accepts or rejects them on the Suggestions page just
 //! like an AI's; nothing changes until they do. On standard terms the other side proposes Changes (replace, add to
-//! or remove a section), never edits to the standard itself.
+//! or remove a section), never edits to the standard itself. Someone who hasn't answered can be reminded (by hand
+//! once a day, or automatically after three quiet days, twice at most), and an invitation can be withdrawn, after
+//! which their link only says so.
 
 pub mod mail;
 mod models;
 pub mod ops;
 pub mod pages;
+pub mod reminder_pages;
 pub mod review_pages;
 pub mod status;
 pub mod update_pages;
+pub mod withdrawal_pages;
 
 use laravel::str::Uuid;
 use laravel::time::Timestamp;
@@ -49,6 +53,11 @@ pub struct InvitationDto {
     pub update_sent_at: Option<Timestamp>,
     /// (ai) A version published since they were sent theirs, which an update would move their link to.
     pub newer_version: Option<String>,
+    pub reminded_at: Option<Timestamp>,
+    pub reminders: i32,
+    /// (ai) Whether the sender's team can send a reminder now: they haven't answered, and weren't emailed today.
+    pub can_remind: bool,
+    pub withdrawn_at: Option<Timestamp>,
 }
 
 /// (ai) One of the other side's proposals and what became of it.
@@ -95,6 +104,8 @@ pub struct ReviewerViewDto {
     pub fingerprint: FingerprintDto,
     pub responded: Option<ResponseDto>,
     pub decisions: Vec<DecisionDto>,
+    /// (ai) When the sender withdrew the invitation; the page then shows only that, not the text.
+    pub withdrawn_at: Option<Timestamp>,
 }
 
 /// (ai) One change the other side proposes to a section, as they typed it. On standard terms `effect` says whether
@@ -118,14 +129,34 @@ pub enum InviteRefusal {
 
 #[derive(Debug, thiserror::Error)]
 pub enum UpdateRefusal {
+    #[error("You withdrew this invitation, so there's no one to update.")]
+    Withdrawn,
     #[error("There's nothing to tell them yet: they haven't proposed anything, and no newer version is published.")]
     NothingToTell,
 }
 
 #[derive(Debug, thiserror::Error)]
 pub enum RespondRefusal {
+    #[error("{0} withdrew this request for review, so it can't be answered any more.")]
+    Withdrawn(String),
     #[error("Propose at least one change, or say it's ready to sign.")]
     Empty,
     #[error("Proposal {position}: {problem}")]
     Invalid { position: usize, problem: String },
+}
+
+#[derive(Debug, PartialEq, thiserror::Error)]
+pub enum RemindRefusal {
+    #[error("You withdrew this invitation, so there's no one to remind.")]
+    Withdrawn,
+    #[error("{0} has already answered.")]
+    Answered(String),
+    #[error("{0} was emailed in the last day. You can remind them once a day.")]
+    TooSoon(String),
+}
+
+#[derive(Debug, PartialEq, thiserror::Error)]
+pub enum WithdrawRefusal {
+    #[error("This invitation was already withdrawn.")]
+    Already,
 }

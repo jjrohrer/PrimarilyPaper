@@ -128,6 +128,16 @@ pub fn routes(route: &mut Router) {
                     counterparty::update_pages::store,
                 )
                 .middleware(Throttle::per_minute(6).bucket("review-invite"));
+            route
+                .post(
+                    "/agreements/{agreement}/review-invitations/{invitation}/reminders",
+                    counterparty::reminder_pages::store,
+                )
+                .middleware(Throttle::per_minute(6).bucket("review-invite"));
+            route.post(
+                "/agreements/{agreement}/review-invitations/{invitation}/withdrawals",
+                counterparty::withdrawal_pages::store,
+            );
             route.get("/agreements/{agreement}/signatures", signing::pages::index);
             route
                 .post("/agreements/{agreement}/signatures", signing::pages::store)

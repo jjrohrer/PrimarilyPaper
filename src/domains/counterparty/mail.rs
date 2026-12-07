@@ -32,3 +32,28 @@ pub struct ReviewUpdateEmail {
     pub note: Option<String>,
     pub url: String,
 }
+
+/// (ai) To the other side when they haven't answered yet: their link again (a new one, replacing the old).
+#[derive(Mailable, Serialize)]
+#[mail(subject = "A reminder to review {title}", view = "mail.review-reminder")]
+pub struct ReviewReminderEmail {
+    pub sender: String,
+    pub title: String,
+    pub version: String,
+    pub hash: String,
+    pub url: String,
+    pub sent_on: String,
+}
+
+/// (ai) To the other side when the sender withdraws the invitation: their link no longer opens the agreement.
+#[derive(Mailable, Serialize)]
+#[mail(
+    subject = "{sender} withdrew the request to review {title}",
+    view = "mail.review-withdrawn"
+)]
+pub struct ReviewWithdrawnEmail {
+    pub sender: String,
+    pub title: String,
+    pub version: String,
+    pub note: Option<String>,
+}

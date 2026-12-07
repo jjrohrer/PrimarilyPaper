@@ -1,13 +1,17 @@
 //! (ai) Counterparty review: the other side reads a published version through their emailed link and proposes
 //! changes (which arrive as suggestions for the sender to decide on) or says it's ready to sign.
 
-use app::domains::counterparty::mail::{ReviewInvitationEmail, ReviewUpdateEmail};
+use app::domains::counterparty;
+use app::domains::counterparty::mail::{
+    ReviewInvitationEmail, ReviewReminderEmail, ReviewUpdateEmail, ReviewWithdrawnEmail,
+};
 use app::domains::documents::blocks::{Block, BlockKind, Span};
 use app::domains::{documents, inbox, suggestions, teams};
 use app::models::User;
 use laravel::mail;
 use laravel::str::Uuid;
 use laravel::testing::prelude::*;
+use laravel::time::ToSpan;
 use serde_json::json;
 
 struct Started {
@@ -302,6 +306,180 @@ async fn the_other_side_can_say_it_is_ready_to_sign_and_strangers_see_nothing(ap
         .acting_as(&stranger)
         .await
         .assert_not_found();
+
+    Ok(())
+}
+
+#[laravel::test]
+async fn someone_who_has_not_answered_is_reminded_by_hand_or_after_three_quiet_days(
+    app: Application,
+) -> laravel::Result<()> {
+    let mail = mail::fake();
+    let started = start_nda(&app).await?;
+    publish(&app, &started).await?;
+    invite(&app, &started).await.assert_redirect();
+    let old = token_of(&mail.queued::<ReviewInvitationEmail>()[0].mailable().url);
+    let page = format!("/agreements/{}/review-invitations", started.id);
+    let invitation = app
+        .get(&page)
+        .acting_as(&started.user)
+        .await
+        .assert_inertia()
+        .prop("review.invitations.0.id")
+        .and_then(|id| id.as_str())
+        .unwrap()
+        .to_string();
+    let remind = format!("{page}/{invitation}/reminders");
+
+    // (ai) Not within a day of the invitation, and never by another team.
+    app.post(&remind)
+        .acting_as(&started.user)
+        .from(&page)
+        .await
+        .assert_session_has(
+            "status",
+            "Alex Kim was emailed in the last day. You can remind them once a day.",
+        );
+    let mut stranger = User::factory().create().await?;
+    teams::ops::create_team(&mut stranger, "Elsewhere", true).await?;
+    app.post(&remind).acting_as(&stranger).await.assert_not_found();
+
+    app.travel(25.hours());
+    app.get(&page)
+        .acting_as(&started.user)
+        .await
+        .assert_inertia()
+        .equals("review.invitations.0.can_remind", true);
+    app.post(&remind)
+        .acting_as(&started.user)
+        .from(&page)
+        .await
+        .assert_session_has(
+            "status",
+            "Reminded Alex Kim. Their new link replaces the one in earlier emails.",
+        );
+    let reminders = mail.queued::<ReviewReminderEmail>();
+    assert_eq!(reminders.len(), 1);
+    let new = token_of(&reminders[0].mailable().url);
+    app.get(format!("/review/{old}")).await.assert_not_found();
+    app.get(format!("/review/{new}"))
+        .await
+        .assert_inertia()
+        .equals("review.title", "Acme NDA");
+    let listing = app.get(&page).acting_as(&started.user).await;
+    let listing = listing.assert_inertia();
+    listing.equals("review.invitations.0.can_remind", false);
+    listing.equals("review.invitations.0.reminders", 1);
+
+    // (ai) Automatically: three quiet days after the last email, and two reminders at most in all.
+    counterparty::ops::send_due_reminders().await?;
+    assert_eq!(
+        mail.queued::<ReviewReminderEmail>().len(),
+        1,
+        "too soon after the last one"
+    );
+    app.travel(73.hours());
+    counterparty::ops::send_due_reminders().await?;
+    counterparty::ops::send_due_reminders().await?;
+    assert_eq!(mail.queued::<ReviewReminderEmail>().len(), 2);
+    app.travel(73.hours());
+    counterparty::ops::send_due_reminders().await?;
+    assert_eq!(mail.queued::<ReviewReminderEmail>().len(), 2, "two reminders at most");
+
+    // (ai) Once they answer there's no one to remind.
+    let latest = token_of(&mail.queued::<ReviewReminderEmail>()[1].mailable().url);
+    app.post(format!("/review/{latest}"))
+        .json(json!({ "ready": true }))
+        .await
+        .assert_redirect();
+    app.post(&remind)
+        .acting_as(&started.user)
+        .from(&page)
+        .await
+        .assert_session_has("status", "Alex Kim has already answered.");
+
+    Ok(())
+}
+
+#[laravel::test]
+async fn a_withdrawn_invitation_only_says_so_and_takes_no_answer(app: Application) -> laravel::Result<()> {
+    let mail = mail::fake();
+    let started = start_nda(&app).await?;
+    publish(&app, &started).await?;
+    invite(&app, &started).await.assert_redirect();
+    let token = token_of(&mail.queued::<ReviewInvitationEmail>()[0].mailable().url);
+    let page = format!("/agreements/{}/review-invitations", started.id);
+    let invitation = app
+        .get(&page)
+        .acting_as(&started.user)
+        .await
+        .assert_inertia()
+        .prop("review.invitations.0.id")
+        .and_then(|id| id.as_str())
+        .unwrap()
+        .to_string();
+    let withdraw = format!("{page}/{invitation}/withdrawals");
+
+    let mut stranger = User::factory().create().await?;
+    teams::ops::create_team(&mut stranger, "Elsewhere", true).await?;
+    app.post(&withdraw)
+        .acting_as(&stranger)
+        .form([("note", "")])
+        .await
+        .assert_not_found();
+
+    app.post(&withdraw)
+        .acting_as(&started.user)
+        .from(&page)
+        .form([("note", "We went another way.")])
+        .await
+        .assert_session_has(
+            "status",
+            "Withdrawn. Alex Kim's link no longer opens the agreement, and they've been told.",
+        );
+    let told = mail.queued::<ReviewWithdrawnEmail>();
+    assert_eq!(told.len(), 1);
+    assert_eq!(told[0].mailable().note.as_deref(), Some("We went another way."));
+
+    let view = app.get(format!("/review/{token}")).await;
+    let view = view.assert_inertia();
+    view.has_count("review.sections", 0);
+    view.prop("review.withdrawn_at").and_then(|at| at.as_str()).unwrap();
+    app.post(format!("/review/{token}"))
+        .json(json!({ "ready": true }))
+        .await
+        .assert_invalid(&["proposals"]);
+
+    let listing = app.get(&page).acting_as(&started.user).await;
+    let listing = listing.assert_inertia();
+    listing.equals("review.invitations.0.can_remind", false);
+    listing
+        .prop("review.invitations.0.withdrawn_at")
+        .and_then(|at| at.as_str())
+        .unwrap();
+    for (path, said) in [
+        ("withdrawals", "This invitation was already withdrawn."),
+        (
+            "reminders",
+            "You withdrew this invitation, so there's no one to remind.",
+        ),
+        ("updates", "You withdrew this invitation, so there's no one to update."),
+    ] {
+        app.post(format!("{page}/{invitation}/{path}"))
+            .acting_as(&started.user)
+            .from(&page)
+            .form([("note", "")])
+            .await
+            .assert_session_has("status", said);
+    }
+    assert!(mail.queued::<ReviewReminderEmail>().is_empty());
+    counterparty::ops::send_due_reminders().await?;
+    app.travel(100.hours());
+    counterparty::ops::send_due_reminders().await?;
+    assert!(
+        mail.queued::<ReviewReminderEmail>().is_empty(),
+        "no reminders after withdrawing"
+    );
 
     Ok(())
 }

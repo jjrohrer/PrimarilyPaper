@@ -29,6 +29,7 @@ interface Props {
         fingerprint: Fingerprint;
         responded: { responded_at: string; ready_to_sign: boolean; proposals: number; response: string | null } | null;
         decisions: Decision[];
+        withdrawn_at: string | null;
     };
 }
 
@@ -44,6 +45,25 @@ const effects: { value: Effect; label: string; field: string }[] = [
  * answer at the end: send the proposals, or say it's ready to sign.
  */
 export default function Review({ review }: Props) {
+    if (review.withdrawn_at) return <Withdrawn review={review} />;
+    return <Reviewing review={review} />;
+}
+
+/** (ai) After the sender withdraws the request: only that, not the text. */
+function Withdrawn({ review }: Props) {
+    return (
+        <Page eyebrow={`${review.sent_by} asked you to review · version ${review.version}`} title={review.title}>
+            <Card title="This request was withdrawn">
+                <p className="text-sm text-stone-600">
+                    {review.sent_by} withdrew the request for review on {when(review.withdrawn_at!)}, so there&apos;s
+                    nothing more you need to do. If you think this is a mistake, contact {review.sent_by} directly.
+                </p>
+            </Card>
+        </Page>
+    );
+}
+
+function Reviewing({ review }: Props) {
     const { action, title, version, sent_by, message, standard, sections, fingerprint, responded, decisions } = review;
     const [proposals, setProposals] = useState<Proposal[]>([]);
     const [drafting, setDrafting] = useState<string | null>(null);

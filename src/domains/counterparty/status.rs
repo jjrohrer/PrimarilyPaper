@@ -34,7 +34,12 @@ pub async fn page(team_id: Uuid, document_id: Uuid) -> laravel::Result<Option<Re
             .unwrap_or_default();
         let decisions = decisions(team_id, document_id, invitation.cluster_id).await?;
         let newer_version = sendable.clone().filter(|newest| *newest != invitation.version);
+        let can_remind = invitation.remindable();
         invitations.push(InvitationDto {
+            can_remind,
+            reminded_at: invitation.reminded_at,
+            reminders: invitation.reminders,
+            withdrawn_at: invitation.withdrawn_at,
             decisions,
             update_sent_at: invitation.update_sent_at,
             newer_version,
@@ -66,18 +71,34 @@ pub async fn for_reviewer(token: &str) -> laravel::Result<Option<ReviewerViewDto
     let Some(invitation) = find(token).await? else {
         return Ok(None);
     };
-    let Some(view) = documents::status::view_at(invitation.document_id, invitation.version_id).await? else {
-        return Ok(None);
-    };
     let sent_by = User::find(invitation.invited_by)
         .await?
         .map(|user| user.name)
         .unwrap_or_default();
+    if invitation.withdrawn_at.is_some() {
+        return Ok(Some(ReviewerViewDto {
+            action: format!("/review/{token}"),
+            title: invitation.title,
+            version: invitation.version,
+            sent_by,
+            message: None,
+            standard: None,
+            sections: Vec::new(),
+            fingerprint: hashing::fingerprint(&invitation.content_hash),
+            responded: None,
+            decisions: Vec::new(),
+            withdrawn_at: invitation.withdrawn_at,
+        }));
+    }
+    let Some(view) = documents::status::view_at(invitation.document_id, invitation.version_id).await? else {
+        return Ok(None);
+    };
 
     let decisions = decisions(invitation.team_id, invitation.document_id, invitation.cluster_id).await?;
 
     Ok(Some(ReviewerViewDto {
         decisions,
+        withdrawn_at: None,
         action: format!("/review/{token}"),
         title: invitation.title,
         version: invitation.version,

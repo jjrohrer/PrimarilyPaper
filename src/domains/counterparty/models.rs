@@ -1,6 +1,7 @@
 use laravel::model::model;
+
 use laravel::str::Uuid;
-use laravel::time::Timestamp;
+use laravel::time::{Dates, Timestamp, ToSpan};
 
 #[model]
 pub(super) struct ReviewInvitation {
@@ -24,6 +25,9 @@ pub(super) struct ReviewInvitation {
     pub response: Option<String>,
     pub cluster_id: Option<Uuid>,
     pub update_sent_at: Option<Timestamp>,
+    pub reminded_at: Option<Timestamp>,
+    pub reminders: i32,
+    pub withdrawn_at: Option<Timestamp>,
     pub created_at: Timestamp,
     pub updated_at: Timestamp,
 }
@@ -35,5 +39,26 @@ impl ReviewInvitation {
             Some(organization) => format!("{} ({organization})", self.name),
             None => self.name.clone(),
         }
+    }
+
+    /// (ai) Still waiting on their answer: not answered yet and not withdrawn.
+    pub(super) fn awaiting(&self) -> bool {
+        self.responded_at.is_none() && self.withdrawn_at.is_none()
+    }
+
+    /// (ai) When they last got an email with their link: the invitation, an update or the latest reminder.
+    pub(super) fn last_emailed(&self) -> Timestamp {
+        [self.reminded_at, self.update_sent_at]
+            .into_iter()
+            .flatten()
+            .fold(
+                self.created_at,
+                |latest, each| if each > latest { each } else { latest },
+            )
+    }
+
+    /// (ai) The sender may remind them once a day at most, counting the original email.
+    pub(super) fn remindable(&self) -> bool {
+        self.awaiting() && self.last_emailed().plus(24.hours()).is_past()
     }
 }

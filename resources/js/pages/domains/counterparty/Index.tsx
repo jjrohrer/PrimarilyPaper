@@ -1,4 +1,5 @@
 import { Form, Link } from '@inertiajs/react';
+import { useState } from 'react';
 
 import { Badge, Button, Card, Page, TextArea, TextField } from '../../../ui';
 import { Decisions, type Decision } from '../../../counterparty/Decisions';
@@ -20,6 +21,10 @@ interface Invitation {
     decisions: Decision[];
     update_sent_at: string | null;
     newer_version: string | null;
+    reminded_at: string | null;
+    reminders: number;
+    can_remind: boolean;
+    withdrawn_at: string | null;
 }
 
 interface Props {
@@ -146,6 +151,9 @@ function InvitationRow({ agreement, invitation }: { agreement: string; invitatio
                 {invitation.viewed_at && ` · opened ${when(invitation.viewed_at)}`}
                 {invitation.responded_at && ` · answered ${when(invitation.responded_at)}`}
                 {invitation.update_sent_at && ` · update sent ${when(invitation.update_sent_at)}`}
+                {invitation.reminded_at &&
+                    ` · reminded ${when(invitation.reminded_at)}${invitation.reminders > 1 ? ` (${invitation.reminders} reminders)` : ''}`}
+                {invitation.withdrawn_at && ` · withdrawn ${when(invitation.withdrawn_at)}`}
             </p>
             {invitation.response && (
                 <p className="border-l-2 border-stone-300 pl-3 text-stone-700">{invitation.response}</p>
@@ -160,14 +168,16 @@ function InvitationRow({ agreement, invitation }: { agreement: string; invitatio
                     )}
                 </div>
             )}
-            {(invitation.decisions.length > 0 || invitation.newer_version) && (
+            {!invitation.withdrawn_at && (invitation.decisions.length > 0 || invitation.newer_version) && (
                 <Update agreement={agreement} invitation={invitation} />
             )}
+            {!invitation.withdrawn_at && <Actions agreement={agreement} invitation={invitation} />}
         </li>
     );
 }
 
 function Status({ invitation }: { invitation: Invitation }) {
+    if (invitation.withdrawn_at) return <Badge>Withdrawn</Badge>;
     if (invitation.responded_at && invitation.proposals > 0) {
         return (
             <Badge tone="concern">
@@ -213,5 +223,70 @@ function Update({ agreement, invitation }: { agreement: string; invitation: Invi
                 </>
             )}
         </Form>
+    );
+}
+
+/**
+ * (ai) Remind someone who hasn't answered (a fresh link, once a day at most), or withdraw the invitation so their link
+ * stops opening the agreement. Withdrawing asks for an optional note and confirmation first.
+ */
+function Actions({ agreement, invitation }: { agreement: string; invitation: Invitation }) {
+    const [withdrawing, setWithdrawing] = useState(false);
+    const base = `/agreements/${agreement}/review-invitations/${invitation.id}`;
+
+    if (withdrawing) {
+        return (
+            <Form
+                action={`${base}/withdrawals`}
+                method="post"
+                options={{ preserveScroll: true }}
+                onSuccess={() => setWithdrawing(false)}
+                className="mt-2 space-y-2 rounded-md bg-red-50 p-3 ring-1 ring-red-200"
+            >
+                {({ errors, processing }) => (
+                    <>
+                        <p className="text-stone-700">
+                            Withdraw this request? {invitation.name}&apos;s link will stop opening the agreement, and
+                            they&apos;ll get an email saying so. Anything they already proposed stays on Suggestions.
+                        </p>
+                        <TextArea label="A note for them (optional)" name="note" rows={2} error={errors.note} />
+                        <div className="flex justify-end gap-2">
+                            <Button type="button" variant="secondary" onClick={() => setWithdrawing(false)}>
+                                Keep it
+                            </Button>
+                            <Button type="submit" variant="danger" disabled={processing}>
+                                Withdraw
+                            </Button>
+                        </div>
+                    </>
+                )}
+            </Form>
+        );
+    }
+
+    return (
+        <div className="flex flex-wrap gap-3 pt-1 text-xs text-stone-500">
+            {invitation.can_remind && (
+                <Form action={`${base}/reminders`} method="post" options={{ preserveScroll: true }}>
+                    {({ processing }) => (
+                        <button
+                            type="submit"
+                            disabled={processing}
+                            title="Email them a fresh link (it replaces the earlier one)"
+                            className="cursor-pointer underline hover:text-stone-900"
+                        >
+                            {invitation.reminded_at ? 'Remind again' : 'Send a reminder'}
+                        </button>
+                    )}
+                </Form>
+            )}
+            <button
+                type="button"
+                onClick={() => setWithdrawing(true)}
+                className="cursor-pointer underline hover:text-red-700"
+            >
+                Withdraw
+            </button>
+        </div>
     );
 }

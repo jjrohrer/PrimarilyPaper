@@ -8,7 +8,9 @@ use laravel::prelude::*;
 use laravel::url;
 use serde::Serialize;
 
-use crate::domains::counterparty::mail::{ReviewInvitationEmail, ReviewUpdateEmail};
+use crate::domains::counterparty::mail::{
+    ReviewInvitationEmail, ReviewReminderEmail, ReviewUpdateEmail, ReviewWithdrawnEmail,
+};
 use crate::domains::signing::mail::{SignatureReminderEmail, SignatureRequestEmail, SignedCopyEmail};
 use crate::domains::teams::mail::{AddedToTeamEmail, TeamInvitationEmail};
 use crate::domains::users;
@@ -21,7 +23,7 @@ struct PreviewDto {
     subject: String,
 }
 
-const SLUGS: [(&str, &str); 9] = [
+const SLUGS: [(&str, &str); 11] = [
     (
         "verify-email",
         "Verify your email (sent at sign-up and after changing your email)",
@@ -39,6 +41,14 @@ const SLUGS: [(&str, &str); 9] = [
     (
         "review-update",
         "Answer to a review (what was accepted, with a fresh link; to a newer version if published)",
+    ),
+    (
+        "review-reminder",
+        "Reminder to review (on request, or after 3 quiet days, twice at most; with a new link)",
+    ),
+    (
+        "review-withdrawn",
+        "Review withdrawn (their link no longer opens the agreement)",
     ),
     ("signature-request", "Please sign (to each signer, with their own link)"),
     (
@@ -115,6 +125,20 @@ fn sample(slug: &str) -> laravel::Result<Email> {
             open: Vec::new(),
             note: Some("We can't move on the cap, but the rest is in 1.1.".to_string()),
             url: url::to("/review/sample"),
+        }),
+        "review-reminder" => mail::render(ReviewReminderEmail {
+            sender: "Sam Rivera".to_string(),
+            title: "Acme – Cloud Service Agreement".to_string(),
+            version: "1.0".to_string(),
+            hash: SAMPLE_HASH.to_string(),
+            url: url::to("/review/sample"),
+            sent_on: "Dec 1, 2026".to_string(),
+        }),
+        "review-withdrawn" => mail::render(ReviewWithdrawnEmail {
+            sender: "Sam Rivera".to_string(),
+            title: "Acme – Cloud Service Agreement".to_string(),
+            version: "1.0".to_string(),
+            note: Some("We've gone with another provider. Thanks for your time.".to_string()),
         }),
         "signature-reminder" => mail::render(SignatureReminderEmail {
             sender: "Sam Rivera".to_string(),
