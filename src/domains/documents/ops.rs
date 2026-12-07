@@ -4,7 +4,10 @@ use laravel::str::Uuid;
 
 use super::blocks::{self, Block};
 use super::models::Document;
-use super::{AuthorshipDto, DocumentKind, DocumentViewDto, EditRefusal, PublicationDto, status, versionable};
+use super::{
+    AuthorshipDto, DocumentKind, DocumentViewDto, EditRefusal, PublicationDto, TermRenameRefusal, status, terms,
+    versionable,
+};
 use crate::domains::versioning::{self, NewVersionDto, PublishBump, PublishRefusal, VersionBump};
 use crate::models::User;
 
@@ -145,6 +148,47 @@ pub async fn restore(
         &format!("Restored version {}", from.number),
     )
     .await
+}
+
+/// (ai) Renames a term the agreement defines, everywhere it is used, as one new draft ("Renamed …"). Refused when the
+/// term isn't defined here, when the new name already is, or for the same reasons as any edit (someone saved first,
+/// or the term sits in locked standard terms).
+pub async fn rename_term(
+    team_id: Uuid,
+    id: Uuid,
+    author: &User,
+    base_version_id: Uuid,
+    from: &str,
+    to: &str,
+) -> laravel::Result<Option<Result<(DocumentViewDto, usize), TermRenameRefusal>>> {
+    let Some(current) = status::current_in_team(team_id, id).await? else {
+        return Ok(None);
+    };
+    let defined = terms::defined(&current.sections);
+    if !defined.iter().any(|each| each.term == from) {
+        return Ok(Some(Err(TermRenameRefusal::NotDefined(from.to_string()))));
+    }
+    let taken = defined.iter().any(|each| each.term == to)
+        || current
+            .sections
+            .iter()
+            .any(|section| section.kind == blocks::BlockKind::Field && section.heading.as_deref() == Some(to));
+    if taken {
+        return Ok(Some(Err(TermRenameRefusal::Taken(to.to_string()))));
+    }
+
+    let Some(tree) = status::blocks_at(current.version_id).await? else {
+        return Ok(None);
+    };
+    let (renamed, places) = terms::rename(&tree, from, to);
+    let summary = format!(
+        "Renamed \"{from}\" to \"{to}\" in {places} place{}",
+        if places == 1 { "" } else { "s" }
+    );
+
+    Ok(save_edit(team_id, id, author, base_version_id, renamed, &summary)
+        .await?
+        .map(|outcome| outcome.map(|saved| (saved, places)).map_err(Into::into)))
 }
 
 /// (ai) Why this tree can't be saved on this document: it is on standard terms and the tree changes them.

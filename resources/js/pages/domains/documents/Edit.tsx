@@ -11,7 +11,7 @@ import {
 } from '../../../editor/AgreementEditor';
 import { CoverPage, withFields } from '../../../editor/CoverPage';
 import { StandardAgreement } from '../../../editor/StandardAgreement';
-import { TermIssues, type TermIssue } from '../../../editor/TermIssues';
+import { TermIssues, type DefinedTerm, type TermIssue } from '../../../editor/TermIssues';
 import { ExplainerCarousel } from '../../../explainers/ExplainerCarousel';
 import { Page } from '../../../ui';
 import type { Section } from '../../../ui';
@@ -28,6 +28,7 @@ interface EditorProps {
     /** (ai) The standard terms this agreement is built on (locked), or null when written from scratch. */
     standard: string | null;
     term_issues: TermIssue[];
+    defined_terms: DefinedTerm[];
 }
 
 type SaveState =
@@ -74,6 +75,15 @@ export default function Edit({ editor, history }: { editor: EditorProps; history
         if (!inFlight.current) base.current = editor.version_id;
     }, [editor.version_id]);
 
+    // (ai) Starts the editor again from a tree the server saved (after a refused save, or a rename it made itself).
+    const rebuild = (saved: EditorProps) => {
+        body.current = saved.blocks.filter((block) => block.kind !== 'field');
+        fieldsRef.current = saved.blocks.filter((block) => block.kind === 'field');
+        setFields(fieldsRef.current);
+        setChanges(saved.blocks.filter((block) => block.kind === 'change'));
+        setGeneration((count) => count + 1);
+    };
+
     const flush = () => {
         if (inFlight.current || !pending.current) return;
         const { blocks, summaries } = pending.current;
@@ -108,11 +118,7 @@ export default function Edit({ editor, history }: { editor: EditorProps; history
                             kind: 'refused',
                             message: `Not saved: the agreement changed elsewhere. Showing the latest (${saved.version}).`,
                         });
-                        body.current = saved.blocks.filter((block) => block.kind !== 'field');
-                        fieldsRef.current = saved.blocks.filter((block) => block.kind === 'field');
-                        setFields(fieldsRef.current);
-                        setChanges(saved.blocks.filter((block) => block.kind === 'change'));
-                        setGeneration((count) => count + 1);
+                        rebuild(saved);
                     } else {
                         setState({ kind: 'saved', version: saved.version });
                     }
@@ -208,7 +214,28 @@ export default function Edit({ editor, history }: { editor: EditorProps; history
                     />
                 </>
             )}
-            {view === 'editor' && <TermIssues issues={editor.term_issues} onStandard={editor.standard !== null} />}
+            {view === 'editor' && (
+                <TermIssues
+                    issues={editor.term_issues}
+                    onStandard={editor.standard !== null}
+                    terms={editor.defined_terms}
+                    renaming={
+                        editor.standard
+                            ? undefined
+                            : {
+                                  agreement: editor.id,
+                                  base: editor.version_id,
+                                  ready: state.kind !== 'saving',
+                                  onRenamed: (page) => {
+                                      const saved = page.props.editor as EditorProps;
+                                      base.current = saved.version_id;
+                                      rebuild(saved);
+                                      setState({ kind: 'saved', version: saved.version });
+                                  },
+                              }
+                    }
+                />
+            )}
         </Page>
     );
 }

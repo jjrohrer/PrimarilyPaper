@@ -228,6 +228,7 @@ pub async fn editor(team_id: Uuid, id: Uuid) -> laravel::Result<Option<EditorDto
     let blocks = blocks_at(view.version_id).await?.unwrap_or_default();
     let published = versioning::status::latest_published(versionable(id)).await?;
     let term_issues = term_issues(&view.sections, view.standard.is_some());
+    let defined_terms = terms::defined(&view.sections);
 
     Ok(Some(EditorDto {
         id: view.id,
@@ -240,6 +241,7 @@ pub async fn editor(team_id: Uuid, id: Uuid) -> laravel::Result<Option<EditorDto
         sections: view.sections,
         standard: view.standard,
         term_issues,
+        defined_terms,
     }))
 }
 

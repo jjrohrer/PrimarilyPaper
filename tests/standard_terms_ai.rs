@@ -344,3 +344,21 @@ async fn on_standard_terms_only_the_cover_page_and_changes_are_checked_for_defin
 
     Ok(())
 }
+
+#[laravel::test]
+async fn terms_defined_in_locked_standard_terms_cannot_be_renamed(app: Application) -> laravel::Result<()> {
+    let started = start_nda(&app).await?;
+    let before = documents::status::editor(started.team, started.id).await?.unwrap();
+    let term = before.defined_terms[0].term.clone();
+
+    app.post(format!("/agreements/{}/term-renames", started.id))
+        .acting_as(&started.user)
+        .json(json!({ "base_version_id": before.version_id, "from": term, "to": "Something Else" }))
+        .await
+        .assert_redirect();
+
+    let after = documents::status::editor(started.team, started.id).await?.unwrap();
+    assert_eq!(after.version_id, before.version_id, "nothing was saved");
+
+    Ok(())
+}

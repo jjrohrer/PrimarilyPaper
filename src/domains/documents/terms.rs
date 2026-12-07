@@ -10,7 +10,7 @@ use std::sync::LazyLock;
 use regex::Regex;
 use serde::Serialize;
 
-use super::blocks::{BlockKind, SectionDto};
+use super::blocks::{Block, BlockKind, SectionDto, Span};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Serialize)]
 #[serde(rename_all = "snake_case")]
@@ -28,6 +28,15 @@ pub struct TermIssueDto {
     pub section_id: String,
     pub reference: Option<String>,
     pub message: String,
+}
+
+/// (ai) A term the agreement defines in its own text, where, and how often it is used besides its definition.
+#[derive(Clone, Debug, PartialEq, Serialize)]
+pub struct DefinedTermDto {
+    pub term: String,
+    pub section_id: String,
+    pub reference: Option<String>,
+    pub uses: usize,
 }
 
 static QUOTED: LazyLock<Regex> = LazyLock::new(|| Regex::new(r#""([^"\n]{1,80})""#).unwrap());
@@ -278,4 +287,95 @@ fn at(reference: &Option<String>) -> String {
         .as_ref()
         .map(|reference| format!(" in {reference}"))
         .unwrap_or_default()
+}
+
+/// (ai) The terms defined in the agreement's text (not Cover Page fields, which the terms refer to by name), in
+/// order of definition.
+pub fn defined(sections: &[SectionDto]) -> Vec<DefinedTermDto> {
+    let texts: Vec<String> = sections.iter().map(|section| plain_quotes(&section.text)).collect();
+    let everything: String = sections
+        .iter()
+        .zip(&texts)
+        .map(|(section, text)| format!("{}\n{text}\n", section.heading.as_deref().unwrap_or("")))
+        .collect();
+
+    let mut seen = HashSet::new();
+    let mut terms = Vec::new();
+    for (index, section) in sections.iter().enumerate() {
+        if section.kind == BlockKind::Field {
+            continue;
+        }
+        for term in definitions_in(&texts[index]) {
+            if !seen.insert(term.clone()) {
+                continue;
+            }
+            let definitions = texts
+                .iter()
+                .map(|text| definitions_in(text).iter().filter(|each| **each == term).count())
+                .sum::<usize>();
+            terms.push(DefinedTermDto {
+                uses: use_pattern(&term)
+                    .find_iter(&everything)
+                    .count()
+                    .saturating_sub(definitions),
+                section_id: section.id.clone(),
+                reference: place(section),
+                term,
+            });
+        }
+    }
+    terms
+}
+
+/// (ai) The tree with a defined term renamed everywhere it is used as that term: its definition, headings and text,
+/// keeping plurals and possessives ("Models" becomes "Systems", "Activity's" becomes "Event's"). Lowercase words
+/// are left alone: they aren't the term. Returns the new tree and how many places changed.
+pub fn rename(blocks: &[Block], from: &str, to: &str) -> (Vec<Block>, usize) {
+    let pattern = use_pattern(from);
+    let mut count = 0;
+    let rewrite = |text: &str, count: &mut usize| -> String {
+        pattern
+            .replace_all(text, |found: &regex::Captures| {
+                *count += 1;
+                let matched = &found[0];
+                match matched.strip_prefix(from) {
+                    Some("s") | Some("(s)") if matched.ends_with("(s)") => format!("{to}(s)"),
+                    Some("s") => plural(to),
+                    Some(rest) => format!("{to}{rest}"),
+                    None => plural(to),
+                }
+            })
+            .into_owned()
+    };
+
+    fn walk(blocks: &[Block], rewrite: &dyn Fn(&str, &mut usize) -> String, count: &mut usize) -> Vec<Block> {
+        blocks
+            .iter()
+            .map(|block| Block {
+                heading: block.heading.as_deref().map(|heading| rewrite(heading, count)),
+                content: block
+                    .content
+                    .iter()
+                    .map(|span| match span {
+                        Span::Text { text } => Span::Text {
+                            text: rewrite(text, count),
+                        },
+                        other => other.clone(),
+                    })
+                    .collect(),
+                children: walk(&block.children, rewrite, count),
+                ..block.clone()
+            })
+            .collect()
+    }
+
+    let renamed = walk(blocks, &rewrite, &mut count);
+    (renamed, count)
+}
+
+fn plural(term: &str) -> String {
+    match term.strip_suffix('y') {
+        Some(stem) if !stem.ends_with(['a', 'e', 'i', 'o', 'u']) => format!("{stem}ies"),
+        _ => format!("{term}s"),
+    }
 }

@@ -14,6 +14,7 @@ pub mod pages;
 pub mod publication_pages;
 pub mod restore_pages;
 pub mod status;
+pub mod term_rename_pages;
 pub mod terms;
 
 use laravel::str::Uuid;
@@ -98,6 +99,8 @@ pub struct EditorDto {
     pub standard: Option<String>,
     /// (ai) Defined terms that are unused, written in lowercase, or used but never defined (`terms::check`).
     pub term_issues: Vec<terms::TermIssueDto>,
+    /// (ai) The terms defined in the agreement's own text, which can be renamed everywhere at once.
+    pub defined_terms: Vec<terms::DefinedTermDto>,
 }
 
 /// (ai) Why an edit from the editor was not saved.
@@ -140,6 +143,17 @@ pub enum EditRefusal {
     Invalid(String),
     #[error("The {0} are used exactly as published, so they can't be edited here. Add a Change instead.")]
     Locked(String),
+}
+
+/// (ai) Why a defined term was not renamed.
+#[derive(Debug, thiserror::Error)]
+pub enum TermRenameRefusal {
+    #[error("\"{0}\" isn't a term this agreement defines, so there is nothing to rename.")]
+    NotDefined(String),
+    #[error("\"{0}\" is already defined here. Pick a name that isn't in use.")]
+    Taken(String),
+    #[error(transparent)]
+    Edit(#[from] EditRefusal),
 }
 
 /// (ai) One version in one section's history: what happened to the section, who did it, and how it then read.

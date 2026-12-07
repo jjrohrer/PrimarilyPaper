@@ -2,6 +2,11 @@
 
 use app::domains::documents::blocks::{self, Block, BlockKind, Span};
 use app::domains::documents::terms::{self, TermIssueKind};
+use app::domains::documents::{self, DocumentKind};
+use app::domains::teams;
+use app::models::User;
+use laravel::testing::prelude::*;
+use serde_json::json;
 
 fn block(id: &str, kind: BlockKind, heading: Option<&str>, body: &str) -> Block {
     Block {
@@ -77,4 +82,106 @@ fn recognises_how_agreements_define_and_use_terms() {
     ]);
 
     assert_eq!(found, vec![], "{found:?}");
+}
+
+#[test]
+fn renaming_a_term_changes_its_definition_and_every_use_but_not_ordinary_words() {
+    let tree = vec![
+        clause("def", "\"Activity\" means anything a Party does."),
+        block(
+            "uses",
+            BlockKind::Clause,
+            Some("Activity Limits"),
+            "Each Activity counts. Activities add up; an Activity's cost and any Activity(s) are logged. Other activity doesn't count.",
+        ),
+        Block {
+            content: vec![
+                Span::Text { text: "See ".into() },
+                Span::Ref { target: "def".into() },
+                Span::Text {
+                    text: " for Activity.".into(),
+                },
+            ],
+            ..clause("refs", "")
+        },
+    ];
+
+    let (renamed, places) = terms::rename(&tree, "Activity", "Event");
+
+    assert_eq!(places, 7);
+    let text = |index: usize| -> String {
+        renamed[index]
+            .content
+            .iter()
+            .map(|span| match span {
+                Span::Text { text } => text.clone(),
+                Span::Ref { target } => format!("[{target}]"),
+            })
+            .collect()
+    };
+    assert_eq!(text(0), "\"Event\" means anything a Party does.");
+    assert_eq!(renamed[1].heading.as_deref(), Some("Event Limits"));
+    assert_eq!(
+        text(1),
+        "Each Event counts. Events add up; an Event's cost and any Event(s) are logged. Other activity doesn't count."
+    );
+    assert_eq!(text(2), "See [def] for Event.");
+    assert!(blocks::compile(&renamed).is_ok());
+
+    let (back, _) = terms::rename(&renamed, "Event", "Activity");
+    assert_eq!(back, tree, "renaming back restores the original, plurals included");
+}
+
+#[laravel::test]
+async fn members_rename_a_term_everywhere_as_one_draft(app: Application) -> laravel::Result<()> {
+    let mut owner = User::factory().create().await?;
+    let team = teams::ops::create_team(&mut owner, "Team", true).await?;
+    let agreement = documents::ops::create(
+        &owner,
+        team.id,
+        DocumentKind::Agreement,
+        "Deal",
+        vec![
+            clause("def", "\"Purpose\" means evaluating a deal."),
+            clause("other", "\"Deal Room\" means the shared folder."),
+            clause("use", "Use the Deal Room only for the Purpose."),
+        ],
+    )
+    .await?;
+    let url = format!("/agreements/{}/term-renames", agreement.id);
+    let base = agreement.version_id;
+
+    app.post(&url)
+        .acting_as(&owner)
+        .json(json!({ "base_version_id": base, "from": "Purpose", "to": "Deal Room" }))
+        .await
+        .assert_invalid(&["to"]);
+    app.post(&url)
+        .acting_as(&owner)
+        .json(json!({ "base_version_id": base, "from": "Purpose", "to": "lowercase name" }))
+        .await
+        .assert_invalid(&["to"]);
+
+    app.post(&url)
+        .acting_as(&owner)
+        .json(json!({ "base_version_id": base, "from": "Purpose", "to": "Evaluation" }))
+        .await
+        .assert_redirect();
+
+    let editor = documents::status::editor(team.id, agreement.id).await?.unwrap();
+    let terms: Vec<_> = editor
+        .defined_terms
+        .iter()
+        .map(|term| (term.term.as_str(), term.uses))
+        .collect();
+    assert_eq!(terms, vec![("Evaluation", 1), ("Deal Room", 1)]);
+    let history = documents::status::section_history(team.id, agreement.id, "use")
+        .await?
+        .unwrap();
+    assert_eq!(
+        history[0].summary.as_deref(),
+        Some("Renamed \"Purpose\" to \"Evaluation\" in 2 places")
+    );
+
+    Ok(())
 }

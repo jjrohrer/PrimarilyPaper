@@ -82,6 +82,10 @@ pub fn routes(route: &mut Router) {
             route.get("/agreements/{agreement}/edit", documents::editor_pages::show);
             route.post("/agreements/{agreement}/drafts", documents::draft_pages::store);
             route.post("/agreements/{agreement}/restores", documents::restore_pages::store);
+            route.post(
+                "/agreements/{agreement}/term-renames",
+                documents::term_rename_pages::store,
+            );
             route.get("/agreements/{agreement}/versions", documents::publication_pages::index);
             route.post("/agreements/{agreement}/versions", documents::publication_pages::store);
             route.get("/agreements/{agreement}/signatures", signing::pages::index);
