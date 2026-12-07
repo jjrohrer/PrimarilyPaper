@@ -272,3 +272,60 @@ async fn members_publish_from_the_versions_page_and_strangers_cannot(app: Applic
 
     Ok(())
 }
+
+#[laravel::test]
+async fn the_versions_page_rolls_the_agreement_back_to_a_published_version(app: Application) -> laravel::Result<()> {
+    let Setup {
+        owner,
+        team_id,
+        agreement,
+    } = setup().await?;
+    let id = agreement.id;
+    let first = documents::ops::publish(team_id, id, PublishBump::Minor, &owner)
+        .await?
+        .unwrap()
+        .unwrap();
+    draft(
+        team_id,
+        id,
+        reword(&app::seeders::sample_blocks(), "term", "Five years."),
+    )
+    .await?;
+    let second = documents::ops::publish(team_id, id, PublishBump::Minor, &owner)
+        .await?
+        .unwrap()
+        .unwrap();
+    let url = format!("/agreements/{id}/versions");
+
+    let page = app.get(&url).acting_as(&owner).await;
+    page.assert_inertia()
+        .equals("publications.published.0.number", "1.1")
+        .equals("publications.current_content_hash", second.content_hash.as_str())
+        .equals(
+            "publications.published.1.version_id",
+            first.version_id.to_string().as_str(),
+        );
+    let base = page
+        .assert_inertia()
+        .prop("publications.current_version_id")
+        .and_then(|value| value.as_str())
+        .map(String::from)
+        .unwrap();
+
+    app.post(format!("/agreements/{id}/restores"))
+        .acting_as(&owner)
+        .json(json!({ "base_version_id": base, "from_version_id": first.version_id }))
+        .await
+        .assert_redirect();
+
+    // (ai) 1.0's text is back as a new draft, waiting to be published; 1.1 stays in the history.
+    app.get(&url)
+        .acting_as(&owner)
+        .await
+        .assert_inertia()
+        .equals("publications.current_content_hash", first.content_hash.as_str())
+        .equals("publications.pending.drafts", 1)
+        .has_count("publications.published", 2);
+
+    Ok(())
+}

@@ -47,6 +47,8 @@ pub struct DocumentSummaryDto {
 /// (ai) One published version, with the drafts it collapses and what it changed since the version before.
 #[derive(Clone, Debug, PartialEq, Serialize)]
 pub struct PublicationDto {
+    /// (ai) The published version itself, so the agreement can be rolled back to it.
+    pub version_id: Uuid,
     pub number: String,
     pub previous: Option<String>,
     pub collapses_from: Option<String>,
@@ -74,6 +76,10 @@ pub struct PublicationsDto {
     pub title: String,
     pub pending: Option<PendingDto>,
     pub published: Vec<PublicationDto>,
+    /// (ai) The newest version (draft or published) and its hash: what a roll back starts from, and which published
+    /// version the agreement already reads as.
+    pub current_version_id: Option<Uuid>,
+    pub current_content_hash: Option<String>,
 }
 
 /// (ai) What the editor opens with.

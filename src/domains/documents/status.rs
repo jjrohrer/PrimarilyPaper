@@ -162,14 +162,15 @@ pub async fn publications(team_id: Uuid, id: Uuid) -> laravel::Result<Option<Pub
     }
 
     let (drafts, changed) = versioning::status::unpublished(thing).await?;
-    let pending = match versioning::status::latest(thing).await? {
+    let latest = versioning::status::latest(thing).await?;
+    let pending = match &latest {
         Some(latest) if drafts > 0 && changed => {
             let previous = versioning::status::latest_published(thing).await?;
             Some(PendingDto {
                 drafts,
                 since: previous.as_ref().map(|version| short(&version.number)),
                 latest_draft: latest.number.clone(),
-                changes: changes::between(&blocks_of(previous.as_ref())?, &blocks_of(Some(&latest))?),
+                changes: changes::between(&blocks_of(previous.as_ref())?, &blocks_of(Some(latest))?),
             })
         }
         _ => None,
@@ -180,6 +181,8 @@ pub async fn publications(team_id: Uuid, id: Uuid) -> laravel::Result<Option<Pub
         title: document.title,
         pending,
         published,
+        current_version_id: latest.as_ref().map(|version| version.id),
+        current_content_hash: latest.map(|version| version.content_hash),
     }))
 }
 
@@ -190,6 +193,7 @@ pub(super) async fn publication(entry: PublishedDto) -> laravel::Result<Publicat
     };
 
     Ok(PublicationDto {
+        version_id: entry.version.id,
         changes: changes::between(&blocks_of(entry.previous.as_ref())?, &blocks_of(Some(&entry.version))?),
         number: short(&entry.version.number),
         previous: entry.previous.as_ref().map(|version| short(&version.number)),
