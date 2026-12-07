@@ -31,7 +31,7 @@ Cloud sets `APP_KEY`, `APP_ENV` and the database. Add:
 
 | Variable | Value | Why |
 |---|---|---|
-| `APP_NAME` | `Principally Paper` | The brand: header wordmark, page titles, email sender and footers |
+| `APP_NAME` | `PrincipallyPaper` | The brand: header wordmark, page titles, email sender and footers |
 | `APP_URL` | `https://<your Cloud or own domain>` | Links in emails (sign, verify, reset) and OAuth metadata |
 | `APP_DEBUG` | `false` | Never show error details to visitors |
 | `SESSION_DRIVER`, `CACHE_STORE` | `database` | Shared by every instance; the reminders task locks through the cache |
