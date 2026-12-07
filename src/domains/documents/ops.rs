@@ -164,17 +164,8 @@ pub async fn rename_term(
     let Some(current) = status::current_in_team(team_id, id).await? else {
         return Ok(None);
     };
-    let defined = terms::defined(&current.sections);
-    if !defined.iter().any(|each| each.term == from) {
-        return Ok(Some(Err(TermRenameRefusal::NotDefined(from.to_string()))));
-    }
-    let taken = defined.iter().any(|each| each.term == to)
-        || current
-            .sections
-            .iter()
-            .any(|section| section.kind == blocks::BlockKind::Field && section.heading.as_deref() == Some(to));
-    if taken {
-        return Ok(Some(Err(TermRenameRefusal::Taken(to.to_string()))));
+    if let Err(problem) = terms::check_rename(&current.sections, from, to) {
+        return Ok(Some(Err(problem.into())));
     }
 
     let Some(tree) = status::blocks_at(current.version_id).await? else {

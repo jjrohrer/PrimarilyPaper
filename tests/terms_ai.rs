@@ -3,7 +3,7 @@
 use app::domains::documents::blocks::{self, Block, BlockKind, Span};
 use app::domains::documents::terms::{self, TermIssueKind};
 use app::domains::documents::{self, DocumentKind};
-use app::domains::teams;
+use app::domains::{access, suggestions, teams};
 use app::models::User;
 use laravel::testing::prelude::*;
 use serde_json::json;
@@ -181,6 +181,98 @@ async fn members_rename_a_term_everywhere_as_one_draft(app: Application) -> lara
     assert_eq!(
         history[0].summary.as_deref(),
         Some("Renamed \"Purpose\" to \"Evaluation\" in 2 places")
+    );
+
+    Ok(())
+}
+
+#[laravel::test]
+async fn an_ai_reads_the_term_checks_and_proposes_a_rename_over_mcp(app: Application) -> laravel::Result<()> {
+    let mut owner = User::factory().create().await?;
+    let team = teams::ops::create_team(&mut owner, "Team", true).await?;
+    let agreement = documents::ops::create(
+        &owner,
+        team.id,
+        DocumentKind::Agreement,
+        "Rider",
+        app::seeders::sample_blocks(),
+    )
+    .await?;
+    let token = access::ops::issue_token(&owner, team.id, "test").await?.plain_token;
+    let call = |id: i64, tool: &str, arguments: serde_json::Value| json!({ "jsonrpc": "2.0", "id": id, "method": "tools/call", "params": { "name": tool, "arguments": arguments } });
+
+    let read = app
+        .post("/api/mcp")
+        .token(&token)
+        .json(call(1, "get_agreement", json!({ "agreement_id": agreement.id })))
+        .await;
+    let read = read.json()["result"]["structuredContent"].clone();
+    let names: Vec<&str> = read["defined_terms"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .filter_map(|term| term["term"].as_str())
+        .collect();
+    assert!(names.contains(&"AI Output"), "{names:?}");
+    assert!(
+        read["term_issues"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .any(|issue| issue["kind"] == "undefined" && issue["term"] == "Confidential Information"),
+        "{}",
+        read["term_issues"]
+    );
+
+    let suggest = |id: i64, term: &str, to: &str| {
+        call(
+            id,
+            "suggest_changes",
+            json!({
+                "agreement_id": agreement.id, "content_hash": agreement.content_hash, "reviewer": "test-model",
+                "summary": "Clearer term.",
+                "suggestions": [{ "kind": "rename_term", "term": term, "text": to, "rationale": "Plainer." }]
+            }),
+        )
+    };
+    for (term, to) in [
+        ("AI Output", "Purpose"),
+        ("Nothing Here", "Something"),
+        ("AI Output", "lowercase"),
+    ] {
+        app.post("/api/mcp")
+            .token(&token)
+            .json(suggest(2, term, to))
+            .await
+            .assert_json_path("result.isError", true);
+    }
+    app.post("/api/mcp")
+        .token(&token)
+        .json(suggest(3, "AI Output", "Generated Content"))
+        .await
+        .assert_json_path("result.isError", false);
+
+    let (_, clusters) = suggestions::status::for_document(team.id, agreement.id).await?.unwrap();
+    let suggestion = &clusters[0].suggestions[0];
+    assert_eq!(suggestion.kind, "rename_term");
+    assert_eq!(suggestion.conflict, None);
+    assert!(
+        suggestion
+            .renames
+            .as_deref()
+            .is_some_and(|text| text.contains("in 4 places")),
+        "{:?}",
+        suggestion.renames
+    );
+
+    suggestions::ops::accept(team.id, agreement.id, &owner, &[suggestion.id])
+        .await?
+        .unwrap();
+    let editor = documents::status::editor(team.id, agreement.id).await?.unwrap();
+    let names: Vec<&str> = editor.defined_terms.iter().map(|term| term.term.as_str()).collect();
+    assert!(
+        names.contains(&"Generated Content") && !names.contains(&"AI Output"),
+        "{names:?}"
     );
 
     Ok(())

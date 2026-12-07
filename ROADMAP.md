@@ -41,6 +41,7 @@
 | Signatures (first slice) | `/agreements/{id}/signatures`: send the newest **published** version (pinned by id and SHA-256) to signers suggested from the Cover Page's parties; each gets an emailed link (no account), reads the exact text with its fingerprint, types their name and consents; IP and browser recorded; decline with a reason; withdraw; notes in the sender's inbox; when everyone has signed, everyone is emailed the signed text as a `.txt` whose `shasum -a 256` matches |
 | Signing inside the app | A signer with an account (matched by their verified email) gets an inbox note and a "Waiting for your signature" card, and signs at `/signatures/{id}` with the same page and record as the emailed link; "Sign now" on the Signatures page; agreement list shows Out for signature / ✓ Signed / Declined |
 | Signature block and signature record | Signed copy page (`/agreements/{id}/signatures/{request}`): the exact text, then a signature block (party, typed signature on a line, name, when), outside the hashed text; downloads of the signed text (`shasum` = the hash) and a plain-text signature record (who, for whom, when, email, IP); both attached to the completion email and downloadable from a signer's page |
+| Defined terms over MCP | `get_agreement` returns `defined_terms` and `term_issues`; `suggest_changes` takes `rename_term`, which people accept or reject on the Suggestions page ("Renames … in N places" with the definition's diff) |
 | Rename a defined term everywhere | "Defined here" lists each term with its uses; Rename rewrites the definition, headings and every use (plurals and possessives kept, lowercase words left) as one draft. Refused if the new name is taken, and on locked standard terms |
 | Defined-term checks | Under the editor, refreshed on every save: terms defined but never used, multi-word terms in lowercase, and Title Case phrases used but never defined (names of laws, places and credits left out). Click to go to the section. On standard terms only the Cover Page and Changes are checked |
 | Live numbering from the server | The editor shows the server compiler's numbers (the ones hashed and signed) for every saved draft; its own guess fills in only while a change is on its way |
@@ -68,7 +69,6 @@
 
 | Item | Notes |
 |---|---|
-| Defined terms over MCP | Give AI reviewers the defined-term checks and renaming |
 | Lockfile (after open standards) | Each published version records the exact versions and hashes of the standards it uses; nothing to lock until standards are imported |
 | Open standards imported unchanged | Common Paper (CC BY 4.0), pinned by version, drafts offered on upstream updates |
 | Promote / Current and subscriptions | Specific version, minor only, minor and modest, always current |

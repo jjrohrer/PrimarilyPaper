@@ -148,10 +148,8 @@ pub enum EditRefusal {
 /// (ai) Why a defined term was not renamed.
 #[derive(Debug, thiserror::Error)]
 pub enum TermRenameRefusal {
-    #[error("\"{0}\" isn't a term this agreement defines, so there is nothing to rename.")]
-    NotDefined(String),
-    #[error("\"{0}\" is already defined here. Pick a name that isn't in use.")]
-    Taken(String),
+    #[error(transparent)]
+    Term(#[from] terms::RenameProblem),
     #[error(transparent)]
     Edit(#[from] EditRefusal),
 }

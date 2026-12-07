@@ -5,6 +5,7 @@ use serde_json::{Value, json};
 use super::handler::Caller;
 use crate::domains::documents::blocks::Effect;
 use crate::domains::documents::edits::{self, Edit, Placement};
+use crate::domains::documents::terms;
 use crate::domains::documents::{self, DocumentViewDto};
 use crate::domains::reviews::{self, IncomingFindingDto, NewReviewDto};
 use crate::domains::suggestions::{self, NewClusterDto, NewSuggestionDto};
@@ -31,7 +32,7 @@ pub fn definitions() -> Value {
         {
             "name": "get_agreement",
             "title": "Read an agreement",
-            "description": "Returns an agreement's numbered sections, its canonical text (exactly what is hashed and signed) and its content_hash.",
+            "description": "Returns an agreement's numbered sections, its canonical text (exactly what is hashed and signed) and its content_hash. Also its defined_terms (each term, the section defining it and how often it is used) and term_issues: terms defined but never used, written in lowercase, or used but never defined. On `standard` terms, term_issues covers only the Cover Page and Changes. Propose fixes with suggest_changes (rename_term renames a term everywhere).",
             "inputSchema": {
                 "type": "object",
                 "properties": { "agreement_id": { "type": "string", "description": "The agreement's id from list_agreements." } },
@@ -83,7 +84,7 @@ pub fn definitions() -> Value {
         {
             "name": "suggest_changes",
             "title": "Suggest changes",
-            "description": "Proposes a cluster of edits (reword, move or delete sections, or add a Change) to the version you read. A person accepts or rejects each one, or the whole cluster. Each edit must apply on its own to that version. Moving or deleting a section takes everything nested under it. On an agreement with `standard` terms, those terms are locked: only Cover Page fields and Changes can be reworded, and add_change is how to alter a standard section.",
+            "description": "Proposes a cluster of edits (reword, move or delete sections, or add a Change) to the version you read. A person accepts or rejects each one, or the whole cluster. Each edit must apply on its own to that version. Moving or deleting a section takes everything nested under it. rename_term renames a defined term in its definition and every use (plurals and possessives too). On an agreement with `standard` terms, those terms are locked: only Cover Page fields and Changes can be reworded, and add_change is how to alter a standard section.",
             "inputSchema": {
                 "type": "object",
                 "properties": {
@@ -97,16 +98,17 @@ pub fn definitions() -> Value {
                         "items": {
                             "type": "object",
                             "properties": {
-                                "kind": { "type": "string", "enum": ["reword", "move", "delete", "add_change"] },
-                                "section": { "type": "string", "description": "The section to change: a number such as \"2.1\" or an id. For add_change, the section of the standard terms the new Change is about." },
-                                "text": { "type": "string", "description": "reword: the section's complete new text (not its sub-clauses). add_change: what this agreement says instead or in addition (omit when removing). Write references to other sections as {{2.1}} so they renumber themselves." },
+                                "kind": { "type": "string", "enum": ["reword", "move", "delete", "add_change", "rename_term"] },
+                                "term": { "type": "string", "description": "rename_term only: the defined term to rename, exactly as in defined_terms from get_agreement." },
+                                "section": { "type": "string", "description": "The section to change: a number such as \"2.1\" or an id. For add_change, the section of the standard terms the new Change is about. Not needed for rename_term." },
+                                "text": { "type": "string", "description": "reword: the section's complete new text (not its sub-clauses). add_change: what this agreement says instead or in addition (omit when removing). rename_term: the term's new name. Write references to other sections as {{2.1}} so they renumber themselves." },
                                 "effect": { "type": "string", "enum": ["replaces", "adds_to", "removes"], "description": "add_change only: whether the Change replaces the section, adds to it, or removes it." },
                                 "heading": { "type": "string", "description": "reword only, optional: a new heading." },
                                 "where": { "type": "string", "enum": ["before", "after", "inside"], "description": "move only." },
                                 "target": { "type": "string", "description": "move only: the section to move before, after or inside." },
                                 "rationale": { "type": "string", "description": "Why, in a sentence or two." }
                             },
-                            "required": ["kind", "section", "rationale"]
+                            "required": ["kind", "rationale"]
                         }
                     }
                 },
@@ -163,6 +165,8 @@ pub async fn call(caller: &Caller<'_>, name: &str, arguments: Value) -> laravel:
                     "amends": section.amends,
                 })).collect::<Vec<_>>(),
                 "canonical_text": document.canonical_text,
+                "defined_terms": terms::defined(&document.sections),
+                "term_issues": documents::status::term_issues(&document.sections, document.standard.is_some()),
             })),
             Err(message) => Err(message),
         },
@@ -276,7 +280,10 @@ struct SuggestChangesArguments {
 #[derive(Deserialize)]
 struct IncomingSuggestion {
     kind: String,
+    #[serde(default)]
     section: String,
+    #[serde(default)]
+    term: Option<String>,
     #[serde(default)]
     text: Option<String>,
     #[serde(default)]
@@ -337,6 +344,25 @@ fn to_edit(document: &DocumentViewDto, incoming: &IncomingSuggestion) -> Result<
             .map(|section| section.id.clone())
             .ok_or_else(|| format!("there is no section `{key}`."))
     };
+    if incoming.kind == "rename_term" {
+        let from = incoming.term.as_deref().ok_or("a rename_term needs `term`.")?;
+        let to = incoming
+            .text
+            .as_deref()
+            .map(str::trim)
+            .ok_or("a rename_term needs `text`: the new name.")?;
+        terms::check_rename(&document.sections, from, to).map_err(|problem| problem.to_string())?;
+        let defining = terms::defined(&document.sections)
+            .into_iter()
+            .find(|each| each.term == from)
+            .map(|each| each.section_id)
+            .ok_or("that term isn't defined in this agreement.")?;
+        return Ok(Edit::RenameTerm {
+            section_id: defining,
+            from: from.to_string(),
+            to: to.to_string(),
+        });
+    }
     let section_id = id_of(&incoming.section)?;
 
     match incoming.kind.as_str() {
@@ -381,7 +407,7 @@ fn to_edit(document: &DocumentViewDto, incoming: &IncomingSuggestion) -> Result<
             })
         }
         other => Err(format!(
-            "unknown kind `{other}`; use reword, move, delete or add_change."
+            "unknown kind `{other}`; use reword, move, delete, add_change or rename_term."
         )),
     }
 }

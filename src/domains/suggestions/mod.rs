@@ -73,6 +73,8 @@ pub struct SuggestionViewDto {
     pub words: Vec<WordChangeDto>,
     pub moves_to: Option<String>,
     pub removes: Vec<String>,
+    /// (ai) For a rename: what it renames and in how many places.
+    pub renames: Option<String>,
     pub conflict: Option<String>,
 }
 

@@ -327,6 +327,36 @@ pub fn defined(sections: &[SectionDto]) -> Vec<DefinedTermDto> {
     terms
 }
 
+/// (ai) Why a term can't be renamed in this agreement.
+#[derive(Clone, Debug, PartialEq, thiserror::Error)]
+pub enum RenameProblem {
+    #[error("\"{0}\" isn't a term this agreement defines, so there is nothing to rename.")]
+    NotDefined(String),
+    #[error("\"{0}\" is already defined here. Pick a name that isn't in use.")]
+    Taken(String),
+    #[error("A new name starts with a capital letter and has no quotation marks.")]
+    BadName,
+}
+
+/// (ai) Checks a rename against the compiled agreement: the term must be defined in its text, and the new name must
+/// be a well-formed term that isn't already defined (or a Cover Page field's name).
+pub fn check_rename(sections: &[SectionDto], from: &str, to: &str) -> Result<(), RenameProblem> {
+    if !to.starts_with(char::is_uppercase) || to.contains(['"', '\u{201c}', '\u{201d}']) || to.contains('\n') {
+        return Err(RenameProblem::BadName);
+    }
+    let defined = defined(sections);
+    if !defined.iter().any(|each| each.term == from) {
+        return Err(RenameProblem::NotDefined(from.to_string()));
+    }
+    let field = sections
+        .iter()
+        .any(|section| section.kind == BlockKind::Field && section.heading.as_deref() == Some(to));
+    if field || defined.iter().any(|each| each.term == to) {
+        return Err(RenameProblem::Taken(to.to_string()));
+    }
+    Ok(())
+}
+
 /// (ai) The tree with a defined term renamed everywhere it is used as that term: its definition, headings and text,
 /// keeping plurals and possessives ("Models" becomes "Systems", "Activity's" becomes "Event's"). Lowercase words
 /// are left alone: they aren't the term. Returns the new tree and how many places changed.

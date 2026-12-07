@@ -247,7 +247,7 @@ pub async fn editor(team_id: Uuid, id: Uuid) -> laravel::Result<Option<EditorDto
 
 /// (ai) Defined-term warnings for the editor. On standard terms only the parts people write (Cover Page and
 /// Changes) are theirs to fix, so warnings about the locked text itself are left out.
-fn term_issues(sections: &[SectionDto], on_standard: bool) -> Vec<terms::TermIssueDto> {
+pub fn term_issues(sections: &[SectionDto], on_standard: bool) -> Vec<terms::TermIssueDto> {
     terms::check(sections)
         .into_iter()
         .filter(|issue| {

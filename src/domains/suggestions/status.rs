@@ -3,9 +3,9 @@ use laravel::str::Uuid;
 use super::models::{ClusterComment, Suggestion, SuggestionCluster};
 use super::{ClusterViewDto, SuggestionStatus, SuggestionViewDto};
 use crate::domains::documents::blocks::{self, Block, CompiledDto};
-use crate::domains::documents::diff;
 use crate::domains::documents::edits::{self, Edit};
 use crate::domains::documents::{self, DocumentViewDto};
+use crate::domains::documents::{diff, terms};
 use crate::domains::versioning;
 
 /// (ai) Every cluster on one of the team's agreements, newest first. Open suggestions are shown against the
@@ -114,6 +114,7 @@ fn view(suggestion: Suggestion, against: &[Block], changed_since: bool) -> Sugge
             .as_ref()
             .and_then(|compiled| reference(compiled, target))
             .map(|target| format!("A new Change ({} {target})", effect.words())),
+        Edit::RenameTerm { from, to, .. } => Some(format!("\u{201c}{from}\u{201d} \u{2192} \u{201c}{to}\u{201d}")),
         _ => before
             .as_ref()
             .and_then(|compiled| reference(compiled, edit.section_id())),
@@ -122,6 +123,7 @@ fn view(suggestion: Suggestion, against: &[Block], changed_since: bool) -> Sugge
     let mut words = Vec::new();
     let mut moves_to = None;
     let mut removes = Vec::new();
+    let mut renames = None;
     let mut conflict =
         changed_since.then(|| "The section changed after this was suggested; accepting it is blocked.".to_string());
 
@@ -143,6 +145,14 @@ fn view(suggestion: Suggestion, against: &[Block], changed_since: bool) -> Sugge
                         .and_then(|compiled| reference(compiled, edit.section_id()));
                 }
                 Edit::AddChange { .. } => words = diff::words("", &text(&after)),
+                Edit::RenameTerm { from, to, .. } => {
+                    words = diff::words(&text(&before), &text(&after));
+                    let places = terms::rename(against, from, to).1;
+                    renames = Some(format!(
+                        "Renames \u{201c}{from}\u{201d} to \u{201c}{to}\u{201d} in {places} place{}: its definition and every use.",
+                        if places == 1 { "" } else { "s" }
+                    ));
+                }
                 Edit::Delete { section_id } => {
                     if let Some(compiled) = &before {
                         removes = compiled
@@ -165,6 +175,7 @@ fn view(suggestion: Suggestion, against: &[Block], changed_since: bool) -> Sugge
             Edit::Move { .. } => "move",
             Edit::Delete { .. } => "delete",
             Edit::AddChange { .. } => "add_change",
+            Edit::RenameTerm { .. } => "rename_term",
         },
         section_id: edit.section_id().to_string(),
         section,
@@ -173,6 +184,7 @@ fn view(suggestion: Suggestion, against: &[Block], changed_since: bool) -> Sugge
         words,
         moves_to,
         removes,
+        renames,
         conflict,
     }
 }

@@ -2,6 +2,7 @@ use laravel::prelude::*;
 use laravel::str::Uuid;
 use laravel::validation::invalid;
 
+use super::terms::RenameProblem;
 use super::{TermRenameRefusal, ops, publication_pages};
 use crate::models::User;
 
@@ -23,9 +24,6 @@ pub async fn store(
 ) -> laravel::Result<Redirect> {
     let team = publication_pages::member_team(&user, agreement).await?;
     let to = form.to.split_whitespace().collect::<Vec<_>>().join(" ");
-    if !to.starts_with(char::is_uppercase) || to.contains(['"', '\u{201c}', '\u{201d}']) {
-        invalid!(to => "Start the new name with a capital letter, without quotation marks.");
-    }
     if to == form.from {
         invalid!(to => "That's the name it already has.");
     }
@@ -44,8 +42,8 @@ pub async fn store(
                 saved.version
             ),
         ),
-        Err(TermRenameRefusal::Taken(name)) => {
-            invalid!(to => format!("\"{name}\" is already defined here. Pick a name that isn't in use."))
+        Err(TermRenameRefusal::Term(problem @ (RenameProblem::Taken(_) | RenameProblem::BadName))) => {
+            invalid!(to => problem.to_string())
         }
         Err(refusal) => Redirect::back().with("status", refusal.to_string()),
     })

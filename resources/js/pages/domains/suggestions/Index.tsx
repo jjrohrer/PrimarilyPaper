@@ -8,7 +8,7 @@ type Status = 'open' | 'accepted' | 'rejected' | 'superseded';
 interface Suggestion {
     id: string;
     position: number;
-    kind: 'reword' | 'move' | 'delete' | 'add_change';
+    kind: 'reword' | 'move' | 'delete' | 'add_change' | 'rename_term';
     section_id: string;
     section: string | null;
     rationale: string;
@@ -16,6 +16,7 @@ interface Suggestion {
     words: WordChange[];
     moves_to: string | null;
     removes: string[];
+    renames: string | null;
     conflict: string | null;
 }
 
@@ -44,7 +45,13 @@ interface Props {
     fingerprint: Fingerprint;
 }
 
-const kindLabel = { reword: 'Reword', move: 'Move', delete: 'Delete', add_change: 'Add a Change' };
+const kindLabel = {
+    reword: 'Reword',
+    move: 'Move',
+    delete: 'Delete',
+    add_change: 'Add a Change',
+    rename_term: 'Rename a term',
+};
 
 export default function Index({ agreement, clusters, fingerprint }: Props) {
     const base = `/agreements/${agreement.id}`;
@@ -127,6 +134,8 @@ function SuggestionRow({ suggestion, action }: { suggestion: Suggestion; action:
                     Moves {suggestion.section} with everything under it, to become {suggestion.moves_to}.
                 </p>
             )}
+            {suggestion.kind === 'rename_term' && suggestion.renames && <p className="text-sm">{suggestion.renames}</p>}
+            {suggestion.kind === 'rename_term' && suggestion.words.length > 0 && <WordDiff words={suggestion.words} />}
             {suggestion.kind === 'delete' && suggestion.removes.length > 0 && (
                 <p className="text-sm">Removes {suggestion.removes.join(', ')}.</p>
             )}

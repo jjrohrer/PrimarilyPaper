@@ -5,6 +5,7 @@
 use serde::{Deserialize, Serialize};
 
 use super::blocks::{self, Amendment, Block, BlockKind, Effect, Problems, Span};
+use super::terms;
 
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 #[serde(tag = "kind", rename_all = "snake_case")]
@@ -30,6 +31,12 @@ pub enum Edit {
         effect: Effect,
         content: Vec<Span>,
     },
+    /// (ai) Renames a defined term everywhere it is used (`terms::rename`); anchored to the section that defines it.
+    RenameTerm {
+        section_id: String,
+        from: String,
+        to: String,
+    },
 }
 
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
@@ -50,6 +57,8 @@ pub enum EditProblem {
     NotAClause,
     #[error("The result would not be a valid agreement: {0}")]
     WouldNotCompile(Problems),
+    #[error(transparent)]
+    Term(#[from] terms::RenameProblem),
 }
 
 impl Edit {
@@ -58,7 +67,8 @@ impl Edit {
             Edit::Reword { section_id, .. }
             | Edit::Move { section_id, .. }
             | Edit::Delete { section_id }
-            | Edit::AddChange { section_id, .. } => section_id,
+            | Edit::AddChange { section_id, .. }
+            | Edit::RenameTerm { section_id, .. } => section_id,
         }
     }
 }
@@ -118,6 +128,11 @@ pub fn apply(blocks: &[Block], edit: &Edit) -> Result<Vec<Block>, EditProblem> {
                     effect: *effect,
                 }),
             });
+        }
+        Edit::RenameTerm { from, to, .. } => {
+            let compiled = blocks::compile(&tree).map_err(EditProblem::WouldNotCompile)?;
+            terms::check_rename(&compiled.sections, from, to)?;
+            tree = terms::rename(&tree, from, to).0;
         }
     }
 
