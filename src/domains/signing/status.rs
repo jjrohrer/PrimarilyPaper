@@ -328,3 +328,24 @@ fn files(request: &SignatureRequest, base: &str) -> Option<SignedFilesDto> {
         record_url: format!("{base}/files/record"),
     })
 }
+
+/// (ai) Every completed signature request for one exact version: when everyone had signed, how many signed, and its
+/// place in the agreement's signing log. For checking a copy of that version.
+pub async fn completed_for_version(version_id: Uuid) -> laravel::Result<Vec<super::CompletedDto>> {
+    let mut completed = Vec::new();
+    for request in SignatureRequest::query()
+        .filter(SignatureRequest::version_id.eq(version_id))
+        .filter(SignatureRequest::completed_at.is_not_null())
+        .order_by(SignatureRequest::completed_at.asc())
+        .get()
+        .await?
+    {
+        completed.push(super::CompletedDto {
+            completed_at: request.completed_at.unwrap_or(request.updated_at),
+            signers: ops::signers_of(request.id).await?.len(),
+            record_number: request.record_number,
+            record_hash: request.record_hash,
+        });
+    }
+    Ok(completed)
+}

@@ -1,0 +1,120 @@
+import { Link } from '@inertiajs/react';
+
+import { ClauseText, HashFingerprint } from '../../../ui';
+import type { Fingerprint, Section } from '../../../ui';
+import { when } from '../../../signing/SignerList';
+
+interface Props {
+    printout: {
+        document_id: string;
+        title: string;
+        version: string;
+        published_at: string;
+        sections: Section[];
+        fingerprint: Fingerprint;
+        verify_url: string;
+        /** (ai) The QR code for `verify_url`, as SVG made by the server. */
+        qr: string;
+        text_url: string;
+        text_name: string;
+        signatures: { completed_at: string; signers: number; record_number: number | null }[];
+    };
+}
+
+/**
+ * (ai) A published version laid out for paper or PDF ("Print → Save as PDF"): the text, its fingerprint, a QR code to
+ * the public verify page, and how anyone can check the copy. A footer with the hash repeats on every printed page.
+ */
+export default function Printout({ printout }: Props) {
+    const { document_id, title, version, published_at, sections, fingerprint, verify_url, qr, text_url, text_name } =
+        printout;
+
+    return (
+        <div className="min-h-screen bg-stone-100 py-8 print:bg-white print:py-0">
+            <div className="mx-auto mb-4 flex max-w-[210mm] flex-wrap items-center justify-between gap-3 px-4 text-sm print:hidden">
+                <Link href={`/agreements/${document_id}/versions`} className="underline">
+                    ← Versions
+                </Link>
+                <span className="flex flex-wrap items-center gap-3">
+                    <a href={text_url} download={text_name} className="underline">
+                        Download the text (.txt)
+                    </a>
+                    <button
+                        type="button"
+                        onClick={() => window.print()}
+                        className="cursor-pointer rounded-md bg-stone-900 px-3 py-1.5 font-medium text-white hover:bg-stone-700"
+                    >
+                        Print or save as PDF
+                    </button>
+                </span>
+            </div>
+
+            <article className="mx-auto max-w-[210mm] bg-white p-12 leading-relaxed shadow-sm print:max-w-none print:p-0 print:shadow-none">
+                <header className="mb-8 flex items-start justify-between gap-6 border-b border-stone-300 pb-6">
+                    <div className="min-w-0">
+                        <p className="text-sm text-stone-500">
+                            Version {version} · published {when(published_at)}
+                        </p>
+                        <h1 className="mt-1 text-2xl font-semibold">{title}</h1>
+                        <div className="mt-4">
+                            <HashFingerprint fingerprint={fingerprint} showArt={false} />
+                        </div>
+                    </div>
+                    <figure className="w-32 shrink-0 text-center">
+                        <div className="[&>svg]:h-auto [&>svg]:w-full" dangerouslySetInnerHTML={{ __html: qr }} />
+                        <figcaption className="mt-1 text-[10px] leading-tight text-stone-500">Scan to check</figcaption>
+                    </figure>
+                </header>
+
+                <div className="space-y-3">
+                    {sections
+                        .filter((section) => section.kind !== 'title')
+                        .map((section) => (
+                            <div
+                                key={section.id}
+                                className="break-inside-avoid-page"
+                                style={{ marginLeft: `${Math.max(0, section.depth - 1) * 1.5}rem` }}
+                            >
+                                <ClauseText section={section} />
+                            </div>
+                        ))}
+                </div>
+
+                {printout.signatures.length > 0 && (
+                    <section className="mt-8 border-t border-stone-300 pt-4 text-sm break-inside-avoid">
+                        {printout.signatures.map((signed, index) => (
+                            <p key={index}>
+                                Signed by all {signed.signers} signer{signed.signers === 1 ? '' : 's'}{' '}
+                                {when(signed.completed_at)}
+                                {signed.record_number && `, record ${signed.record_number} in its signing log`}.
+                            </p>
+                        ))}
+                    </section>
+                )}
+
+                <section className="mt-8 rounded-md border border-stone-300 p-4 text-sm break-inside-avoid">
+                    <h2 className="font-semibold">How to check this copy</h2>
+                    <ol className="mt-2 list-decimal space-y-1 pl-5">
+                        <li>
+                            Scan the code or visit <span className="font-mono text-xs break-all">{verify_url}</span>. It
+                            names the published version with this fingerprint, and whether it was signed.
+                        </li>
+                        <li>
+                            For the exact text, get the file &ldquo;{text_name}&rdquo; and run{' '}
+                            <span className="font-mono text-xs">shasum -a 256</span> on it, or drop it on that page. It
+                            must give {fingerprint.hash.slice(0, 16)}&hellip; as printed above.
+                        </li>
+                        <li>
+                            The colour strip is drawn from the same fingerprint, so a copy of a different version looks
+                            different at a glance.
+                        </li>
+                    </ol>
+                </section>
+            </article>
+
+            <footer className="hidden print:fixed print:inset-x-0 print:bottom-0 print:block print:text-center print:font-mono print:text-[8px] print:text-stone-500">
+                {title} · version {version} · sha256 {fingerprint.hash}
+            </footer>
+        </div>
+    );
+}

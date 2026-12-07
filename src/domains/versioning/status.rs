@@ -31,6 +31,21 @@ pub async fn find(id: Uuid) -> laravel::Result<Option<VersionDto>> {
     Ok(Version::find(id).await?.map(Version::into_dto))
 }
 
+/// (ai) Published versions of one kind of thing whose content hashes to `hash`, oldest first, each with the id of
+/// the thing it belongs to. Usually one; identical text published twice (or by two teams) gives more.
+pub async fn published_with_hash(alias: &str, hash: &str) -> laravel::Result<Vec<(Uuid, VersionDto)>> {
+    Ok(Version::query()
+        .filter(Version::versionable_type.eq(alias))
+        .filter(Version::content_hash.eq(hash))
+        .filter(Version::status.eq(VersionStatus::Published))
+        .order_by(Version::created_at.asc())
+        .get()
+        .await?
+        .into_iter()
+        .map(|version| (version.versionable_id, version.into_dto()))
+        .collect())
+}
+
 /// (ai) Every published version, newest first, each with the one before it and the drafts it collapses.
 pub async fn published_history(versionable: VersionableDto) -> laravel::Result<Vec<PublishedDto>> {
     let published = of(versionable)

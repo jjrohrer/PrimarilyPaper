@@ -11,4 +11,5 @@ pub mod suggestions;
 pub mod teams;
 pub mod templates;
 pub mod users;
+pub mod verification;
 pub mod versioning;

@@ -231,6 +231,12 @@ async fn everyone_signs_the_published_version_and_gets_the_signed_text(app: Appl
         published.content_hash,
         "shasum of the file is the hash"
     );
+    // (ai) Anyone holding the hash sees that this version was signed by everyone, and its signature record's hash.
+    app.get(format!("/verify/{}", published.content_hash))
+        .await
+        .assert_inertia()
+        .equals("verify.matches.0.signatures.0.signers", 2)
+        .equals("verify.matches.0.signatures.0.record_number", 1);
     let record = app
         .get(format!("{base}/files/record"))
         .acting_as(&started.user)

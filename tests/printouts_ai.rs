@@ -1,0 +1,94 @@
+//! (ai) Copies anyone can check: a published version's printout and exact text, and the public verify page.
+
+use app::domains::documents::{self, DocumentKind};
+use app::domains::versioning::PublishBump;
+use app::domains::{hashing, teams};
+use app::models::User;
+use laravel::testing::prelude::*;
+use serde_json::json;
+
+#[laravel::test]
+async fn a_published_version_prints_with_its_fingerprint_and_anyone_can_check_it(
+    app: Application,
+) -> laravel::Result<()> {
+    let mut owner = User::factory().create().await?;
+    let team = teams::ops::create_team(&mut owner, "Team", true).await?;
+    let draft = documents::ops::create(
+        &owner,
+        team.id,
+        DocumentKind::Agreement,
+        "Acme NDA",
+        app::seeders::sample_blocks(),
+    )
+    .await?;
+    let base = format!("/agreements/{}/versions", draft.id);
+
+    // (ai) Drafts don't print: only a published version has a fingerprint anyone can look up.
+    app.get(format!("{base}/{}/printout", draft.version_id))
+        .acting_as(&owner)
+        .await
+        .assert_not_found();
+
+    let published = documents::ops::publish(team.id, draft.id, PublishBump::Minor, &owner)
+        .await?
+        .unwrap()
+        .unwrap();
+    let hash = published.content_hash.clone();
+    let printout = format!("{base}/{}/printout", published.version_id);
+    let page = app.get(&printout).acting_as(&owner).await;
+    let page = page.assert_inertia();
+    let page = page
+        .component("domains/verification/Printout")
+        .equals("printout.title", "Acme NDA")
+        .equals("printout.version", "1.0")
+        .equals("printout.fingerprint.hash", hash.as_str());
+    assert!(
+        page.prop("printout.verify_url")
+            .and_then(|url| url.as_str())
+            .is_some_and(|url| url.ends_with(&format!("/verify/{hash}")))
+    );
+    assert!(
+        page.prop("printout.qr")
+            .and_then(|svg| svg.as_str())
+            .is_some_and(|svg| svg.contains("<svg"))
+    );
+
+    let text = app
+        .get(format!("{base}/{}/text", published.version_id))
+        .acting_as(&owner)
+        .await
+        .assert_ok()
+        .text();
+    assert_eq!(hashing::sha256(&text), hash, "the download is exactly what is hashed");
+
+    let mut stranger = User::factory().create().await?;
+    teams::ops::create_team(&mut stranger, "Elsewhere", true).await?;
+    app.get(&printout).acting_as(&stranger).await.assert_not_found();
+
+    // (ai) The verify page is public: it names the version, but never shows its text.
+    let verify = app.get(format!("/verify/{}", hash.to_uppercase())).await;
+    let verify = verify.assert_inertia();
+    verify
+        .component("domains/verification/Verify")
+        .equals("verify.well_formed", true)
+        .equals("verify.matches.0.title", "Acme NDA")
+        .equals("verify.matches.0.version", "1.0")
+        .has_count("verify.matches.0.signatures", 0);
+    let everything = verify.prop("verify").unwrap().to_string();
+    assert!(
+        !everything.contains("machine learning model"),
+        "no agreement text on the verify page"
+    );
+
+    app.get(format!("/verify/{}", "0".repeat(64)))
+        .await
+        .assert_inertia()
+        .has_count("verify.matches", 0);
+    app.get("/verify/not-a-hash")
+        .await
+        .assert_inertia()
+        .equals("verify.well_formed", false);
+    app.get("/verify").await.assert_inertia().equals("verify", json!(null));
+
+    Ok(())
+}

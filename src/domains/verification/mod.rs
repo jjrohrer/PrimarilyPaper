@@ -1,0 +1,53 @@
+//! (ai) Verification: copies anyone can check. A printout of a published version carries its title, version,
+//! SHA-256 fingerprint and a QR code to the public verify page (`/verify/{hash}`), which says which published version
+//! that hash is and whether it was signed, and checks a copy of the text in the reader's own browser. The text itself
+//! downloads as the exact canonical `.txt` that `shasum -a 256` turns into the printed hash. The verify page never
+//! returns an agreement's text: only someone who already holds the text (or its hash) learns anything.
+
+pub mod pages;
+pub mod printout_pages;
+pub mod status;
+
+use laravel::str::Uuid;
+use laravel::time::Timestamp;
+use serde::Serialize;
+
+use crate::domains::documents::blocks::SectionDto;
+use crate::domains::hashing::FingerprintDto;
+use crate::domains::signing::CompletedDto;
+
+/// (ai) One published version a hash belongs to, and its completed signatures.
+#[derive(Clone, Debug, PartialEq, Serialize)]
+pub struct MatchDto {
+    pub title: String,
+    pub version: String,
+    pub published_at: Timestamp,
+    pub signatures: Vec<CompletedDto>,
+}
+
+/// (ai) The public verify page for one hash.
+#[derive(Clone, Debug, PartialEq, Serialize)]
+pub struct VerifyDto {
+    pub hash: String,
+    /// (ai) Whether `hash` looks like a SHA-256 at all (64 hex characters).
+    pub well_formed: bool,
+    pub fingerprint: Option<FingerprintDto>,
+    pub matches: Vec<MatchDto>,
+}
+
+/// (ai) A published version laid out for printing (or saving as PDF), with everything needed to check it.
+#[derive(Clone, Debug, PartialEq, Serialize)]
+pub struct PrintoutDto {
+    pub document_id: Uuid,
+    pub title: String,
+    pub version: String,
+    pub published_at: Timestamp,
+    pub sections: Vec<SectionDto>,
+    pub fingerprint: FingerprintDto,
+    pub verify_url: String,
+    /// (ai) An SVG of the QR code for `verify_url`.
+    pub qr: String,
+    pub text_url: String,
+    pub text_name: String,
+    pub signatures: Vec<CompletedDto>,
+}

@@ -6,6 +6,7 @@ use laravel::rate_limit::Limit;
 use crate::domains::users::{admin, auth_pages, profile, verification_pages};
 use crate::domains::{
     access, counterparty, design_language, documents, inbox, reviews, signing, suggestions, teams, templates,
+    verification,
 };
 use crate::http::handlers::welcome;
 
@@ -31,6 +32,14 @@ pub fn routes(route: &mut Router) {
     route
         .get("/sign/{token}/files/{file}", signing::file_pages::show_for_link)
         .middleware(Throttle::per_minute(30).bucket("sign-view"));
+
+    // (ai) Anyone can check a copy: which published version a hash is, and whether it was signed. Never the text.
+    route
+        .get("/verify", verification::pages::index)
+        .middleware(Throttle::per_minute(30).bucket("verify"));
+    route
+        .get("/verify/{hash}", verification::pages::show)
+        .middleware(Throttle::per_minute(30).bucket("verify"));
 
     // (ai) The other side's emailed link to review before signing; like signing, the token in the path is the key.
     route
@@ -98,6 +107,14 @@ pub fn routes(route: &mut Router) {
             );
             route.get("/agreements/{agreement}/versions", documents::publication_pages::index);
             route.post("/agreements/{agreement}/versions", documents::publication_pages::store);
+            route.get(
+                "/agreements/{agreement}/versions/{version}/printout",
+                verification::printout_pages::show,
+            );
+            route.get(
+                "/agreements/{agreement}/versions/{version}/text",
+                verification::printout_pages::text,
+            );
             route.get("/agreements/{agreement}/review-invitations", counterparty::pages::index);
             route
                 .post("/agreements/{agreement}/review-invitations", counterparty::pages::store)

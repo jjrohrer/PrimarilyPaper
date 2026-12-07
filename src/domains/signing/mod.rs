@@ -23,6 +23,15 @@ use serde::Serialize;
 use crate::domains::documents::blocks::SectionDto;
 use crate::domains::hashing::FingerprintDto;
 
+/// (ai) A finished signature request on one version, as a copy of that version is checked against it.
+#[derive(Clone, Debug, PartialEq, Serialize)]
+pub struct CompletedDto {
+    pub completed_at: Timestamp,
+    pub signers: usize,
+    pub record_number: Option<i32>,
+    pub record_hash: Option<String>,
+}
+
 /// (ai) How a signer is reached: the token from their emailed link, or their signed-in account and signer id.
 #[derive(Clone, Copy)]
 pub enum SignerKey<'a> {

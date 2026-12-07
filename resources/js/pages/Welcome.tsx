@@ -92,6 +92,10 @@ export default function Welcome({ sample_clause, fingerprint }: Props) {
                 <a href="https://github.com/jjrohrer/PrimarilyPaper" className="underline">
                     Open source on GitHub
                 </a>{' '}
+                ·{' '}
+                <a href="/verify" className="underline">
+                    Check a copy
+                </a>{' '}
                 · Built with Laravel for Rust
             </footer>
         </div>

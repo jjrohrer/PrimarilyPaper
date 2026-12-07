@@ -344,3 +344,24 @@ pub fn standard_to_lock(first_summary: &str, first: &[Block], latest: &[Block]) 
 
     (fingerprint == blocks::standard_fingerprint(latest)).then(|| (name.to_string(), fingerprint))
 }
+
+/// (ai) Every published version of an agreement whose canonical text hashes to `hash`: (agreement id, title,
+/// version number, version id, when it was published). Anyone holding the text can compute the hash, so this
+/// confirms what they hold; it never returns the text itself.
+pub async fn published_with_hash(
+    hash: &str,
+) -> laravel::Result<Vec<(Uuid, String, String, Uuid, laravel::time::Timestamp)>> {
+    let mut found = Vec::new();
+    for (id, version) in versioning::status::published_with_hash(super::VERSIONABLE_ALIAS, hash).await? {
+        if let Some(document) = Document::find(id).await? {
+            found.push((
+                id,
+                document.title,
+                short(&version.number),
+                version.id,
+                version.created_at,
+            ));
+        }
+    }
+    Ok(found)
+}

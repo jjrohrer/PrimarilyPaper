@@ -151,8 +151,14 @@ export default function Versions({ publications }: Props) {
                                     : 'The first published version.'}
                             </p>
                             {publication.previous && <Changes changes={publication.changes} />}
-                            <p className="mt-2 font-mono text-[11px] break-all text-stone-400">
-                                sha256 {publication.content_hash}
+                            <p className="mt-2 flex flex-wrap items-baseline justify-between gap-x-4 font-mono text-[11px] break-all text-stone-400">
+                                <span>sha256 {publication.content_hash}</span>
+                                <a
+                                    href={`/agreements/${id}/versions/${publication.version_id}/printout`}
+                                    className="font-sans text-sm text-stone-600 underline hover:text-stone-900"
+                                >
+                                    Printout and PDF
+                                </a>
                             </p>
                         </Card>
                     </li>
