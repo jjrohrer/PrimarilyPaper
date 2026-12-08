@@ -532,9 +532,9 @@ fn about_page(pager: &mut Pager, printout: &PrintoutDto) {
         .verify_url
         .rsplit_once("/verify/")
         .map_or(String::new(), |(base, _)| format!("{base}/verify/check_pdf.py"));
-    let mut steps = vec![format!(
-        "Save the attached text from your PDF reader's attachments panel and run shasum -a 256 on it: it must print the text fingerprint, the same as at the foot of every page."
-    )];
+    let mut steps = vec![
+        "Save the attached text from your PDF reader's attachments panel and run shasum -a 256 on it: it must print the text fingerprint, the same as at the foot of every page.".to_string(),
+    ];
     if printout.signed.is_some() {
         steps.push("Do the same with the attached signature record: it must print the record fingerprint.".to_string());
         steps.push(format!(
