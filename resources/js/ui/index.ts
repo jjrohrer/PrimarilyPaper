@@ -5,6 +5,7 @@ export { Button, LinkButton } from './Button';
 export { Card } from './Card';
 export { DefinedTerm } from './DefinedTerm';
 export { DetailList } from './DetailList';
+export { FileDrop } from './FileDrop';
 export { ClauseText } from './ClauseText';
 export { CopyBox } from './CopyBox';
 export { HashFingerprint } from './HashFingerprint';

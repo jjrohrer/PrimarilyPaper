@@ -1,9 +1,10 @@
 import { router } from '@inertiajs/react';
 import { useState } from 'react';
 
-import { Badge, Button, Card, HashFingerprint, Page, TextArea, TextField } from '../../../ui';
+import { Badge, Button, Card, FileDrop, HashFingerprint, Page, TextArea, TextField } from '../../../ui';
 import type { Fingerprint } from '../../../ui';
 import { when } from '../../../signing/SignerList';
+import { checkPdf, type PdfCheck } from '../../../verification/checkPdf';
 import { sha256 } from '../../../verification/checkText';
 
 interface Completed {
@@ -39,7 +40,7 @@ export default function Verify({ verify }: Props) {
             <p className="mb-6 max-w-2xl text-sm text-stone-600">
                 Every published agreement has a SHA-256 fingerprint of its exact text, printed on every copy. This page
                 says which version a fingerprint belongs to, and checks your copy of the text right here in your
-                browser. Nothing you paste or drop is sent anywhere.
+                browser: drop the PDF you were sent, or paste the text. Nothing you paste or drop is sent anywhere.
             </p>
 
             <div className="space-y-6">
@@ -76,6 +77,7 @@ export default function Verify({ verify }: Props) {
                     </Card>
                 )}
 
+                <CheckPdf expected={known?.hash ?? null} />
                 <CheckCopy expected={known?.hash ?? null} />
             </div>
         </Page>
@@ -197,6 +199,92 @@ function CheckCopy({ expected }: { expected: string | null }) {
                 <p className="text-stone-500">
                     Or check it without us: <code className="rounded bg-stone-100 px-1">shasum -a 256 copy.txt</code>{' '}
                     prints the same fingerprint for the file.
+                </p>
+            </div>
+        </Card>
+    );
+}
+
+/**
+ * (ai) Checks one of our PDFs in the browser: the exact text is attached inside it, so hash that and compare it with
+ * the fingerprint the PDF states about itself, and with the fingerprint this page is about (when there is one).
+ */
+function CheckPdf({ expected }: { expected: string | null }) {
+    const [name, setName] = useState<string | null>(null);
+    const [check, setCheck] = useState<PdfCheck | null>(null);
+    const [problem, setProblem] = useState<string | null>(null);
+
+    const read = async (file: File) => {
+        setName(file.name);
+        setCheck(null);
+        setProblem(null);
+        try {
+            setCheck(await checkPdf(await file.arrayBuffer()));
+        } catch {
+            setProblem('That file couldn’t be read as a PDF.');
+        }
+    };
+
+    return (
+        <Card title="Check a PDF">
+            <div className="space-y-3 text-sm">
+                <FileDrop accept=".pdf,application/pdf" onFile={read}>
+                    <span className="font-medium text-stone-800">Drop the PDF you were sent here</span>
+                    <span className="text-stone-500">
+                        or click to choose it. It&apos;s read in this browser, not uploaded.
+                    </span>
+                </FileDrop>
+                {problem && <p className="text-red-700">{problem}</p>}
+                {check && check.attachments.length === 0 && (
+                    <p className="text-stone-600">
+                        &ldquo;{name}&rdquo; has no attached text, so it can&apos;t be checked this way. PDFs made here
+                        carry the exact text inside them; a PDF printed from a browser doesn&apos;t. Check its printed
+                        fingerprint instead.
+                    </p>
+                )}
+                {check?.attachments.map((attachment) => {
+                    const statedMatch = check.stated.includes(attachment.hash);
+                    return (
+                        <div key={attachment.name + attachment.hash} className="space-y-2 rounded-md bg-stone-50 p-3">
+                            <p>
+                                Attached text: <span className="font-medium">{attachment.name}</span>{' '}
+                                <span className="text-stone-500">({attachment.bytes.toLocaleString()} bytes)</span>
+                            </p>
+                            <p className="font-mono text-xs break-all text-stone-600">sha256 {attachment.hash}</p>
+                            <div className="flex flex-wrap gap-2">
+                                {statedMatch ? (
+                                    <Badge tone="info">✓ Matches the fingerprint written into the PDF</Badge>
+                                ) : (
+                                    <Badge tone="blocker">
+                                        {check.stated.length > 0
+                                            ? 'Doesn’t match the fingerprint written into the PDF: it was changed'
+                                            : 'The PDF doesn’t state a fingerprint'}
+                                    </Badge>
+                                )}
+                                {expected &&
+                                    (attachment.hash === expected ? (
+                                        <Badge tone="info">✓ Word for word the version above</Badge>
+                                    ) : (
+                                        <Badge tone="blocker">A different text from the version above</Badge>
+                                    ))}
+                            </div>
+                            {attachment.hash !== expected && (
+                                <a href={`/verify/${attachment.hash}`} className="underline">
+                                    {statedMatch
+                                        ? 'See which version this is, and whether it was signed'
+                                        : 'Look up the fingerprint of the text it carries now'}
+                                </a>
+                            )}
+                        </div>
+                    );
+                })}
+                <p className="text-stone-500">
+                    Or check it without us:{' '}
+                    <a href="/verify/check_pdf.py" className="underline">
+                        check_pdf.py
+                    </a>{' '}
+                    is a short open-source script that does the same on your own computer (
+                    <code className="rounded bg-stone-100 px-1">python3 check_pdf.py agreement.pdf</code>).
                 </p>
             </div>
         </Card>

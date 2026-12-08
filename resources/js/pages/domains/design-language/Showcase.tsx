@@ -19,6 +19,7 @@ import {
     DefinedTerm,
     LinkButton,
     TextArea,
+    FileDrop,
     WordDiff,
     Wordmark,
 } from '../../../ui';
@@ -222,6 +223,17 @@ export default function Showcase({ fingerprint }: { fingerprint: Fingerprint }) 
                         { change: 'same', text: 'protect Confidential Information.' },
                     ]}
                 />
+            </Entry>
+            <Entry
+                name="FileDrop"
+                use="Drop a file here or click to choose one. Read in the browser: nothing is uploaded unless the page does so."
+            >
+                <div className="max-w-md">
+                    <FileDrop accept=".pdf,application/pdf" onFile={() => undefined}>
+                        <span className="font-medium text-stone-800">Drop a PDF here</span>
+                        <span className="text-stone-500">or click to choose one</span>
+                    </FileDrop>
+                </div>
             </Entry>
             <Entry name="TextArea" use="A labelled multi-line input, for comments.">
                 <div className="max-w-md">
