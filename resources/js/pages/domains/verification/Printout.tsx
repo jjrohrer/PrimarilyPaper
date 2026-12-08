@@ -18,6 +18,8 @@ interface Props {
         qr: string;
         text_url: string;
         text_name: string;
+        /** (ai) The same printout as a PDF made on the server, with the exact text attached inside it. */
+        pdf_url: string;
         signatures: { completed_at: string; signers: number; record_number: number | null }[];
         back_url: string;
         back_label: string;
@@ -50,13 +52,16 @@ export default function Printout({ printout }: Props) {
                     <a href={text_url} download={text_name} className="underline">
                         Download the text (.txt)
                     </a>
-                    <button
-                        type="button"
-                        onClick={() => window.print()}
-                        className="cursor-pointer rounded-md bg-stone-900 px-3 py-1.5 font-medium text-white hover:bg-stone-700"
-                    >
-                        Print or save as PDF
+                    <button type="button" onClick={() => window.print()} className="cursor-pointer underline">
+                        Print
                     </button>
+                    <a
+                        href={printout.pdf_url}
+                        title="Made on the server, with the exact text attached inside so anyone can check it"
+                        className="rounded-md bg-stone-900 px-3 py-1.5 font-medium text-white hover:bg-stone-700"
+                    >
+                        Download PDF
+                    </a>
                 </span>
             </div>
 

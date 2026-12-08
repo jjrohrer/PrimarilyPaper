@@ -61,9 +61,30 @@ async fn a_published_version_prints_with_its_fingerprint_and_anyone_can_check_it
         .text();
     assert_eq!(hashing::sha256(&text), hash, "the download is exactly what is hashed");
 
+    // (ai) The PDF made on the server carries the exact text inside it, and states its fingerprint.
+    let pdf_url = format!("{base}/{}/pdf", published.version_id);
+    page.equals("printout.pdf_url", pdf_url.as_str());
+    let pdf = app.get(&pdf_url).acting_as(&owner).await;
+    pdf.assert_ok()
+        .assert_header("content-type", "application/pdf")
+        .assert_download("Acme NDA, version 1.0.pdf");
+    let pdf = pdf.text();
+    assert!(pdf.starts_with("%PDF-"));
+    assert!(pdf.contains("/EmbeddedFile"));
+    assert!(
+        pdf.contains(text.as_str()),
+        "the attached text is the hashed text, uncompressed"
+    );
+    assert!(pdf.contains(&format!("sha256:{hash}")));
+    app.get("/verify/check_pdf.py")
+        .await
+        .assert_ok()
+        .assert_see("Check a PrincipallyPaper PDF");
+
     let mut stranger = User::factory().create().await?;
     teams::ops::create_team(&mut stranger, "Elsewhere", true).await?;
     app.get(&printout).acting_as(&stranger).await.assert_not_found();
+    app.get(&pdf_url).acting_as(&stranger).await.assert_not_found();
 
     // (ai) The verify page is public: it names the version, but never shows its text.
     let verify = app.get(format!("/verify/{}", hash.to_uppercase())).await;

@@ -16,3 +16,9 @@ pub async fn show(Params(hash): Params<String>) -> laravel::Result<Page> {
 
     Ok(inertia::render("domains/verification/Verify", props! { verify }))
 }
+
+/// (ai) `GET /verify/check_pdf.py`: the open-source checker the PDFs point to, as a plain download.
+pub async fn checker() -> laravel::http::Download {
+    laravel::http::Download::new("check_pdf.py", include_str!("../../../resources/checker/check_pdf.py"))
+        .content_type("text/x-python; charset=utf-8")
+}

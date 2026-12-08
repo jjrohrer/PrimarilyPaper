@@ -187,6 +187,7 @@ async fn everyone_signs_the_published_version_and_gets_the_signed_text(app: Appl
         .equals("signing.requests.0.signers.1.email", "alex@globex.test");
     // (ai) Nothing to print as a signed copy until everyone has signed.
     app.get(format!("/sign/{sam}/printout")).await.assert_not_found();
+    app.get(format!("/sign/{sam}/pdf")).await.assert_not_found();
 
     app.post(format!("/sign/{alex}"))
         .form([("name", "Alex Kim"), ("consent", "on")])
@@ -271,6 +272,20 @@ async fn everyone_signs_the_published_version_and_gets_the_signed_text(app: Appl
         .assert_inertia()
         .equals("printout.signed.signers.0.email", json!(null))
         .equals("printout.text_url", format!("/sign/{alex}/files/text").as_str());
+    // (ai) The signed copy as a PDF made on the server, for the team and through a signer's link.
+    for (pdf, as_owner) in [(format!("{base}/pdf"), true), (format!("/sign/{alex}/pdf"), false)] {
+        let request = app.get(&pdf);
+        let response = if as_owner {
+            request.acting_as(&started.user).await
+        } else {
+            request.await
+        };
+        response
+            .assert_ok()
+            .assert_header("content-type", "application/pdf")
+            .assert_download("Acme NDA v1.0.pdf");
+        assert!(response.text().contains(&format!("sha256:{}", published.content_hash)));
+    }
     app.get(format!("{base}/printout")).await.assert_redirect();
     assert_eq!(copies[0].mailable().record_name, "Acme NDA v1.0 signatures.txt");
     app.get("/inbox")

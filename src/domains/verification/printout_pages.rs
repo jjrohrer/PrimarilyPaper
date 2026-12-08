@@ -5,7 +5,7 @@ use laravel::inertia::{self, Page, props};
 use laravel::prelude::*;
 use laravel::str::Uuid;
 
-use super::status;
+use super::{PrintoutDto, pdf, status};
 use crate::domains::signing::SignerKey;
 use crate::domains::{documents, teams};
 use crate::models::User;
@@ -48,6 +48,48 @@ pub async fn for_signer(
         .or_abort(404)?;
 
     Ok(inertia::render("domains/verification/Printout", props! { printout }))
+}
+
+/// (ai) The same printouts as PDFs made on the server, with the exact text attached inside.
+pub async fn show_pdf(
+    Authenticated(user): Authenticated<User>,
+    Params((agreement, version)): Params<(Uuid, Uuid)>,
+) -> laravel::Result<Download> {
+    let team = member_team(&user, agreement).await?;
+    as_pdf(status::printout(team, agreement, version).await?.or_abort(404)?)
+}
+
+pub async fn signed_pdf(
+    Authenticated(user): Authenticated<User>,
+    Params((agreement, request)): Params<(Uuid, Uuid)>,
+) -> laravel::Result<Download> {
+    let team = member_team(&user, agreement).await?;
+    as_pdf(status::signed_printout(team, agreement, request).await?.or_abort(404)?)
+}
+
+pub async fn link_pdf(Params(token): Params<String>) -> laravel::Result<Download> {
+    as_pdf(status::signer_printout(SignerKey::Token(&token)).await?.or_abort(404)?)
+}
+
+pub async fn signer_pdf(
+    Authenticated(user): Authenticated<User>,
+    Params(signer): Params<Uuid>,
+) -> laravel::Result<Download> {
+    as_pdf(
+        status::signer_printout(SignerKey::Account(&user, signer))
+            .await?
+            .or_abort(404)?,
+    )
+}
+
+fn as_pdf(printout: PrintoutDto) -> laravel::Result<Download> {
+    let bytes = pdf::render(&printout)?;
+    let name = printout
+        .text_name
+        .strip_suffix(".txt")
+        .map_or_else(|| format!("{}.pdf", printout.title), |stem| format!("{stem}.pdf"));
+
+    Ok(Download::new(name, bytes).content_type("application/pdf"))
 }
 
 pub async fn text(

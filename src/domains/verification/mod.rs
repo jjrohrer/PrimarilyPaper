@@ -2,9 +2,12 @@
 //! SHA-256 fingerprint and a QR code to the public verify page (`/verify/{hash}`), which says which published version
 //! that hash is and whether it was signed, and checks a copy of the text in the reader's own browser. The text itself
 //! downloads as the exact canonical `.txt` that `shasum -a 256` turns into the printed hash. The verify page never
-//! returns an agreement's text: only someone who already holds the text (or its hash) learns anything.
+//! returns an agreement's text: only someone who already holds the text (or its hash) learns anything. Every printout
+//! also downloads as a PDF made on the server (`pdf.rs`) with the exact text attached inside and the fingerprint in its
+//! metadata, which `check_pdf.py` (served at `/verify/check_pdf.py`) checks on the reader's own computer.
 
 pub mod pages;
+pub mod pdf;
 pub mod printout_pages;
 pub mod status;
 
@@ -55,6 +58,11 @@ pub struct PrintoutDto {
     pub back_label: String,
     /// (ai) On a signed copy's printout: the signature block and the signature record.
     pub signed: Option<SignedPrintDto>,
+    /// (ai) Where the same printout downloads as a PDF made on the server.
+    pub pdf_url: String,
+    /// (ai) The exact text that was hashed, attached inside the PDF.
+    #[serde(skip)]
+    pub canonical_text: String,
 }
 
 /// (ai) A signed copy's signatures, printed after the text (never inside it: the text is what was hashed).

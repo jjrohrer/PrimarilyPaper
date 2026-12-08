@@ -35,11 +35,15 @@ pub fn routes(route: &mut Router) {
     route
         .get("/sign/{token}/printout", verification::printout_pages::for_link)
         .middleware(Throttle::per_minute(30).bucket("sign-view"));
+    route
+        .get("/sign/{token}/pdf", verification::printout_pages::link_pdf)
+        .middleware(Throttle::per_minute(30).bucket("sign-view"));
 
     // (ai) Anyone can check a copy: which published version a hash is, and whether it was signed. Never the text.
     route
         .get("/verify", verification::pages::index)
         .middleware(Throttle::per_minute(30).bucket("verify"));
+    route.get("/verify/check_pdf.py", verification::pages::checker);
     route
         .get("/verify/{hash}", verification::pages::show)
         .middleware(Throttle::per_minute(30).bucket("verify"));
@@ -117,6 +121,10 @@ pub fn routes(route: &mut Router) {
                 verification::printout_pages::show,
             );
             route.get(
+                "/agreements/{agreement}/versions/{version}/pdf",
+                verification::printout_pages::show_pdf,
+            );
+            route.get(
                 "/agreements/{agreement}/versions/{version}/text",
                 verification::printout_pages::text,
             );
@@ -166,9 +174,14 @@ pub fn routes(route: &mut Router) {
                 "/signatures/{signer}/printout",
                 verification::printout_pages::for_signer,
             );
+            route.get("/signatures/{signer}/pdf", verification::printout_pages::signer_pdf);
             route.get(
                 "/agreements/{agreement}/signatures/{request}/printout",
                 verification::printout_pages::signed,
+            );
+            route.get(
+                "/agreements/{agreement}/signatures/{request}/pdf",
+                verification::printout_pages::signed_pdf,
             );
             route
                 .post("/signatures/{signer}", signing::account_pages::store)

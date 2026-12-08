@@ -46,6 +46,7 @@ pub async fn printout(team_id: Uuid, document_id: Uuid, version_id: Uuid) -> lar
     };
     let text_name = text_name(&view.title, &short(&view.version));
     let layout = Layout {
+        pdf_url: format!("/agreements/{document_id}/versions/{version_id}/pdf"),
         text_url: format!("/agreements/{document_id}/versions/{version_id}/text"),
         text_name,
         back_url: format!("/agreements/{document_id}/versions"),
@@ -72,6 +73,7 @@ pub async fn signed_printout(
         return Ok(None);
     };
     let layout = Layout {
+        pdf_url: format!("/agreements/{document_id}/signatures/{request_id}/pdf"),
         text_url: files.text_url,
         text_name: files.text_name,
         back_url: format!("/agreements/{document_id}/signatures/{request_id}"),
@@ -100,6 +102,7 @@ pub async fn signer_printout(key: SignerKey<'_>) -> laravel::Result<Option<Print
         return Ok(None);
     };
     let layout = Layout {
+        pdf_url: format!("{}/pdf", signer.action),
         text_url: files.text_url,
         text_name: files.text_name,
         back_url: signer.action,
@@ -117,6 +120,7 @@ pub async fn signer_printout(key: SignerKey<'_>) -> laravel::Result<Option<Print
 
 /// (ai) What differs between printouts: where the text downloads from, where "back" goes, and any signatures.
 struct Layout {
+    pdf_url: String,
     text_url: String,
     text_name: String,
     back_url: String,
@@ -141,6 +145,8 @@ async fn lay_out(view: DocumentViewDto, layout: Layout) -> laravel::Result<Print
         published_at,
         sections: view.sections,
         verify_url,
+        canonical_text: view.canonical_text,
+        pdf_url: layout.pdf_url,
         text_url: layout.text_url,
         text_name: layout.text_name,
         back_url: layout.back_url,
