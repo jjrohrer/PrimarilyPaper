@@ -456,9 +456,8 @@ fn about_page(pager: &mut Pager, printout: &PrintoutDto) {
         &mut line,
         words(
             &format!(
-                ", published {}. Its exact text is attached to this PDF as \u{201c}{}\u{201d}. Its SHA-256, the text fingerprint:",
-                day(printout.published_at),
-                printout.text_name
+                ", published {}. Tucked inside this PDF is a plain-text copy of the agreement, which is what the fingerprint is calculated from. Its SHA-256, the text fingerprint:",
+                day(printout.published_at)
             ),
             Face::Text,
             INK,
@@ -532,23 +531,29 @@ fn about_page(pager: &mut Pager, printout: &PrintoutDto) {
         .verify_url
         .rsplit_once("/verify/")
         .map_or(String::new(), |(base, _)| format!("{base}/verify/check_pdf.py"));
-    let mut steps = vec![
-        "Save the attached text from your PDF reader's attachments panel and run shasum -a 256 on it: it must print the text fingerprint, the same as at the foot of every page.".to_string(),
-    ];
-    if printout.signed.is_some() {
-        steps.push("Do the same with the attached signature record: it must print the record fingerprint.".to_string());
-        steps.push(format!(
-            "Scan the code or visit {}. It names version {} and lists this record as a completed signing.",
-            printout.verify_url, printout.version
-        ));
+    let mut steps = vec![format!(
+        "Scan the code or visit {}, and drop this PDF on that page. It checks the plain-text copy inside against the fingerprint in your browser, and uploads nothing.",
+        printout.verify_url
+    )];
+    steps.push(if printout.signed.is_some() {
+        format!(
+            "The same page names version {} and lists this signing, with the record fingerprint above.",
+            printout.version
+        )
     } else {
-        steps.push(format!(
-            "Scan the code or visit {}. It names version {} and whether it has been signed.",
-            printout.verify_url, printout.version
-        ));
-    }
+        format!(
+            "The same page names version {} and says whether it has been signed.",
+            printout.version
+        )
+    });
+    let files = if printout.signed.is_some() {
+        format!("\u{201c}{}\u{201d} and the signature record", printout.text_name)
+    } else {
+        format!("\u{201c}{}\u{201d}", printout.text_name)
+    };
     steps.push(format!(
-        "Or drop this PDF on that page, or run check_pdf.py ({checker}), a short open-source script: it does the hashing for you."
+        "Advanced, without our website: save {files} from Adobe Reader's paperclip (Attachments) panel, or by opening this PDF in Firefox or Chrome (as of this writing, Mac Preview doesn't show these attachments). Run shasum -a 256 on each: the text must give the text fingerprint{}. Or run check_pdf.py ({checker}), a short open-source script that does all of this.",
+        if printout.signed.is_some() { ", the record the record fingerprint" } else { "" }
     ));
     for (index, step) in steps.iter().enumerate() {
         pager.text(inner, Face::Text, 9.0, INK, &format!("{}.", index + 1));
