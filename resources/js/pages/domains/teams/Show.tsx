@@ -33,7 +33,20 @@ export default function TeamShow({
     const open = () => router.put(`/teams/${team.id}/current`, {}, { onSuccess: () => router.visit('/agreements') });
 
     return (
-        <Page eyebrow="Team" title={team.name} aside={!current && <Button onClick={open}>Open its agreements</Button>}>
+        <Page
+            eyebrow="Team"
+            title={team.name}
+            aside={
+                <div className="flex gap-2">
+                    {isOwner && (
+                        <Button variant={current ? 'primary' : 'secondary'} onClick={() => setInviting(true)}>
+                            Invite someone
+                        </Button>
+                    )}
+                    {!current && <Button onClick={open}>Open its agreements</Button>}
+                </div>
+            }
+        >
             <div className="grid gap-6 lg:grid-cols-[minmax(0,2fr)_minmax(0,1fr)]">
                 <div className="space-y-6">
                     <Table head={['Name', 'Email', 'Role', '']}>
