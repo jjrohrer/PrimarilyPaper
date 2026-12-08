@@ -1,7 +1,7 @@
 use laravel::str::Uuid;
 
 use super::models::ReviewInvitation;
-use super::{DecisionDto, InvitationDto, ResponseDto, ReviewPageDto, ReviewerKey, ReviewerViewDto};
+use super::{DecisionDto, InvitationDto, ResponseDto, ReviewPageDto, ReviewWaitingDto, ReviewerKey, ReviewerViewDto};
 use crate::domains::documents::diff::Change;
 use crate::domains::{documents, hashing, suggestions};
 use crate::models::User;
@@ -64,6 +64,33 @@ pub async fn page(team_id: Uuid, document_id: Uuid) -> laravel::Result<Option<Re
         sendable,
         invitations,
     }))
+}
+
+/// (ai) Invitations to review sent to this person's email, on any team, that they haven't answered and that weren't
+/// withdrawn, oldest first.
+pub async fn waiting_for(user: &User) -> laravel::Result<Vec<ReviewWaitingDto>> {
+    let mut waiting = Vec::new();
+    for invitation in ReviewInvitation::query()
+        .filter(ReviewInvitation::email.eq(user.email.to_lowercase()))
+        .filter(ReviewInvitation::responded_at.is_null())
+        .filter(ReviewInvitation::withdrawn_at.is_null())
+        .order_by(ReviewInvitation::created_at.asc())
+        .get()
+        .await?
+    {
+        let sent_by = User::find(invitation.invited_by)
+            .await?
+            .map(|user| user.name)
+            .unwrap_or_default();
+        waiting.push(ReviewWaitingDto {
+            invitation_id: invitation.id,
+            title: invitation.title,
+            version: invitation.version,
+            sent_by,
+        });
+    }
+
+    Ok(waiting)
 }
 
 /// (ai) What the other side sees behind their link; None when the link is unknown.

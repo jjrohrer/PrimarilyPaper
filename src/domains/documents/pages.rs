@@ -4,7 +4,7 @@ use laravel::str::Uuid;
 
 use super::publication_pages::member_team;
 use super::{ops, status};
-use crate::domains::{signing, teams};
+use crate::domains::{counterparty, signing, teams};
 use crate::models::User;
 
 /// (ai) Home after signing in: the current team's agreements.
@@ -20,10 +20,11 @@ pub async fn index(Authenticated(user): Authenticated<User>) -> laravel::Result<
         None => Default::default(),
     };
     let to_sign = signing::status::waiting_for(&user).await?;
+    let to_review = counterparty::status::waiting_for(&user).await?;
 
     Ok(inertia::render(
         "domains/documents/Index",
-        props! { agreements, archived, signatures, to_sign },
+        props! { agreements, archived, signatures, to_sign, to_review },
     ))
 }
 

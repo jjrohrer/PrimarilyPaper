@@ -81,6 +81,15 @@ pub struct DecisionDto {
     pub status: SuggestionStatus,
 }
 
+/// (ai) An agreement waiting for the viewer's review, for the agreement list.
+#[derive(Clone, Debug, PartialEq, Serialize)]
+pub struct ReviewWaitingDto {
+    pub invitation_id: Uuid,
+    pub title: String,
+    pub version: String,
+    pub sent_by: String,
+}
+
 /// (ai) An agreement's counterparty review page: what would be sent, and every invitation so far.
 #[derive(Clone, Debug, PartialEq, Serialize)]
 pub struct ReviewPageDto {

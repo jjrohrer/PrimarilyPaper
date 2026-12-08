@@ -515,12 +515,21 @@ async fn someone_invited_who_has_an_account_reviews_from_their_inbox(app: Applic
         .component("domains/counterparty/Review")
         .equals("review.action", link.as_str())
         .equals("review.title", "Acme NDA");
+    let list = app.get("/agreements").acting_as(&alex).await;
+    let list = list.assert_inertia();
+    list.equals("to_review.0.title", "Acme NDA");
+    list.equals("to_review.0.invitation_id", link.rsplit('/').next().unwrap());
     app.post(&link)
         .acting_as(&alex)
         .json(json!({ "ready": true, "response": "Fine by us." }))
         .await
         .assert_session_has("status", "Thanks. We've told them you're ready to sign.");
     assert!(inbox::status::recent(&alex, 10).await?[0].read, "answered, so settled");
+    app.get("/agreements")
+        .acting_as(&alex)
+        .await
+        .assert_inertia()
+        .equals("to_review", json!([]));
 
     // (ai) Updates and a withdrawal reach them in the app too.
     let page = format!("/agreements/{}/review-invitations", started.id);

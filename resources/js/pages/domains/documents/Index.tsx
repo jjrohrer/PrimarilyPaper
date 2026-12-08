@@ -22,6 +22,13 @@ interface ToSign {
     party: string;
 }
 
+interface ToReview {
+    invitation_id: string;
+    title: string;
+    version: string;
+    sent_by: string;
+}
+
 const signingBadge: Record<SigningState, { tone: 'neutral' | 'info' | 'blocker'; label: string }> = {
     open: { tone: 'info', label: 'Out for signature' },
     completed: { tone: 'neutral', label: '✓ Signed' },
@@ -33,6 +40,7 @@ export default function AgreementsIndex({
     archived,
     signatures,
     to_sign,
+    to_review,
 }: {
     agreements: Agreement[];
     archived: Agreement[];
@@ -40,6 +48,7 @@ export default function AgreementsIndex({
     signatures: Record<string, SigningState>;
     /** (ai) Agreements waiting for the viewer's own signature, on any team. */
     to_sign: ToSign[];
+    to_review: ToReview[];
 }) {
     const { current_team } = usePage<SharedProps>().props;
     const [renaming, setRenaming] = useState<Agreement | null>(null);
@@ -68,6 +77,30 @@ export default function AgreementsIndex({
                                         </span>
                                     </span>
                                     <LinkButton href={`/signatures/${each.signer_id}`}>Read and sign</LinkButton>
+                                </li>
+                            ))}
+                        </ul>
+                    </Card>
+                </div>
+            )}
+            {to_review.length > 0 && (
+                <div className="mb-6">
+                    <Card title="Waiting for your review">
+                        <ul className="divide-y divide-stone-200">
+                            {to_review.map((each) => (
+                                <li
+                                    key={each.invitation_id}
+                                    className="flex flex-wrap items-center justify-between gap-3 py-2 text-sm"
+                                >
+                                    <span>
+                                        <span className="font-medium">{each.title}</span>{' '}
+                                        <span className="text-stone-500">
+                                            · version {each.version} · from {each.sent_by}
+                                        </span>
+                                    </span>
+                                    <LinkButton href={`/review-requests/${each.invitation_id}`}>
+                                        Read and respond
+                                    </LinkButton>
                                 </li>
                             ))}
                         </ul>
