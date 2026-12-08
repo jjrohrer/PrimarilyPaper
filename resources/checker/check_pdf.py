@@ -2,10 +2,12 @@
 """Check a PrincipallyPaper PDF on your own computer.
 
 Each PDF it makes carries the agreement's exact text as an attached file, and
-writes that text's SHA-256 into the PDF (as a "sha256:..." keyword). This script
-takes the attachment out, hashes it, and says whether the two agree. It also
-prints the verify link, where you can see which published version that
-fingerprint is and whether it was signed.
+writes that text's SHA-256 into the PDF (a "sha256:..." keyword: the text
+fingerprint). A signed copy also carries the signature record, the file saying
+who signed that text and when, with its SHA-256 as "record-sha256:..." (the
+record fingerprint). This script takes the attachments out, hashes them, and
+says whether they agree. It also prints the verify link, where you can see
+which published version the text is and which signings are recorded for it.
 
     python3 check_pdf.py agreement.pdf            # check
     python3 check_pdf.py agreement.pdf --save     # also save the attached text
@@ -21,7 +23,8 @@ import zlib
 
 OBJECT = re.compile(rb"(\d+)\s+(\d+)\s+obj\b(.*?)\bendobj", re.S)
 STREAM = re.compile(rb"^(.*?)\bstream\r?\n", re.S)
-FINGERPRINT = re.compile(rb"sha256:([0-9a-fA-F]{64})")
+FINGERPRINT = re.compile(rb"(?<![\w-])sha256:([0-9a-fA-F]{64})")
+RECORD = re.compile(rb"record-sha256:([0-9a-fA-F]{64})")
 VERIFY = re.compile(rb"verify:(https?://[^\s)<>\\]+)")
 
 
@@ -94,11 +97,12 @@ def written_in(pdf, every):
         stream = stream_of(body, every)
         if stream and stream[1]:
             haystacks.append(stream[1])
-    hashes, links = set(), set()
+    hashes, records, links = set(), set(), set()
     for hay in haystacks:
         hashes.update(m.group(1).decode().lower() for m in FINGERPRINT.finditer(hay))
+        records.update(m.group(1).decode().lower() for m in RECORD.finditer(hay))
         links.update(m.group(1).decode() for m in VERIFY.finditer(hay))
-    return hashes, links
+    return hashes, records, links
 
 
 def main(argv):
@@ -110,7 +114,7 @@ def main(argv):
         pdf = handle.read()
     every = objects(pdf)
     files = attachments(every)
-    stated, links = written_in(pdf, every)
+    stated, records, links = written_in(pdf, every)
     if not files:
         print("No attached text in %s, so it can't be checked this way." % path)
         return 1
@@ -121,10 +125,18 @@ def main(argv):
         print("Attached file: %s (%d bytes)" % (name, len(data)))
         print("Its SHA-256:   %s" % digest)
         if digest in stated:
-            print("Matches the fingerprint written into this PDF.")
-        elif stated:
+            print("This is the agreement's text. It matches the text fingerprint written into this PDF.")
+        elif digest in records:
+            print("This is the signature record. It matches the record fingerprint written into this PDF.")
+            named = [text for text in stated if text.encode() in data]
+            if named:
+                print("It names the text fingerprint, so these signatures are on exactly that text.")
+            else:
+                ok = False
+                print("BUT it doesn't name the text fingerprint of this PDF, so it isn't a record of signing this text.")
+        elif stated or records:
             ok = False
-            print("DOES NOT MATCH the fingerprint written into this PDF: %s" % ", ".join(sorted(stated)))
+            print("DOES NOT MATCH any fingerprint written into this PDF: it was changed.")
         else:
             ok = False
             print("This PDF doesn't state a fingerprint; compare the hash above with the one printed on its pages.")
@@ -133,9 +145,10 @@ def main(argv):
             with open(safe, "wb") as out:
                 out.write(data)
             print("Saved to %s" % safe)
+        print()
     for link in sorted(links):
         print("See what it is, and whether it was signed: %s" % link)
-    print("Also compare the hash with the one printed at the foot of every page.")
+    print("Also compare the text fingerprint with the one printed at the foot of every page.")
     return 0 if ok else 1
 
 

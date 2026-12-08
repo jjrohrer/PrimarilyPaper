@@ -72,4 +72,7 @@ pub struct SignedPrintDto {
     pub completed_at: Timestamp,
     pub record_number: Option<i32>,
     pub record_hash: Option<String>,
+    /// (ai) The signature record as (file name, contents), attached inside the PDF beside the text.
+    #[serde(skip)]
+    pub record_file: Option<(String, String)>,
 }

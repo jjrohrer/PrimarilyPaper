@@ -243,34 +243,48 @@ function CheckPdf({ expected }: { expected: string | null }) {
                     </p>
                 )}
                 {check?.attachments.map((attachment) => {
-                    const statedMatch = check.stated.includes(attachment.hash);
+                    const isText = check.stated.includes(attachment.hash);
+                    const isRecord = check.records.includes(attachment.hash);
+                    const signsThis = attachment.names.length > 0;
                     return (
                         <div key={attachment.name + attachment.hash} className="space-y-2 rounded-md bg-stone-50 p-3">
                             <p>
-                                Attached text: <span className="font-medium">{attachment.name}</span>{' '}
+                                {isRecord ? 'Signature record' : 'Attached text'}:{' '}
+                                <span className="font-medium">{attachment.name}</span>{' '}
                                 <span className="text-stone-500">({attachment.bytes.toLocaleString()} bytes)</span>
                             </p>
                             <p className="font-mono text-xs break-all text-stone-600">sha256 {attachment.hash}</p>
                             <div className="flex flex-wrap gap-2">
-                                {statedMatch ? (
-                                    <Badge tone="info">✓ Matches the fingerprint written into the PDF</Badge>
-                                ) : (
+                                {isText && (
+                                    <Badge tone="info">✓ Matches the text fingerprint written into the PDF</Badge>
+                                )}
+                                {isRecord && (
+                                    <Badge tone="info">✓ Matches the record fingerprint written into the PDF</Badge>
+                                )}
+                                {isRecord &&
+                                    (signsThis ? (
+                                        <Badge tone="info">✓ Names this text: the signatures are on it</Badge>
+                                    ) : (
+                                        <Badge tone="blocker">Doesn’t name this PDF’s text</Badge>
+                                    ))}
+                                {!isText && !isRecord && (
                                     <Badge tone="blocker">
                                         {check.stated.length > 0
-                                            ? 'Doesn’t match the fingerprint written into the PDF: it was changed'
+                                            ? 'Doesn’t match the fingerprints written into the PDF: it was changed'
                                             : 'The PDF doesn’t state a fingerprint'}
                                     </Badge>
                                 )}
                                 {expected &&
+                                    !isRecord &&
                                     (attachment.hash === expected ? (
                                         <Badge tone="info">✓ Word for word the version above</Badge>
                                     ) : (
                                         <Badge tone="blocker">A different text from the version above</Badge>
                                     ))}
                             </div>
-                            {attachment.hash !== expected && (
+                            {!isRecord && attachment.hash !== expected && (
                                 <a href={`/verify/${attachment.hash}`} className="underline">
-                                    {statedMatch
+                                    {isText
                                         ? 'See which version this is, and whether it was signed'
                                         : 'Look up the fingerprint of the text it carries now'}
                                 </a>

@@ -1,7 +1,11 @@
-//! (ai) A printout as a PDF made on the server: the same text, fingerprint, QR code, signatures and checking steps as
-//! the printout page, with the exact canonical text attached inside the PDF (the file whose `shasum -a 256` is the
-//! fingerprint) and the fingerprint written into its metadata (`sha256:…` and `verify:…` keywords), so the PDF can
-//! be checked on its own: by hand, or with `check_pdf.py` (served at `/verify/check_pdf.py`).
+//! (ai) A printout as a PDF made on the server. The agreement pages are just the agreement; every footer names the
+//! title, version and page, with the full text fingerprint on a second line. A signed copy adds a signature page that
+//! names only the agreement and version, and every copy ends with "About this copy": what was signed (the text
+//! fingerprint), who signed it (the signature record and its fingerprint) and how to check both.
+//!
+//! The exact canonical text is attached inside the PDF (the file whose `shasum -a 256` is the text fingerprint), and
+//! so is the signature record on a signed copy. The text fingerprint is also in the metadata (`sha256:…` and
+//! `verify:…` keywords), so the PDF can be checked on its own: by hand, on the verify page, or with `check_pdf.py`.
 
 use std::sync::LazyLock;
 
@@ -16,7 +20,7 @@ use krilla::text::{Font, TextDirection};
 use krilla::{Data, Document};
 use laravel::time::{Dates, Timestamp};
 
-use super::PrintoutDto;
+use super::{PrintoutDto, SignedPrintDto};
 use crate::domains::documents::blocks::{BlockKind, Effect, ResolvedSpan, SectionDto};
 use crate::domains::hashing::FingerprintDto;
 
@@ -165,6 +169,14 @@ impl Pager {
         }
     }
 
+    /// (ai) Starts the next thing at the top of a new page (unless the current one is still empty).
+    fn new_page(&mut self) {
+        if !self.ops().is_empty() {
+            self.pages.push(Vec::new());
+        }
+        self.y = TOP;
+    }
+
     fn ops(&mut self) -> &mut Vec<Op> {
         self.pages.last_mut().expect("(ai) there is always a page")
     }
@@ -186,20 +198,6 @@ impl Pager {
             colour,
             text: text.to_string(),
         });
-    }
-
-    fn rule(&mut self, gap: f32) {
-        self.room(gap * 2.0);
-        self.y += gap;
-        let y = self.y;
-        self.ops().push(Op::Rect {
-            x: LEFT,
-            y,
-            w: RIGHT - LEFT,
-            h: 0.6,
-            colour: RULE,
-        });
-        self.y += gap;
     }
 
     /// (ai) Wraps words to the width between `left` and `right`; `size` sets the type and the line height.
@@ -235,6 +233,30 @@ impl Pager {
     }
 }
 
+/// (ai) Adds `more` to a line; punctuation that opens it (", signed …") sticks to the word before, with no space.
+fn extend(line: &mut Vec<Word>, more: Vec<Word>) {
+    let mut more = more.into_iter();
+    if let Some(first) = more.next() {
+        let split = first
+            .text
+            .find(|c: char| !matches!(c, ',' | '.' | ';' | ':' | ')'))
+            .unwrap_or(first.text.len());
+        match line.last_mut() {
+            Some(last) if split > 0 => {
+                last.text.push_str(&first.text[..split]);
+                if split < first.text.len() {
+                    line.push(Word {
+                        text: first.text[split..].to_string(),
+                        ..first
+                    });
+                }
+            }
+            _ => line.push(first),
+        }
+    }
+    line.extend(more);
+}
+
 fn words(text: &str, face: Face, colour: Colour) -> Vec<Word> {
     text.split_whitespace()
         .flat_map(|word| split_long(word, face))
@@ -258,74 +280,14 @@ fn split_long(word: &str, face: Face) -> Vec<String> {
 /// (ai) The PDF bytes for a printout.
 pub fn render(printout: &PrintoutDto) -> laravel::Result<Vec<u8>> {
     let mut pager = Pager::new();
-    header(&mut pager, printout);
+    // (ai) The agreement on its own: no badges, just the text. The footer on every page says what it is.
     for section in &printout.sections {
         section_text(&mut pager, section);
     }
     if let Some(signed) = &printout.signed {
-        pager.rule(12.0);
-        pager.room(40.0);
-        pager.room(130.0);
-        pager.text(LEFT, Face::Strong, 12.0, INK, "Signatures");
-        pager.y += 18.0;
-        pager.paragraph(
-            words(
-                "On the text with this fingerprint, the same as at the foot of every page:",
-                Face::Text,
-                MUTED,
-            ),
-            8.5,
-            LEFT,
-            RIGHT,
-        );
-        pager.y += 2.0;
-        fingerprint(&mut pager, &printout.fingerprint);
-        pager.y += 14.0;
-        for signer in &signed.signers {
-            pager.room(84.0);
-            let party = match &signer.organization {
-                Some(organization) => format!("{}: {organization}", signer.party),
-                None => signer.party.clone(),
-            };
-            pager.text(LEFT, Face::Strong, 9.5, INK, &party);
-            pager.y += 16.0;
-            pager.text(
-                LEFT + 8.0,
-                Face::Signature,
-                21.0,
-                INK,
-                signer.signed_name.as_deref().unwrap_or(""),
-            );
-            pager.y += 27.0;
-            let y = pager.y;
-            pager.ops().push(Op::Rect {
-                x: LEFT,
-                y,
-                w: 240.0,
-                h: 0.6,
-                colour: INK,
-            });
-            pager.y += 5.0;
-            let mut details = vec![signer.name.clone()];
-            if let Some(email) = &signer.email {
-                details.push(email.clone());
-            }
-            if let Some(at) = signer.signed_at {
-                details.push(format!("signed {}", when(at)));
-            }
-            pager.paragraph(words(&details.join(" · "), Face::Text, MUTED), 8.5, LEFT, RIGHT);
-            pager.y += 10.0;
-        }
-        let record = match (&signed.record_number, &signed.record_hash) {
-            (Some(number), Some(hash)) => format!(
-                "Signed by everyone {}. The signature record is record {number} in this agreement's signing log; its SHA-256 is {hash}.",
-                when(signed.completed_at)
-            ),
-            _ => format!("Signed by everyone {}.", when(signed.completed_at)),
-        };
-        pager.paragraph(words(&record, Face::Text, MUTED), 8.5, LEFT, RIGHT);
+        signature_page(&mut pager, printout, signed);
     }
-    how_to_check(&mut pager, printout);
+    about_page(&mut pager, printout);
 
     let mut document = Document::new();
     document.set_metadata(metadata(printout));
@@ -338,24 +300,42 @@ pub fn render(printout: &PrintoutDto) -> laravel::Result<Vec<u8>> {
         for op in &ops {
             draw(&mut surface, op);
         }
-        let footer = format!(
-            "{} · version {} · sha256 {} · page {} of {total}",
-            printout.title,
-            printout.version,
-            printout.fingerprint.hash,
-            index + 1
-        );
-        let size = 6.5;
-        let x = (WIDTH - Face::Mono.width(&footer, size)) / 2.0;
+        let size = 7.0;
+        let first = format!("{} \u{b7} version {}", printout.title, printout.version);
+        let page_number = format!("page {} of {total}", index + 1);
+        let rule = Op::Rect {
+            x: LEFT,
+            y: HEIGHT - 54.0,
+            w: RIGHT - LEFT,
+            h: 0.5,
+            colour: RULE,
+        };
+        draw(&mut surface, &rule);
+        for (x, face, text) in [
+            (LEFT, Face::Text, first),
+            (RIGHT - Face::Text.width(&page_number, size), Face::Text, page_number),
+        ] {
+            draw(
+                &mut surface,
+                &Op::Text {
+                    x,
+                    y: HEIGHT - 44.0,
+                    face,
+                    size,
+                    colour: MUTED,
+                    text,
+                },
+            );
+        }
         draw(
             &mut surface,
             &Op::Text {
-                x: x.max(24.0),
-                y: HEIGHT - 36.0,
+                x: LEFT,
+                y: HEIGHT - 34.0,
                 face: Face::Mono,
-                size,
+                size: 6.5,
                 colour: MUTED,
-                text: footer,
+                text: format!("sha256 {}", printout.fingerprint.hash),
             },
         );
         surface.finish();
@@ -375,49 +355,244 @@ pub fn render(printout: &PrintoutDto) -> laravel::Result<Vec<u8>> {
         location: None,
     });
 
+    if let Some((name, record)) = printout.signed.as_ref().and_then(|signed| signed.record_file.as_ref()) {
+        document.embed_file(EmbeddedFile {
+            path: name.clone(),
+            mime_type: MimeType::new("text/plain"),
+            description: Some(format!(
+                "The signature record: who signed the text with SHA-256 {}, and when. Its own SHA-256 is in the agreement's signing log.",
+                printout.fingerprint.hash
+            )),
+            association_kind: AssociationKind::Supplement,
+            data: Data::from(record.as_bytes().to_vec()),
+            modification_date: printout.signed.as_ref().map(|signed| date(signed.completed_at)),
+            compress: Some(false),
+            location: None,
+        });
+    }
+
     document
         .finish()
         .map_err(|error| laravel::Error::msg(format!("(ai) the PDF couldn't be written: {error:?}")))
 }
 
-fn header(pager: &mut Pager, printout: &PrintoutDto) {
-    let qr_size = 84.0;
-    let qr_left = RIGHT - qr_size;
-    pager.text(
+/// (ai) A page of signatures that stands on its own: the agreement and version they sign, then each signature. How
+/// to check them is on the last page, and the footer carries the text fingerprint.
+fn signature_page(pager: &mut Pager, printout: &PrintoutDto, signed: &SignedPrintDto) {
+    pager.new_page();
+    pager.text(LEFT, Face::Strong, 16.0, INK, "Signatures");
+    pager.y += 26.0;
+    let mut line = words("Each person below signs", Face::Text, INK);
+    line.extend(words(
+        &format!("{}, version {}.", printout.title, printout.version),
+        Face::Strong,
+        INK,
+    ));
+    pager.paragraph(line, BODY, LEFT, RIGHT);
+    pager.y += 18.0;
+    for signer in &signed.signers {
+        pager.room(90.0);
+        let party = match &signer.organization {
+            Some(organization) => format!("{} \u{b7} {organization}", signer.party),
+            None => signer.party.clone(),
+        };
+        pager.text(LEFT, Face::Strong, 9.0, MUTED, &party);
+        pager.y += 16.0;
+        pager.text(
+            LEFT + 8.0,
+            Face::Signature,
+            24.0,
+            INK,
+            signer.signed_name.as_deref().unwrap_or(""),
+        );
+        pager.y += 30.0;
+        let y = pager.y;
+        pager.ops().push(Op::Rect {
+            x: LEFT,
+            y,
+            w: 260.0,
+            h: 0.6,
+            colour: INK,
+        });
+        pager.y += 5.0;
+        let mut details = signer.name.clone();
+        if let Some(at) = signer.signed_at {
+            details.push_str(&format!(" \u{b7} signed {}", when(at)));
+        }
+        pager.paragraph(words(&details, Face::Text, MUTED), 8.5, LEFT, RIGHT);
+        pager.y += 18.0;
+    }
+}
+
+/// (ai) The last page, independent of everything above it: what was signed (the text fingerprint), who signed it (the
+/// signature record and its fingerprint), and how anyone can check both without trusting this page.
+fn about_page(pager: &mut Pager, printout: &PrintoutDto) {
+    const WHAT: Colour = (55, 48, 163);
+    const WHO: Colour = (4, 120, 87);
+    const CHECK: Colour = (87, 83, 78);
+    let inner = LEFT + 12.0;
+    pager.new_page();
+    pager.text(LEFT, Face::Strong, 16.0, INK, "About this copy");
+    pager.y += 26.0;
+    pager.paragraph(
+        words(
+            "This page describes the document above. It stands on its own: it says what was signed, who signed it, and how to check both without trusting this page.",
+            Face::Text,
+            MUTED,
+        ),
+        9.0,
         LEFT,
-        Face::Text,
-        8.5,
-        MUTED,
-        &format!(
-            "Version {} · published {}",
-            printout.version,
-            when(printout.published_at)
+        RIGHT,
+    );
+    pager.y += 10.0;
+
+    let top = boxed_heading(pager, "1 \u{b7} What was signed", WHAT);
+    let mut line = words(
+        &format!("{}, version {}", printout.title, printout.version),
+        Face::Strong,
+        INK,
+    );
+    extend(
+        &mut line,
+        words(
+            &format!(
+                ", published {}. Its exact text is attached to this PDF as \u{201c}{}\u{201d}. Its SHA-256, the text fingerprint:",
+                day(printout.published_at),
+                printout.text_name
+            ),
+            Face::Text,
+            INK,
         ),
     );
-    pager.y += 16.0;
-    pager.paragraph(words(&printout.title, Face::Strong, INK), 18.0, LEFT, qr_left - 16.0);
+    pager.paragraph(line, 9.0, inner, RIGHT);
     pager.y += 4.0;
-    fingerprint(pager, &printout.fingerprint);
-    qr(pager, &printout.verify_url, qr_left, TOP, qr_size);
-    pager.ops().push(Op::Text {
-        x: qr_left + (qr_size - Face::Text.width("Scan to check", 6.5)) / 2.0,
-        y: TOP + qr_size + 9.0,
-        face: Face::Text,
-        size: 6.5,
-        colour: MUTED,
-        text: "Scan to check".to_string(),
-    });
-    pager.y = pager.y.max(TOP + qr_size + 14.0);
-    pager.rule(10.0);
+    fingerprint(pager, &printout.fingerprint, inner);
+    close_box(pager, top, WHAT);
+
+    let colour = if printout.signed.is_some() { WHO } else { CHECK };
+    let top = boxed_heading(
+        pager,
+        if printout.signed.is_some() {
+            "2 \u{b7} Who signed it"
+        } else {
+            "2 \u{b7} Not signed"
+        },
+        colour,
+    );
+    match &printout.signed {
+        Some(signed) => {
+            for signer in &signed.signers {
+                let mut line = words(&signer.name, Face::Strong, INK);
+                let side = match &signer.organization {
+                    Some(organization) => format!("for {organization} ({})", signer.party),
+                    None => format!("for {}", signer.party),
+                };
+                extend(&mut line, words(&side, Face::Text, INK));
+                if let Some(at) = signer.signed_at {
+                    extend(&mut line, words(&format!(", signed {}", when(at)), Face::Text, INK));
+                }
+                pager.text(inner, Face::Text, 9.0, INK, "\u{2022}");
+                pager.paragraph(line, 9.0, inner + 10.0, RIGHT);
+                pager.y += 2.0;
+            }
+            pager.y += 3.0;
+            let record = match (&signed.record_file, signed.record_number) {
+                (Some((name, _)), Some(number)) => format!(
+                    "Their signature record is attached as \u{201c}{name}\u{201d} and is record {number} in this agreement's signing log. It names the text fingerprint above. Its own SHA-256, the record fingerprint:"
+                ),
+                _ => "Their signature record's SHA-256, the record fingerprint:".to_string(),
+            };
+            pager.paragraph(words(&record, Face::Text, INK), 9.0, inner, RIGHT);
+            if let Some(hash) = &signed.record_hash {
+                pager.text(inner, Face::Mono, 7.5, INK, hash);
+                pager.y += 12.0;
+            }
+        }
+        None => pager.paragraph(
+            words(
+                &format!(
+                    "Nobody has signed this copy. It is version {} as published. A signed copy of the same version has the same text fingerprint, plus a signature page and a record fingerprint.",
+                    printout.version
+                ),
+                Face::Text,
+                INK,
+            ),
+            9.0,
+            inner,
+            RIGHT,
+        ),
+    }
+    close_box(pager, top, colour);
+
+    let top = boxed_heading(pager, "3 \u{b7} Check it yourself", CHECK);
+    let qr_size = 78.0;
+    let qr_top = pager.y;
+    let steps_right = RIGHT - qr_size - 12.0;
+    let checker = printout
+        .verify_url
+        .rsplit_once("/verify/")
+        .map_or(String::new(), |(base, _)| format!("{base}/verify/check_pdf.py"));
+    let mut steps = vec![format!(
+        "Save the attached text from your PDF reader's attachments panel and run shasum -a 256 on it: it must print the text fingerprint, the same as at the foot of every page."
+    )];
+    if printout.signed.is_some() {
+        steps.push("Do the same with the attached signature record: it must print the record fingerprint.".to_string());
+        steps.push(format!(
+            "Scan the code or visit {}. It names version {} and lists this record as a completed signing.",
+            printout.verify_url, printout.version
+        ));
+    } else {
+        steps.push(format!(
+            "Scan the code or visit {}. It names version {} and whether it has been signed.",
+            printout.verify_url, printout.version
+        ));
+    }
+    steps.push(format!(
+        "Or drop this PDF on that page, or run check_pdf.py ({checker}), a short open-source script: it does the hashing for you."
+    ));
+    for (index, step) in steps.iter().enumerate() {
+        pager.text(inner, Face::Text, 9.0, INK, &format!("{}.", index + 1));
+        pager.paragraph(words(step, Face::Text, INK), 9.0, inner + 14.0, steps_right);
+        pager.y += 3.0;
+    }
+    qr(pager, &printout.verify_url, RIGHT - qr_size, qr_top - 4.0, qr_size);
+    pager.y = pager.y.max(qr_top + qr_size);
+    close_box(pager, top, CHECK);
+}
+
+/// (ai) Starts a section of the last page: its heading in the section's colour. Returns where the section began.
+fn boxed_heading(pager: &mut Pager, heading: &str, colour: Colour) -> (usize, f32) {
+    pager.room(90.0);
+    pager.y += 8.0;
+    let start = (pager.pages.len(), pager.y);
+    pager.text(LEFT + 12.0, Face::Strong, 10.5, colour, heading);
+    pager.y += 20.0;
+    start
+}
+
+/// (ai) Ends a section with a bar down its left edge (when it stayed on one page).
+fn close_box(pager: &mut Pager, (page, top): (usize, f32), colour: Colour) {
+    pager.y += 6.0;
+    if pager.pages.len() == page {
+        let height = pager.y - top;
+        pager.ops().push(Op::Rect {
+            x: LEFT,
+            y: top,
+            w: 3.0,
+            h: height,
+            colour,
+        });
+    }
+    pager.y += 6.0;
 }
 
 /// (ai) The colour chips and full hash, with the OpenSSH-style randomart beside them: the same fingerprint the pages
 /// in the app show, so a printed copy can be compared with a screen at a glance.
-fn fingerprint(pager: &mut Pager, fingerprint: &FingerprintDto) {
+fn fingerprint(pager: &mut Pager, fingerprint: &FingerprintDto, left: f32) {
     let top = pager.y;
     let (w, h, gap) = (72.0, 15.0, 4.0);
     for (index, swatch) in fingerprint.swatches.iter().enumerate() {
-        let x = LEFT + (index % 4) as f32 * (w + gap);
+        let x = left + (index % 4) as f32 * (w + gap);
         let y = top + (index / 4) as f32 * (h + gap);
         pager.ops().push(Op::Rect {
             x,
@@ -438,7 +613,7 @@ fn fingerprint(pager: &mut Pager, fingerprint: &FingerprintDto) {
     }
     let hash_y = top + 2.0 * (h + gap);
     pager.ops().push(Op::Text {
-        x: LEFT,
+        x: left,
         y: hash_y + 6.5,
         face: Face::Mono,
         size: 6.5,
@@ -447,7 +622,7 @@ fn fingerprint(pager: &mut Pager, fingerprint: &FingerprintDto) {
     });
 
     let (size, leading) = (5.8, 6.6);
-    let art_left = LEFT + 4.0 * (w + gap) + 8.0;
+    let art_left = left + 4.0 * (w + gap) + 8.0;
     for (line, text) in fingerprint.randomart.lines().enumerate() {
         pager.ops().push(Op::Text {
             x: art_left,
@@ -538,38 +713,6 @@ fn section_text(pager: &mut Pager, section: &SectionDto) {
     pager.y += 5.0;
 }
 
-fn how_to_check(pager: &mut Pager, printout: &PrintoutDto) {
-    pager.rule(12.0);
-    pager.room(120.0);
-    pager.text(LEFT, Face::Strong, 10.0, INK, "How to check this copy");
-    pager.y += 18.0;
-    let hash = &printout.fingerprint.hash;
-    let steps = [
-        format!(
-            "The exact text is attached to this PDF as \u{201c}{}\u{201d}. Save it from your PDF reader's attachments panel and run shasum -a 256 on it: it must print {hash}, the fingerprint on every page.",
-            printout.text_name
-        ),
-        format!(
-            "Scan the code or visit {}. It names the published version with this fingerprint, and whether it was signed.",
-            printout.verify_url
-        ),
-        format!(
-            "Or let check_pdf.py do both: it takes the attached text out of this PDF, hashes it and compares it with the fingerprint written into the PDF. It's a short open-source script with no dependencies: {}.",
-            printout
-                .verify_url
-                .rsplit_once("/verify/")
-                .map_or(String::new(), |(base, _)| format!("{base}/verify/check_pdf.py"))
-        ),
-    ];
-    for (index, step) in steps.iter().enumerate() {
-        let number = format!("{}.", index + 1);
-        pager.room(12.0);
-        pager.text(LEFT, Face::Text, 8.5, INK, &number);
-        pager.paragraph(words(step, Face::Text, INK), 8.5, LEFT + 14.0, RIGHT);
-        pager.y += 3.0;
-    }
-}
-
 fn draw(surface: &mut Surface<'_>, op: &Op) {
     match op {
         Op::Text {
@@ -635,10 +778,20 @@ fn metadata(printout: &PrintoutDto) -> Metadata {
             "SHA-256 of the attached text \u{201c}{}\u{201d}: {hash}. Check it at {}",
             printout.text_name, printout.verify_url
         ))
-        .keywords(vec![
-            format!("sha256:{hash}"),
-            format!("verify:{}", printout.verify_url),
-        ])
+        .keywords(
+            [
+                Some(format!("sha256:{hash}")),
+                printout
+                    .signed
+                    .as_ref()
+                    .and_then(|signed| signed.record_hash.as_ref())
+                    .map(|record| format!("record-sha256:{record}")),
+                Some(format!("verify:{}", printout.verify_url)),
+            ]
+            .into_iter()
+            .flatten()
+            .collect(),
+        )
         .creator(laravel::config().app.name.clone())
         .creation_date(date(printout.published_at))
         .language("en".to_string())
@@ -653,6 +806,10 @@ fn date(at: Timestamp) -> DateTime {
         .minute(part("%M") as u8)
         .second(part("%S") as u8)
         .utc_offset_hour(0)
+}
+
+fn day(at: Timestamp) -> String {
+    at.format("%B %-d, %Y")
 }
 
 fn when(at: Timestamp) -> String {

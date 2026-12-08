@@ -3,7 +3,7 @@ use laravel::url;
 
 use super::{MatchDto, PrintoutDto, SignedPrintDto, VerifyDto};
 use crate::domains::documents::{self, DocumentViewDto};
-use crate::domains::signing::SignerKey;
+use crate::domains::signing::{SignedFile, SignerKey};
 use crate::domains::versioning::VersionStatus;
 use crate::domains::{hashing, signing};
 
@@ -83,6 +83,7 @@ pub async fn signed_printout(
             completed_at,
             record_number: copy.record_number,
             record_hash: copy.record_hash,
+            record_file: signing::status::team_file(team_id, document_id, request_id, SignedFile::Record).await?,
         }),
     };
 
@@ -112,6 +113,7 @@ pub async fn signer_printout(key: SignerKey<'_>) -> laravel::Result<Option<Print
             completed_at,
             record_number: signer.record_number,
             record_hash: signer.record_hash,
+            record_file: signing::status::signer_file(key, SignedFile::Record).await?,
         }),
     };
 

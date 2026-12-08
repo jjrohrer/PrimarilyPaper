@@ -7,12 +7,16 @@ export interface PdfAttachment {
     name: string;
     bytes: number;
     hash: string;
+    /** (ai) The text fingerprints this file mentions (a signature record names the text it signs). */
+    names: string[];
 }
 
 export interface PdfCheck {
     attachments: PdfAttachment[];
-    /** (ai) Fingerprints the PDF states about itself (normally exactly one). */
+    /** (ai) Text fingerprints the PDF states about itself (`sha256:…`, normally exactly one). */
     stated: string[];
+    /** (ai) Signature record fingerprints it states (`record-sha256:…`, on a signed copy). */
+    records: string[];
 }
 
 /** (ai) Bytes as a string with one character per byte, so regular expressions can find PDF syntax. */
@@ -116,23 +120,33 @@ export async function checkPdf(file: ArrayBuffer): Promise<PdfCheck> {
 
     const attachments: PdfAttachment[] = [];
     const stated = new Set<string>();
+    const records = new Set<string>();
     const look = (haystack: string) => {
-        for (const match of haystack.matchAll(/sha256:([0-9a-fA-F]{64})/g)) stated.add(match[1].toLowerCase());
+        for (const match of haystack.matchAll(/(?<![\w-])sha256:([0-9a-fA-F]{64})/g))
+            stated.add(match[1].toLowerCase());
+        for (const match of haystack.matchAll(/record-sha256:([0-9a-fA-F]{64})/g)) records.add(match[1].toLowerCase());
     };
+    const found: { name: string; data: Uint8Array }[] = [];
     look(text);
     for (const object of every.values()) {
         const stream = await streamOf(object, pdf, every);
         if (!stream?.data) continue;
         if (stream.dictionary.includes('/EmbeddedFile')) {
-            attachments.push({
-                name: names.get(object.number) ?? `attachment ${object.number}`,
-                bytes: stream.data.length,
-                hash: await sha256(stream.data),
-            });
+            found.push({ name: names.get(object.number) ?? `attachment ${object.number}`, data: stream.data });
         } else if (stream.dictionary.includes('/FlateDecode')) {
             look(binary(stream.data));
         }
     }
 
-    return { attachments, stated: [...stated] };
+    for (const { name, data } of found) {
+        const text = binary(data);
+        attachments.push({
+            name,
+            bytes: data.length,
+            hash: await sha256(data),
+            names: [...stated].filter((hash) => text.includes(hash)),
+        });
+    }
+
+    return { attachments, stated: [...stated], records: [...records] };
 }

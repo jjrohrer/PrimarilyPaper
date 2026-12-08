@@ -284,7 +284,12 @@ async fn everyone_signs_the_published_version_and_gets_the_signed_text(app: Appl
             .assert_ok()
             .assert_header("content-type", "application/pdf")
             .assert_download("Acme NDA v1.0.pdf");
-        assert!(response.text().contains(&format!("sha256:{}", published.content_hash)));
+        let pdf = response.text();
+        assert!(pdf.contains(&format!("sha256:{}", published.content_hash)));
+        // (ai) The signature record is attached too, and its fingerprint stated beside the text's.
+        let record_hash = &copies[0].mailable().record_hash;
+        assert!(pdf.contains(&format!("record-sha256:{record_hash}")));
+        assert!(pdf.contains("(Acme NDA v1.0 signatures.txt)"));
     }
     app.get(format!("{base}/printout")).await.assert_redirect();
     assert_eq!(copies[0].mailable().record_name, "Acme NDA v1.0 signatures.txt");
