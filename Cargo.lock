@@ -1407,13 +1407,13 @@ dependencies = [
  "mimalloc",
  "qrcode",
  "regex",
+ "rustybuzz",
  "serde",
  "serde_json",
  "sha2",
  "thiserror",
  "tokio",
  "tracing",
- "ttf-parser",
  "unicode-normalization",
 ]
 

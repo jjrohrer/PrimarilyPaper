@@ -28,55 +28,95 @@ const TOP: f32 = 64.0;
 const BOTTOM: f32 = HEIGHT - 72.0;
 const BODY: f32 = 10.5;
 
+/// (ai) The brand's type, as on the site: Instrument Sans for the text and headings, Instrument Serif italic for
+/// typed signatures, and a monospace face for hashes. DejaVu stands in for any character a brand font lacks.
 #[derive(Clone, Copy, PartialEq)]
 enum Face {
-    Serif,
-    SerifBold,
-    SerifItalic,
-    Sans,
-    SansBold,
+    Text,
+    Strong,
+    Signature,
     Mono,
 }
 
 struct Typeface {
     font: Font,
-    metrics: ttf_parser::Face<'static>,
+    shaper: rustybuzz::Face<'static>,
 }
 
-struct Fonts([Typeface; 6]);
+impl Typeface {
+    fn load(bytes: &'static [u8]) -> Self {
+        Self {
+            font: Font::new(Data::from(bytes), 0).expect("(ai) bundled fonts load"),
+            shaper: rustybuzz::Face::from_slice(bytes, 0).expect("(ai) bundled fonts parse"),
+        }
+    }
 
-static FONTS: LazyLock<Fonts> = LazyLock::new(|| {
-    let load = |bytes: &'static [u8]| Typeface {
-        font: Font::new(Data::from(bytes), 0).expect("(ai) DejaVu fonts load"),
-        metrics: ttf_parser::Face::parse(bytes, 0).expect("(ai) DejaVu fonts parse"),
-    };
-    Fonts([
-        load(dejavu::serif::regular()),
-        load(dejavu::serif::bold()),
-        load(dejavu::serif::italic()),
-        load(dejavu::sans::regular()),
-        load(dejavu::sans::bold()),
-        load(dejavu::sans_mono::regular()),
-    ])
+    fn has(&self, c: char) -> bool {
+        c.is_whitespace() || self.shaper.glyph_index(c).is_some_and(|glyph| glyph.0 != 0)
+    }
+
+    /// (ai) The width of `text` as krilla will draw it: shaped, so kerning counts.
+    fn measure(&self, text: &str, size: f32) -> f32 {
+        let mut buffer = rustybuzz::UnicodeBuffer::new();
+        buffer.push_str(text);
+        buffer.guess_segment_properties();
+        let shaped = rustybuzz::shape(&self.shaper, &[], buffer);
+        let units: i32 = shaped.glyph_positions().iter().map(|position| position.x_advance).sum();
+        units as f32 / self.shaper.units_per_em() as f32 * size
+    }
+}
+
+/// (ai) Each face as (brand font, fallback font), in `Face` order.
+static FONTS: LazyLock<[(Typeface, Typeface); 4]> = LazyLock::new(|| {
+    [
+        (
+            Typeface::load(include_bytes!("../../../resources/fonts/InstrumentSans-Regular.ttf")),
+            Typeface::load(dejavu::sans::regular()),
+        ),
+        (
+            Typeface::load(include_bytes!("../../../resources/fonts/InstrumentSans-SemiBold.ttf")),
+            Typeface::load(dejavu::sans::bold()),
+        ),
+        (
+            Typeface::load(include_bytes!("../../../resources/fonts/InstrumentSerif-Italic.ttf")),
+            Typeface::load(dejavu::serif::italic()),
+        ),
+        (
+            Typeface::load(dejavu::sans_mono::regular()),
+            Typeface::load(dejavu::sans_mono::regular()),
+        ),
+    ]
 });
 
 impl Face {
-    fn get(self) -> &'static Typeface {
-        &FONTS.0[self as usize]
+    /// (ai) The font that draws `c`: the brand font when it has the character, otherwise the fallback.
+    fn for_char(self, c: char) -> &'static Typeface {
+        let (brand, fallback) = &FONTS[self as usize];
+        if brand.has(c) { brand } else { fallback }
     }
 
     fn width(self, text: &str, size: f32) -> f32 {
-        let metrics = &self.get().metrics;
-        let units: u32 = text
-            .chars()
-            .map(|c| {
-                metrics
-                    .glyph_index(c)
-                    .and_then(|glyph| metrics.glyph_hor_advance(glyph))
-                    .unwrap_or(metrics.units_per_em() / 2) as u32
-            })
-            .sum();
-        units as f32 / metrics.units_per_em() as f32 * size
+        self.runs(text, size)
+            .last()
+            .map_or(0.0, |(x, typeface, run)| x + typeface.measure(run, size))
+    }
+
+    /// (ai) `text` cut into runs that one font draws, each with its x offset from the start.
+    fn runs(self, text: &str, size: f32) -> Vec<(f32, &'static Typeface, String)> {
+        let mut runs: Vec<(f32, &'static Typeface, String)> = Vec::new();
+        for c in text.chars() {
+            let typeface = self.for_char(c);
+            match runs.last_mut() {
+                Some((_, current, run)) if std::ptr::eq(*current, typeface) => run.push(c),
+                _ => runs.push((0.0, typeface, c.to_string())),
+            }
+        }
+        let mut x = 0.0;
+        for (offset, typeface, run) in &mut runs {
+            *offset = x;
+            x += typeface.measure(run, size);
+        }
+        runs
     }
 }
 
@@ -164,7 +204,7 @@ impl Pager {
 
     /// (ai) Wraps words to the width between `left` and `right`; `size` sets the type and the line height.
     fn paragraph(&mut self, words: Vec<Word>, size: f32, left: f32, right: f32) {
-        let space = Face::Serif.width(" ", size);
+        let space = Face::Text.width(" ", size);
         let leading = size * 1.45;
         let mut line: Vec<(f32, &Word)> = Vec::new();
         let mut x = left;
@@ -180,6 +220,10 @@ impl Pager {
         }
         if !line.is_empty() {
             lines.push(line);
+        }
+        // (ai) A short paragraph (a signature record, a checking step) stays on one page.
+        if lines.len() <= 3 {
+            self.room(leading * lines.len() as f32);
         }
         for line in lines {
             self.room(leading);
@@ -222,12 +266,12 @@ pub fn render(printout: &PrintoutDto) -> laravel::Result<Vec<u8>> {
         pager.rule(12.0);
         pager.room(40.0);
         pager.room(130.0);
-        pager.text(LEFT, Face::SansBold, 12.0, INK, "Signatures");
+        pager.text(LEFT, Face::Strong, 12.0, INK, "Signatures");
         pager.y += 18.0;
         pager.paragraph(
             words(
                 "On the text with this fingerprint, the same as at the foot of every page:",
-                Face::Sans,
+                Face::Text,
                 MUTED,
             ),
             8.5,
@@ -243,16 +287,16 @@ pub fn render(printout: &PrintoutDto) -> laravel::Result<Vec<u8>> {
                 Some(organization) => format!("{}: {organization}", signer.party),
                 None => signer.party.clone(),
             };
-            pager.text(LEFT, Face::SansBold, 9.5, INK, &party);
-            pager.y += 22.0;
+            pager.text(LEFT, Face::Strong, 9.5, INK, &party);
+            pager.y += 16.0;
             pager.text(
                 LEFT + 8.0,
-                Face::SerifItalic,
-                16.0,
+                Face::Signature,
+                21.0,
                 INK,
                 signer.signed_name.as_deref().unwrap_or(""),
             );
-            pager.y += 22.0;
+            pager.y += 27.0;
             let y = pager.y;
             pager.ops().push(Op::Rect {
                 x: LEFT,
@@ -269,7 +313,7 @@ pub fn render(printout: &PrintoutDto) -> laravel::Result<Vec<u8>> {
             if let Some(at) = signer.signed_at {
                 details.push(format!("signed {}", when(at)));
             }
-            pager.paragraph(words(&details.join(" · "), Face::Sans, MUTED), 8.5, LEFT, RIGHT);
+            pager.paragraph(words(&details.join(" · "), Face::Text, MUTED), 8.5, LEFT, RIGHT);
             pager.y += 10.0;
         }
         let record = match (&signed.record_number, &signed.record_hash) {
@@ -279,7 +323,7 @@ pub fn render(printout: &PrintoutDto) -> laravel::Result<Vec<u8>> {
             ),
             _ => format!("Signed by everyone {}.", when(signed.completed_at)),
         };
-        pager.paragraph(words(&record, Face::Sans, MUTED), 8.5, LEFT, RIGHT);
+        pager.paragraph(words(&record, Face::Text, MUTED), 8.5, LEFT, RIGHT);
     }
     how_to_check(&mut pager, printout);
 
@@ -341,7 +385,7 @@ fn header(pager: &mut Pager, printout: &PrintoutDto) {
     let qr_left = RIGHT - qr_size;
     pager.text(
         LEFT,
-        Face::Sans,
+        Face::Text,
         8.5,
         MUTED,
         &format!(
@@ -351,14 +395,14 @@ fn header(pager: &mut Pager, printout: &PrintoutDto) {
         ),
     );
     pager.y += 16.0;
-    pager.paragraph(words(&printout.title, Face::SansBold, INK), 18.0, LEFT, qr_left - 16.0);
+    pager.paragraph(words(&printout.title, Face::Strong, INK), 18.0, LEFT, qr_left - 16.0);
     pager.y += 4.0;
     fingerprint(pager, &printout.fingerprint);
     qr(pager, &printout.verify_url, qr_left, TOP, qr_size);
     pager.ops().push(Op::Text {
-        x: qr_left + (qr_size - Face::Sans.width("Scan to check", 6.5)) / 2.0,
+        x: qr_left + (qr_size - Face::Text.width("Scan to check", 6.5)) / 2.0,
         y: TOP + qr_size + 9.0,
-        face: Face::Sans,
+        face: Face::Text,
         size: 6.5,
         colour: MUTED,
         text: "Scan to check".to_string(),
@@ -445,20 +489,20 @@ fn section_text(pager: &mut Pager, section: &SectionDto) {
     match section.kind {
         BlockKind::Title => {
             pager.y += 4.0;
-            pager.paragraph(words(&section.text, Face::SansBold, INK), 14.0, LEFT, RIGHT);
+            pager.paragraph(words(&section.text, Face::Strong, INK), 14.0, LEFT, RIGHT);
             pager.y += 4.0;
             return;
         }
         BlockKind::Field => {
             line.extend(words(
                 &format!("{}:", section.heading.as_deref().unwrap_or("")),
-                Face::SerifBold,
+                Face::Strong,
                 INK,
             ));
             if section.text.trim().is_empty() {
-                line.extend(words("not filled in", Face::Serif, AMBER));
+                line.extend(words("not filled in", Face::Text, AMBER));
             } else {
-                line.extend(words(&section.text, Face::Serif, INK));
+                line.extend(words(&section.text, Face::Text, INK));
             }
         }
         BlockKind::Change if section.amends.is_some() => {
@@ -468,20 +512,16 @@ fn section_text(pager: &mut Pager, section: &SectionDto) {
                 Effect::AddsTo => "adds to",
                 Effect::Removes => "removes",
             };
-            line.extend(words(
-                section.label.as_deref().unwrap_or("Change"),
-                Face::SerifBold,
-                INK,
-            ));
-            line.extend(words(&format!("({effect} {}).", amends.reference), Face::Serif, INK));
-            line.extend(words(&section.text, Face::Serif, INK));
+            line.extend(words(section.label.as_deref().unwrap_or("Change"), Face::Strong, INK));
+            line.extend(words(&format!("({effect} {}).", amends.reference), Face::Text, INK));
+            line.extend(words(&section.text, Face::Text, INK));
         }
         _ => {
             if let Some(label) = &section.label {
-                line.extend(words(label, Face::SerifBold, INK));
+                line.extend(words(label, Face::Strong, INK));
             }
             if let Some(heading) = &section.heading {
-                line.extend(words(&format!("{heading}."), Face::SerifBold, INK));
+                line.extend(words(&format!("{heading}."), Face::Strong, INK));
             }
             let text: String = section
                 .spans
@@ -491,7 +531,7 @@ fn section_text(pager: &mut Pager, section: &SectionDto) {
                     ResolvedSpan::Ref { label, .. } => label.as_str(),
                 })
                 .collect();
-            line.extend(words(&text, Face::Serif, INK));
+            line.extend(words(&text, Face::Text, INK));
         }
     }
     pager.paragraph(line, BODY, indent, RIGHT);
@@ -501,7 +541,7 @@ fn section_text(pager: &mut Pager, section: &SectionDto) {
 fn how_to_check(pager: &mut Pager, printout: &PrintoutDto) {
     pager.rule(12.0);
     pager.room(120.0);
-    pager.text(LEFT, Face::SansBold, 10.0, INK, "How to check this copy");
+    pager.text(LEFT, Face::Strong, 10.0, INK, "How to check this copy");
     pager.y += 18.0;
     let hash = &printout.fingerprint.hash;
     let steps = [
@@ -524,8 +564,8 @@ fn how_to_check(pager: &mut Pager, printout: &PrintoutDto) {
     for (index, step) in steps.iter().enumerate() {
         let number = format!("{}.", index + 1);
         pager.room(12.0);
-        pager.text(LEFT, Face::Sans, 8.5, INK, &number);
-        pager.paragraph(words(step, Face::Sans, INK), 8.5, LEFT + 14.0, RIGHT);
+        pager.text(LEFT, Face::Text, 8.5, INK, &number);
+        pager.paragraph(words(step, Face::Text, INK), 8.5, LEFT + 14.0, RIGHT);
         pager.y += 3.0;
     }
 }
@@ -541,14 +581,16 @@ fn draw(surface: &mut Surface<'_>, op: &Op) {
             text,
         } => {
             surface.set_fill(Some(fill(*colour)));
-            surface.draw_text(
-                Point::from_xy(*x, *y),
-                face.get().font.clone(),
-                *size,
-                text,
-                false,
-                TextDirection::Auto,
-            );
+            for (offset, typeface, run) in face.runs(text, *size) {
+                surface.draw_text(
+                    Point::from_xy(*x + offset, *y),
+                    typeface.font.clone(),
+                    *size,
+                    &run,
+                    false,
+                    TextDirection::Auto,
+                );
+            }
         }
         Op::Rect { x, y, w, h, colour } => {
             let Some(rect) = Rect::from_xywh(*x, *y, *w, *h) else {

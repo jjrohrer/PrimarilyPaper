@@ -23,11 +23,11 @@ tokio = { version = "1", features = ["fs", "io-util", "macros"] }
 tracing = "0.1"
 unicode-normalization = "0.1.26"
 qrcode = { version = "0.15.0", default-features = false, features = ["svg"] }
-# (ai) Server-made PDFs: krilla writes them (with the exact text attached), DejaVu is the embedded font family, and
-# ttf-parser measures words for line wrapping.
+# (ai) Server-made PDFs: krilla writes them (with the exact text attached), the brand fonts are bundled in
+# resources/fonts with DejaVu as the fallback, and rustybuzz (the shaper krilla uses) measures words for wrapping.
 krilla = { version = "0.8.2", default-features = false, features = ["simple-text"] }
 dejavu = "2.37.0"
-ttf-parser = "0.25.1"
+rustybuzz = "0.20.1"
 
 # Line tables keep panic and backtrace locations while making builds faster and binaries smaller.
 [profile.dev]
