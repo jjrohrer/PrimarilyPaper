@@ -234,12 +234,35 @@ async fn everyone_signs_the_published_version_and_gets_the_signed_text(app: Appl
         published.content_hash,
         "shasum of the file is the hash"
     );
+    // (ai) The seal chain: one seal per signer, in the order they signed, each folding the one before; the last is
+    // the signed fingerprint, which the public verify page lists too.
+    let copy = app.get(&base).acting_as(&started.user).await;
+    let copy = copy.assert_inertia();
+    copy.has_count("copy.seals", 2);
+    let seal = |path: &str| copy.prop(path).and_then(|value| value.as_str()).unwrap().to_string();
+    let first_at = seal("copy.seals.0.signed_at");
+    let second_at = seal("copy.seals.1.signed_at");
+    assert!(first_at <= second_at, "in the order they signed");
+    let expected = app::domains::signing::seals::chain(
+        &published.content_hash,
+        &[
+            (&emails_in_signing_order(&copy, 0), &first_at),
+            (&emails_in_signing_order(&copy, 1), &second_at),
+        ],
+    );
+    assert_eq!(seal("copy.seals.0.seal"), expected[0].1);
+    let signed_fingerprint = seal("copy.seals.1.seal");
+    assert_eq!(signed_fingerprint, expected[1].1);
     // (ai) Anyone holding the hash sees that this version was signed by everyone, and its signature record's hash.
     app.get(format!("/verify/{}", published.content_hash))
         .await
         .assert_inertia()
         .equals("verify.matches.0.signatures.0.signers", 2)
-        .equals("verify.matches.0.signatures.0.record_number", 1);
+        .equals("verify.matches.0.signatures.0.record_number", 1)
+        .equals(
+            "verify.matches.0.signatures.0.signed_fingerprint",
+            signed_fingerprint.as_str(),
+        );
     let record = app
         .get(format!("{base}/files/record"))
         .acting_as(&started.user)
@@ -290,6 +313,7 @@ async fn everyone_signs_the_published_version_and_gets_the_signed_text(app: Appl
         let record_hash = &copies[0].mailable().record_hash;
         assert!(pdf.contains(&format!("record-sha256:{record_hash}")));
         assert!(pdf.contains("(Acme NDA v1.0 signatures.txt)"));
+        assert!(pdf.contains("signed-sha256:"));
     }
     app.get(format!("{base}/printout")).await.assert_redirect();
     assert_eq!(copies[0].mailable().record_name, "Acme NDA v1.0 signatures.txt");
@@ -698,4 +722,21 @@ async fn signers_with_accounts_hear_about_it_in_the_app(app: Application) -> lar
     );
 
     Ok(())
+}
+
+/// (ai) The email of the signer whose seal is at `index`, from the team's copy (which shows emails).
+fn emails_in_signing_order(copy: &laravel::inertia::AssertablePage, index: usize) -> String {
+    let signer = copy
+        .prop(&format!("copy.seals.{index}.signer_id"))
+        .and_then(|id| id.as_str())
+        .unwrap()
+        .to_string();
+    (0..2)
+        .find(|each| copy.prop(&format!("copy.signers.{each}.id")).and_then(|id| id.as_str()) == Some(signer.as_str()))
+        .and_then(|each| {
+            copy.prop(&format!("copy.signers.{each}.email"))
+                .and_then(|email| email.as_str())
+        })
+        .unwrap()
+        .to_string()
 }

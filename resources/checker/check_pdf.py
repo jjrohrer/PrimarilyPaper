@@ -26,6 +26,7 @@ OBJECT = re.compile(rb"(\d+)\s+(\d+)\s+obj\b(.*?)\bendobj", re.S)
 STREAM = re.compile(rb"^(.*?)\bstream\r?\n", re.S)
 FINGERPRINT = re.compile(rb"(?<![\w-])sha256:([0-9a-fA-F]{64})")
 RECORD = re.compile(rb"record-sha256:([0-9a-fA-F]{64})")
+SIGNED = re.compile(rb"signed-sha256:([0-9a-fA-F]{64})")
 VERIFY = re.compile(rb"verify:(https?://[^\s)<>\\]+)")
 
 
@@ -98,12 +99,31 @@ def written_in(pdf, every):
         stream = stream_of(body, every)
         if stream and stream[1]:
             haystacks.append(stream[1])
-    hashes, records, links = set(), set(), set()
+    hashes, records, signed, links = set(), set(), set(), set()
     for hay in haystacks:
         hashes.update(m.group(1).decode().lower() for m in FINGERPRINT.finditer(hay))
         records.update(m.group(1).decode().lower() for m in RECORD.finditer(hay))
+        signed.update(m.group(1).decode().lower() for m in SIGNED.finditer(hay))
         links.update(m.group(1).decode() for m in VERIFY.finditer(hay))
-    return hashes, records, links
+    return hashes, records, signed, links
+
+
+def seal_chain(text_fingerprint, record):
+    """The seals for the signers a signature record lists: each signer key is sha256(email); each seal is
+    sha256(previous + "\\n" + key + "\\n" + time + "\\n"), starting from the text fingerprint, in the order they signed."""
+    signers = []
+    for block in re.split(r"\n(?=\d+\. )", record):
+        at = re.search(r"Signed at:\s+(\d{4}-\d{2}-\d{2}) (\d{2}:\d{2}:\d{2}) UTC", block)
+        email = re.search(r"Email:\s+(\S+)", block)
+        if at and email:
+            signers.append(("%sT%sZ" % (at.group(1), at.group(2)), email.group(1).lower()))
+    previous = text_fingerprint
+    seals = []
+    for at, email in sorted(signers, key=lambda signer: signer[0]):
+        key = hashlib.sha256(email.encode()).hexdigest()
+        previous = hashlib.sha256(("%s\n%s\n%s\n" % (previous, key, at)).encode()).hexdigest()
+        seals.append((email, at, key, previous))
+    return seals
 
 
 def main(argv):
@@ -115,7 +135,7 @@ def main(argv):
         pdf = handle.read()
     every = objects(pdf)
     files = attachments(every)
-    stated, records, links = written_in(pdf, every)
+    stated, records, signed, links = written_in(pdf, every)
     if not files:
         print("No attached text in %s, so it can't be checked this way." % path)
         return 1
@@ -132,6 +152,14 @@ def main(argv):
             named = [text for text in stated if text.encode() in data]
             if named:
                 print("It names the text fingerprint, so these signatures are on exactly that text.")
+                chain = seal_chain(named[0], data.decode("utf-8", "replace"))
+                for email, at, key, seal in chain:
+                    print("  seal for the signer who signed at %s: %s" % (at, seal))
+                if chain and chain[-1][3] in signed:
+                    print("Redoing the seals from it gives the signed fingerprint written into this PDF: %s" % chain[-1][3])
+                elif signed:
+                    ok = False
+                    print("BUT redoing the seals from it doesn't give the signed fingerprint written into this PDF.")
             else:
                 ok = False
                 print("BUT it doesn't name the text fingerprint of this PDF, so it isn't a record of signing this text.")

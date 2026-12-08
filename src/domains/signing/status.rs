@@ -175,11 +175,9 @@ pub async fn for_signer(key: SignerKey<'_>) -> laravel::Result<Option<SignerView
         .map(|user| user.name)
         .unwrap_or_default();
     let me_id = signer.id;
-    let signers: Vec<_> = ops::signers_of(request.id)
-        .await?
-        .into_iter()
-        .map(|each| each.into_dto(false))
-        .collect();
+    let rows = ops::signers_of(request.id).await?;
+    let seals = completed_seals(&request, &rows);
+    let signers: Vec<_> = rows.into_iter().map(|each| each.into_dto(false)).collect();
     let me = signers
         .iter()
         .find(|each| each.id == me_id)
@@ -192,6 +190,7 @@ pub async fn for_signer(key: SignerKey<'_>) -> laravel::Result<Option<SignerView
         completed_at: request.completed_at,
         record_number: request.record_number,
         record_hash: request.record_hash.clone(),
+        seals,
         document_id: request.document_id,
         version_id: request.version_id,
         action,
@@ -266,13 +265,12 @@ pub async fn copy(team_id: Uuid, document_id: Uuid, id: Uuid) -> laravel::Result
         .await?
         .map(|user| user.name)
         .unwrap_or_default();
-    let signers = ops::signers_of(request.id)
-        .await?
-        .into_iter()
-        .map(|signer| signer.into_dto(true))
-        .collect();
+    let rows = ops::signers_of(request.id).await?;
+    let seals = completed_seals(&request, &rows);
+    let signers = rows.into_iter().map(|signer| signer.into_dto(true)).collect();
 
     Ok(Some(SignedCopyDto {
+        seals,
         version_id: request.version_id,
         files: files(&request, &format!("/agreements/{document_id}/signatures/{id}")),
         document_id,
@@ -326,6 +324,15 @@ async fn team_request(team_id: Uuid, document_id: Uuid, id: Uuid) -> laravel::Re
         .await
 }
 
+/// (ai) The seal chain, once everyone has signed; empty before.
+fn completed_seals(request: &SignatureRequest, signers: &[super::models::Signer]) -> Vec<super::SealDto> {
+    if request.state() == RequestState::Completed {
+        super::seals::of(&request.content_hash, signers)
+    } else {
+        Vec::new()
+    }
+}
+
 fn files(request: &SignatureRequest, base: &str) -> Option<SignedFilesDto> {
     (request.state() == RequestState::Completed).then(|| SignedFilesDto {
         text_name: record::text_name(request),
@@ -346,9 +353,11 @@ pub async fn completed_for_version(version_id: Uuid) -> laravel::Result<Vec<supe
         .get()
         .await?
     {
+        let rows = ops::signers_of(request.id).await?;
         completed.push(super::CompletedDto {
+            signed_fingerprint: completed_seals(&request, &rows).last().map(|last| last.seal.clone()),
             completed_at: request.completed_at.unwrap_or(request.updated_at),
-            signers: ops::signers_of(request.id).await?.len(),
+            signers: rows.len(),
             record_number: request.record_number,
             record_hash: request.record_hash,
         });

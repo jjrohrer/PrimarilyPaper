@@ -12,6 +12,8 @@ interface Completed {
     signers: number;
     record_number: number | null;
     record_hash: string | null;
+    /** (ai) The last seal of its seal chain: this text, signed by these people, in this order. */
+    signed_fingerprint: string | null;
 }
 
 interface Props {
@@ -129,6 +131,11 @@ function Result({ verify }: { verify: NonNullable<Props['verify']> }) {
                                     </span>{' '}
                                     {when(signed.completed_at)}
                                     {signed.record_number && ` · record ${signed.record_number} in its signing log`}
+                                    {signed.signed_fingerprint && (
+                                        <span className="block font-mono text-xs break-all text-emerald-800">
+                                            signed fingerprint {signed.signed_fingerprint}
+                                        </span>
+                                    )}
                                     {signed.record_hash && (
                                         <span className="block font-mono text-xs break-all text-stone-500">
                                             signature record sha256 {signed.record_hash}
@@ -254,6 +261,11 @@ function CheckPdf({ expected }: { expected: string | null }) {
                                 <span className="text-stone-500">({attachment.bytes.toLocaleString()} bytes)</span>
                             </p>
                             <p className="font-mono text-xs break-all text-stone-600">sha256 {attachment.hash}</p>
+                            {isRecord && attachment.signed && (
+                                <p className="font-mono text-xs break-all text-emerald-800">
+                                    signed fingerprint {attachment.signed}
+                                </p>
+                            )}
                             <div className="flex flex-wrap gap-2">
                                 {isText && (
                                     <Badge tone="info">✓ Matches the text fingerprint written into the PDF</Badge>
@@ -266,6 +278,13 @@ function CheckPdf({ expected }: { expected: string | null }) {
                                         <Badge tone="info">✓ Names this text: the signatures are on it</Badge>
                                     ) : (
                                         <Badge tone="blocker">Doesn’t name this PDF’s text</Badge>
+                                    ))}
+                                {isRecord &&
+                                    attachment.signed &&
+                                    (check.signed.includes(attachment.signed) ? (
+                                        <Badge tone="info">✓ Its seals give the signed fingerprint</Badge>
+                                    ) : (
+                                        <Badge tone="blocker">Its seals don’t give the signed fingerprint</Badge>
                                     ))}
                                 {!isText && !isRecord && (
                                     <Badge tone="blocker">

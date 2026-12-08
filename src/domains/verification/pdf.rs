@@ -420,7 +420,11 @@ fn signature_page(pager: &mut Pager, printout: &PrintoutDto, signed: &SignedPrin
             details.push_str(&format!(" \u{b7} signed {}", when(at)));
         }
         pager.paragraph(words(&details, Face::Text, MUTED), 8.5, LEFT, RIGHT);
-        pager.y += 18.0;
+        if let Some(seal) = signed.seals.iter().find(|seal| seal.signer_id == signer.id) {
+            pager.text(LEFT, Face::Mono, 6.5, MUTED, &format!("seal {}", seal.seal));
+            pager.y += 10.0;
+        }
+        pager.y += 14.0;
     }
 }
 
@@ -480,32 +484,48 @@ fn about_page(pager: &mut Pager, printout: &PrintoutDto) {
     );
     match &printout.signed {
         Some(signed) => {
-            for signer in &signed.signers {
+            // (ai) In the order they signed, with each one's key and seal, so the chain can be redone from here.
+            for seal in &signed.seals {
+                let Some(signer) = signed.signers.iter().find(|signer| signer.id == seal.signer_id) else {
+                    continue;
+                };
                 let mut line = words(&signer.name, Face::Strong, INK);
                 let side = match &signer.organization {
                     Some(organization) => format!("for {organization} ({})", signer.party),
                     None => format!("for {}", signer.party),
                 };
                 extend(&mut line, words(&side, Face::Text, INK));
-                if let Some(at) = signer.signed_at {
-                    extend(&mut line, words(&format!(", signed {}", when(at)), Face::Text, INK));
-                }
+                extend(&mut line, words(&format!(", signed {}", seal.signed_at), Face::Text, INK));
+                pager.room(40.0);
                 pager.text(inner, Face::Text, 9.0, INK, "\u{2022}");
                 pager.paragraph(line, 9.0, inner + 10.0, RIGHT);
-                pager.y += 2.0;
+                pager.text(inner + 10.0, Face::Mono, 6.5, MUTED, &format!("key  {}", seal.key));
+                pager.y += 9.0;
+                pager.text(inner + 10.0, Face::Mono, 6.5, MUTED, &format!("seal {}", seal.seal));
+                pager.y += 13.0;
             }
-            pager.y += 3.0;
-            let record = match (&signed.record_file, signed.record_number) {
-                (Some((name, _)), Some(number)) => format!(
-                    "Their signature record is attached as \u{201c}{name}\u{201d} and is record {number} in this agreement's signing log. It names the text fingerprint above. Its own SHA-256, the record fingerprint:"
+            pager.paragraph(
+                words(
+                    "Each seal folds the one before it (the first folds the text fingerprint) with the signer's key and the time they signed. The last seal is the signed fingerprint: it exists only for this text, signed by these people, in this order.",
+                    Face::Text,
+                    INK,
                 ),
-                _ => "Their signature record's SHA-256, the record fingerprint:".to_string(),
-            };
-            pager.paragraph(words(&record, Face::Text, INK), 9.0, inner, RIGHT);
-            if let Some(hash) = &signed.record_hash {
-                pager.text(inner, Face::Mono, 7.5, INK, hash);
-                pager.y += 12.0;
+                9.0,
+                inner,
+                RIGHT,
+            );
+            if let Some(last) = signed.seals.last() {
+                pager.y += 2.0;
+                pager.text(inner, Face::Mono, 8.0, colour, &last.seal);
+                pager.y += 14.0;
             }
+            let record = match (&signed.record_file, signed.record_number, &signed.record_hash) {
+                (Some((name, _)), Some(number), Some(hash)) => format!(
+                    "The signature record lists the same people. It's attached as \u{201c}{name}\u{201d}, is record {number} in this agreement's signing log, and its SHA-256 (the record fingerprint) is {hash}."
+                ),
+                _ => "The signature record lists the same people.".to_string(),
+            };
+            pager.paragraph(words(&record, Face::Text, MUTED), 8.5, inner, RIGHT);
         }
         None => pager.paragraph(
             words(
@@ -537,7 +557,7 @@ fn about_page(pager: &mut Pager, printout: &PrintoutDto) {
     )];
     steps.push(if printout.signed.is_some() {
         format!(
-            "The same page names version {} and lists this signing, with the record fingerprint above.",
+            "The same page names version {} and lists this signing, with the signed fingerprint above.",
             printout.version
         )
     } else {
@@ -553,7 +573,11 @@ fn about_page(pager: &mut Pager, printout: &PrintoutDto) {
     };
     steps.push(format!(
         "Advanced, without our website: save {files} from Adobe Reader's paperclip (Attachments) panel, or by opening this PDF in Firefox or Chrome (as of this writing, Mac Preview doesn't show these attachments). Run shasum -a 256 on each: the text must give the text fingerprint{}. Or run check_pdf.py, a short open-source script that does all of this: download it from {checker}, or read its source on GitHub at {}.",
-        if printout.signed.is_some() { ", the record the record fingerprint" } else { "" },
+        if printout.signed.is_some() {
+            ", the record the record fingerprint. To redo the seals: a signer key is the SHA-256 of their email address, and each seal is printf '%s\\n%s\\n%s\\n' PREVIOUS KEY TIME | shasum -a 256, starting from the text fingerprint; the last must be the signed fingerprint"
+        } else {
+            ""
+        },
         super::CHECKER_SOURCE
     ));
     for (index, step) in steps.iter().enumerate() {
@@ -792,6 +816,11 @@ fn metadata(printout: &PrintoutDto) -> Metadata {
                     .as_ref()
                     .and_then(|signed| signed.record_hash.as_ref())
                     .map(|record| format!("record-sha256:{record}")),
+                printout
+                    .signed
+                    .as_ref()
+                    .and_then(|signed| signed.seals.last())
+                    .map(|last| format!("signed-sha256:{}", last.seal)),
                 Some(format!("verify:{}", printout.verify_url)),
             ]
             .into_iter()

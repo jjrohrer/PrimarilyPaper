@@ -9,6 +9,8 @@ export interface PdfAttachment {
     hash: string;
     /** (ai) The text fingerprints this file mentions (a signature record names the text it signs). */
     names: string[];
+    /** (ai) For a signature record: the last seal, redone from the signers it lists (see `seal`). */
+    signed: string | null;
 }
 
 export interface PdfCheck {
@@ -17,6 +19,8 @@ export interface PdfCheck {
     stated: string[];
     /** (ai) Signature record fingerprints it states (`record-sha256:…`, on a signed copy). */
     records: string[];
+    /** (ai) Signed fingerprints it states (`signed-sha256:…`). */
+    signed: string[];
 }
 
 /** (ai) Bytes as a string with one character per byte, so regular expressions can find PDF syntax. */
@@ -121,10 +125,12 @@ export async function checkPdf(file: ArrayBuffer): Promise<PdfCheck> {
     const attachments: PdfAttachment[] = [];
     const stated = new Set<string>();
     const records = new Set<string>();
+    const signed = new Set<string>();
     const look = (haystack: string) => {
         for (const match of haystack.matchAll(/(?<![\w-])sha256:([0-9a-fA-F]{64})/g))
             stated.add(match[1].toLowerCase());
         for (const match of haystack.matchAll(/record-sha256:([0-9a-fA-F]{64})/g)) records.add(match[1].toLowerCase());
+        for (const match of haystack.matchAll(/signed-sha256:([0-9a-fA-F]{64})/g)) signed.add(match[1].toLowerCase());
     };
     const found: { name: string; data: Uint8Array }[] = [];
     look(text);
@@ -140,13 +146,39 @@ export async function checkPdf(file: ArrayBuffer): Promise<PdfCheck> {
 
     for (const { name, data } of found) {
         const text = binary(data);
+        const names = [...stated].filter((hash) => text.includes(hash));
         attachments.push({
             name,
             bytes: data.length,
             hash: await sha256(data),
-            names: [...stated].filter((hash) => text.includes(hash)),
+            names,
+            signed: names.length > 0 ? await seal(names[0], new TextDecoder().decode(data)) : null,
         });
     }
 
-    return { attachments, stated: [...stated], records: [...records] };
+    return { attachments, stated: [...stated], records: [...records], signed: [...signed] };
+}
+
+/**
+ * (ai) Redoes a signature record's seal chain: each signer key is sha256(email); each seal is
+ * sha256(previous + "\n" + key + "\n" + time + "\n"), starting from the text fingerprint, in the order they signed.
+ * Returns the last seal (the signed fingerprint), or null when the record lists no signers.
+ */
+async function seal(textFingerprint: string, record: string): Promise<string | null> {
+    const hex = async (text: string) => sha256(new TextEncoder().encode(text));
+    const signers = record
+        .split(/\n(?=\d+\. )/)
+        .map((block) => ({
+            at: /Signed at:\s+(\d{4}-\d{2}-\d{2}) (\d{2}:\d{2}:\d{2}) UTC/.exec(block),
+            email: /Email:\s+(\S+)/.exec(block),
+        }))
+        .filter((each) => each.at && each.email)
+        .map((each) => ({ at: `${each.at![1]}T${each.at![2]}Z`, email: each.email![1].toLowerCase() }))
+        .sort((a, b) => (a.at < b.at ? -1 : a.at > b.at ? 1 : 0));
+    if (signers.length === 0) return null;
+    let previous = textFingerprint;
+    for (const { at, email } of signers) {
+        previous = await hex(`${previous}\n${await hex(email)}\n${at}\n`);
+    }
+    return previous;
 }

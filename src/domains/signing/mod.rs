@@ -13,6 +13,7 @@ pub mod ops;
 pub mod pages;
 mod record;
 pub mod reminder_pages;
+pub mod seals;
 pub mod sign_pages;
 pub mod status;
 
@@ -30,6 +31,20 @@ pub struct CompletedDto {
     pub signers: usize,
     pub record_number: Option<i32>,
     pub record_hash: Option<String>,
+    /// (ai) The last seal of its seal chain (`seals.rs`): this text, signed by these people, in this order.
+    pub signed_fingerprint: Option<String>,
+}
+
+/// (ai) One signer's link in a signed copy's seal chain (see `seals.rs`), in the order people signed.
+#[derive(Clone, Debug, PartialEq, Serialize)]
+pub struct SealDto {
+    pub signer_id: Uuid,
+    pub name: String,
+    /// (ai) `sha256` of their email address.
+    pub key: String,
+    /// (ai) When they signed, exactly as it goes into the seal: `2027-01-06T14:02:00Z`.
+    pub signed_at: String,
+    pub seal: String,
 }
 
 /// (ai) How a signer is reached: the token from their emailed link, or their signed-in account and signer id.
@@ -186,6 +201,7 @@ pub struct SignedCopyDto {
     pub files: Option<SignedFilesDto>,
     pub record_number: Option<i32>,
     pub record_hash: Option<String>,
+    pub seals: Vec<SealDto>,
 }
 
 /// (ai) What a signer sees behind their link: the exact version, its hash and fingerprint, and who else signs.
@@ -206,6 +222,7 @@ pub struct SignerViewDto {
     pub completed_at: Option<Timestamp>,
     pub record_number: Option<i32>,
     pub record_hash: Option<String>,
+    pub seals: Vec<SealDto>,
     #[serde(skip)]
     pub document_id: Uuid,
     #[serde(skip)]

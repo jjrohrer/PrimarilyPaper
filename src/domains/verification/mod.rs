@@ -20,7 +20,7 @@ use serde::Serialize;
 
 use crate::domains::documents::blocks::SectionDto;
 use crate::domains::hashing::FingerprintDto;
-use crate::domains::signing::{CompletedDto, SignerDto};
+use crate::domains::signing::{CompletedDto, SealDto, SignerDto};
 
 /// (ai) One published version a hash belongs to, and its completed signatures.
 #[derive(Clone, Debug, PartialEq, Serialize)]
@@ -75,6 +75,8 @@ pub struct SignedPrintDto {
     pub completed_at: Timestamp,
     pub record_number: Option<i32>,
     pub record_hash: Option<String>,
+    /// (ai) The seal chain, in the order people signed; the last seal is the signed fingerprint.
+    pub seals: Vec<SealDto>,
     /// (ai) The signature record as (file name, contents), attached inside the PDF beside the text.
     #[serde(skip)]
     pub record_file: Option<(String, String)>,
