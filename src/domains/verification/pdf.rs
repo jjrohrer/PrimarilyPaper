@@ -18,6 +18,7 @@ use laravel::time::{Dates, Timestamp};
 
 use super::PrintoutDto;
 use crate::domains::documents::blocks::{BlockKind, Effect, ResolvedSpan, SectionDto};
+use crate::domains::hashing::FingerprintDto;
 
 const WIDTH: f32 = 612.0;
 const HEIGHT: f32 = 792.0;
@@ -220,8 +221,22 @@ pub fn render(printout: &PrintoutDto) -> laravel::Result<Vec<u8>> {
     if let Some(signed) = &printout.signed {
         pager.rule(12.0);
         pager.room(40.0);
+        pager.room(130.0);
         pager.text(LEFT, Face::SansBold, 12.0, INK, "Signatures");
-        pager.y += 24.0;
+        pager.y += 18.0;
+        pager.paragraph(
+            words(
+                "On the text with this fingerprint, the same as at the foot of every page:",
+                Face::Sans,
+                MUTED,
+            ),
+            8.5,
+            LEFT,
+            RIGHT,
+        );
+        pager.y += 2.0;
+        fingerprint(&mut pager, &printout.fingerprint);
+        pager.y += 14.0;
         for signer in &signed.signers {
             pager.room(84.0);
             let party = match &signer.organization {
@@ -322,7 +337,7 @@ pub fn render(printout: &PrintoutDto) -> laravel::Result<Vec<u8>> {
 }
 
 fn header(pager: &mut Pager, printout: &PrintoutDto) {
-    let qr_size = 96.0;
+    let qr_size = 84.0;
     let qr_left = RIGHT - qr_size;
     pager.text(
         LEFT,
@@ -338,42 +353,7 @@ fn header(pager: &mut Pager, printout: &PrintoutDto) {
     pager.y += 16.0;
     pager.paragraph(words(&printout.title, Face::SansBold, INK), 18.0, LEFT, qr_left - 16.0);
     pager.y += 4.0;
-    for row in printout.fingerprint.swatches.chunks(4) {
-        let mut x = LEFT;
-        for swatch in row {
-            let (w, h) = (72.0, 15.0);
-            let y = pager.y;
-            pager.ops().push(Op::Rect {
-                x,
-                y,
-                w,
-                h,
-                colour: hex(&swatch.color),
-            });
-            let label = swatch.hex.clone();
-            let size = 7.5;
-            let lx = x + (w - Face::Mono.width(&label, size)) / 2.0;
-            let colour = if swatch.dark { (255, 255, 255) } else { INK };
-            pager.ops().push(Op::Text {
-                x: lx,
-                y: y + 10.5,
-                face: Face::Mono,
-                size,
-                colour,
-                text: label,
-            });
-            x += w + 4.0;
-        }
-        pager.y += 19.0;
-    }
-    pager.text(
-        LEFT,
-        Face::Mono,
-        6.5,
-        MUTED,
-        &format!("sha256 {}", printout.fingerprint.hash),
-    );
-    pager.y += 12.0;
+    fingerprint(pager, &printout.fingerprint);
     qr(pager, &printout.verify_url, qr_left, TOP, qr_size);
     pager.ops().push(Op::Text {
         x: qr_left + (qr_size - Face::Sans.width("Scan to check", 6.5)) / 2.0,
@@ -385,6 +365,57 @@ fn header(pager: &mut Pager, printout: &PrintoutDto) {
     });
     pager.y = pager.y.max(TOP + qr_size + 14.0);
     pager.rule(10.0);
+}
+
+/// (ai) The colour chips and full hash, with the OpenSSH-style randomart beside them: the same fingerprint the pages
+/// in the app show, so a printed copy can be compared with a screen at a glance.
+fn fingerprint(pager: &mut Pager, fingerprint: &FingerprintDto) {
+    let top = pager.y;
+    let (w, h, gap) = (72.0, 15.0, 4.0);
+    for (index, swatch) in fingerprint.swatches.iter().enumerate() {
+        let x = LEFT + (index % 4) as f32 * (w + gap);
+        let y = top + (index / 4) as f32 * (h + gap);
+        pager.ops().push(Op::Rect {
+            x,
+            y,
+            w,
+            h,
+            colour: hex(&swatch.color),
+        });
+        let size = 7.5;
+        pager.ops().push(Op::Text {
+            x: x + (w - Face::Mono.width(&swatch.hex, size)) / 2.0,
+            y: y + 10.5,
+            face: Face::Mono,
+            size,
+            colour: if swatch.dark { (255, 255, 255) } else { INK },
+            text: swatch.hex.clone(),
+        });
+    }
+    let hash_y = top + 2.0 * (h + gap);
+    pager.ops().push(Op::Text {
+        x: LEFT,
+        y: hash_y + 6.5,
+        face: Face::Mono,
+        size: 6.5,
+        colour: MUTED,
+        text: format!("sha256 {}", fingerprint.hash),
+    });
+
+    let (size, leading) = (5.8, 6.6);
+    let art_left = LEFT + 4.0 * (w + gap) + 8.0;
+    for (line, text) in fingerprint.randomart.lines().enumerate() {
+        pager.ops().push(Op::Text {
+            x: art_left,
+            y: top + size + line as f32 * leading,
+            face: Face::Mono,
+            size,
+            colour: INK,
+            text: text.to_string(),
+        });
+    }
+    let art_height = fingerprint.randomart.lines().count() as f32 * leading;
+    pager.y = (hash_y + 12.0).max(top + art_height + 4.0);
 }
 
 fn qr(pager: &mut Pager, link: &str, left: f32, top: f32, size: f32) {

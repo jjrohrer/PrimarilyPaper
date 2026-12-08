@@ -1,3 +1,5 @@
+import { HashFingerprint } from '../ui';
+import type { Fingerprint } from '../ui';
 import { when, type Signer } from './SignerList';
 
 export interface SignedFiles {
@@ -14,11 +16,11 @@ export interface SignedFiles {
  */
 export function SignatureBlock({
     signers,
-    hash,
+    fingerprint,
     files,
 }: {
     signers: Signer[];
-    hash: string;
+    fingerprint: Fingerprint;
     files: SignedFiles | null;
 }) {
     return (
@@ -27,9 +29,11 @@ export function SignatureBlock({
                 Signatures
             </h2>
             <p className="mt-1 text-sm text-stone-600">
-                Not part of the signed text. Each person below signed the text whose SHA-256 is{' '}
-                <span className="font-mono text-xs break-all">{hash}</span>.
+                Not part of the signed text. Each person below signed the text with this fingerprint:
             </p>
+            <div className="mt-3">
+                <HashFingerprint fingerprint={fingerprint} />
+            </div>
 
             <div className="mt-6 grid gap-8 sm:grid-cols-2">
                 {signers.map((signer) => (

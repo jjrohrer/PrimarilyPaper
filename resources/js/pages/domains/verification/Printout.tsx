@@ -73,7 +73,7 @@ export default function Printout({ printout }: Props) {
                         </p>
                         <h1 className="mt-1 text-2xl font-semibold">{title}</h1>
                         <div className="mt-4">
-                            <HashFingerprint fingerprint={fingerprint} showArt={false} />
+                            <HashFingerprint fingerprint={fingerprint} />
                         </div>
                     </div>
                     <figure className="w-32 shrink-0 text-center">
@@ -98,7 +98,7 @@ export default function Printout({ printout }: Props) {
 
                 {signed && (
                     <div className="break-inside-avoid">
-                        <SignatureBlock signers={signed.signers} hash={fingerprint.hash} files={null} />
+                        <SignatureBlock signers={signed.signers} fingerprint={fingerprint} files={null} />
                         <p className="mt-3 text-xs text-stone-600">
                             Signed by everyone {when(signed.completed_at)}.
                             {signed.record_number && signed.record_hash && (
