@@ -3,7 +3,7 @@ import { Form, Link } from '@inertiajs/react';
 import { AuthCard, Button } from '../../../ui';
 
 /** (ai) Shown after sign-up, after changing your email, and whenever an unconfirmed account opens the app. */
-export default function VerifyEmail({ email }: { email: string }) {
+export default function VerifyEmail({ email, bypass }: { email: string; bypass: string | null }) {
     return (
         <AuthCard
             title="Check your inbox"
@@ -31,6 +31,27 @@ export default function VerifyEmail({ email }: { email: string }) {
                         </Button>
                     )}
                 </Form>
+                {bypass && (
+                    <Form
+                        action="/verify-email/bypass"
+                        method="post"
+                        className="border-t border-dashed border-stone-300 pt-3 text-center text-xs text-stone-500"
+                    >
+                        {({ processing }) => (
+                            <>
+                                Testing on {bypass}?{' '}
+                                <button
+                                    type="submit"
+                                    disabled={processing}
+                                    className="cursor-pointer underline hover:text-stone-900"
+                                >
+                                    Confirm without the email
+                                </button>{' '}
+                                (not available in production)
+                            </>
+                        )}
+                    </Form>
+                )}
             </div>
         </AuthCard>
     );

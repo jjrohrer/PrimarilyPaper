@@ -150,3 +150,45 @@ async fn reset_emails_are_rate_limited_with_a_note_saying_how_long_to_wait(app: 
 
     Ok(())
 }
+
+#[laravel::test]
+async fn outside_production_a_test_account_can_skip_the_emailed_link(app: Application) -> laravel::Result<()> {
+    let mail = mail::fake();
+    app.post("/register")
+        .form([
+            ("name", "Tester"),
+            ("email", "tester@example.com"),
+            ("password", PASSWORD),
+            ("password_confirmation", PASSWORD),
+        ])
+        .await
+        .assert_redirect_to("/verify-email");
+    let user = User::first_where(User::email.eq("tester@example.com")).await?.unwrap();
+
+    app.get("/verify-email")
+        .acting_as(&user)
+        .await
+        .assert_inertia()
+        .equals("bypass", "testing");
+    app.post("/verify-email/bypass")
+        .acting_as(&user)
+        .await
+        .assert_redirect_to("/agreements");
+    assert!(User::find(user.id).await?.unwrap().has_verified_email());
+    assert_eq!(
+        mail.queued::<VerificationEmail>().len(),
+        1,
+        "only the one sent at sign-up"
+    );
+    app.post("/verify-email/bypass").await.assert_redirect_to("/login");
+
+    Ok(())
+}
+
+#[test]
+fn the_bypass_is_off_in_production_only() {
+    use app::domains::users::verification_pages::bypass_for;
+    assert_eq!(bypass_for("production"), None);
+    assert_eq!(bypass_for("preview").as_deref(), Some("preview"));
+    assert_eq!(bypass_for("local").as_deref(), Some("local"));
+}

@@ -81,6 +81,8 @@ pub fn routes(route: &mut Router) {
                 .and(Limit::per_hour(10))
                 .bucket("verification-resend"),
         );
+        // (ai) Outside production only; the handler answers 404 in production.
+        route.post("/verify-email/bypass", verification_pages::bypass);
         route
             .get("/verify-email/{id}/{hash}", verification_pages::verify)
             .middleware(Throttle::per_minute(6).bucket("verification-verify"));

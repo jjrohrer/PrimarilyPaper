@@ -61,6 +61,9 @@ Cloud sets `APP_KEY`, `APP_ENV` and the database. Add:
   the framework trusts Cloud's load balancer. That gives the visitor's real IP address and `https` URLs.
 - **Hosts.** In production the app answers only for the host in `APP_URL` (and its subdomains); others get `400`.
   Update `APP_URL` when you add a custom domain.
+- **Test accounts on a preview.** Outside production, the "Check your inbox" page has a small "Confirm without the
+  email" link, so testers can sign up with addresses nobody reads. Cloud sets `APP_ENV=production` by default; set
+  `APP_ENV=preview` (or `staging`) on a preview environment to turn the link on. Never on the real site.
 - **Admins.** There is no command to make the first admin. Set `users.is_admin = true` for your account in Cloud's
   database console. Admins see `/admin/users` and the design pages under `/admin/ui`.
 - **Files.** The app keeps nothing on local disk: templates are compiled into the binary, and signed files are

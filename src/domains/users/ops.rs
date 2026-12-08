@@ -45,6 +45,15 @@ pub async fn set_disabled(acting: &User, target: &mut User, disabled: bool) -> l
     Ok(true)
 }
 
+/// (ai) Marks the email as confirmed without the emailed link. Only the preview bypass calls this, and only outside
+/// production, so test accounts can be made with addresses nobody reads.
+pub async fn confirm_email_without_link(user: &mut User) -> laravel::Result<()> {
+    let email_verified_at = Some(laravel::now());
+    update!(user { email_verified_at }).await?;
+
+    Ok(())
+}
+
 pub async fn set_admin(acting: &User, target: &mut User, is_admin: bool) -> laravel::Result<bool> {
     if acting.id == target.id {
         return Ok(false);
