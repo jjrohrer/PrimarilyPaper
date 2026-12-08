@@ -297,8 +297,14 @@ function CheckPdf({ expected }: { expected: string | null }) {
                     <a href="/verify/check_pdf.py" className="underline">
                         check_pdf.py
                     </a>{' '}
-                    is a short open-source script that does the same on your own computer (
-                    <code className="rounded bg-stone-100 px-1">python3 check_pdf.py agreement.pdf</code>).
+                    is a short open-source script that does the same on your own computer (source on{' '}
+                    <a
+                        href="https://github.com/jjrohrer/PrimarilyPaper/blob/main/resources/checker/check_pdf.py"
+                        className="underline"
+                    >
+                        GitHub
+                    </a>
+                    ; run <code className="rounded bg-stone-100 px-1">python3 check_pdf.py agreement.pdf</code>).
                 </p>
             </div>
         </Card>

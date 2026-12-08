@@ -13,7 +13,8 @@ which published version the text is and which signings are recorded for it.
     python3 check_pdf.py agreement.pdf --save     # also save the attached text
 
 Standard library only (Python 3.8+). It reads the PDF; it sends nothing anywhere.
-Open source: MIT licence. Read it before you run it; it's short.
+Open source: MIT licence. Read it before you run it; it's short. Source:
+https://github.com/jjrohrer/PrimarilyPaper/blob/main/resources/checker/check_pdf.py
 """
 
 import hashlib

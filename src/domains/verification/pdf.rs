@@ -552,8 +552,9 @@ fn about_page(pager: &mut Pager, printout: &PrintoutDto) {
         format!("\u{201c}{}\u{201d}", printout.text_name)
     };
     steps.push(format!(
-        "Advanced, without our website: save {files} from Adobe Reader's paperclip (Attachments) panel, or by opening this PDF in Firefox or Chrome (as of this writing, Mac Preview doesn't show these attachments). Run shasum -a 256 on each: the text must give the text fingerprint{}. Or run check_pdf.py ({checker}), a short open-source script that does all of this.",
-        if printout.signed.is_some() { ", the record the record fingerprint" } else { "" }
+        "Advanced, without our website: save {files} from Adobe Reader's paperclip (Attachments) panel, or by opening this PDF in Firefox or Chrome (as of this writing, Mac Preview doesn't show these attachments). Run shasum -a 256 on each: the text must give the text fingerprint{}. Or run check_pdf.py, a short open-source script that does all of this: download it from {checker}, or read its source on GitHub at {}.",
+        if printout.signed.is_some() { ", the record the record fingerprint" } else { "" },
+        super::CHECKER_SOURCE
     ));
     for (index, step) in steps.iter().enumerate() {
         pager.text(inner, Face::Text, 9.0, INK, &format!("{}.", index + 1));

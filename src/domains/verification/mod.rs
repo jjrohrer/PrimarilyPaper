@@ -12,6 +12,9 @@ pub mod printout_pages;
 pub mod status;
 
 use laravel::str::Uuid;
+
+/// (ai) Where the open-source PDF checker's source lives, for anyone who'd rather read it there than trust our copy.
+pub const CHECKER_SOURCE: &str = "https://github.com/jjrohrer/PrimarilyPaper/blob/main/resources/checker/check_pdf.py";
 use laravel::time::Timestamp;
 use serde::Serialize;
 
