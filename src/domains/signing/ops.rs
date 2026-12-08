@@ -152,6 +152,8 @@ pub async fn sign(
         .signed_user_agent(user_agent.map(str::to_string))
         .await?;
 
+    settle_please_sign(&signer).await?;
+
     let everyone = signers_of(request.id).await?;
     let signed = everyone.iter().filter(|each| each.signed_at.is_some()).count();
     if signed == everyone.len() {
@@ -197,6 +199,7 @@ pub async fn decline(key: SignerKey<'_>, reason: Option<&str>) -> laravel::Resul
         .update()
         .declined_at(laravel::now())
         .await?;
+    settle_please_sign(&signer).await?;
     tell_sender(
         &request,
         InboxTone::Warning,
@@ -434,6 +437,31 @@ async fn complete(request: &SignatureRequest, signers: &[Signer]) -> laravel::Re
             .await?;
     }
 
+    // (ai) Signers with an account hear it in the app too, with a link to their signed copy. The sender gets the
+    // note below instead, so a sender who also signed isn't told twice.
+    for signer in signers {
+        let Some(account) = User::first_where(User::email.eq(signer.email.as_str())).await? else {
+            continue;
+        };
+        if account.id == request.sent_by {
+            continue;
+        }
+        inbox::ops::deliver(
+            account.id,
+            NewInboxItemDto {
+                tone: InboxTone::Success,
+                title: format!("Everyone signed {}", request.title),
+                body: Some(format!(
+                    "Version {} is signed by all {} signers. Your signed copy, its printout and the signature record are here.",
+                    request.version,
+                    signers.len()
+                )),
+                link: Some(format!("/signatures/{}", signer.id)),
+            },
+        )
+        .await?;
+    }
+
     tell_sender(
         &request,
         InboxTone::Success,
@@ -472,6 +500,15 @@ pub(super) async fn signed_files(request: &SignatureRequest) -> laravel::Result<
         (record::text_name(request), view.canonical_text),
         (record::record_name(request), record::record(request, &sender, &signers)),
     ]))
+}
+
+/// (ai) Once someone has signed or declined, their "Please sign" note has been dealt with.
+async fn settle_please_sign(signer: &Signer) -> laravel::Result<()> {
+    if let Some(account) = User::first_where(User::email.eq(signer.email.as_str())).await? {
+        inbox::ops::mark_read_leading_to(account.id, &format!("/signatures/{}", signer.id)).await?;
+    }
+
+    Ok(())
 }
 
 async fn tell_sender(request: &SignatureRequest, tone: InboxTone, title: String, body: String) -> laravel::Result<()> {

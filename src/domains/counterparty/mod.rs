@@ -4,8 +4,10 @@
 //! like an AI's; nothing changes until they do. On standard terms the other side proposes Changes (replace, add to
 //! or remove a section), never edits to the standard itself. Someone who hasn't answered can be reminded (by hand
 //! once a day, or automatically after three quiet days, twice at most), and an invitation can be withdrawn, after
-//! which their link only says so.
+//! which their link only says so. Someone invited who has an account with that email also hears about it in the app
+//! and can review at `/review-requests/{id}`, without the emailed link.
 
+pub mod account_pages;
 pub mod mail;
 mod models;
 pub mod ops;
@@ -23,6 +25,14 @@ use serde::{Deserialize, Serialize};
 use crate::domains::documents::blocks::{Effect, SectionDto};
 use crate::domains::hashing::FingerprintDto;
 use crate::domains::suggestions::SuggestionStatus;
+
+/// (ai) How the other side is reached: the token from their emailed link, or their signed-in account (whose verified
+/// email is the one invited) and the invitation's id.
+#[derive(Clone, Copy)]
+pub enum ReviewerKey<'a> {
+    Token(&'a str),
+    Account(&'a crate::models::User, Uuid),
+}
 
 /// (ai) Who to invite, and an optional note that goes in the email.
 #[derive(Clone, Debug, PartialEq)]

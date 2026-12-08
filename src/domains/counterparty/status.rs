@@ -1,7 +1,7 @@
 use laravel::str::Uuid;
 
 use super::models::ReviewInvitation;
-use super::{DecisionDto, InvitationDto, ResponseDto, ReviewPageDto, ReviewerViewDto};
+use super::{DecisionDto, InvitationDto, ResponseDto, ReviewPageDto, ReviewerKey, ReviewerViewDto};
 use crate::domains::documents::diff::Change;
 use crate::domains::{documents, hashing, suggestions};
 use crate::models::User;
@@ -67,9 +67,13 @@ pub async fn page(team_id: Uuid, document_id: Uuid) -> laravel::Result<Option<Re
 }
 
 /// (ai) What the other side sees behind their link; None when the link is unknown.
-pub async fn for_reviewer(token: &str) -> laravel::Result<Option<ReviewerViewDto>> {
-    let Some(invitation) = find(token).await? else {
+pub async fn for_reviewer(key: ReviewerKey<'_>) -> laravel::Result<Option<ReviewerViewDto>> {
+    let Some(invitation) = find(key).await? else {
         return Ok(None);
+    };
+    let action = match key {
+        ReviewerKey::Token(token) => format!("/review/{token}"),
+        ReviewerKey::Account(_, id) => format!("/review-requests/{id}"),
     };
     let sent_by = User::find(invitation.invited_by)
         .await?
@@ -77,7 +81,7 @@ pub async fn for_reviewer(token: &str) -> laravel::Result<Option<ReviewerViewDto
         .unwrap_or_default();
     if invitation.withdrawn_at.is_some() {
         return Ok(Some(ReviewerViewDto {
-            action: format!("/review/{token}"),
+            action,
             title: invitation.title,
             version: invitation.version,
             sent_by,
@@ -99,7 +103,7 @@ pub async fn for_reviewer(token: &str) -> laravel::Result<Option<ReviewerViewDto
     Ok(Some(ReviewerViewDto {
         decisions,
         withdrawn_at: None,
-        action: format!("/review/{token}"),
+        action,
         title: invitation.title,
         version: invitation.version,
         sent_by,
@@ -116,8 +120,21 @@ pub async fn for_reviewer(token: &str) -> laravel::Result<Option<ReviewerViewDto
     }))
 }
 
-pub(super) async fn find(token: &str) -> laravel::Result<Option<ReviewInvitation>> {
-    ReviewInvitation::first_where(ReviewInvitation::token_hash.eq(hashing::sha256(token))).await
+/// (ai) An invitation by emailed link, or by signed-in account: an account reaches it only when its (verified) email
+/// is the one invited, exactly as if the email had been opened.
+pub(super) async fn find(key: ReviewerKey<'_>) -> laravel::Result<Option<ReviewInvitation>> {
+    match key {
+        ReviewerKey::Token(token) => {
+            ReviewInvitation::first_where(ReviewInvitation::token_hash.eq(hashing::sha256(token))).await
+        }
+        ReviewerKey::Account(user, id) => {
+            ReviewInvitation::query()
+                .filter(ReviewInvitation::id.eq(id))
+                .filter(ReviewInvitation::email.eq(user.email.to_lowercase()))
+                .first()
+                .await
+        }
+    }
 }
 
 /// (ai) What became of each proposal in the cluster their answer became, in the order they made them.

@@ -5,7 +5,7 @@ use laravel::inertia::{self, Page, props};
 use laravel::prelude::*;
 use laravel::validation::invalid;
 
-use super::{ProposalDto, RespondRefusal, ops, status};
+use super::{ProposalDto, RespondRefusal, ReviewerKey, ops, status};
 
 /// (ai) Their answer. Proposals arrive as a JSON string (a list of `ProposalDto`), like the editor's block tree.
 #[laravel::input]
@@ -20,13 +20,19 @@ pub struct Response {
 }
 
 pub async fn show(Params(token): Params<String>) -> laravel::Result<Page> {
-    ops::mark_viewed(&token).await?;
-    let review = status::for_reviewer(&token).await?.or_abort(404)?;
+    let key = ReviewerKey::Token(&token);
+    ops::mark_viewed(key).await?;
+    let review = status::for_reviewer(key).await?.or_abort(404)?;
 
     Ok(inertia::render("domains/counterparty/Review", props! { review }))
 }
 
 pub async fn store(Params(token): Params<String>, Valid(form): Valid<Response>) -> laravel::Result<Redirect> {
+    answer(ReviewerKey::Token(&token), form).await
+}
+
+/// (ai) Their answer, by link or from their account.
+pub(super) async fn answer(key: ReviewerKey<'_>, form: Response) -> laravel::Result<Redirect> {
     let proposals: Vec<ProposalDto> = match form.proposals.as_deref().filter(|text| !text.trim().is_empty()) {
         Some(text) => match serde_json::from_str(text) {
             Ok(proposals) => proposals,
@@ -38,7 +44,7 @@ pub async fn store(Params(token): Params<String>, Valid(form): Valid<Response>) 
         invalid!(proposals => "Please send at most 50 proposals at a time.");
     }
 
-    let outcome = ops::respond(&token, proposals, form.response.as_deref(), form.ready)
+    let outcome = ops::respond(key, proposals, form.response.as_deref(), form.ready)
         .await?
         .or_abort(404)?;
 

@@ -157,6 +157,10 @@ pub fn routes(route: &mut Router) {
                 signing::file_pages::show,
             );
             route.get("/signatures/{signer}/files/{file}", signing::file_pages::show_signed_in);
+            route.get("/review-requests/{invitation}", counterparty::account_pages::show);
+            route
+                .post("/review-requests/{invitation}", counterparty::account_pages::store)
+                .middleware(Throttle::per_minute(6).bucket("review-respond"));
             route.get("/signatures/{signer}", signing::account_pages::show);
             route.get(
                 "/signatures/{signer}/printout",

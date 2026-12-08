@@ -4,7 +4,7 @@
 use app::domains::documents::blocks::{Block, Span};
 use app::domains::signing;
 use app::domains::signing::mail::{SignatureReminderEmail, SignatureRequestEmail, SignedCopyEmail};
-use app::domains::{documents, teams};
+use app::domains::{documents, inbox, teams};
 use app::models::User;
 use laravel::mail;
 use laravel::str::Uuid;
@@ -614,6 +614,68 @@ async fn each_signature_record_names_the_one_before_it(app: Application) -> lara
             "This record has changed since it was sent.",
         )
         .equals("signing.log.entries.1.problem", json!(null));
+
+    Ok(())
+}
+
+#[laravel::test]
+async fn signers_with_accounts_hear_about_it_in_the_app(app: Application) -> laravel::Result<()> {
+    let _mail = mail::fake();
+    let started = start_nda(&app, true).await?;
+    let jordan = User::factory().create().await?;
+    let alex = User::factory().create().await?;
+    app.post(format!("/agreements/{}/signatures", started.id))
+        .acting_as(&started.user)
+        .form([
+            ("signers[0][party]", "Party 1"),
+            ("signers[0][name]", jordan.name.as_str()),
+            ("signers[0][email]", jordan.email.as_str()),
+            ("signers[1][party]", "Party 2"),
+            ("signers[1][name]", alex.name.as_str()),
+            ("signers[1][email]", alex.email.as_str()),
+        ])
+        .await
+        .assert_redirect();
+    let please = |user: &User| {
+        let user = user.clone();
+        async move { inbox::status::recent(&user, 10).await.unwrap() }
+    };
+    let jordan_link = please(&jordan).await[0].link.clone().unwrap();
+    let alex_link = please(&alex).await[0].link.clone().unwrap();
+
+    // (ai) Signing settles that signer's "Please sign" note; the other signer's stays unread.
+    app.post(&jordan_link)
+        .acting_as(&jordan)
+        .form([("name", jordan.name.as_str()), ("consent", "1")])
+        .await
+        .assert_redirect();
+    let notes = please(&jordan).await;
+    assert_eq!(notes.len(), 1);
+    assert!(notes[0].read, "Please sign is read once they've signed");
+    assert!(!please(&alex).await[0].read);
+
+    app.post(&alex_link)
+        .acting_as(&alex)
+        .form([("name", alex.name.as_str()), ("consent", "1")])
+        .await
+        .assert_redirect();
+
+    // (ai) Everyone signed: each signer gets a note leading to their own signed copy; the sender gets one note.
+    for (signer, link) in [(&jordan, &jordan_link), (&alex, &alex_link)] {
+        let notes = please(signer).await;
+        assert_eq!(notes[0].title, "Everyone signed Acme NDA");
+        assert_eq!(notes[0].link.as_deref(), Some(link.as_str()));
+        assert!(!notes[0].read);
+        assert!(notes[1].read);
+    }
+    let sender_notes = please(&started.user).await;
+    assert_eq!(
+        sender_notes
+            .iter()
+            .filter(|note| note.title == "Everyone signed Acme NDA")
+            .count(),
+        1
+    );
 
     Ok(())
 }

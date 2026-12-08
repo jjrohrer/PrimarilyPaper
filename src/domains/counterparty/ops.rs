@@ -7,7 +7,8 @@ use laravel::url;
 use super::mail::{ReviewInvitationEmail, ReviewReminderEmail, ReviewUpdateEmail, ReviewWithdrawnEmail};
 use super::models::ReviewInvitation;
 use super::{
-    InviteRefusal, NewInvitationDto, ProposalDto, RemindRefusal, RespondRefusal, UpdateRefusal, WithdrawRefusal, status,
+    InviteRefusal, NewInvitationDto, ProposalDto, RemindRefusal, RespondRefusal, ReviewerKey, UpdateRefusal,
+    WithdrawRefusal, status,
 };
 use crate::domains::documents::blocks::{BlockKind, Effect};
 use crate::domains::documents::edits::{self, Edit};
@@ -67,6 +68,16 @@ pub async fn invite(
     })
     .await?;
 
+    tell_invitee(
+        &row,
+        InboxTone::Info,
+        format!("Please review {}", current.title),
+        format!(
+            "{} asks you to review version {version} before anyone signs: propose changes, or say it's ready to sign.",
+            sender.name
+        ),
+    )
+    .await?;
     mail::to(row.email.as_str())
         .queue(ReviewInvitationEmail {
             sender: sender.name.clone(),
@@ -81,9 +92,12 @@ pub async fn invite(
     Ok(Some(Ok(row.id)))
 }
 
-pub async fn mark_viewed(token: &str) -> laravel::Result<()> {
+pub async fn mark_viewed(key: ReviewerKey<'_>) -> laravel::Result<()> {
+    let Some(invitation) = status::find(key).await? else {
+        return Ok(());
+    };
     ReviewInvitation::query()
-        .filter(ReviewInvitation::token_hash.eq(hashing::sha256(token)))
+        .filter(ReviewInvitation::id.eq(invitation.id))
         .filter(ReviewInvitation::viewed_at.is_null())
         .update()
         .viewed_at(laravel::now())
@@ -96,12 +110,12 @@ pub async fn mark_viewed(token: &str) -> laravel::Result<()> {
 /// and whether they're ready to sign. They may answer again; the invitation keeps the latest answer, and each set of
 /// proposals is its own cluster. Returns how many changes were proposed. None when the link is unknown.
 pub async fn respond(
-    token: &str,
+    key: ReviewerKey<'_>,
     proposals: Vec<ProposalDto>,
     response: Option<&str>,
     ready_to_sign: bool,
 ) -> laravel::Result<Option<Result<usize, RespondRefusal>>> {
-    let Some(invitation) = status::find(token).await? else {
+    let Some(invitation) = status::find(key).await? else {
         return Ok(None);
     };
     let Some(view) = documents::status::view_at(invitation.document_id, invitation.version_id).await? else {
@@ -170,6 +184,9 @@ pub async fn respond(
         // (ai) A later "ready to sign" keeps the decisions on their earlier proposals in view.
         .cluster_id(cluster_id.or(invitation.cluster_id))
         .await?;
+    if let Some(account) = User::first_where(User::email.eq(invitation.email.as_str())).await? {
+        inbox::ops::mark_read_leading_to(account.id, &format!("/review-requests/{}", invitation.id)).await?;
+    }
 
     let (title, link) = if count > 0 {
         (
@@ -271,6 +288,17 @@ pub async fn send_update(
             .map(line)
             .collect()
     };
+    tell_invitee(
+        &invitation,
+        if newer { InboxTone::Info } else { InboxTone::Success },
+        format!("{} answered your review of {}", sender.name, invitation.title),
+        if newer {
+            format!("What they decided on your proposals, and version {version} to review.")
+        } else {
+            "What they decided on your proposals.".to_string()
+        },
+    )
+    .await?;
     mail::to(invitation.email.as_str())
         .queue(ReviewUpdateEmail {
             sender: sender.name.clone(),
@@ -385,6 +413,13 @@ pub async fn withdraw(
         .withdrawn_at(laravel::now())
         .await?;
 
+    tell_invitee(
+        &invitation,
+        InboxTone::Warning,
+        format!("{} withdrew the request to review {}", sender.name, invitation.title),
+        "There's nothing more you need to do.".to_string(),
+    )
+    .await?;
     mail::to(invitation.email.as_str())
         .queue(ReviewWithdrawnEmail {
             sender: sender.name.clone(),
@@ -395,6 +430,28 @@ pub async fn withdraw(
         .await?;
 
     Ok(Some(Ok(invitation.name)))
+}
+
+/// (ai) A note in the invitee's inbox when they have an account with the invited email; it opens their review page.
+async fn tell_invitee(
+    invitation: &ReviewInvitation,
+    tone: InboxTone,
+    title: String,
+    body: String,
+) -> laravel::Result<()> {
+    let Some(account) = User::first_where(User::email.eq(invitation.email.as_str())).await? else {
+        return Ok(());
+    };
+    inbox::ops::deliver(
+        account.id,
+        NewInboxItemDto {
+            tone,
+            title,
+            body: Some(body),
+            link: Some(format!("/review-requests/{}", invitation.id)),
+        },
+    )
+    .await
 }
 
 async fn of_agreement(

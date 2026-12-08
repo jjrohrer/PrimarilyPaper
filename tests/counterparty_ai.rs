@@ -38,6 +38,10 @@ async fn start_nda(app: &Application) -> laravel::Result<Started> {
 }
 
 async fn publish(app: &Application, started: &Started) -> laravel::Result<()> {
+    publish_with(app, started, "Acme, Inc.").await
+}
+
+async fn publish_with(app: &Application, started: &Started, party: &str) -> laravel::Result<()> {
     let view = documents::status::current_in_team(started.team, started.id)
         .await?
         .unwrap();
@@ -45,9 +49,7 @@ async fn publish(app: &Application, started: &Started) -> laravel::Result<()> {
     tree.iter_mut()
         .find(|block| block.id == "cover-party-1")
         .unwrap()
-        .content = vec![Span::Text {
-        text: "Acme, Inc.".into(),
-    }];
+        .content = vec![Span::Text { text: party.into() }];
     app.post(format!("/agreements/{}/drafts", started.id))
         .acting_as(&started.user)
         .json(json!({
@@ -482,4 +484,83 @@ async fn a_withdrawn_invitation_only_says_so_and_takes_no_answer(app: Applicatio
     );
 
     Ok(())
+}
+
+#[laravel::test]
+async fn someone_invited_who_has_an_account_reviews_from_their_inbox(app: Application) -> laravel::Result<()> {
+    let _mail = mail::fake();
+    let started = start_nda(&app).await?;
+    publish(&app, &started).await?;
+    let alex = create_alex().await?;
+    invite(&app, &started).await.assert_redirect();
+
+    let notes = inbox::status::recent(&alex, 10).await?;
+    assert_eq!(notes[0].title, "Please review Acme NDA");
+    let link = notes[0].link.clone().unwrap();
+    assert!(link.starts_with("/review-requests/"));
+
+    // (ai) Only the person invited, by their account's email.
+    let stranger = User::factory().create().await?;
+    app.get(&link).acting_as(&stranger).await.assert_not_found();
+    app.post(&link)
+        .acting_as(&stranger)
+        .json(json!({ "ready": true }))
+        .await
+        .assert_not_found();
+
+    app.get(&link)
+        .acting_as(&alex)
+        .await
+        .assert_inertia()
+        .component("domains/counterparty/Review")
+        .equals("review.action", link.as_str())
+        .equals("review.title", "Acme NDA");
+    app.post(&link)
+        .acting_as(&alex)
+        .json(json!({ "ready": true, "response": "Fine by us." }))
+        .await
+        .assert_session_has("status", "Thanks. We've told them you're ready to sign.");
+    assert!(inbox::status::recent(&alex, 10).await?[0].read, "answered, so settled");
+
+    // (ai) Updates and a withdrawal reach them in the app too.
+    let page = format!("/agreements/{}/review-invitations", started.id);
+    let invitation = link.rsplit('/').next().unwrap().to_string();
+    publish_with(&app, &started, "Acme Holdings, Inc.").await?;
+    app.post(format!("{page}/{invitation}/updates"))
+        .acting_as(&started.user)
+        .from(&page)
+        .form([("note", "")])
+        .await
+        .assert_redirect();
+    app.post(format!("{page}/{invitation}/withdrawals"))
+        .acting_as(&started.user)
+        .from(&page)
+        .form([("note", "")])
+        .await
+        .assert_redirect();
+    let titles: Vec<String> = inbox::status::recent(&alex, 10)
+        .await?
+        .into_iter()
+        .map(|note| note.title)
+        .collect();
+    let sender = started.user.name.clone();
+    assert_eq!(
+        titles,
+        vec![
+            format!("{sender} withdrew the request to review Acme NDA"),
+            format!("{sender} answered your review of Acme NDA"),
+            "Please review Acme NDA".to_string(),
+        ]
+    );
+    app.get(&link)
+        .acting_as(&alex)
+        .await
+        .assert_inertia()
+        .has_count("review.sections", 0);
+
+    Ok(())
+}
+
+async fn create_alex() -> laravel::Result<User> {
+    laravel::model::create!(User::factory() { email: "alex@globex.test", name: "Alex Kim" }).await
 }

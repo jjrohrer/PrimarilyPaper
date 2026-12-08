@@ -41,6 +41,20 @@ pub async fn open(user: &User, id: Uuid) -> laravel::Result<Option<Option<String
     Ok(Some(item.link))
 }
 
+/// (ai) Marks someone's unread notes that lead to `link` as read: the thing they were about has been done (a
+/// "Please sign" once they've signed, a "Please review" once they've answered).
+pub async fn mark_read_leading_to(user_id: i64, link: &str) -> laravel::Result<()> {
+    InboxItem::query()
+        .filter(InboxItem::user_id.eq(user_id))
+        .filter(InboxItem::link.eq(link))
+        .filter(InboxItem::read_at.is_null())
+        .update()
+        .read_at(laravel::now())
+        .await?;
+
+    Ok(())
+}
+
 pub async fn mark_all_read(user: &User) -> laravel::Result<()> {
     InboxItem::query()
         .filter(InboxItem::user_id.eq(user.id))
