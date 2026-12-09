@@ -909,7 +909,9 @@ async fn signers_can_give_a_title_and_a_notice_address_and_the_record_states_the
     app.post(format!("/agreements/{}/signatures", started.id))
         .acting_as(&started.user)
         .form([
-            ("signers[0][party]", "Party 1"),
+            // (ai) A party with no notice address field on the Cover Page: the address given here is used. (Where the
+            // Cover Page has the field, it wins; see counterparty_ai.)
+            ("signers[0][party]", "Guarantor"),
             ("signers[0][organization]", "Acme, Inc."),
             ("signers[0][name]", "Sam Rivera"),
             ("signers[0][email]", "sam@acme.test"),
