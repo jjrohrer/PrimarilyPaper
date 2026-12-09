@@ -7,11 +7,13 @@ import {
     Card,
     CheckCopyLink,
     LinkButton,
+    MenuItem,
     Modal,
     ModalButtons,
     MoreMenu,
     Page,
     Table,
+    TextButton,
     TextField,
 } from '../../../ui';
 import type { SharedProps } from '../../../ui';
@@ -107,12 +109,8 @@ export default function AgreementsIndex({
             <MoreMenu>
                 <Link href={`/agreements/${agreement.id}/suggestions`}>Suggestions</Link>
                 <Link href={`/agreements/${agreement.id}/reviews`}>AI reviews</Link>
-                <button type="button" onClick={() => setRenaming(agreement)}>
-                    Rename
-                </button>
-                <button type="button" onClick={() => setArchiving(agreement)}>
-                    Archive
-                </button>
+                <MenuItem onClick={() => setRenaming(agreement)}>Rename</MenuItem>
+                <MenuItem onClick={() => setArchiving(agreement)}>Archive</MenuItem>
             </MoreMenu>
         </>
     );
@@ -127,7 +125,7 @@ export default function AgreementsIndex({
             {to_sign.length > 0 && (
                 <div className="mb-6">
                     <Card title="Waiting for your signature">
-                        <ul className="divide-y divide-stone-200">
+                        <ul className="divide-y divide-line-soft">
                             {to_sign.map((each) => (
                                 <li
                                     key={each.signer_id}
@@ -135,7 +133,7 @@ export default function AgreementsIndex({
                                 >
                                     <span>
                                         <span className="font-medium">{each.title}</span>{' '}
-                                        <span className="text-stone-500">
+                                        <span className="text-ink-3">
                                             ·{' '}
                                             {each.sent_by_me
                                                 ? 'you sent this'
@@ -154,7 +152,7 @@ export default function AgreementsIndex({
             {to_review.length > 0 && (
                 <div className="mb-6">
                     <Card title="Waiting for your review">
-                        <ul className="divide-y divide-stone-200">
+                        <ul className="divide-y divide-line-soft">
                             {to_review.map((each) => (
                                 <li
                                     key={each.invitation_id}
@@ -162,11 +160,11 @@ export default function AgreementsIndex({
                                 >
                                     <span>
                                         <span className="font-medium">{each.title}</span>{' '}
-                                        <span className="text-stone-500">
+                                        <span className="text-ink-3">
                                             · version {each.version} · from {each.sent_by}
                                         </span>
                                         {nowToSign.has(each.document_id) && (
-                                            <span className="block text-amber-900">
+                                            <span className="block text-warning-ink">
                                                 Also sent for signature (above). Respond to this review only if you have
                                                 further changes.
                                             </span>
@@ -187,7 +185,7 @@ export default function AgreementsIndex({
             {sharedOnly.length > 0 && (
                 <div className="mb-6">
                     <Card title="Shared with you">
-                        <ul className="divide-y divide-stone-200">
+                        <ul className="divide-y divide-line-soft">
                             {sharedOnly.map((each, index) => (
                                 <li
                                     key={`${each.link}-${index}`}
@@ -195,10 +193,10 @@ export default function AgreementsIndex({
                                 >
                                     <span>
                                         <span className="font-medium">{each.title}</span>{' '}
-                                        <span className="text-stone-500">
+                                        <span className="text-ink-3">
                                             · version {each.version} · from {each.sent_by}
                                         </span>
-                                        <span className="block text-stone-600">{each.state}</span>
+                                        <span className="block text-ink-2">{each.state}</span>
                                     </span>
                                     <Link href={each.link} className="underline">
                                         Open
@@ -210,9 +208,9 @@ export default function AgreementsIndex({
                 </div>
             )}
             {agreements.length === 0 && archived.length > 0 ? (
-                <p className="text-sm text-stone-600">No active agreements. Archived agreements are listed below.</p>
+                <p className="text-sm text-ink-2">No active agreements. Archived agreements are listed below.</p>
             ) : agreements.length === 0 && visitor ? (
-                <p className="text-sm text-stone-600">
+                <p className="text-sm text-ink-2">
                     No agreements of your own yet.{' '}
                     <Link href="/templates" className="underline">
                         New agreement
@@ -222,7 +220,7 @@ export default function AgreementsIndex({
                 <>
                     <ExplainerCarousel />
                     <Card title="No agreements yet">
-                        <p className="mb-4 max-w-xl text-sm text-stone-600">
+                        <p className="mb-4 max-w-xl text-sm text-ink-2">
                             Start from a standard template or a blank page.
                         </p>
                         <LinkButton href="/templates">New agreement</LinkButton>
@@ -241,7 +239,7 @@ export default function AgreementsIndex({
                                             {signatures[agreement.id].version}
                                         </Badge>
                                         {signatures[agreement.id].title !== agreement.title && (
-                                            <span className="ml-2 text-xs font-normal text-stone-500">
+                                            <span className="ml-2 text-xs font-normal text-ink-3">
                                                 sent as “{signatures[agreement.id].title}”
                                             </span>
                                         )}
@@ -256,10 +254,10 @@ export default function AgreementsIndex({
                             <td className="px-3 py-2 tabular-nums">
                                 {agreement.published ?? '—'}
                                 {agreement.published !== null && agreement.version !== `${agreement.published}.0` && (
-                                    <span className="block text-xs text-stone-500">+ unpublished changes</span>
+                                    <span className="block text-xs text-ink-3">+ unpublished changes</span>
                                 )}
                                 {agreement.published === null && (
-                                    <span className="block text-xs text-stone-500">draft only</span>
+                                    <span className="block text-xs text-ink-3">draft only</span>
                                 )}
                             </td>
                             <td className="hidden space-x-4 px-3 py-2 text-right whitespace-nowrap sm:table-cell">
@@ -272,19 +270,19 @@ export default function AgreementsIndex({
 
             {archived.length > 0 && (
                 <section className="mt-8">
-                    <button
-                        type="button"
+                    <Button
+                        variant="quiet"
                         aria-expanded={showArchived}
                         onClick={() => setShowArchived(!showArchived)}
-                        className="text-sm font-medium text-stone-600 hover:text-stone-900"
+                        className="-ml-3"
                     >
                         {showArchived ? '▾' : '▸'} Archived ({archived.length})
-                    </button>
+                    </Button>
                     {showArchived && (
                         <div className="mt-3">
                             <Table head={['Title', 'Published', '']}>
                                 {archived.map((agreement) => (
-                                    <tr key={agreement.id} className="text-stone-500">
+                                    <tr key={agreement.id} className="text-ink-3">
                                         <td className="px-3 py-2">{agreement.title}</td>
                                         <td className="px-3 py-2 tabular-nums">
                                             {agreement.published ?? '—'}
@@ -297,17 +295,16 @@ export default function AgreementsIndex({
                                             )}
                                         </td>
                                         <td className="px-3 py-2 text-right">
-                                            <button
-                                                type="button"
+                                            <TextButton
                                                 onClick={() =>
                                                     router.delete(`/agreements/${agreement.id}/archive`, {
                                                         preserveScroll: true,
                                                     })
                                                 }
-                                                className="text-stone-700 underline hover:text-stone-900"
+                                                className="text-ink-2"
                                             >
                                                 Restore
-                                            </button>
+                                            </TextButton>
                                         </td>
                                     </tr>
                                 ))}
@@ -338,7 +335,7 @@ export default function AgreementsIndex({
                                     required
                                     error={errors.name}
                                 />
-                                <p className="text-xs text-stone-500">
+                                <p className="text-xs text-ink-3">
                                     Also updates the title in the agreement text, as a new draft.
                                 </p>
                                 <ModalButtons
@@ -354,14 +351,14 @@ export default function AgreementsIndex({
 
             <Modal open={archiving !== null} onClose={() => setArchiving(null)} title="Archive this agreement?">
                 {archiving && (
-                    <div className="space-y-4 text-sm text-stone-700">
+                    <div className="space-y-4 text-sm text-ink-2">
                         <p>
-                            <span className="font-medium text-stone-900">{archiving.title}</span> will be removed from
-                            this list and hidden from connected AI tools. Versions and history are kept, and it can be
+                            <span className="font-medium text-ink">{archiving.title}</span> will be removed from this
+                            list and hidden from connected AI tools. Versions and history are kept, and it can be
                             restored from Archived.
                         </p>
                         {signatures[archiving.id]?.state === 'open' && (
-                            <p className="rounded-md bg-amber-50 px-3 py-2 text-amber-950 ring-1 ring-amber-300">
+                            <p className="rounded-md bg-warning-soft px-3 py-2 text-warning-ink ring-1 ring-warning-line">
                                 Version {signatures[archiving.id].version} is out for signature. Archiving withdraws the
                                 request and disables the signing links; signers with an account are notified. Restoring
                                 the agreement does not resend it.

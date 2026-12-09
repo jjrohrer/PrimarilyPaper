@@ -1,6 +1,6 @@
 import { useState } from 'react';
 
-import { Badge, Button, Card, SectionRef } from '../ui';
+import { AddButton, Badge, Button, Card, RadioCard, SectionRef, Select, TextArea, TextButton, ToolButton } from '../ui';
 import type { Section } from '../ui';
 import type { Block } from './AgreementEditor';
 import { ClauseEditor, fromText, type PickableSection, type Span } from './ClauseEditor';
@@ -21,9 +21,6 @@ export function sectionName(section: Section | undefined): string {
     const number = section.reference?.replace(/^Section /, '') ?? '';
     return `${number} ${section.heading ?? section.text.slice(0, 60)}`.trim();
 }
-
-const REF =
-    'font-semibold whitespace-nowrap text-indigo-700 underline decoration-indigo-300 underline-offset-2 hover:text-indigo-900 hover:decoration-indigo-600';
 
 /**
  * (ai) A Change's text with its section references by today's numbers. `link` says what a reference does: open the
@@ -48,19 +45,7 @@ export function ChangeSpans({
                 if (link === 'jump')
                     return <SectionRef key={index} target={span.target} label={reference(span.target)} />;
                 if (link)
-                    return (
-                        <button
-                            key={index}
-                            type="button"
-                            onClick={(event) => {
-                                event.stopPropagation();
-                                link(span.target);
-                            }}
-                            className={REF}
-                        >
-                            {reference(span.target)}
-                        </button>
-                    );
+                    return <SectionRef key={index} target={span.target} label={reference(span.target)} onGo={link} />;
                 return <span key={index}>{reference(span.target)}</span>;
             })}
         </>
@@ -114,7 +99,7 @@ export function Changes({ changes, sections, locked = false, onChange, onShow }:
     return (
         <div className="space-y-3">
             {changes.length === 0 && !adding && (
-                <p className="text-sm text-stone-600">
+                <p className="text-sm text-ink-2">
                     No changes: this agreement uses the standard terms exactly as published.
                 </p>
             )}
@@ -131,8 +116,10 @@ export function Changes({ changes, sections, locked = false, onChange, onShow }:
                                 {locked ? (
                                     <Badge tone="info">{effectWords(effect)}</Badge>
                                 ) : (
-                                    <select
-                                        aria-label={`${label}: what it does`}
+                                    <Select
+                                        label={`${label}: what it does`}
+                                        labelHidden
+                                        compact
                                         value={effect}
                                         onChange={(event) => {
                                             const next = event.target.value as Effect;
@@ -142,7 +129,6 @@ export function Changes({ changes, sections, locked = false, onChange, onShow }:
                                                 `${label} now ${effectWords(next)} ${sectionName(target)}`,
                                             );
                                         }}
-                                        className="rounded-md border border-stone-300 bg-white px-2 py-1 text-sm"
                                     >
                                         {EFFECTS.map((each) => {
                                             // (ai) Replacing or adding needs words, so write them before switching.
@@ -154,18 +140,17 @@ export function Changes({ changes, sections, locked = false, onChange, onShow }:
                                                 </option>
                                             );
                                         })}
-                                    </select>
+                                    </Select>
                                 )}
-                                <button
-                                    type="button"
+                                <TextButton
                                     onClick={() => change.amends && onShow(change.amends.target, from)}
-                                    className="font-medium text-indigo-700 underline hover:text-indigo-900"
+                                    className="font-medium text-accent"
                                 >
                                     Section {sectionName(target)}
-                                </button>
+                                </TextButton>
                                 {!locked && (
-                                    <button
-                                        type="button"
+                                    <ToolButton
+                                        tone="danger"
                                         aria-label={`Remove ${label}`}
                                         title={`Remove ${label}`}
                                         onClick={() =>
@@ -174,10 +159,10 @@ export function Changes({ changes, sections, locked = false, onChange, onShow }:
                                                 `Removed ${label} (${sectionName(target)})`,
                                             )
                                         }
-                                        className="ml-auto px-1 text-stone-400 hover:text-red-700"
+                                        className="ml-auto"
                                     >
                                         ✕
-                                    </button>
+                                    </ToolButton>
                                 )}
                             </div>
                             {locked ? (
@@ -220,13 +205,7 @@ export function Changes({ changes, sections, locked = false, onChange, onShow }:
                         }}
                     />
                 ) : (
-                    <button
-                        type="button"
-                        onClick={() => setAdding(true)}
-                        className="w-full rounded-lg border border-dashed border-stone-300 px-4 py-3 text-sm text-stone-600 hover:border-stone-400 hover:bg-white hover:text-stone-900"
-                    >
-                        + Add change
-                    </button>
+                    <AddButton onClick={() => setAdding(true)}>Add change</AddButton>
                 ))}
         </div>
     );
@@ -266,7 +245,7 @@ function ChangeText({
 
     if (editing) {
         return (
-            <div className="mt-2 mb-8 rounded-md px-3 py-2 ring-1 ring-stone-300">
+            <div className="mt-2 mb-8 rounded-md px-3 py-2 ring-1 ring-line">
                 <ClauseEditor
                     spans={content}
                     label={(id) => sections.find((section) => section.id === id)?.reference ?? 'missing section'}
@@ -298,10 +277,10 @@ function ChangeText({
                 event.preventDefault();
                 setEditing(true);
             }}
-            className="group mt-2 cursor-text rounded-md px-3 py-2 leading-relaxed ring-1 ring-stone-200 hover:ring-stone-300 focus:ring-2 focus:ring-stone-300 focus:outline-none"
+            className="group mt-2 cursor-text rounded-md px-3 py-2 leading-relaxed ring-1 ring-line-soft hover:ring-line focus:ring-2 focus:ring-line focus:outline-none"
         >
             {blank(content) ? (
-                <span className="text-stone-400">
+                <span className="text-ink-faint">
                     {optional
                         ? 'Optional: why, or what applies instead'
                         : 'What this deal says instead, or in addition'}
@@ -309,7 +288,7 @@ function ChangeText({
             ) : (
                 <ChangeSpans content={content} sections={sections} link={onShow} />
             )}
-            <span className="ml-2 text-xs text-stone-400 opacity-0 group-hover:opacity-100 group-focus:opacity-100">
+            <span className="ml-2 text-xs text-ink-faint opacity-0 group-hover:opacity-100 group-focus:opacity-100">
                 Click to edit · Type {'{{'} to reference a section
             </span>
         </div>
@@ -350,60 +329,48 @@ function NewChange({
                     );
                 }}
             >
-                <label className="block text-sm">
-                    <span className="font-medium text-stone-700">Which section of the Standard Terms?</span>
-                    <select
-                        autoFocus
-                        value={target}
-                        onChange={(event) => setTarget(event.target.value)}
-                        className="mt-1 block w-full rounded-md border border-stone-300 bg-white px-2 py-2"
-                    >
-                        <option value="">Choose a section…</option>
-                        {numbered.map((each) => (
-                            <option key={each.id} value={each.id}>
-                                {' '.repeat((each.depth - 1) * 3)}
-                                {sectionName(each)}
-                            </option>
-                        ))}
-                    </select>
-                </label>
+                <Select
+                    label="Which section of the Standard Terms?"
+                    autoFocus
+                    value={target}
+                    onChange={(event) => setTarget(event.target.value)}
+                >
+                    <option value="">Choose a section…</option>
+                    {numbered.map((each) => (
+                        <option key={each.id} value={each.id}>
+                            {' '.repeat((each.depth - 1) * 3)}
+                            {sectionName(each)}
+                        </option>
+                    ))}
+                </Select>
                 <fieldset className="text-sm">
-                    <legend className="font-medium text-stone-700">What does this deal do with it?</legend>
+                    <legend className="font-medium text-ink-2">What does this deal do with it?</legend>
                     <div className="mt-1 grid gap-2 sm:grid-cols-3">
                         {EFFECTS.map((each) => (
-                            <label
+                            <RadioCard
                                 key={each.value}
-                                className={`rounded-md border px-3 py-2 ${effect === each.value ? 'border-indigo-400 bg-indigo-50' : 'border-stone-300'}`}
-                            >
-                                <input
-                                    type="radio"
-                                    name="effect"
-                                    value={each.value}
-                                    checked={effect === each.value}
-                                    onChange={() => setEffect(each.value)}
-                                    className="mr-2"
-                                />
-                                <span className="font-medium">{each.label}</span>
-                                <span className="mt-0.5 block text-xs text-stone-500">{each.hint}</span>
-                            </label>
+                                name="effect"
+                                value={each.value}
+                                checked={effect === each.value}
+                                onChange={() => setEffect(each.value)}
+                                title={each.label}
+                                hint={each.hint}
+                            />
                         ))}
                     </div>
                 </fieldset>
                 {effect !== 'removes' && (
-                    <label className="block text-sm">
-                        <span className="font-medium text-stone-700">
-                            {effect === 'replaces' ? 'What it says instead' : 'What it adds'}
-                        </span>
-                        <textarea
-                            value={text}
-                            onChange={(event) => setText(event.target.value)}
-                            className="mt-1 block min-h-20 w-full rounded-md border border-stone-300 px-3 py-2 text-base"
-                        />
-                        <span className="mt-1 block text-xs text-stone-500">
-                            To refer to another section, write its number in double braces, like {'{{4.3}}'}. Once
-                            added, click the text to edit it, and type {'{{'} to pick a section from a list.
-                        </span>
-                    </label>
+                    <TextArea
+                        label={effect === 'replaces' ? 'What it says instead' : 'What it adds'}
+                        value={text}
+                        onChange={(event) => setText(event.target.value)}
+                        hint={
+                            <>
+                                To refer to another section, write its number in double braces, like {'{{4.3}}'}. Once
+                                added, click the text to edit it, and type {'{{'} to pick a section from a list.
+                            </>
+                        }
+                    />
                 )}
                 <div className="flex justify-end gap-2">
                     <Button variant="secondary" type="button" onClick={onCancel}>

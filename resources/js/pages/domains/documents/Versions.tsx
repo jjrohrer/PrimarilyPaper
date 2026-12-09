@@ -1,7 +1,7 @@
 import { Form, Link, router } from '@inertiajs/react';
 import { useState } from 'react';
 
-import { Badge, BlankFields, Button, Card, LinkButton, Page } from '../../../ui';
+import { Badge, BlankFields, Button, Card, LinkButton, Page, Radio, Select } from '../../../ui';
 import { when } from '../../../signing/SignerList';
 import { NetChanges, type NetChange } from '../../../versions/NetChanges';
 
@@ -61,7 +61,7 @@ export default function Versions({ publications, signed_version, blank_fields }:
             {published.length > 0 && !pending && signed_version === published[0].number && (
                 <div className="mb-6">
                     <Card title={`Version ${signed_version} is signed`}>
-                        <p className="mb-3 text-sm text-stone-600">
+                        <p className="mb-3 text-sm text-ink-2">
                             To amend it, edit the agreement and publish a new version. Version {signed_version} remains
                             in effect until the new version is signed.
                         </p>
@@ -74,7 +74,7 @@ export default function Versions({ publications, signed_version, blank_fields }:
                 <div className="mb-6">
                     <Card title={`Version ${published[0].number} published`}>
                         {signed_version && signed_version !== published[0].number && (
-                            <p className="mb-3 text-sm text-amber-950">
+                            <p className="mb-3 text-sm text-warning-ink">
                                 Version {signed_version} remains the signed agreement until version{' '}
                                 {published[0].number} is signed by all parties.
                             </p>
@@ -98,25 +98,25 @@ export default function Versions({ publications, signed_version, blank_fields }:
                     }
                 >
                     {current && (
-                        <p className="mb-3 rounded-md bg-emerald-50 px-3 py-2 text-sm text-emerald-950 ring-1 ring-emerald-200">
+                        <p className="mb-3 rounded-md bg-success-soft px-3 py-2 text-sm text-success-ink ring-1 ring-success-line">
                             This draft is identical to version {current.number}
                             {current.number === signed_version ? ', the signed version' : ''}. It does not need to be
                             published again.
                         </p>
                     )}
                     {signed_version && (
-                        <p className="mb-3 rounded-md bg-amber-50 px-3 py-2 text-sm text-amber-950 ring-1 ring-amber-300">
+                        <p className="mb-3 rounded-md bg-warning-soft px-3 py-2 text-sm text-warning-ink ring-1 ring-warning-line">
                             Version {signed_version} is signed. Publishing creates a new version; version{' '}
                             {signed_version} remains in effect until the new version is signed.
                         </p>
                     )}
                     {published.length === 0 ? (
-                        <p className="mb-3 text-sm text-stone-600">
+                        <p className="mb-3 text-sm text-ink-2">
                             Once published, version 1.0 can be sent for signature or counterparty review.
                         </p>
                     ) : (
                         <>
-                            <p className="mb-3 text-sm text-stone-600">
+                            <p className="mb-3 text-sm text-ink-2">
                                 {pending.changes.length} section{pending.changes.length === 1 ? '' : 's'} changed since{' '}
                                 {pending.since}.
                             </p>
@@ -133,37 +133,30 @@ export default function Versions({ publications, signed_version, blank_fields }:
                                 {published.length > 0 && (
                                     <fieldset className="space-y-1 text-sm">
                                         <legend className="sr-only">Size of change</legend>
-                                        <label className="flex items-start gap-2">
-                                            <input
-                                                type="radio"
-                                                name="bump"
-                                                value="minor"
-                                                defaultChecked
-                                                className="mt-1"
-                                            />
-                                            <span>
-                                                <span className="font-medium">Minor</span>{' '}
-                                                <span className="text-stone-500">
-                                                    (1.1, 1.2…): incremental changes, such as accepted suggestions.
-                                                </span>
-                                            </span>
-                                        </label>
-                                        <label className="flex items-start gap-2">
-                                            <input type="radio" name="bump" value="major" className="mt-1" />
-                                            <span>
-                                                <span className="font-medium">Major</span>{' '}
-                                                <span className="text-stone-500">
-                                                    (2.0): a new baseline, such as new deal terms.
-                                                </span>
-                                            </span>
-                                        </label>
+                                        <Radio
+                                            name="bump"
+                                            value="minor"
+                                            defaultChecked
+                                            label={<span className="font-medium">Minor</span>}
+                                            hint="(1.1, 1.2…): incremental changes, such as accepted suggestions."
+                                        />
+                                        <Radio
+                                            name="bump"
+                                            value="major"
+                                            label={<span className="font-medium">Major</span>}
+                                            hint="(2.0): a new baseline, such as new deal terms."
+                                        />
                                     </fieldset>
                                 )}
                                 {published.length === 0 && <input type="hidden" name="bump" value="minor" />}
                                 {blank_fields.length > 0 && (
                                     <BlankFields fields={blank_fields} confirmed={blankOk} onConfirm={setBlankOk} />
                                 )}
-                                <Button type="submit" disabled={processing || (blank_fields.length > 0 && !blankOk)}>
+                                <Button
+                                    type="submit"
+                                    processing={processing}
+                                    disabled={blank_fields.length > 0 && !blankOk}
+                                >
                                     Publish {published.length === 0 ? '1.0' : ''}
                                 </Button>
                             </>
@@ -172,7 +165,7 @@ export default function Versions({ publications, signed_version, blank_fields }:
                 </Card>
             ) : published.length > 0 ? null : (
                 <Card title="Nothing to publish" muted>
-                    <p className="text-sm text-stone-600">
+                    <p className="text-sm text-ink-2">
                         {published.length === 0
                             ? 'There are no drafts yet.'
                             : 'No drafts since the last published version, or they add up to no change.'}
@@ -190,9 +183,12 @@ export default function Versions({ publications, signed_version, blank_fields }:
                                 : `Compare ${published[0].number} with an earlier version`
                         }
                         action={
-                            <label className="flex items-center gap-2 text-sm">
+                            <span className="flex items-center gap-2 text-sm">
                                 Compare with
-                                <select
+                                <Select
+                                    label="Compare with"
+                                    labelHidden
+                                    compact
                                     value={comparison?.from ?? ''}
                                     onChange={(event) =>
                                         router.get(
@@ -201,7 +197,6 @@ export default function Versions({ publications, signed_version, blank_fields }:
                                             { preserveScroll: true },
                                         )
                                     }
-                                    className="rounded border border-stone-300 px-2 py-1"
                                 >
                                     <option value="">choose…</option>
                                     {published.slice(1).map((publication) => (
@@ -210,21 +205,21 @@ export default function Versions({ publications, signed_version, blank_fields }:
                                             {publication.major ? ' (major)' : ''}
                                         </option>
                                     ))}
-                                </select>
-                            </label>
+                                </Select>
+                            </span>
                         }
                     >
                         {comparison ? (
                             <NetChanges changes={comparison.changes} />
                         ) : (
-                            <p className="text-sm text-stone-600">
+                            <p className="text-sm text-ink-2">
                                 Pick a version to see everything that changed since then, in one list.
                             </p>
                         )}
                     </Card>
                 </div>
             )}
-            {published.length === 0 && <p className="text-sm text-stone-500">Nothing published yet.</p>}
+            {published.length === 0 && <p className="text-sm text-ink-3">Nothing published yet.</p>}
             <ol className="space-y-4">
                 {published.map((publication) => (
                     <li key={publication.number}>
@@ -233,7 +228,7 @@ export default function Versions({ publications, signed_version, blank_fields }:
                                 <span className="flex flex-wrap items-center gap-2">
                                     <Badge tone="info">{publication.number}</Badge>
                                     {publication.major && publication.number !== '1.0' && <Badge>Major</Badge>}
-                                    <span className="font-normal text-stone-500">
+                                    <span className="font-normal text-ink-3">
                                         {publication.published_by ?? 'Someone'} · {when(publication.published_at)}
                                     </span>
                                     {publication.number === signed_version && <Badge tone="info">Signed</Badge>}
@@ -247,17 +242,17 @@ export default function Versions({ publications, signed_version, blank_fields }:
                                 )
                             }
                         >
-                            <p className="mb-2 text-sm text-stone-600">
+                            <p className="mb-2 text-sm text-ink-2">
                                 {publication.previous
                                     ? `Since ${publication.previous}: ${publication.changes.length} section${publication.changes.length === 1 ? '' : 's'} changed.`
                                     : null}
                             </p>
                             {publication.previous && <NetChanges changes={publication.changes} />}
-                            <p className="mt-2 flex flex-wrap items-baseline justify-between gap-x-4 font-mono text-[11px] break-all text-stone-400">
+                            <p className="mt-2 flex flex-wrap items-baseline justify-between gap-x-4 font-mono text-xs break-all text-ink-faint">
                                 <span>sha256 {publication.content_hash}</span>
                                 <a
                                     href={`/agreements/${id}/versions/${publication.version_id}/printout`}
-                                    className="font-sans text-sm text-stone-600 underline hover:text-stone-900"
+                                    className="font-sans text-sm text-ink-2 underline hover:text-ink"
                                 >
                                     Printout and PDF
                                 </a>

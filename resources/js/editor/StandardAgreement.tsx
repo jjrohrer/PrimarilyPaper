@@ -48,7 +48,7 @@ export function StandardAgreement({ standard, fields, changes, sections, printou
                     title="Cover Page"
                     note="Deal details referenced by the Standard Terms."
                     status={
-                        <span className={filled < fields.length ? 'text-amber-700' : 'text-emerald-700'}>
+                        <span className={filled < fields.length ? 'text-warning-ink' : 'text-success-ink'}>
                             {filled} of {fields.length} filled in
                         </span>
                     }
@@ -61,16 +61,16 @@ export function StandardAgreement({ standard, fields, changes, sections, printou
                     number={2}
                     title="Standard Terms"
                     note="Used exactly as published."
-                    status={<span className="text-emerald-700">✓ Unchanged</span>}
+                    status={<span className="text-success-ink">✓ Unchanged</span>}
                 />
                 <Card>
                     <div className="flex flex-wrap items-start justify-between gap-4">
                         <div className="min-w-0">
                             <p className="font-semibold">{standard}</p>
-                            <p className="mt-1 text-sm text-stone-600">
+                            <p className="mt-1 text-sm text-ink-2">
                                 {terms.filter((section) => section.kind === 'clause').length} sections, as published
                             </p>
-                            <p className="mt-3 flex items-center gap-2 text-sm text-stone-700">
+                            <p className="mt-3 flex items-center gap-2 text-sm text-ink-2">
                                 <LockIcon />
                                 Not editable. Record deviations under Changes.
                             </p>
@@ -88,7 +88,7 @@ export function StandardAgreement({ standard, fields, changes, sections, printou
                     title="Changes"
                     note="Amendments to the Standard Terms. Each takes precedence over the section it references."
                     status={
-                        <span className="text-stone-500">
+                        <span className="text-ink-3">
                             {changes.length} {changes.length === 1 ? 'change' : 'changes'}
                         </span>
                     }
@@ -115,7 +115,7 @@ export function StandardAgreement({ standard, fields, changes, sections, printou
                         />
                     </div>
                 )}
-                <p className="mb-4 flex items-center gap-2 rounded-md bg-stone-100 px-3 py-2 text-sm text-stone-700">
+                <p className="mb-4 flex items-center gap-2 rounded-md bg-surface-muted px-3 py-2 text-sm text-ink-2">
                     <LockIcon />
                     {changes.length > 0 && as === 'amended'
                         ? 'A reading aid: the terms with each Change shown where it applies. The agreement itself is the Cover Page, the Changes and these terms unchanged.'
@@ -142,7 +142,7 @@ function Terms({ terms, changes, sections }: { terms: Section[]; changes: Block[
                         .map((change) => (
                             <p
                                 key={change.id}
-                                className="mt-1 rounded-md bg-indigo-50 px-3 py-1.5 text-sm text-indigo-900 ring-1 ring-indigo-200"
+                                className="mt-1 rounded-md bg-accent-soft px-3 py-1.5 text-sm text-accent-strong ring-1 ring-accent-line"
                             >
                                 Changed by Change {changes.indexOf(change) + 1} (
                                 {effectWords(change.amends!.effect as Effect)}{' '}
@@ -180,7 +180,7 @@ function Amended({ terms, changes, sections }: { terms: Section[]; changes: Bloc
                 const out = struck(section.id) || coveredByParent(section.id);
                 return (
                     <div key={section.id} style={{ marginLeft: `${Math.max(0, section.depth - 1) * 1.5}rem` }}>
-                        <div className={out ? 'text-stone-400 line-through [&_a]:text-stone-400' : ''}>
+                        <div className={out ? 'text-ink-faint line-through [&_a]:text-ink-faint' : ''}>
                             <ClauseText section={section} />
                         </div>
                         {own.map((change) => {
@@ -188,15 +188,15 @@ function Amended({ terms, changes, sections }: { terms: Section[]; changes: Bloc
                             return (
                                 <div
                                     key={change.id}
-                                    className="mt-1 border-l-4 border-indigo-400 bg-indigo-50/60 py-1.5 pr-3 pl-3 leading-relaxed"
+                                    className="mt-1 border-l-4 border-accent bg-accent-soft/60 py-1.5 pr-3 pl-3 leading-relaxed"
                                 >
-                                    <span className="mr-1 text-xs font-semibold tracking-wide text-indigo-800 uppercase">
+                                    <span className="mr-1 text-xs font-semibold tracking-wide text-accent-strong uppercase">
                                         Change {changes.indexOf(change) + 1} · {effectWords(effect)}
                                     </span>
                                     {change.content.length > 0 ? (
                                         <ChangeSpans content={change.content} sections={sections} link="jump" />
                                     ) : (
-                                        <span className="text-stone-600">This section does not apply.</span>
+                                        <span className="text-ink-2">This section does not apply.</span>
                                     )}
                                 </div>
                             );
@@ -221,14 +221,14 @@ function Printout({
     terms: Section[];
 }) {
     return (
-        <article className="space-y-8 rounded-lg border border-stone-200 bg-white p-8 leading-relaxed">
+        <article className="space-y-8 rounded-lg border border-line-soft bg-surface p-8 leading-relaxed">
             <section>
                 <h2 className="mb-3 text-lg font-semibold">Cover Page</h2>
                 <dl className="grid gap-x-6 gap-y-2 sm:grid-cols-[14rem_minmax(0,1fr)]">
                     {fields.map((field) => (
                         <div key={field.id} className="contents">
                             <dt className="font-medium">{field.heading}</dt>
-                            <dd>{fieldValue(field) || <span className="text-amber-700">not filled in</span>}</dd>
+                            <dd>{fieldValue(field) || <span className="text-warning-ink">not filled in</span>}</dd>
                         </div>
                     ))}
                 </dl>
@@ -236,7 +236,7 @@ function Printout({
             {changes.length > 0 && (
                 <section>
                     <h2 className="mb-1 text-lg font-semibold">Changes</h2>
-                    <p className="mb-3 text-sm text-stone-600">
+                    <p className="mb-3 text-sm text-ink-2">
                         Where they conflict, these Changes control over the Cover Page and the Standard Terms.
                     </p>
                     <ol className="space-y-2">
@@ -280,12 +280,12 @@ function PartHeading({
         <div className="mb-3 flex flex-wrap items-end justify-between gap-2">
             <div>
                 <h2 className="flex items-center gap-2 text-lg font-semibold">
-                    <span className="inline-flex size-7 items-center justify-center rounded-full bg-stone-900 text-sm text-white">
+                    <span className="inline-flex size-7 items-center justify-center rounded-full bg-action text-sm text-on-action">
                         {number}
                     </span>
                     {title}
                 </h2>
-                <p className="mt-1 text-sm text-stone-600">{note}</p>
+                <p className="mt-1 text-sm text-ink-2">{note}</p>
             </div>
             <p className="text-sm font-medium">{status}</p>
         </div>

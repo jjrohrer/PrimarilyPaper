@@ -21,10 +21,10 @@ const label = {
  * section's whole text (a usability test found added sections cut to their first words).
  */
 export function NetChanges({ changes }: { changes: NetChange[] }) {
-    if (changes.length === 0) return <p className="text-sm text-stone-500">No changes.</p>;
+    if (changes.length === 0) return <p className="text-sm text-ink-3">No changes.</p>;
 
     return (
-        <ul className="divide-y divide-stone-200 rounded-md border border-stone-200 text-sm">
+        <ul className="divide-y divide-line-soft rounded-md border border-line-soft text-sm">
             {changes.map((change, index) => (
                 <li key={`${change.section_id}-${change.kind}-${index}`} className="space-y-1 px-3 py-2">
                     <div className="flex flex-wrap items-center gap-2">

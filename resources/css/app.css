@@ -14,6 +14,11 @@
     --font-serif: 'Instrument Serif', ui-serif, Georgia, serif;
 }
 
+/* (ai) The selected clause in the editor: a thin accent edge on the left. */
+@utility edge-accent {
+    box-shadow: inset 2px 0 0 var(--color-accent-line);
+}
+
 @layer base {
     /* (ai) Everything clickable shows the hand. Tailwind v4 leaves buttons on the default arrow. */
     button:not(:disabled),

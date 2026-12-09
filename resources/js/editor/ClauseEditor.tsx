@@ -7,6 +7,7 @@ import { Plugin } from '@tiptap/pm/state';
 import { Decoration, DecorationSet, type EditorView } from '@tiptap/pm/view';
 import { EditorContent, NodeViewWrapper, ReactNodeViewRenderer, useEditor, type NodeViewProps } from '@tiptap/react';
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import { MenuItem, ToolButton } from '../ui';
 
 /**
  * (ai) Edits one clause in place, the way Notion does: the text stays where it is, with a faint tint, references stay
@@ -56,9 +57,8 @@ interface Props {
 const TINT = 'rgb(255 252 240)';
 // (ai) References look the same while editing as when reading (a link), and act as one unit: selecting one tints it.
 const CHIP =
-    'rounded-sm font-semibold whitespace-nowrap text-indigo-700 underline decoration-indigo-300 underline-offset-2 select-none';
-const TERM =
-    'font-medium text-indigo-600 underline decoration-dotted decoration-indigo-400 decoration-1 underline-offset-4';
+    'rounded-sm font-semibold whitespace-nowrap text-accent underline decoration-accent-line underline-offset-2 select-none';
+const TERM = 'font-medium text-accent underline decoration-dotted decoration-accent decoration-1 underline-offset-4';
 
 export function ClauseEditor({
     lead,
@@ -402,7 +402,7 @@ export function ClauseEditor({
                                 return;
                             save({ flash: true });
                         }}
-                        className="outline-none empty:before:font-normal empty:before:text-stone-400 empty:before:content-[attr(data-placeholder)]"
+                        className="outline-none empty:before:font-normal empty:before:text-ink-faint empty:before:content-[attr(data-placeholder)]"
                     >
                         {heading ?? ''}
                     </span>
@@ -418,28 +418,27 @@ export function ClauseEditor({
             </span>
 
             {query && (
-                <div className="absolute top-full left-0 z-20 mt-8 max-h-56 w-[28rem] max-w-full overflow-y-auto rounded-md border border-stone-300 bg-white text-sm shadow-lg">
-                    <p className="px-3 py-1 text-xs text-stone-500">
+                <div className="absolute top-full left-0 z-20 mt-8 max-h-56 w-[28rem] max-w-full overflow-y-auto rounded-md border border-line bg-surface text-sm shadow-pop">
+                    <p className="px-3 py-1 text-xs text-ink-3">
                         Reference a section{query.text ? ` matching “${query.text}”` : ''} · ↑↓ and Enter
                     </p>
-                    {matches.length === 0 && <p className="px-3 py-1.5 text-stone-500">No section matches.</p>}
+                    {matches.length === 0 && <p className="px-3 py-1.5 text-ink-3">No section matches.</p>}
                     {matches.map((section, index) => (
-                        <button
+                        <MenuItem
                             key={section.id}
-                            type="button"
+                            active={index === active}
                             onMouseDown={keepFocus}
                             onClick={() => pick(section)}
-                            className={`block w-full truncate px-3 py-1.5 text-left ${index === active ? 'bg-stone-100' : 'hover:bg-stone-50'}`}
                         >
                             <span className="font-medium">{section.reference}</span>{' '}
-                            <span className="text-stone-500">{section.summary}</span>
-                        </button>
+                            <span className="text-ink-3">{section.summary}</span>
+                        </MenuItem>
                     ))}
                 </div>
             )}
 
             {/* (ai) A small floating bar under the clause: it never pushes the page down. */}
-            <div className="absolute top-full right-0 z-10 mt-1 flex items-center gap-3 rounded-md bg-white/95 px-2 py-0.5 text-xs text-stone-400 shadow-sm ring-1 ring-stone-200">
+            <div className="absolute top-full right-0 z-10 mt-1 flex items-center gap-3 rounded-md bg-surface/95 px-2 py-0.5 text-xs text-ink-faint shadow-raised ring-1 ring-line-soft">
                 <span aria-live="polite">
                     {armed
                         ? 'Press Esc again to cancel'
@@ -453,33 +452,16 @@ export function ClauseEditor({
                     </span>
                 )}
                 {canHead && !titled && (
-                    <button
-                        type="button"
-                        onMouseDown={keepFocus}
-                        onClick={addHeading}
-                        className="rounded px-1 text-stone-500 hover:text-stone-900"
-                    >
+                    <ToolButton onMouseDown={keepFocus} onClick={addHeading}>
                         Add heading
-                    </button>
+                    </ToolButton>
                 )}
-                <button
-                    ref={saveLink}
-                    type="button"
-                    onMouseDown={keepFocus}
-                    onClick={() => save()}
-                    className="rounded px-1 font-medium text-stone-600 hover:text-stone-900"
-                >
+                <ToolButton tone="strong" ref={saveLink} onMouseDown={keepFocus} onClick={() => save()}>
                     Save
-                </button>
-                <button
-                    ref={cancelLink}
-                    type="button"
-                    onMouseDown={keepFocus}
-                    onClick={cancel}
-                    className="rounded px-1 text-stone-500 hover:text-stone-900"
-                >
+                </ToolButton>
+                <ToolButton ref={cancelLink} onMouseDown={keepFocus} onClick={cancel}>
                     Cancel
-                </button>
+                </ToolButton>
             </div>
         </div>
     );
@@ -508,7 +490,7 @@ function RefChip({ node, extension, selected }: NodeViewProps) {
 
     return (
         <NodeViewWrapper as="span" className="inline">
-            <span contentEditable={false} className={`${CHIP} ${selected ? 'bg-indigo-100' : ''}`}>
+            <span contentEditable={false} className={`${CHIP} ${selected ? 'bg-accent-soft' : ''}`}>
                 {label}
             </span>
         </NodeViewWrapper>

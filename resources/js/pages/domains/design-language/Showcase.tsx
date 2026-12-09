@@ -2,7 +2,13 @@ import { Link } from '@inertiajs/react';
 import { useState, type ReactNode } from 'react';
 
 import {
+    AddButton,
     AskAi,
+    MenuItem,
+    Radio,
+    RadioCard,
+    Select,
+    ToolButton,
     AuthCard,
     Badge,
     Callout,
@@ -318,8 +324,8 @@ export default function Showcase({ fingerprint }: { fingerprint: Fingerprint }) 
                     <span className="font-medium underline">Edit</span>
                     <span className="underline">Versions</span>
                     <MoreMenu>
-                        <button type="button">Rename</button>
-                        <button type="button">Archive</button>
+                        <MenuItem>Rename</MenuItem>
+                        <MenuItem>Archive</MenuItem>
                     </MoreMenu>
                 </p>
             </Entry>
@@ -400,6 +406,69 @@ export default function Showcase({ fingerprint }: { fingerprint: Fingerprint }) 
                     <Callout tone="info" title="Counsel can review before you sign." />
                     <Callout title="We don't have a record of this text." />
                 </div>
+            </Entry>
+            <Entry name="Radio" use="One of a few choices in a list, laid out like Checkbox.">
+                <div className="space-y-1">
+                    <Radio
+                        name="sample_bump"
+                        value="minor"
+                        defaultChecked
+                        label="Minor"
+                        hint="(1.1, 1.2…): incremental changes."
+                    />
+                    <Radio name="sample_bump" value="major" label="Major" hint="(2.0): a new baseline." />
+                </div>
+            </Entry>
+            <Entry name="RadioCard" use="A few choices side by side, each with a line saying what it means.">
+                <div className="grid max-w-2xl gap-2 sm:grid-cols-3">
+                    <RadioCard
+                        name="sample_effect"
+                        value="replaces"
+                        defaultChecked
+                        title="Replaces it"
+                        hint="New words instead."
+                    />
+                    <RadioCard name="sample_effect" value="adds" title="Adds to it" hint="Extra words after it." />
+                    <RadioCard name="sample_effect" value="removes" title="Removes it" hint="It no longer applies." />
+                </div>
+            </Entry>
+            <Entry name="Select" use="A labelled drop-down. `compact` sits inline in a row of text.">
+                <div className="max-w-md space-y-3">
+                    <Select label="Which section of the Standard Terms?" defaultValue="">
+                        <option value="">Choose a section…</option>
+                        <option value="3">3. Confidentiality</option>
+                    </Select>
+                    <p className="text-sm">
+                        Compare with{' '}
+                        <Select label="Compare with" labelHidden compact defaultValue="1.0">
+                            <option value="1.0">1.0</option>
+                        </Select>
+                    </p>
+                </div>
+            </Entry>
+            <Entry
+                name="MenuItem"
+                use="One choice in a menu or suggestion list. Danger for Delete; a shortcut on the right."
+            >
+                <div className="w-64 rounded-md border border-line bg-surface py-1 text-sm shadow-pop">
+                    <MenuItem shortcut="⌘↑">Move up</MenuItem>
+                    <MenuItem active>Indent</MenuItem>
+                    <MenuItem tone="danger">Delete</MenuItem>
+                </div>
+            </Entry>
+            <Entry
+                name="ToolButton"
+                use="A small control on an editing surface: drag handle, history, Save and Cancel."
+            >
+                <p className="flex gap-3">
+                    <ToolButton tone="faint">⋮⋮</ToolButton>
+                    <ToolButton tone="strong">Save</ToolButton>
+                    <ToolButton>Cancel</ToolButton>
+                    <ToolButton tone="danger">✕</ToolButton>
+                </p>
+            </Entry>
+            <Entry name="AddButton" use="The dashed row at the end of a list that adds one more.">
+                <AddButton>Add change</AddButton>
             </Entry>
             <Entry name="EmptyState" use="What an empty list shows, and the one action that fills it.">
                 <EmptyState title="No agreements yet" action={<Button>New agreement</Button>}>

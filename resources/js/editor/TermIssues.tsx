@@ -1,7 +1,7 @@
 import { Form } from '@inertiajs/react';
 import { useState } from 'react';
 
-import { Badge, Card, jumpTo, Modal, ModalButtons, TextField } from '../ui';
+import { Badge, Card, jumpTo, Modal, ModalButtons, TextButton, TextField } from '../ui';
 
 /** (ai) One defined-term warning from the server (`documents::terms::TermIssueDto`). */
 export interface TermIssue {
@@ -65,7 +65,7 @@ export function TermIssues({
                     </span>
                 }
             >
-                <p className="text-sm text-stone-600">
+                <p className="text-sm text-ink-2">
                     {onStandard
                         ? 'Checks the Cover Page and your Changes against the terms the agreement defines. '
                         : ''}
@@ -73,7 +73,7 @@ export function TermIssues({
                     Page field. Advisory only; publishing is not blocked.
                 </p>
                 {issues.length > 0 && (
-                    <ul className="mt-3 divide-y divide-stone-200 rounded-md border border-stone-200 text-sm">
+                    <ul className="mt-3 divide-y divide-line-soft rounded-md border border-line-soft text-sm">
                         {issues.map((issue) => (
                             <li
                                 key={`${issue.kind}-${issue.term}-${issue.section_id}`}
@@ -81,13 +81,9 @@ export function TermIssues({
                             >
                                 <Badge tone={badge[issue.kind].tone}>{badge[issue.kind].label}</Badge>
                                 <span className="flex-1">{issue.message}</span>
-                                <button
-                                    type="button"
-                                    onClick={() => go(issue.section_id)}
-                                    className="cursor-pointer text-stone-600 underline hover:text-stone-900"
-                                >
+                                <TextButton onClick={() => go(issue.section_id)} className="text-ink-2">
                                     Go to {issue.reference ?? 'it'}
-                                </button>
+                                </TextButton>
                             </li>
                         ))}
                     </ul>
@@ -99,27 +95,25 @@ export function TermIssues({
                             {terms.map((term) => (
                                 <li
                                     key={term.term}
-                                    className="flex items-center gap-2 rounded-md border border-stone-200 px-2 py-1"
+                                    className="flex items-center gap-2 rounded-md border border-line-soft px-2 py-1"
                                 >
-                                    <button
-                                        type="button"
+                                    <TextButton
                                         onClick={() => go(term.section_id)}
-                                        className="cursor-pointer hover:underline"
+
                                         title={`Defined in ${term.reference ?? 'this agreement'}`}
                                     >
                                         &ldquo;{term.term}&rdquo;
-                                    </button>
-                                    <span className="text-xs text-stone-500">
+                                    </TextButton>
+                                    <span className="text-xs text-ink-3">
                                         {term.uses} use{term.uses === 1 ? '' : 's'}
                                     </span>
-                                    <button
-                                        type="button"
+                                    <TextButton
                                         disabled={!renaming.ready}
                                         onClick={() => setRenamingTerm(term)}
-                                        className="cursor-pointer text-xs text-stone-600 underline hover:text-stone-900 disabled:cursor-wait disabled:opacity-50"
+                                        className="text-xs text-ink-2"
                                     >
                                         Rename
-                                    </button>
+                                    </TextButton>
                                 </li>
                             ))}
                         </ul>
@@ -159,7 +153,7 @@ function RenameDialog({ renaming, term, onClose }: { renaming: Renaming; term: D
                             autoComplete="off"
                             error={errors.to}
                         />
-                        <p className="text-xs text-stone-500">
+                        <p className="text-xs text-ink-3">
                             Changes its definition and its {term.uses} use{term.uses === 1 ? '' : 's'}, including
                             plurals and possessives, as one draft that each section&apos;s history shows. Lowercase
                             words are left alone.

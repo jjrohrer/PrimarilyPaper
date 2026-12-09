@@ -1,7 +1,8 @@
 // (ai) Design rules (JJ approved the design language on 2026-12-09). Screens build from the kit in
 // `resources/js/ui` and the tokens in `resources/design/tokens.json`, so a colour or a control is fixed in one place.
 // Outside the kit a screen may not use:
-//   1. a raw palette colour (`text-stone-600`), an arbitrary value (`text-[11px]`, `bg-[#…]`) or a hex colour;
+//   1. a raw palette colour (`text-stone-600`), an arbitrary colour, size, radius or shadow (`text-[11px]`,
+//      `bg-[#…]`) or a hex colour (layout values such as `grid-cols-[12rem_1fr]` are fine);
 //   2. a raw `<button>`, `<input>`, `<textarea>` or `<select>`;
 //   3. a corner radius other than `rounded-sm`, `-md`, `-lg`, `-full` or `-none`;
 //   4. a text size outside the scale (`text-xs`, `-sm`, `-base`, `-lg`, `-3xl`).
@@ -42,7 +43,7 @@ impl Rules {
                 r"\b[a-z-]+-(?:{PALETTE})-\d{{2,3}}(?:/\d+)?\b|\b(?:text|bg|border|ring|fill|stroke)-(?:white|black)\b"
             ))
             .unwrap(),
-            arbitrary: Regex::new(r"\b[a-z-]+-\[[^\]\s]+\]").unwrap(),
+            arbitrary: Regex::new(r"\b(?:text|bg|border|ring|outline|fill|stroke|shadow|decoration|from|to|via|divide|accent|caret|rounded|leading|tracking|font)-\[[^\]\s]+\]").unwrap(),
             hex: Regex::new(r#"['"\s:(](#(?:[0-9a-fA-F]{6}|[0-9a-fA-F]{3}))(?:['";,)\s]|$)"#).unwrap(),
             control: Regex::new(r"<(?:button|input|textarea|select)\b").unwrap(),
             radius: Regex::new(r"\brounded(?:-[a-z0-9]+)*\b").unwrap(),

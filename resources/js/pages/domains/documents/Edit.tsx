@@ -195,7 +195,7 @@ export default function Edit({
             }
         >
             {signed_version && (
-                <p className="mb-4 rounded-md bg-amber-50 px-4 py-3 text-sm text-amber-950 ring-1 ring-amber-300">
+                <p className="mb-4 rounded-md bg-warning-soft px-4 py-3 text-sm text-warning-ink ring-1 ring-warning-line">
                     <span className="font-semibold">Version {signed_version} is signed.</span> Edits create a new draft.
                     Version {signed_version} remains in effect until a new version is signed.
                 </p>
@@ -277,7 +277,7 @@ function SaveStatus({ state }: { state: SaveState }) {
     return (
         <p
             aria-live="polite"
-            className={`max-w-xs text-right text-xs ${state.kind === 'refused' ? 'text-red-700' : 'text-stone-500'}`}
+            className={`max-w-xs text-right text-xs ${state.kind === 'refused' ? 'text-danger-ink' : 'text-ink-3'}`}
         >
             {text}
         </p>

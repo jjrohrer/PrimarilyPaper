@@ -2,7 +2,20 @@ import { usePage } from '@inertiajs/react';
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type Dispatch, type SetStateAction } from 'react';
 
 import { changedWords, ClauseEditor, diffWords, shortcut, type Move, type Span, type Start } from './ClauseEditor';
-import { Badge, Button, Card, DefinedTerm, jumpTo, SECTION_GO, SectionRef, SegmentedControl, WordDiff } from '../ui';
+import {
+    Badge,
+    Button,
+    Card,
+    DefinedTerm,
+    jumpTo,
+    MenuItem,
+    SECTION_GO,
+    SectionRef,
+    SegmentedControl,
+    TextButton,
+    ToolButton,
+    WordDiff,
+} from '../ui';
 import type { Section, SharedProps, WordChange } from '../ui';
 
 /**
@@ -352,15 +365,15 @@ export function AgreementEditor({ blocks: initial, view, persistence, resetTo, c
             {/* (ai) Which numbering is on screen, for checks: the server's, or the editor's guess while saving. */}
             <span hidden data-numbering={numbering} />
             {note && (
-                <p className="mb-4 text-sm text-stone-600">
+                <p className="mb-4 text-sm text-ink-2">
                     {note}
                     {past.current.length > 0 && !editing && (
                         <>
                             {' '}
-                            <button type="button" onClick={undo} className="font-medium underline">
+                            <TextButton onClick={undo} className="font-medium">
                                 Undo
-                            </button>
-                            <span className="text-stone-400"> (⌘Z)</span>
+                            </TextButton>
+                            <span className="text-ink-faint"> (⌘Z)</span>
                         </>
                     )}
                 </p>
@@ -393,7 +406,7 @@ export function AgreementEditor({ blocks: initial, view, persistence, resetTo, c
                 <Printout blocks={blocks} numbers={numbers} />
             )}
 
-            <div className="mt-6 flex flex-wrap items-center gap-3 text-sm text-stone-600">
+            <div className="mt-6 flex flex-wrap items-center gap-3 text-sm text-ink-2">
                 {view === 'editor' && (
                     <Button variant="secondary" disabled={editing !== null} onClick={() => clauses.add(null, 'after')}>
                         Add a clause
@@ -560,18 +573,18 @@ function BlockRow({ block, ...props }: ListProps & { block: Block }) {
                     event.preventDefault();
                     if (drag.over?.id === block.id) drag.drop(drag.over);
                 }}
-                className={`group relative flex scroll-mt-6 gap-2 rounded-md py-1 pr-2 hover:bg-stone-50 ${drag.dragging === block.id ? 'opacity-40' : ''} ${drag.over?.id === block.id && drag.over.where === 'inside' ? 'bg-indigo-50 ring-2 ring-indigo-300' : ''} ${selected === block.id && editing !== block.id ? 'bg-stone-50 shadow-[inset_2px_0_0_rgb(165_180_252)]' : ''}`}
+                className={`group relative flex scroll-mt-6 gap-2 rounded-md py-1 pr-2 hover:bg-surface-muted ${drag.dragging === block.id ? 'opacity-40' : ''} ${drag.over?.id === block.id && drag.over.where === 'inside' ? 'bg-accent-soft ring-2 ring-accent-line' : ''} ${selected === block.id && editing !== block.id ? 'bg-surface-muted edge-accent' : ''}`}
             >
                 {drag.over?.id === block.id && drag.over.where !== 'inside' && (
                     <span
                         aria-hidden
-                        className={`pointer-events-none absolute right-0 left-6 h-0.5 rounded bg-indigo-500 ${drag.over.where === 'before' ? '-top-0.5' : '-bottom-0.5'}`}
+                        className={`pointer-events-none absolute right-0 left-6 h-0.5 rounded-sm bg-accent ${drag.over.where === 'before' ? '-top-0.5' : '-bottom-0.5'}`}
                     />
                 )}
                 <div className="relative w-6 shrink-0">
                     {block.kind === 'clause' && !locked && (
-                        <button
-                            type="button"
+                        <ToolButton
+                            tone="faint"
                             aria-label={`Options for ${name}`}
                             title="Drag to move · click for options"
                             draggable
@@ -586,47 +599,46 @@ function BlockRow({ block, ...props }: ListProps & { block: Block }) {
                                 drag.setOver(null);
                             }}
                             onClick={() => setMenu(!menu)}
-                            className="cursor-grab rounded px-1 text-stone-400 opacity-0 group-hover:opacity-100 hover:bg-stone-200 focus:opacity-100"
+                            className="cursor-grab opacity-0 group-hover:opacity-100 hover:bg-line-soft focus:opacity-100"
                         >
                             ⋮⋮
-                        </button>
+                        </ToolButton>
                     )}
                     {menu && (
-                        <div className="absolute top-7 left-0 z-10 w-64 rounded-md border border-stone-300 bg-white py-1 text-sm shadow-lg">
+                        <div className="absolute top-7 left-0 z-10 w-64 rounded-md border border-line bg-surface py-1 text-sm shadow-pop">
                             {descendants > 0 && (
-                                <p className="px-3 py-1 text-xs text-stone-500">
+                                <p className="px-3 py-1 text-xs text-ink-3">
                                     Acts on {name} and its {descendants} sub-clause{descendants === 1 ? '' : 's'}
                                 </p>
                             )}
                             {actions.map(([label, run, keys]) => (
-                                <button
+                                <MenuItem
+                                    tone={label === 'Delete' ? 'danger' : 'neutral'}
+                                    shortcut={keys}
                                     key={label}
-                                    type="button"
                                     onClick={() => {
                                         setMenu(false);
                                         run();
                                     }}
-                                    className={`flex w-full items-center justify-between px-3 py-1.5 text-left hover:bg-stone-100 ${label === 'Delete' ? 'text-red-700' : ''}`}
                                 >
                                     {label}
-                                    {keys && <kbd className="font-sans text-xs text-stone-400">{keys}</kbd>}
-                                </button>
+                                </MenuItem>
                             ))}
-                            <p className="border-t border-stone-200 px-3 pt-1.5 pb-1 text-xs text-stone-500">
+                            <p className="border-t border-line-soft px-3 pt-1.5 pb-1 text-xs text-ink-3">
                                 Drag ⋮⋮ to move. Shortcuts work while editing. ⌘Z undoes.
                             </p>
                         </div>
                     )}
                 </div>
                 {!locked && (persistence || revisions.length > 1) && (
-                    <button
-                        type="button"
+                    <ToolButton
+                        tone="faint"
                         onClick={toggleHistory}
                         title="Version history"
-                        className="order-last mt-1 shrink-0 self-start text-xs text-stone-400 tabular-nums opacity-0 group-hover:opacity-100 hover:text-stone-700 focus:opacity-100"
+                        className="order-last mt-1 shrink-0 self-start tabular-nums opacity-0 group-hover:opacity-100 focus:opacity-100"
                     >
                         {persistence ? 'history' : `v${revisions.length}`}
-                    </button>
+                    </ToolButton>
                 )}
                 <div className="min-w-0 flex-1">
                     {editing === block.id ? (
@@ -767,7 +779,7 @@ function BlockText({
     const [open, setOpen] = useState<string | null>(null);
 
     if (block.kind === 'title') {
-        return <h2 className="text-xl font-semibold">{plain(block.content, numbers)}</h2>;
+        return <h2 className="text-lg font-semibold">{plain(block.content, numbers)}</h2>;
     }
 
     return (
@@ -807,7 +819,7 @@ function BlockText({
                 )}
             </p>
             {open && terms[open] && (
-                <div className="mt-2 rounded-md bg-stone-100 px-3 py-2 text-sm">
+                <div className="mt-2 rounded-md bg-surface-muted px-3 py-2 text-sm">
                     <span className="font-semibold">{open}</span>, defined in{' '}
                     <SectionRef
                         target={terms[open].id}
@@ -925,20 +937,18 @@ function VersionHistory({
     onRestore: (entry: HistoryEntry) => void;
 }) {
     return (
-        <div className="mt-1 mb-3 ml-8 rounded-md border border-stone-200 bg-stone-50 p-3 text-sm">
+        <div className="mt-1 mb-3 ml-8 rounded-md border border-line-soft bg-surface-muted p-3 text-sm">
             <div className="mb-2 flex items-center justify-between">
-                <p className="font-semibold text-stone-700">Version history · {name}</p>
-                <button type="button" onClick={onClose} className="text-xs text-stone-500 hover:text-stone-900">
-                    Close
-                </button>
+                <p className="font-semibold text-ink-2">Version history · {name}</p>
+                <ToolButton onClick={onClose}>Close</ToolButton>
             </div>
-            {loading && <p className="text-stone-500">Loading…</p>}
+            {loading && <p className="text-ink-3">Loading…</p>}
             <ol className="space-y-3">
                 {entries.map((entry) => (
-                    <li key={entry.key} className="border-t border-stone-200 pt-2 first:border-0 first:pt-0">
-                        <div className="flex flex-wrap items-center gap-2 text-xs text-stone-500">
+                    <li key={entry.key} className="border-t border-line-soft pt-2 first:border-0 first:pt-0">
+                        <div className="flex flex-wrap items-center gap-2 text-xs text-ink-3">
                             <Badge tone={entry.current || entry.published ? 'info' : 'neutral'}>{entry.label}</Badge>
-                            <span className="font-medium text-stone-700">{entry.author}</span>
+                            <span className="font-medium text-ink-2">{entry.author}</span>
                             {entry.proposedBy && (
                                 <span
                                     className="inline-flex items-center gap-1"
@@ -961,20 +971,16 @@ function VersionHistory({
                             {entry.current ? (
                                 <span className="ml-auto">Current</span>
                             ) : entry.content ? (
-                                <button
-                                    type="button"
-                                    onClick={() => onRestore(entry)}
-                                    className="ml-auto font-medium text-stone-700 underline hover:text-stone-900"
-                                >
+                                <TextButton onClick={() => onRestore(entry)} className="ml-auto font-medium text-ink-2">
                                     Restore this version
-                                </button>
+                                </TextButton>
                             ) : null}
                         </div>
-                        <div className="mt-1 text-stone-700">
+                        <div className="mt-1 text-ink-2">
                             {entry.words ? (
                                 <WordDiff words={entry.words} />
                             ) : (
-                                <p className="text-stone-500">{entry.text || '(no text)'}</p>
+                                <p className="text-ink-3">{entry.text || '(no text)'}</p>
                             )}
                         </div>
                     </li>
@@ -997,7 +1003,7 @@ function Printout({ blocks, numbers }: { blocks: Block[]; numbers: Record<string
             <pre className="overflow-x-auto font-serif text-sm leading-relaxed whitespace-pre-wrap">
                 {lines.join('\n')}
             </pre>
-            <p className="mt-3 text-xs text-stone-500">
+            <p className="mt-3 text-xs text-ink-3">
                 References become plain words and defined terms are just capitalized words. Nothing is clickable on
                 paper.
             </p>
