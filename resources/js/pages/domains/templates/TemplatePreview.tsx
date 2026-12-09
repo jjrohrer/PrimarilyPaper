@@ -17,7 +17,7 @@ export function TemplatePreview({ preview }: { preview: Preview }) {
 
     return (
         <>
-            <p className="mb-4 max-w-2xl text-sm text-stone-600">
+            <p className="mb-4 max-w-2xl text-sm text-ink-2">
                 {template.summary} Published by {template.publisher} at{' '}
                 <a href={template.source_url} className="underline" target="_blank" rel="noreferrer">
                     {template.source_url.replace('https://', '')}
@@ -34,14 +34,14 @@ export function TemplatePreview({ preview }: { preview: Preview }) {
             {cover.length > 0 && (
                 <div className="mb-6">
                     <Card title="Cover Page">
-                        <p className="mb-3 text-sm text-stone-600">
+                        <p className="mb-3 text-sm text-ink-2">
                             You fill these in on your copy; the terms below refer to them by name.
                         </p>
                         <ul className="grid gap-x-6 gap-y-1 text-sm sm:grid-cols-2">
                             {cover.map((field) => (
                                 <li key={field.id}>
                                     <span className="font-medium">{field.heading}</span>
-                                    {field.text && <span className="text-stone-500"> — {field.text}</span>}
+                                    {field.text && <span className="text-ink-3"> — {field.text}</span>}
                                 </li>
                             ))}
                         </ul>

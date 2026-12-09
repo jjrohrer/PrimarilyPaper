@@ -21,7 +21,7 @@ export default function AdminIndex({ accounts }: { accounts: Account[] }) {
         <Page eyebrow="Admin" title="Users">
             <Table head={['Name', 'Email', 'Access', '']}>
                 {accounts.map((account) => (
-                    <tr key={account.id} className={account.disabled ? 'text-stone-400' : ''}>
+                    <tr key={account.id} className={account.disabled ? 'text-ink-faint' : ''}>
                         <td className="px-3 py-2">{account.name}</td>
                         <td className="px-3 py-2">{account.email}</td>
                         <td className="space-x-1 px-3 py-2">

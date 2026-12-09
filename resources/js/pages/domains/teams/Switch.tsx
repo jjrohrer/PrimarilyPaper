@@ -14,7 +14,7 @@ export default function Switch() {
 
     return (
         <Page title="Switch team">
-            <p className="mb-6 max-w-2xl text-sm text-stone-600">
+            <p className="mb-6 max-w-2xl text-sm text-ink-2">
                 Agreements, AI tokens and invitations belong to a team. Pick the one to work in; you can switch back at
                 any time.
             </p>
@@ -26,7 +26,7 @@ export default function Switch() {
                             <div className="flex items-center gap-3">
                                 <div className="min-w-0 flex-1">
                                     <p className="font-semibold">{team.name}</p>
-                                    <p className="mt-1 flex gap-2 text-xs text-stone-500">
+                                    <p className="mt-1 flex gap-2 text-xs text-ink-3">
                                         <Badge tone={team.role === 'owner' ? 'info' : 'neutral'}>
                                             {team.role === 'owner' ? 'Owner' : 'Member'}
                                         </Badge>{' '}
@@ -34,7 +34,7 @@ export default function Switch() {
                                     </p>
                                 </div>
                                 {current ? (
-                                    <span className="text-sm font-medium text-indigo-700">Current</span>
+                                    <span className="text-sm font-medium text-accent">Current</span>
                                 ) : (
                                     <Button variant="secondary" onClick={() => choose(team.id)}>
                                         Switch

@@ -43,7 +43,7 @@ export default function TemplatesIndex({ templates, preview }: { templates: Temp
 
     return (
         <Page eyebrow="New agreement" title="Start from a template">
-            <p className="mb-6 max-w-2xl text-sm text-stone-600">
+            <p className="mb-6 max-w-2xl text-sm text-ink-2">
                 Standard agreements from Common Paper (CC BY 4.0). You complete the Cover Page and list any changes; the
                 standard terms are not edited.
             </p>
@@ -54,7 +54,7 @@ export default function TemplatesIndex({ templates, preview }: { templates: Temp
                 terms ourselves. The Mutual NDA here is business to business. */}
             <section className="mb-8">
                 <Card title="Employment agreements">
-                    <div className="space-y-2 text-sm text-stone-700">
+                    <div className="space-y-2 text-sm text-ink-2">
                         <p>
                             The Mutual NDA below is for business-to-business discussions. It is not an employee
                             agreement: it has no invention assignment and no whistleblower notice under the US Defend
@@ -74,7 +74,7 @@ export default function TemplatesIndex({ templates, preview }: { templates: Temp
                                 >
                                     Employee Confidential Information and Inventions Assignment Agreement
                                 </a>{' '}
-                                <span className="text-stone-500">(Cooley GO)</span>
+                                <span className="text-ink-3">(Cooley GO)</span>
                             </li>
                             <li>
                                 <a
@@ -85,17 +85,17 @@ export default function TemplatesIndex({ templates, preview }: { templates: Temp
                                 >
                                     Employee offer letter
                                 </a>{' '}
-                                <span className="text-stone-500">(Cooley GO)</span>
+                                <span className="text-ink-3">(Cooley GO)</span>
                             </li>
                         </ul>
-                        <p className="text-stone-500">External links.</p>
+                        <p className="text-ink-3">External links.</p>
                     </div>
                 </Card>
             </section>
 
             {categories.map((category) => (
                 <section key={category} className="mb-8">
-                    <h2 className="mb-3 text-sm font-semibold text-stone-500">{category}</h2>
+                    <h2 className="mb-3 text-sm font-semibold text-ink-3">{category}</h2>
                     <div className="grid gap-4 md:grid-cols-2">
                         {templates
                             .filter((template) => template.category === category)
@@ -105,9 +105,9 @@ export default function TemplatesIndex({ templates, preview }: { templates: Temp
                                         <div className="flex h-full flex-col gap-3">
                                             <div>
                                                 <h3 className="font-semibold">{template.title}</h3>
-                                                <p className="mt-1 text-sm text-stone-600">{template.summary}</p>
+                                                <p className="mt-1 text-sm text-ink-2">{template.summary}</p>
                                             </div>
-                                            <p className="flex flex-wrap items-center gap-2 text-xs text-stone-500">
+                                            <p className="flex flex-wrap items-center gap-2 text-xs text-ink-3">
                                                 <span>{template.publisher}</span>
                                                 <Badge>{template.license}</Badge>
                                                 <span>{template.clauses} sections</span>
@@ -137,7 +137,7 @@ export default function TemplatesIndex({ templates, preview }: { templates: Temp
                     <div className="flex flex-wrap items-center justify-between gap-3">
                         <div>
                             <h3 className="font-semibold">Blank agreement</h3>
-                            <p className="mt-1 text-sm text-stone-600">An empty agreement with no standard terms.</p>
+                            <p className="mt-1 text-sm text-ink-2">An empty agreement with no standard terms.</p>
                         </div>
                         <Button variant="secondary" onClick={() => setStarting({ slug: 'blank', title: '' })}>
                             Start blank
@@ -165,7 +165,7 @@ export default function TemplatesIndex({ templates, preview }: { templates: Temp
                     )
                 }
             >
-                {loaded ? <TemplatePreview preview={loaded} /> : <p className="text-sm text-stone-500">Loading…</p>}
+                {loaded ? <TemplatePreview preview={loaded} /> : <p className="text-sm text-ink-3">Loading…</p>}
             </SlideOver>
 
             <StartDialog

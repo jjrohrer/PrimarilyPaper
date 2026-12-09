@@ -10,7 +10,7 @@ export function AuthCard({ title, children, footer }: { title: string; children:
     const { status, warning } = usePage<SharedProps>().props;
 
     return (
-        <div className="flex min-h-screen items-center justify-center bg-surface-muted px-4 text-ink">
+        <div className="flex min-h-screen items-center justify-center bg-paper px-4 text-ink">
             <div className="w-full max-w-sm">
                 <div className="mb-6 text-center">
                     <Wordmark size="large" />

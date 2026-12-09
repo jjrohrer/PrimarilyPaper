@@ -1,7 +1,7 @@
 import { Form, Link, router, usePage } from '@inertiajs/react';
 import { useState } from 'react';
 
-import { Badge, Button, Modal, ModalButtons, Page, Table, TextField } from '../../../ui';
+import { Badge, Button, Modal, ModalButtons, Page, Select, Table, TextButton, TextField } from '../../../ui';
 import type { SharedProps, Team } from '../../../ui';
 
 interface Member {
@@ -62,13 +62,9 @@ export default function TeamShow({
                                 </td>
                                 <td className="px-3 py-2 text-right">
                                     {isOwner && member.role !== 'owner' && (
-                                        <button
-                                            type="button"
-                                            onClick={() => setRemoving(member)}
-                                            className="cursor-pointer text-red-700 underline"
-                                        >
+                                        <TextButton onClick={() => setRemoving(member)} className="text-danger-ink">
                                             Remove
-                                        </button>
+                                        </TextButton>
                                     )}
                                 </td>
                             </tr>
@@ -101,10 +97,10 @@ export default function TeamShow({
             </div>
             <Modal open={removing !== null} onClose={() => setRemoving(null)} title="Remove from the team?">
                 {removing && (
-                    <div className="space-y-4 text-sm text-stone-700">
+                    <div className="space-y-4 text-sm text-ink-2">
                         <p>
-                            <span className="font-medium text-stone-900">{removing.name}</span> ({removing.email}) will
-                            lose access to {team.name}&apos;s agreements. Requests they were sent to sign or review as a
+                            <span className="font-medium text-ink">{removing.name}</span> ({removing.email}) will lose
+                            access to {team.name}&apos;s agreements. Requests they were sent to sign or review as a
                             person stay theirs; signing requests they sent stay open until you withdraw them.
                         </p>
                         <div className="flex justify-end gap-2">
@@ -142,18 +138,11 @@ export default function TeamShow({
                                 autoFocus
                                 error={errors.email}
                             />
-                            <label className="block text-sm">
-                                <span className="font-medium text-stone-700">Role</span>
-                                <select
-                                    name="role"
-                                    defaultValue="member"
-                                    className="mt-1 block w-full rounded-md border border-stone-300 px-2 py-2"
-                                >
-                                    <option value="member">Member</option>
-                                    <option value="owner">Owner</option>
-                                </select>
-                            </label>
-                            <p className="text-xs text-stone-500">
+                            <Select label="Role" name="role" defaultValue="member">
+                                <option value="member">Member</option>
+                                <option value="owner">Owner</option>
+                            </Select>
+                            <p className="text-xs text-ink-3">
                                 A member can read, edit, publish and send the team&apos;s agreements. An owner can also
                                 invite and remove people. People with an account join right away and get an email and an
                                 inbox note; anyone else gets an email and joins when they sign up with it.

@@ -1,7 +1,7 @@
 import { Link, router, usePage } from '@inertiajs/react';
 import { useState } from 'react';
 
-import { AuthCard, Button } from '../../../ui';
+import { AuthCard, Button, Radio } from '../../../ui';
 import type { SharedProps, Team } from '../../../ui';
 
 interface Request {
@@ -39,7 +39,7 @@ export default function Authorize({ problem, client, returns_to, teams = [], cur
                     </Link>
                 }
             >
-                <p className="text-sm text-stone-700">{problem}</p>
+                <p className="text-sm text-ink-2">{problem}</p>
             </AuthCard>
         );
     }
@@ -61,31 +61,29 @@ export default function Authorize({ problem, client, returns_to, teams = [], cur
                 </span>
             }
         >
-            <div className="space-y-4 text-sm text-stone-700">
+            <div className="space-y-4 text-sm text-ink-2">
                 <p>
-                    <span className="font-medium text-stone-900">{client}</span> wants to work with your agreements. It
-                    will be able to:
+                    <span className="font-medium text-ink">{client}</span> wants to work with your agreements. It will
+                    be able to:
                 </p>
                 <ul className="list-disc space-y-1 pl-5">
                     <li>read the team&apos;s agreements and their versions</li>
                     <li>post reviews and suggest changes, for a person to accept or reject</li>
                 </ul>
-                <p className="text-stone-500">It can&apos;t publish, accept its own suggestions, or see other teams.</p>
+                <p className="text-ink-3">It can&apos;t publish, accept its own suggestions, or see other teams.</p>
 
                 <fieldset>
-                    <legend className="mb-1 font-medium text-stone-900">Team</legend>
+                    <legend className="mb-1 font-medium text-ink">Team</legend>
                     <div className="space-y-1">
                         {teams.map((each) => (
-                            <label key={each.id} className="flex items-center gap-2">
-                                <input
-                                    type="radio"
-                                    name="team_id"
-                                    value={each.id}
-                                    checked={team === each.id}
-                                    onChange={() => setTeam(each.id)}
-                                />
-                                {each.name}
-                            </label>
+                            <Radio
+                                key={each.id}
+                                name="team_id"
+                                value={each.id}
+                                checked={team === each.id}
+                                onChange={() => setTeam(each.id)}
+                                label={each.name}
+                            />
                         ))}
                     </div>
                 </fieldset>
@@ -103,7 +101,7 @@ export default function Authorize({ problem, client, returns_to, teams = [], cur
                         Deny
                     </Button>
                 </div>
-                <p className="text-xs text-stone-500">
+                <p className="text-xs text-ink-3">
                     Then you&apos;ll go back to {returns_to}. You can disconnect it any time on your profile.
                 </p>
             </div>

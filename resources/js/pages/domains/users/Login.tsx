@@ -1,6 +1,6 @@
 import { Form, Link } from '@inertiajs/react';
 
-import { AuthCard, Button, TextField } from '../../../ui';
+import { AuthCard, Button, Checkbox, TextField } from '../../../ui';
 
 export default function Login() {
     return (
@@ -35,9 +35,7 @@ export default function Login() {
                             required
                             error={errors.password}
                         />
-                        <label className="flex items-center gap-2 text-sm">
-                            <input type="checkbox" name="remember" value="1" /> Remember me
-                        </label>
+                        <Checkbox name="remember" value="1" label="Remember me" />
                         <div className="flex items-center justify-between">
                             <Link href="/forgot-password" className="text-sm underline">
                                 Forgot password?

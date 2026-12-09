@@ -27,7 +27,7 @@ export function StartDialog({
                             required
                             error={errors.name}
                         />
-                        <p className="text-xs text-stone-500">
+                        <p className="text-xs text-ink-3">
                             It goes into your current team, and opens in the editor. Nothing is shared until you invite
                             people or publish.
                         </p>

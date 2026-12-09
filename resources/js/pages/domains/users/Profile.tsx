@@ -92,7 +92,7 @@ export default function Profile({ profile, tokens, teams, mcp_url }: Props) {
                                 required
                                 error={errors.email}
                             />
-                            <p className="text-xs text-stone-500">
+                            <p className="text-xs text-ink-3">
                                 Changing your email sends a link to confirm the new one.
                             </p>
                             <ModalButtons processing={processing} onCancel={() => setEditing(null)} label="Save" />
@@ -144,25 +144,25 @@ export default function Profile({ profile, tokens, teams, mcp_url }: Props) {
 
             <section className="mt-8">
                 <h2 className="mb-1 text-lg font-semibold">AI access (MCP)</h2>
-                <p className="mb-2 max-w-2xl text-sm text-stone-600">
+                <p className="mb-2 max-w-2xl text-sm text-ink-2">
                     Connect Claude Code, Codex or another MCP client so it can read, review and suggest changes to your
                     team&apos;s agreements. In a terminal, run:
                 </p>
                 <div className="mb-2 max-w-2xl">
                     <CopyBox text={`claude mcp add --transport http primarilypaper ${mcp_url}`} />
                 </div>
-                <p className="mb-6 max-w-2xl text-sm text-stone-600">
+                <p className="mb-6 max-w-2xl text-sm text-ink-2">
                     The first time it&apos;s used, your browser opens here to approve it and pick a team. The connection
                     renews itself; disconnect it below at any time.
                 </p>
 
                 <h3 className="mb-1 text-sm font-semibold">Personal access tokens</h3>
-                <p className="mb-3 max-w-2xl text-sm text-stone-600">
+                <p className="mb-3 max-w-2xl text-sm text-ink-2">
                     For tools that can&apos;t open a browser. A token acts for your current team and is shown once.
                 </p>
 
                 {issued && (
-                    <div className="mb-4 rounded-lg border border-amber-300 bg-amber-50 p-4 text-sm">
+                    <div className="mb-4 rounded-lg border border-warning-line bg-warning-soft p-4 text-sm">
                         <p className="font-medium">Copy this now. It won&apos;t be shown again.</p>
                         <div className="mt-2">
                             <CopyBox text={issued.connect_command} />
@@ -191,7 +191,7 @@ export default function Profile({ profile, tokens, teams, mcp_url }: Props) {
                                     autoFocus
                                     error={errors.name}
                                 />
-                                <p className="text-xs text-stone-500">
+                                <p className="text-xs text-ink-3">
                                     It acts for your current team. You&apos;ll see it once, right after creating it.
                                 </p>
                                 <ModalButtons
@@ -209,8 +209,8 @@ export default function Profile({ profile, tokens, teams, mcp_url }: Props) {
                         <tr key={token.id}>
                             <td className="px-3 py-2">{token.name}</td>
                             <td className="px-3 py-2">{teamName(token.team_id)}</td>
-                            <td className="px-3 py-2 text-stone-600">{token.browser ? 'Browser sign-in' : 'Token'}</td>
-                            <td className="px-3 py-2 text-stone-600">
+                            <td className="px-3 py-2 text-ink-2">{token.browser ? 'Browser sign-in' : 'Token'}</td>
+                            <td className="px-3 py-2 text-ink-2">
                                 {token.last_used_at
                                     ? new Date(token.last_used_at).toLocaleString([], {
                                           dateStyle: 'medium',
@@ -223,7 +223,7 @@ export default function Profile({ profile, tokens, teams, mcp_url }: Props) {
                                     href={`/profile/tokens/${token.id}`}
                                     method="delete"
                                     as="button"
-                                    className="text-red-700 underline"
+                                    className="text-danger-ink underline"
                                 >
                                     {token.browser ? 'Disconnect' : 'Revoke'}
                                 </Link>

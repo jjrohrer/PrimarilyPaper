@@ -1,6 +1,6 @@
 import { Form, Link } from '@inertiajs/react';
 
-import { AuthCard, Button } from '../../../ui';
+import { AuthCard, Button, TextButton } from '../../../ui';
 
 /** (ai) Shown after sign-up, after changing your email, and whenever an unconfirmed account opens the app. */
 export default function VerifyEmail({ email, bypass }: { email: string; bypass: string | null }) {
@@ -18,12 +18,12 @@ export default function VerifyEmail({ email, bypass }: { email: string; bypass: 
                 </span>
             }
         >
-            <div className="space-y-4 text-sm text-stone-700">
+            <div className="space-y-4 text-sm text-ink-2">
                 <p>
-                    We've sent a link to <span className="font-medium text-stone-900">{email}</span>. Open it to confirm
-                    your email, and you'll go straight to your agreements.
+                    We've sent a link to <span className="font-medium text-ink">{email}</span>. Open it to confirm your
+                    email, and you'll go straight to your agreements.
                 </p>
-                <p className="text-stone-500">Nothing there? Check your spam folder, or send a new link.</p>
+                <p className="text-ink-3">Nothing there? Check your spam folder, or send a new link.</p>
                 <Form action="/verify-email" method="post">
                     {({ processing }) => (
                         <Button type="submit" variant="secondary" disabled={processing} className="w-full">
@@ -35,18 +35,14 @@ export default function VerifyEmail({ email, bypass }: { email: string; bypass: 
                     <Form
                         action="/verify-email/bypass"
                         method="post"
-                        className="border-t border-dashed border-stone-300 pt-3 text-center text-xs text-stone-500"
+                        className="border-t border-dashed border-line pt-3 text-center text-xs text-ink-3"
                     >
                         {({ processing }) => (
                             <>
                                 Testing on {bypass}?{' '}
-                                <button
-                                    type="submit"
-                                    disabled={processing}
-                                    className="cursor-pointer underline hover:text-stone-900"
-                                >
+                                <TextButton type="submit" disabled={processing}>
                                     Confirm without the email
-                                </button>{' '}
+                                </TextButton>{' '}
                                 (not available in production)
                             </>
                         )}

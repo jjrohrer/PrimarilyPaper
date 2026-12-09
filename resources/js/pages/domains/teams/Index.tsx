@@ -39,7 +39,7 @@ export default function TeamsIndex({ teams }: { teams: Team[] }) {
                     {({ errors, processing }) => (
                         <>
                             <TextField label="Team name" name="name" required autoFocus error={errors.name} />
-                            <p className="text-xs text-stone-500">You will own it and switch to it.</p>
+                            <p className="text-xs text-ink-3">You will own it and switch to it.</p>
                             <ModalButtons
                                 processing={processing}
                                 onCancel={() => setCreating(false)}
