@@ -58,7 +58,7 @@ export default function Index({ agreement, clusters, fingerprint }: Props) {
 
     return (
         <Page
-            eyebrow={`Suggestions · current version ${agreement.version}`}
+            eyebrow={`Suggestions · current version ${short(agreement.version)}`}
             title={agreement.title}
             aside={<HashFingerprint fingerprint={fingerprint} showArt={false} />}
         >
@@ -89,7 +89,7 @@ export default function Index({ agreement, clusters, fingerprint }: Props) {
                             <span className="flex flex-wrap items-center gap-2">
                                 {cluster.reviewer}
                                 <span className="font-normal text-stone-500">
-                                    via {cluster.client} · written for version {cluster.base_version}
+                                    via {cluster.client} · written for version {short(cluster.base_version)}
                                 </span>
                                 <Badge>{cluster.open_count} open</Badge>
                             </span>
@@ -207,4 +207,9 @@ function Comments({ cluster, action }: { cluster: Cluster; action: string }) {
             </Form>
         </div>
     );
+}
+
+/** (ai) "2.1.0" reads as "2.1", the way versions are numbered everywhere else; a draft keeps its third part. */
+function short(version: string): string {
+    return version.replace(/\.0$/, '');
 }

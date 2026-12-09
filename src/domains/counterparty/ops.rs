@@ -183,6 +183,8 @@ pub async fn respond(
         .response(response.map(str::to_string))
         // (ai) A later "ready to sign" keeps the decisions on their earlier proposals in view.
         .cluster_id(cluster_id.or(invitation.cluster_id))
+        .reviewed_version_id(Some(invitation.version_id))
+        .reviewed_version(Some(invitation.version.clone()))
         .await?;
     if let Some(account) = User::first_where(User::email.eq(invitation.email.as_str())).await? {
         inbox::ops::mark_read_leading_to(account.id, &format!("/review-requests/{}", invitation.id)).await?;
@@ -249,6 +251,15 @@ pub async fn send_update(
 
     let token = str::random(48);
     let version = status::short(&published.version);
+    // (ai) The latest note replaces the invitation's, so the review page shows what the sender said last.
+    let note_text = note.map(str::trim).filter(|note| !note.is_empty()).map(str::to_string);
+    if let Some(text) = &note_text {
+        ReviewInvitation::query()
+            .filter(ReviewInvitation::id.eq(invitation.id))
+            .update()
+            .message(Some(text.clone()))
+            .await?;
+    }
     let query = ReviewInvitation::query().filter(ReviewInvitation::id.eq(invitation.id));
     if newer {
         query

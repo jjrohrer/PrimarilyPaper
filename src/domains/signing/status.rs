@@ -1,6 +1,6 @@
 use laravel::str::Uuid;
 
-use super::models::SignatureRequest;
+use super::models::{SignatureRequest, Signer};
 use super::{
     LogEntryDto, PartyDto, RequestState, SendableDto, SignatureRequestDto, SignedCopyDto, SignedFile, SignedFilesDto,
     SignerKey, SignerViewDto, SigningLogDto, SigningPageDto, WaitingDto, ops, record,
@@ -15,7 +15,7 @@ pub async fn page(viewer: &User, team_id: Uuid, document_id: Uuid) -> laravel::R
         return Ok(None);
     };
     let published = documents::status::published_in_team(team_id, document_id).await?;
-    let unpublished_drafts = documents::status::publications(team_id, document_id)
+    let unpublished_drafts = documents::status::publications(team_id, document_id, None)
         .await?
         .is_some_and(|publications| publications.pending.is_some());
 
@@ -241,6 +241,44 @@ pub async fn states_for(team_id: Uuid) -> laravel::Result<std::collections::Hash
     }
 
     Ok(states)
+}
+
+/// (ai) Every signature request sent to this person's email, newest first, with where it stands.
+pub async fn shared_with(user: &User) -> laravel::Result<Vec<crate::domains::counterparty::SharedDto>> {
+    let mut shared = Vec::new();
+    for signer in Signer::query()
+        .filter(Signer::email.eq(user.email.to_lowercase()))
+        .order_by(Signer::created_at.desc())
+        .get()
+        .await?
+    {
+        let Some(request) = SignatureRequest::find(signer.signature_request_id).await? else {
+            continue;
+        };
+        if request.sent_by == user.id {
+            continue;
+        }
+        let sent_by = User::find(request.sent_by)
+            .await?
+            .map(|user| user.name)
+            .unwrap_or_default();
+        let state = match (request.state(), signer.signed_at.is_some()) {
+            (RequestState::Completed, _) => "Signed by everyone",
+            (RequestState::Declined, _) => "Declined",
+            (RequestState::Cancelled, _) => "Withdrawn by the sender",
+            (RequestState::Open, true) => "You signed; waiting for the others",
+            (RequestState::Open, false) => "Waiting for your signature",
+        };
+        shared.push(crate::domains::counterparty::SharedDto {
+            link: format!("/signatures/{}", signer.id),
+            at: request.completed_at.unwrap_or(request.created_at),
+            title: request.title,
+            version: request.version,
+            sent_by,
+            state: state.to_string(),
+        });
+    }
+    Ok(shared)
 }
 
 /// (ai) Agreements waiting for this person's signature, on any team, for the agreement list.

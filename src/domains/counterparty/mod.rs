@@ -23,6 +23,7 @@ use laravel::time::Timestamp;
 use serde::{Deserialize, Serialize};
 
 use crate::domains::documents::blocks::{Effect, SectionDto};
+use crate::domains::documents::changes::NetChangeDto;
 use crate::domains::hashing::FingerprintDto;
 use crate::domains::suggestions::SuggestionStatus;
 
@@ -81,6 +82,19 @@ pub struct DecisionDto {
     pub status: SuggestionStatus,
 }
 
+/// (ai) An agreement someone outside the team was asked about (to review or to sign), for that person's agreement
+/// list: where it stands, and the page to open.
+#[derive(Clone, Debug, PartialEq, Serialize)]
+pub struct SharedDto {
+    pub title: String,
+    pub version: String,
+    pub sent_by: String,
+    /// (ai) "Waiting for your review", "You answered: 2 proposals", "Withdrawn"…
+    pub state: String,
+    pub link: String,
+    pub at: Timestamp,
+}
+
 /// (ai) An agreement waiting for the viewer's review, for the agreement list.
 #[derive(Clone, Debug, PartialEq, Serialize)]
 pub struct ReviewWaitingDto {
@@ -125,6 +139,25 @@ pub struct ReviewerViewDto {
     pub decisions: Vec<DecisionDto>,
     /// (ai) When the sender withdrew the invitation; the page then shows only that, not the text.
     pub withdrawn_at: Option<Timestamp>,
+    /// (ai) The sender's comments on the proposals they last sent, so the negotiation stays here.
+    pub notes: Vec<NoteDto>,
+    /// (ai) On a newer version than the one they last answered on: what changed since, section by section.
+    pub changes_since: Option<ChangesSinceDto>,
+}
+
+/// (ai) A comment from the sender's side on the other side's proposals.
+#[derive(Clone, Debug, PartialEq, Serialize)]
+pub struct NoteDto {
+    pub author: String,
+    pub body: String,
+    pub created_at: Timestamp,
+}
+
+/// (ai) What changed between the version they last reviewed and the one in front of them.
+#[derive(Clone, Debug, PartialEq, Serialize)]
+pub struct ChangesSinceDto {
+    pub since: String,
+    pub changes: Vec<NetChangeDto>,
 }
 
 /// (ai) One change the other side proposes to a section, as they typed it. On standard terms `effect` says whether

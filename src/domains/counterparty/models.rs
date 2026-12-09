@@ -28,6 +28,8 @@ pub(super) struct ReviewInvitation {
     pub reminded_at: Option<Timestamp>,
     pub reminders: i32,
     pub withdrawn_at: Option<Timestamp>,
+    pub reviewed_version_id: Option<Uuid>,
+    pub reviewed_version: Option<String>,
     pub created_at: Timestamp,
     pub updated_at: Timestamp,
 }

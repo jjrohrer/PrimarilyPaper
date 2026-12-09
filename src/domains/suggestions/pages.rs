@@ -44,7 +44,10 @@ pub(super) async fn decide(
 ) -> laravel::Result<Redirect> {
     let message = match decision {
         Decision::Accept => match ops::accept(team, agreement, user, ids).await? {
-            Ok(revised) => format!("Accepted {}. Saved as version {}.", plural(ids.len()), revised.version),
+            Ok(_) => format!(
+                "Accepted {}: saved as a draft. Publish it from Versions when you're ready, so the other side can see it.",
+                plural(ids.len())
+            ),
             Err(SuggestionRefusal::NotFound) => return Err(laravel::abort(404)),
             Err(refusal) => refusal.to_string(),
         },

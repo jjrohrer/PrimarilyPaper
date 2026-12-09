@@ -60,6 +60,16 @@ pub struct PublicationDto {
     pub published_at: laravel::time::Timestamp,
     pub content_hash: String,
     pub changes: Vec<NetChangeDto>,
+    /// (ai) A major version (x.0): the start of a new round of terms, as the publisher chose.
+    pub major: bool,
+}
+
+/// (ai) Everything that changed from one published version to the newest, in one list.
+#[derive(Clone, Debug, PartialEq, Serialize)]
+pub struct ComparisonDto {
+    pub from: String,
+    pub to: String,
+    pub changes: Vec<NetChangeDto>,
 }
 
 /// (ai) What publishing would do right now: how many drafts it collapses and their net change.
@@ -78,6 +88,9 @@ pub struct PublicationsDto {
     pub title: String,
     pub pending: Option<PendingDto>,
     pub published: Vec<PublicationDto>,
+    /// (ai) The newest version against an earlier one: the one asked for, or by default the last major version when
+    /// it is two or more versions back.
+    pub comparison: Option<ComparisonDto>,
     /// (ai) The newest version (draft or published) and its hash: what a roll back starts from, and which published
     /// version the agreement already reads as.
     pub current_version_id: Option<Uuid>,

@@ -31,6 +31,15 @@ interface ToReview {
     sent_by: string;
 }
 
+interface Shared {
+    title: string;
+    version: string;
+    sent_by: string;
+    state: string;
+    link: string;
+    at: string;
+}
+
 const signingBadge: Record<SigningState, { tone: 'neutral' | 'info' | 'blocker'; label: string }> = {
     open: { tone: 'info', label: 'Out for signature' },
     completed: { tone: 'neutral', label: '✓ Signed' },
@@ -43,6 +52,7 @@ export default function AgreementsIndex({
     signatures,
     to_sign,
     to_review,
+    shared,
 }: {
     agreements: Agreement[];
     archived: Agreement[];
@@ -51,6 +61,7 @@ export default function AgreementsIndex({
     /** (ai) Agreements waiting for the viewer's own signature, on any team. */
     to_sign: ToSign[];
     to_review: ToReview[];
+    shared: Shared[];
 }) {
     const { current_team } = usePage<SharedProps>().props;
     const [renaming, setRenaming] = useState<Agreement | null>(null);
@@ -106,6 +117,31 @@ export default function AgreementsIndex({
                                     <LinkButton href={`/review-requests/${each.invitation_id}`}>
                                         Read and respond
                                     </LinkButton>
+                                </li>
+                            ))}
+                        </ul>
+                    </Card>
+                </div>
+            )}
+            {shared.length > 0 && (
+                <div className="mb-6">
+                    <Card title="Shared with you">
+                        <ul className="divide-y divide-stone-200">
+                            {shared.map((each, index) => (
+                                <li
+                                    key={`${each.link}-${index}`}
+                                    className="flex flex-wrap items-center justify-between gap-3 py-2 text-sm"
+                                >
+                                    <span>
+                                        <span className="font-medium">{each.title}</span>{' '}
+                                        <span className="text-stone-500">
+                                            · version {each.version} · from {each.sent_by}
+                                        </span>
+                                        <span className="block text-stone-600">{each.state}</span>
+                                    </span>
+                                    <Link href={each.link} className="underline">
+                                        Open
+                                    </Link>
                                 </li>
                             ))}
                         </ul>

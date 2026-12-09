@@ -1,7 +1,10 @@
 use laravel::str::Uuid;
 
 use super::models::ReviewInvitation;
-use super::{DecisionDto, InvitationDto, ResponseDto, ReviewPageDto, ReviewWaitingDto, ReviewerKey, ReviewerViewDto};
+use super::{
+    ChangesSinceDto, DecisionDto, InvitationDto, NoteDto, ResponseDto, ReviewPageDto, ReviewWaitingDto, ReviewerKey,
+    ReviewerViewDto,
+};
 use crate::domains::documents::diff::Change;
 use crate::domains::{documents, hashing, suggestions};
 use crate::models::User;
@@ -66,6 +69,44 @@ pub async fn page(team_id: Uuid, document_id: Uuid) -> laravel::Result<Option<Re
     }))
 }
 
+/// (ai) Every review request sent to this person's email, newest first, with where it stands.
+pub async fn shared_with(user: &User) -> laravel::Result<Vec<super::SharedDto>> {
+    let mut shared = Vec::new();
+    for invitation in ReviewInvitation::query()
+        .filter(ReviewInvitation::email.eq(user.email.to_lowercase()))
+        .order_by(ReviewInvitation::created_at.desc())
+        .get()
+        .await?
+    {
+        let sent_by = User::find(invitation.invited_by)
+            .await?
+            .map(|user| user.name)
+            .unwrap_or_default();
+        let state = if invitation.withdrawn_at.is_some() {
+            "Review withdrawn".to_string()
+        } else if invitation.responded_at.is_some() && invitation.proposals > 0 {
+            format!(
+                "You proposed {} change{}",
+                invitation.proposals,
+                if invitation.proposals == 1 { "" } else { "s" }
+            )
+        } else if invitation.responded_at.is_some() {
+            "You said it's ready to sign".to_string()
+        } else {
+            "Waiting for your review".to_string()
+        };
+        shared.push(super::SharedDto {
+            link: format!("/review-requests/{}", invitation.id),
+            at: invitation.update_sent_at.unwrap_or(invitation.created_at),
+            title: invitation.title,
+            version: invitation.version,
+            sent_by,
+            state,
+        });
+    }
+    Ok(shared)
+}
+
 /// (ai) Invitations to review sent to this person's email, on any team, that they haven't answered and that weren't
 /// withdrawn, oldest first.
 pub async fn waiting_for(user: &User) -> laravel::Result<Vec<ReviewWaitingDto>> {
@@ -119,6 +160,8 @@ pub async fn for_reviewer(key: ReviewerKey<'_>) -> laravel::Result<Option<Review
             responded: None,
             decisions: Vec::new(),
             withdrawn_at: invitation.withdrawn_at,
+            notes: Vec::new(),
+            changes_since: None,
         }));
     }
     let Some(view) = documents::status::view_at(invitation.document_id, invitation.version_id).await? else {
@@ -126,9 +169,27 @@ pub async fn for_reviewer(key: ReviewerKey<'_>) -> laravel::Result<Option<Review
     };
 
     let decisions = decisions(invitation.team_id, invitation.document_id, invitation.cluster_id).await?;
+    let notes = notes(invitation.team_id, invitation.document_id, invitation.cluster_id).await?;
+    let changes_since = match (&invitation.reviewed_version_id, &invitation.reviewed_version) {
+        (Some(reviewed), Some(since)) if *reviewed != invitation.version_id => {
+            match (
+                documents::status::blocks_at(*reviewed).await?,
+                documents::status::blocks_at(invitation.version_id).await?,
+            ) {
+                (Some(older), Some(newer)) => Some(ChangesSinceDto {
+                    since: since.clone(),
+                    changes: documents::changes::between(&older, &newer),
+                }),
+                _ => None,
+            }
+        }
+        _ => None,
+    };
 
     Ok(Some(ReviewerViewDto {
         decisions,
+        notes,
+        changes_since,
         withdrawn_at: None,
         action,
         title: invitation.title,
@@ -165,6 +226,31 @@ pub(super) async fn find(key: ReviewerKey<'_>) -> laravel::Result<Option<ReviewI
 }
 
 /// (ai) What became of each proposal in the cluster their answer became, in the order they made them.
+/// (ai) The comments on the cluster their latest proposals became, oldest first.
+pub(super) async fn notes(team_id: Uuid, document_id: Uuid, cluster_id: Option<Uuid>) -> laravel::Result<Vec<NoteDto>> {
+    let Some(cluster_id) = cluster_id else {
+        return Ok(Vec::new());
+    };
+    let Some((_, clusters)) = suggestions::status::for_document(team_id, document_id).await? else {
+        return Ok(Vec::new());
+    };
+    Ok(clusters
+        .into_iter()
+        .find(|cluster| cluster.id == cluster_id)
+        .map(|cluster| {
+            cluster
+                .comments
+                .into_iter()
+                .map(|comment| NoteDto {
+                    author: comment.author,
+                    body: comment.body,
+                    created_at: comment.created_at,
+                })
+                .collect()
+        })
+        .unwrap_or_default())
+}
+
 pub(super) async fn decisions(
     team_id: Uuid,
     document_id: Uuid,

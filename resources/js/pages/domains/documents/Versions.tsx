@@ -1,15 +1,7 @@
-import { Form, Link } from '@inertiajs/react';
+import { Form, Link, router } from '@inertiajs/react';
 
-import { Badge, Button, Card, LinkButton, Page, WordDiff } from '../../../ui';
-import type { WordChange } from '../../../ui';
-
-interface NetChange {
-    kind: 'added' | 'removed' | 'reworded' | 'moved';
-    section_id: string;
-    before: string | null;
-    after: string | null;
-    words: WordChange[];
-}
+import { Badge, Button, Card, LinkButton, Page } from '../../../ui';
+import { NetChanges, type NetChange } from '../../../versions/NetChanges';
 
 interface Publication {
     version_id: string;
@@ -22,6 +14,7 @@ interface Publication {
     published_at: string;
     content_hash: string;
     changes: NetChange[];
+    major: boolean;
 }
 
 interface Props {
@@ -37,6 +30,7 @@ interface Props {
         published: Publication[];
         current_version_id: string | null;
         current_content_hash: string | null;
+        comparison: { from: string; to: string; changes: NetChange[] } | null;
     };
 }
 
@@ -45,7 +39,7 @@ interface Props {
  * version that readers see, described only by its net change, section by section.
  */
 export default function Versions({ publications }: Props) {
-    const { id, title, pending, published, current_version_id, current_content_hash } = publications;
+    const { id, title, pending, published, current_version_id, current_content_hash, comparison } = publications;
     // (ai) The newest published version whose text the agreement reads as right now, if any.
     const current = published.find((publication) => publication.content_hash === current_content_hash);
 
@@ -92,7 +86,7 @@ export default function Versions({ publications }: Props) {
                                 {pending.changes.length} section{pending.changes.length === 1 ? '' : 's'} changed since{' '}
                                 {pending.since}.
                             </p>
-                            <Changes changes={pending.changes} />
+                            <NetChanges changes={pending.changes} />
                         </>
                     )}
                     <Form
@@ -103,13 +97,33 @@ export default function Versions({ publications }: Props) {
                         {({ processing }) => (
                             <>
                                 {published.length > 0 && (
-                                    <fieldset className="flex items-center gap-3 text-sm">
+                                    <fieldset className="space-y-1 text-sm">
                                         <legend className="sr-only">Size of change</legend>
-                                        <label className="flex items-center gap-1">
-                                            <input type="radio" name="bump" value="minor" defaultChecked /> Minor
+                                        <label className="flex items-start gap-2">
+                                            <input
+                                                type="radio"
+                                                name="bump"
+                                                value="minor"
+                                                defaultChecked
+                                                className="mt-1"
+                                            />
+                                            <span>
+                                                <span className="font-medium">Minor</span>{' '}
+                                                <span className="text-stone-500">
+                                                    (1.1, 1.2…): a step in the same negotiation, such as accepting their
+                                                    suggestions.
+                                                </span>
+                                            </span>
                                         </label>
-                                        <label className="flex items-center gap-1">
-                                            <input type="radio" name="bump" value="major" /> Major
+                                        <label className="flex items-start gap-2">
+                                            <input type="radio" name="bump" value="major" className="mt-1" />
+                                            <span>
+                                                <span className="font-medium">Major</span>{' '}
+                                                <span className="text-stone-500">
+                                                    (2.0): a new baseline, such as a new deal or a fresh round of terms.
+                                                    Later versions can be compared with it at a glance.
+                                                </span>
+                                            </span>
                                         </label>
                                     </fieldset>
                                 )}
@@ -132,6 +146,49 @@ export default function Versions({ publications }: Props) {
             )}
 
             <h2 className="mt-10 mb-3 text-lg font-semibold">Published</h2>
+            {published.length > 1 && (
+                <div className="mb-4">
+                    <Card
+                        title={
+                            comparison
+                                ? `Everything that changed from ${comparison.from} to ${comparison.to}`
+                                : `Compare ${published[0].number} with an earlier version`
+                        }
+                        action={
+                            <label className="flex items-center gap-2 text-sm">
+                                Compare with
+                                <select
+                                    value={comparison?.from ?? ''}
+                                    onChange={(event) =>
+                                        router.get(
+                                            `/agreements/${id}/versions`,
+                                            event.target.value ? { compare: event.target.value } : {},
+                                            { preserveScroll: true },
+                                        )
+                                    }
+                                    className="rounded border border-stone-300 px-2 py-1"
+                                >
+                                    <option value="">choose…</option>
+                                    {published.slice(1).map((publication) => (
+                                        <option key={publication.number} value={publication.number}>
+                                            {publication.number}
+                                            {publication.major ? ' (major)' : ''}
+                                        </option>
+                                    ))}
+                                </select>
+                            </label>
+                        }
+                    >
+                        {comparison ? (
+                            <NetChanges changes={comparison.changes} />
+                        ) : (
+                            <p className="text-sm text-stone-600">
+                                Pick a version to see everything that changed since then, in one list.
+                            </p>
+                        )}
+                    </Card>
+                </div>
+            )}
             {published.length === 0 && <p className="text-sm text-stone-500">Nothing published yet.</p>}
             <ol className="space-y-4">
                 {published.map((publication) => (
@@ -140,6 +197,7 @@ export default function Versions({ publications }: Props) {
                             title={
                                 <span className="flex flex-wrap items-center gap-2">
                                     <Badge tone="info">{publication.number}</Badge>
+                                    {publication.major && publication.number !== '1.0' && <Badge>Major</Badge>}
                                     <span className="font-normal text-stone-500">
                                         {publication.published_by ?? 'Someone'} ·{' '}
                                         {new Date(publication.published_at).toLocaleString()}
@@ -161,7 +219,7 @@ export default function Versions({ publications }: Props) {
                                     ? `Since ${publication.previous}: ${publication.changes.length} section${publication.changes.length === 1 ? '' : 's'} changed.`
                                     : 'The first published version.'}
                             </p>
-                            {publication.previous && <Changes changes={publication.changes} />}
+                            {publication.previous && <NetChanges changes={publication.changes} />}
                             <p className="mt-2 flex flex-wrap items-baseline justify-between gap-x-4 font-mono text-[11px] break-all text-stone-400">
                                 <span>sha256 {publication.content_hash}</span>
                                 <a
@@ -201,34 +259,5 @@ function RollBack({ agreement, base, publication }: { agreement: string; base: s
                 </>
             )}
         </Form>
-    );
-}
-
-const label = {
-    added: 'Added',
-    removed: 'Removed',
-    reworded: 'Reworded',
-    moved: 'Moved',
-};
-
-function Changes({ changes }: { changes: NetChange[] }) {
-    if (changes.length === 0) return <p className="text-sm text-stone-500">No changes.</p>;
-
-    return (
-        <ul className="divide-y divide-stone-200 rounded-md border border-stone-200 text-sm">
-            {changes.map((change, index) => (
-                <li key={`${change.section_id}-${change.kind}-${index}`} className="space-y-1 px-3 py-2">
-                    <div className="flex flex-wrap items-center gap-2">
-                        <Badge>{label[change.kind]}</Badge>
-                        <span className="font-medium">
-                            {change.kind === 'moved'
-                                ? `${change.before} → ${change.after}`
-                                : (change.after ?? change.before)}
-                        </span>
-                    </div>
-                    {change.kind === 'reworded' && <WordDiff words={change.words} />}
-                </li>
-            ))}
-        </ul>
     );
 }

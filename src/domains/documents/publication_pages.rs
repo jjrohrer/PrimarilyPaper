@@ -14,9 +14,21 @@ pub struct NewPublication {
 }
 
 /// (ai) An agreement's versions: what publishing would do now, and every published version with its net changes.
-pub async fn index(Authenticated(user): Authenticated<User>, Params(agreement): Params<Uuid>) -> laravel::Result<Page> {
+/// (ai) `?compare=1.0`: show everything that changed from that published version to the newest.
+#[laravel::query]
+pub struct VersionsQuery {
+    compare: Option<String>,
+}
+
+pub async fn index(
+    Authenticated(user): Authenticated<User>,
+    Params(agreement): Params<Uuid>,
+    Query(query): Query<VersionsQuery>,
+) -> laravel::Result<Page> {
     let team = member_team(&user, agreement).await?;
-    let publications = status::publications(team, agreement).await?.or_abort(404)?;
+    let publications = status::publications(team, agreement, query.compare.as_deref())
+        .await?
+        .or_abort(404)?;
 
     Ok(inertia::render("domains/documents/Versions", props! { publications }))
 }

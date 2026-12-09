@@ -21,10 +21,14 @@ pub async fn index(Authenticated(user): Authenticated<User>) -> laravel::Result<
     };
     let to_sign = signing::status::waiting_for(&user).await?;
     let to_review = counterparty::status::waiting_for(&user).await?;
+    // (ai) Agreements other teams asked this person about, so the other side can follow a deal after answering.
+    let mut shared = counterparty::status::shared_with(&user).await?;
+    shared.extend(signing::status::shared_with(&user).await?);
+    shared.sort_by_key(|each| std::cmp::Reverse(each.at));
 
     Ok(inertia::render(
         "domains/documents/Index",
-        props! { agreements, archived, signatures, to_sign, to_review },
+        props! { agreements, archived, signatures, to_sign, to_review, shared },
     ))
 }
 

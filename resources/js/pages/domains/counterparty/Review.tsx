@@ -4,6 +4,7 @@ import { useState } from 'react';
 import { Button, Card, ClauseText, HashFingerprint, Page, TextArea } from '../../../ui';
 import type { Fingerprint, Section } from '../../../ui';
 import { Decisions, type Decision } from '../../../counterparty/Decisions';
+import { NetChanges, type NetChange } from '../../../versions/NetChanges';
 import { when } from '../../../signing/SignerList';
 
 type Effect = 'replaces' | 'adds_to' | 'removes';
@@ -30,6 +31,8 @@ interface Props {
         responded: { responded_at: string; ready_to_sign: boolean; proposals: number; response: string | null } | null;
         decisions: Decision[];
         withdrawn_at: string | null;
+        notes: { author: string; body: string; created_at: string }[];
+        changes_since: { since: string; changes: NetChange[] } | null;
     };
 }
 
@@ -114,10 +117,30 @@ function Reviewing({ review }: Props) {
                     . {sent_by} has been told. You can propose more below if you need to.
                 </p>
             )}
-            {decisions.length > 0 && (
+            {review.changes_since && (
+                <div className="mb-6">
+                    <Card title={`What changed since you reviewed version ${review.changes_since.since}`}>
+                        <NetChanges changes={review.changes_since.changes} />
+                    </Card>
+                </div>
+            )}
+            {(decisions.length > 0 || review.notes.length > 0) && (
                 <div className="mb-6">
                     <Card title={`What ${sent_by} decided about your proposals`}>
                         <Decisions decisions={decisions} />
+                        {review.notes.length > 0 && (
+                            <ul className="mt-3 space-y-2 border-t border-stone-200 pt-3 text-sm">
+                                {review.notes.map((note, index) => (
+                                    <li key={index} className="border-l-2 border-stone-300 pl-3">
+                                        <span className="font-medium">{note.author}:</span> {note.body}{' '}
+                                        <span className="text-stone-500">· {when(note.created_at)}</span>
+                                    </li>
+                                ))}
+                            </ul>
+                        )}
+                        <p className="mt-3 text-sm text-stone-500">
+                            To reply, propose again below or add a note with your answer.
+                        </p>
                     </Card>
                 </div>
             )}
@@ -139,6 +162,7 @@ function Reviewing({ review }: Props) {
                     >
                         <ClauseText section={section} />
                         {section.kind !== 'title' &&
+                            !isCredit(section) &&
                             (drafting === section.id ? (
                                 <ProposalForm
                                     section={section}
@@ -309,4 +333,9 @@ function place(section: Section | undefined) {
     if (!section) return 'A section';
     if (section.kind === 'field') return `Cover Page: ${section.heading}`;
     return section.reference ?? section.label ?? section.heading ?? 'A section';
+}
+
+/** (ai) The publisher's licence credit (CC BY) isn't open to negotiation, so it gets no "Propose a change". */
+function isCredit(section: Section): boolean {
+    return /^Based on the .* used under the Creative Commons/i.test(section.text);
 }

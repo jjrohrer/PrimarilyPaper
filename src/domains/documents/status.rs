@@ -5,8 +5,8 @@ use super::changes;
 use super::models::Document;
 use super::terms;
 use super::{
-    DocumentSummaryDto, DocumentViewDto, EditorDto, PendingDto, PublicationDto, PublicationsDto, SectionRevisionDto,
-    versionable,
+    ComparisonDto, DocumentSummaryDto, DocumentViewDto, EditorDto, PendingDto, PublicationDto, PublicationsDto,
+    SectionRevisionDto, versionable,
 };
 use crate::domains::versioning::{self, PublishedDto, VersionDto};
 use crate::models::User;
@@ -146,7 +146,7 @@ pub async fn team_of_document(id: Uuid) -> laravel::Result<Option<Uuid>> {
 }
 
 /// (ai) The publishing page for one of the team's documents: pending drafts and every published version.
-pub async fn publications(team_id: Uuid, id: Uuid) -> laravel::Result<Option<PublicationsDto>> {
+pub async fn publications(team_id: Uuid, id: Uuid, compare: Option<&str>) -> laravel::Result<Option<PublicationsDto>> {
     let Some(document) = Document::query()
         .filter(Document::id.eq(id))
         .filter(Document::team_id.eq(team_id))
@@ -158,9 +158,12 @@ pub async fn publications(team_id: Uuid, id: Uuid) -> laravel::Result<Option<Pub
     let thing = versionable(document.id);
 
     let mut published = Vec::new();
+    let mut snapshots = Vec::new();
     for entry in versioning::status::published_history(thing).await? {
+        snapshots.push((short(&entry.version.number), blocks_of(Some(&entry.version))?));
         published.push(publication(entry).await?);
     }
+    let comparison = comparison(&snapshots, compare);
 
     let (drafts, changed) = versioning::status::unpublished(thing).await?;
     let latest = versioning::status::latest(thing).await?;
@@ -182,9 +185,36 @@ pub async fn publications(team_id: Uuid, id: Uuid) -> laravel::Result<Option<Pub
         title: document.title,
         pending,
         published,
+        comparison,
         current_version_id: latest.as_ref().map(|version| version.id),
         current_content_hash: latest.map(|version| version.content_hash),
     }))
+}
+
+/// (ai) The newest published version against `compare` ("1.0"), or by default against the last major version (x.0)
+/// when that is at least two versions back; `snapshots` is newest first.
+fn comparison(snapshots: &[(String, Vec<Block>)], compare: Option<&str>) -> Option<ComparisonDto> {
+    let (newest, newest_blocks) = snapshots.first()?;
+    let base = match compare {
+        Some(number) => snapshots
+            .iter()
+            .skip(1)
+            .position(|(each, _)| each == number)
+            .map(|at| at + 1)?,
+        None => {
+            let at = snapshots.iter().skip(1).position(|(each, _)| each.ends_with(".0"))? + 1;
+            if at < 2 {
+                return None;
+            }
+            at
+        }
+    };
+    let (from, from_blocks) = &snapshots[base];
+    Some(ComparisonDto {
+        from: from.clone(),
+        to: newest.clone(),
+        changes: changes::between(from_blocks, newest_blocks),
+    })
 }
 
 pub(super) async fn publication(entry: PublishedDto) -> laravel::Result<PublicationDto> {
@@ -196,6 +226,7 @@ pub(super) async fn publication(entry: PublishedDto) -> laravel::Result<Publicat
     Ok(PublicationDto {
         version_id: entry.version.id,
         changes: changes::between(&blocks_of(entry.previous.as_ref())?, &blocks_of(Some(&entry.version))?),
+        major: short(&entry.version.number).ends_with(".0"),
         number: short(&entry.version.number),
         previous: entry.previous.as_ref().map(|version| short(&version.number)),
         collapses_from: entry.collapses_from,

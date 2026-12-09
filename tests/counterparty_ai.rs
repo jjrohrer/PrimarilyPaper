@@ -597,3 +597,83 @@ async fn someone_who_signs_up_later_finds_the_review_request(app: Application) -
 
     Ok(())
 }
+
+#[laravel::test]
+async fn a_second_review_shows_the_senders_comments_and_what_changed_since(app: Application) -> laravel::Result<()> {
+    let mail = mail::fake();
+    let started = start_nda(&app).await?;
+    publish(&app, &started).await?;
+    invite(&app, &started).await.assert_redirect();
+    let token = token_of(&mail.queued::<ReviewInvitationEmail>()[0].mailable().url);
+    let proposals =
+        json!([{ "section_id": "cover-party-1", "text": "Acme Holdings, Inc.", "reason": "Our legal name." }])
+            .to_string();
+    app.post(format!("/review/{token}"))
+        .json(json!({ "proposals": proposals }))
+        .await
+        .assert_redirect();
+
+    // (ai) The sender comments on their proposals, publishes a new version and sends an update with a note.
+    let (_, clusters) = suggestions::status::for_document(started.team, started.id)
+        .await?
+        .unwrap();
+    app.post(format!(
+        "/agreements/{}/clusters/{}/comments",
+        started.id, clusters[0].id
+    ))
+    .acting_as(&started.user)
+    .form([("body", "Could we keep the short name?")])
+    .await
+    .assert_redirect();
+    publish_with(&app, &started, "Acme Holdings, Inc.").await?;
+    let page = format!("/agreements/{}/review-invitations", started.id);
+    let invitation = app
+        .get(&page)
+        .acting_as(&started.user)
+        .await
+        .assert_inertia()
+        .prop("review.invitations.0.id")
+        .and_then(|id| id.as_str())
+        .unwrap()
+        .to_string();
+    app.post(format!("{page}/{invitation}/updates"))
+        .acting_as(&started.user)
+        .from(&page)
+        .form([("note", "Here's 1.2 with your name.")])
+        .await
+        .assert_redirect();
+
+    let fresh = token_of(&mail.queued::<ReviewUpdateEmail>()[0].mailable().url);
+    let review = app.get(format!("/review/{fresh}")).await;
+    let review = review.assert_inertia();
+    review
+        .equals("review.notes.0.body", "Could we keep the short name?")
+        .equals("review.message", "Here's 1.2 with your name.")
+        .equals("review.changes_since.since", "1.0")
+        .has_count("review.changes_since.changes", 1);
+
+    Ok(())
+}
+
+#[laravel::test]
+async fn versions_compare_the_newest_with_the_last_major_or_any_earlier_one(app: Application) -> laravel::Result<()> {
+    let started = start_nda(&app).await?;
+    publish_with(&app, &started, "Acme, Inc.").await?;
+    publish_with(&app, &started, "Acme Holdings, Inc.").await?;
+    publish_with(&app, &started, "Acme Group, Inc.").await?;
+    let versions = format!("/agreements/{}/versions", started.id);
+
+    let page = app.get(&versions).acting_as(&started.user).await;
+    let page = page.assert_inertia();
+    page.equals("publications.comparison.from", "1.0")
+        .equals("publications.comparison.to", "1.2")
+        .equals("publications.published.2.major", true)
+        .equals("publications.published.0.major", false);
+    app.get(format!("{versions}?compare=1.1"))
+        .acting_as(&started.user)
+        .await
+        .assert_inertia()
+        .equals("publications.comparison.from", "1.1");
+
+    Ok(())
+}
