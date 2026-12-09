@@ -316,3 +316,35 @@ fn a_change_using_the_company_or_the_employee_needs_them_named_somewhere() {
     assert_eq!(undefined(issues(&tree("Sam Ortiz"))), vec!["Employee".to_string()]);
     assert!(undefined(issues(&tree("Sam Ortiz (Employee)"))).is_empty());
 }
+
+#[test]
+fn a_new_change_goes_right_after_the_cover_page() {
+    use app::domains::documents::blocks::Effect;
+    use app::domains::documents::edits::{self, Edit};
+    let tree = vec![
+        block("title", BlockKind::Title, None, "Acme NDA"),
+        block("cover-party-1", BlockKind::Field, Some("Party 1"), "Acme"),
+        clause("use", "Each party keeps the other's information secret."),
+        clause("term", "This lasts a year."),
+    ];
+    let edited = edits::apply(
+        &tree,
+        &Edit::AddChange {
+            section_id: "change-1".into(),
+            target: "term".into(),
+            effect: Effect::Replaces,
+            content: vec![Span::Text {
+                text: "This lasts two years.".into(),
+            }],
+        },
+    )
+    .unwrap();
+    let order: Vec<&str> = edited.iter().map(|block| block.id.as_str()).collect();
+    assert_eq!(order, ["title", "cover-party-1", "change-1", "use", "term"]);
+
+    // (ai) The hashed text reads the same way: Cover Page, the Changes with their introduction, then the terms.
+    let text = blocks::compile(&edited).unwrap().canonical_text;
+    let changes = text.find("Changes. Where they conflict").unwrap();
+    assert!(text.find("Party 1:").unwrap() < changes);
+    assert!(changes < text.find("Each party keeps").unwrap());
+}

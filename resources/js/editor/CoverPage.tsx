@@ -8,9 +8,17 @@ export function fieldValue(field: Block): string {
 }
 
 /** (ai) The tree with its Cover Page fields put back straight after the title, where templates keep them. */
+/**
+ * (ai) The whole agreement in reading order: the title, the Cover Page, the Changes, then the standard terms (with the
+ * publisher's credit last). Changes sit right after the Cover Page, as on Common Paper's own cover pages, so a reader
+ * meets them before the terms they change. Versions saved before this order keep theirs (and their fingerprints).
+ */
 export function withFields(body: Block[], fields: Block[]): Block[] {
     const title = body.findIndex((block) => block.kind === 'title');
-    return [...body.slice(0, title + 1), ...fields, ...body.slice(title + 1)];
+    const rest = body.slice(title + 1);
+    const changes = rest.filter((block) => block.kind === 'change');
+    const terms = rest.filter((block) => block.kind !== 'change');
+    return [...body.slice(0, title + 1), ...fields, ...changes, ...terms];
 }
 
 interface Props {

@@ -117,17 +117,25 @@ pub fn apply(blocks: &[Block], edit: &Edit) -> Result<Vec<Block>, EditProblem> {
             if find(&tree, target).is_none() {
                 return Err(EditProblem::UnknownSection(target.clone()));
             }
-            tree.push(Block {
-                id: section_id.clone(),
-                kind: BlockKind::Change,
-                heading: None,
-                content: content.clone(),
-                children: Vec::new(),
-                amends: Some(Amendment {
-                    target: target.clone(),
-                    effect: *effect,
-                }),
-            });
+            // (ai) Changes go right after the Cover Page (and any earlier Changes), before the standard terms.
+            let at = tree
+                .iter()
+                .rposition(|block| matches!(block.kind, BlockKind::Title | BlockKind::Field | BlockKind::Change))
+                .map_or(0, |last| last + 1);
+            tree.insert(
+                at,
+                Block {
+                    id: section_id.clone(),
+                    kind: BlockKind::Change,
+                    heading: None,
+                    content: content.clone(),
+                    children: Vec::new(),
+                    amends: Some(Amendment {
+                        target: target.clone(),
+                        effect: *effect,
+                    }),
+                },
+            );
         }
         Edit::RenameTerm { from, to, .. } => {
             let compiled = blocks::compile(&tree).map_err(EditProblem::WouldNotCompile)?;

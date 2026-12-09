@@ -48,6 +48,50 @@ export default function TemplatesIndex({ templates, preview }: { templates: Temp
 
             <ExplainerCarousel />
 
+            {/* (ai) JJ's call (2026-12-09): we point employers to well-known free forms rather than write employee
+                terms ourselves. The Mutual NDA here is business to business. */}
+            <section className="mb-8">
+                <Card title="Hiring someone?">
+                    <div className="space-y-2 text-sm text-stone-700">
+                        <p>
+                            The Mutual NDA below is for two businesses exploring a deal. It isn&apos;t an employee
+                            agreement: it has no invention assignment (so work an employee creates isn&apos;t
+                            automatically the company&apos;s) and no whistleblower notice under the US Defend Trade
+                            Secrets Act.
+                        </p>
+                        <p>
+                            For employees, start from a free, widely used form drafted by a law firm, and have a lawyer
+                            check it for your state or country:
+                        </p>
+                        <ul className="list-disc space-y-1 pl-5">
+                            <li>
+                                <a
+                                    href="https://www.cooleygo.com/documents/form-employee-confidential-information-inventions-assignment-agreement/"
+                                    className="underline"
+                                    target="_blank"
+                                    rel="noreferrer"
+                                >
+                                    Employee Confidential Information and Inventions Assignment Agreement
+                                </a>{' '}
+                                <span className="text-stone-500">(Cooley GO)</span>
+                            </li>
+                            <li>
+                                <a
+                                    href="https://www.cooleygo.com/documents/form-employee-offer-letter/"
+                                    className="underline"
+                                    target="_blank"
+                                    rel="noreferrer"
+                                >
+                                    Employee offer letter
+                                </a>{' '}
+                                <span className="text-stone-500">(Cooley GO)</span>
+                            </li>
+                        </ul>
+                        <p className="text-stone-500">These are outside links; we don&apos;t host or change them.</p>
+                    </div>
+                </Card>
+            </section>
+
             {categories.map((category) => (
                 <section key={category} className="mb-8">
                     <h2 className="mb-3 text-sm font-semibold tracking-wide text-stone-500 uppercase">{category}</h2>
