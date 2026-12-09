@@ -742,6 +742,12 @@ async fn complete(request: &SignatureRequest, signers: &[Signer]) -> laravel::Re
         .await?;
     }
 
+    // (ai) A review asked for before signing finished is moot now: its to-do leaves their inbox.
+    for (invitation, email) in crate::domains::counterparty::status::open_reviews(request.document_id).await? {
+        if let Some(account) = User::first_where(User::email.eq(email.as_str())).await? {
+            inbox::ops::settle_leading_to(account.id, &format!("/review-requests/{invitation}")).await?;
+        }
+    }
     // (ai) Reviewers with an account (counsel) hear it in the app too; signers and the sender were told above.
     for email in &reviewers {
         if signers.iter().any(|signer| signer.email.eq_ignore_ascii_case(email)) {

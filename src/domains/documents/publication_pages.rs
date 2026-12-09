@@ -31,10 +31,22 @@ pub async fn index(
         .or_abort(404)?;
 
     let signed_version = crate::domains::signing::status::signed_version(agreement).await?;
+    // (ai) Cover Page fields still blank in the newest draft: publishing them puts "not filled in" into what people
+    // sign (a tester signed two such fields), so the page says so before publishing.
+    let blank_fields: Vec<String> = status::current_in_team(team, agreement)
+        .await?
+        .map(|view| {
+            view.sections
+                .into_iter()
+                .filter(|section| section.kind == super::blocks::BlockKind::Field && section.text.trim().is_empty())
+                .filter_map(|section| section.heading)
+                .collect()
+        })
+        .unwrap_or_default();
 
     Ok(inertia::render(
         "domains/documents/Versions",
-        props! { publications, signed_version },
+        props! { publications, signed_version, blank_fields },
     ))
 }
 

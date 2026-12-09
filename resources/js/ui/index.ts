@@ -1,6 +1,7 @@
 export { AskAi } from './AskAi';
 export { AuthCard } from './AuthCard';
 export { Badge } from './Badge';
+export { BlankFields } from './BlankFields';
 export { Button, LinkButton } from './Button';
 export { Card } from './Card';
 export { DefinedTerm } from './DefinedTerm';

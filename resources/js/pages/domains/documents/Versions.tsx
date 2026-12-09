@@ -1,6 +1,7 @@
 import { Form, Link, router } from '@inertiajs/react';
+import { useState } from 'react';
 
-import { Badge, Button, Card, LinkButton, Page } from '../../../ui';
+import { Badge, BlankFields, Button, Card, LinkButton, Page } from '../../../ui';
 import { when } from '../../../signing/SignerList';
 import { NetChanges, type NetChange } from '../../../versions/NetChanges';
 
@@ -21,6 +22,8 @@ interface Publication {
 interface Props {
     /** (ai) The newest version everyone signed, if any. */
     signed_version: string | null;
+    /** (ai) Cover Page fields still blank in the newest draft. */
+    blank_fields: string[];
     publications: {
         id: string;
         title: string;
@@ -41,7 +44,8 @@ interface Props {
  * (ai) An agreement's versions. Authors make as many drafts as they like; publishing collapses them into one
  * version that readers see, described only by its net change, section by section.
  */
-export default function Versions({ publications, signed_version }: Props) {
+export default function Versions({ publications, signed_version, blank_fields }: Props) {
+    const [blankOk, setBlankOk] = useState(false);
     const { id, title, pending, published, current_version_id, current_content_hash, comparison } = publications;
     // (ai) The newest published version whose text the agreement reads as right now, if any.
     const current = published.find((publication) => publication.content_hash === current_content_hash);
@@ -156,7 +160,10 @@ export default function Versions({ publications, signed_version }: Props) {
                                     </fieldset>
                                 )}
                                 {published.length === 0 && <input type="hidden" name="bump" value="minor" />}
-                                <Button type="submit" disabled={processing}>
+                                {blank_fields.length > 0 && (
+                                    <BlankFields fields={blank_fields} confirmed={blankOk} onConfirm={setBlankOk} />
+                                )}
+                                <Button type="submit" disabled={processing || (blank_fields.length > 0 && !blankOk)}>
                                     Publish {published.length === 0 ? '1.0' : ''}
                                 </Button>
                             </>

@@ -142,6 +142,8 @@ pub struct ReviewPageDto {
     pub title: String,
     /// (ai) The newest published version, which an invitation would pin; None until something is published.
     pub sendable: Option<String>,
+    /// (ai) The newest version everyone signed: a review of it is refused, so the form gives way to a note.
+    pub signed_version: Option<String>,
     pub invitations: Vec<InvitationDto>,
 }
 
@@ -178,6 +180,8 @@ pub struct ReviewerViewDto {
     pub standard_check: Option<crate::domains::templates::StandardCheckDto>,
     /// (ai) The signer they named last time, or themselves, to start the "Who will sign" fields from.
     pub signatory: SignatoryDto,
+    /// (ai) The version they were asked about is signed by all parties: nothing left to review.
+    pub signed: bool,
 }
 
 /// (ai) A comment from the sender's side on the other side's proposals.

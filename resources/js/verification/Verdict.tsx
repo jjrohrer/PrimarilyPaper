@@ -204,7 +204,9 @@ export function findingFor(diagnosis: Diagnosis | null, check: PdfCheck | null, 
     const lookalikesExist = !party && diagnosis.agreements_with_title > 1;
     const whoSigned = lookalikesExist
         ? [
-              `${diagnosis.agreements_with_title} agreements share this title. Confirm the signers are who you expect by entering a known email address above.`,
+              diagnosis.signed_by.length > 0
+                  ? `${diagnosis.agreements_with_title} agreements share this title. Confirm the signers are who you expect by entering a known email address above.`
+                  : `${diagnosis.agreements_with_title} agreements share this title. Ask the sender for this agreement’s verify link to confirm it is the one you expect.`,
           ]
         : [];
     if (check?.printed && check.printed !== 'same') {
@@ -228,7 +230,7 @@ export function findingFor(diagnosis: Diagnosis | null, check: PdfCheck | null, 
                 : `Word for word ${versionPhrase(diagnosis)}.`,
             explain: diagnosis.signed_version
                 ? 'Every part of this text is exactly what was published and signed.'
-                : 'Every part of this text is exactly what was published. Nobody has signed it yet.',
+                : 'Every part of this text is exactly what was published. It is not yet signed by all parties.',
             next: whoSigned,
         };
     }

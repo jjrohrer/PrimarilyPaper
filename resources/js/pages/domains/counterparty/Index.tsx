@@ -32,6 +32,7 @@ interface Props {
         id: string;
         title: string;
         sendable: string | null;
+        signed_version: string | null;
         invitations: Invitation[];
     };
 }
@@ -41,7 +42,7 @@ interface Props {
  * and proposes changes or says it's ready to sign. Their proposals land on the Suggestions page to accept or reject.
  */
 export default function Index({ review }: Props) {
-    const { id, title, sendable, invitations } = review;
+    const { id, title, sendable, signed_version, invitations } = review;
 
     return (
         <Page eyebrow="Counterparty review" title={title}>
@@ -54,7 +55,16 @@ export default function Index({ review }: Props) {
             </p>
 
             <div className="space-y-6">
-                {sendable ? (
+                {sendable && sendable === signed_version ? (
+                    <Card title={`Version ${sendable} is signed by all parties`}>
+                        <p className="text-sm text-stone-600">
+                            To request a review, publish a new version first.{' '}
+                            <Link href={`/agreements/${id}/edit`} className="underline">
+                                Editor
+                            </Link>
+                        </p>
+                    </Card>
+                ) : sendable ? (
                     <Card title={`Request review of version ${sendable}`}>
                         <Form
                             action={`/agreements/${id}/review-invitations`}

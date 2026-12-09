@@ -855,6 +855,18 @@ async fn counsel_who_reviewed_gets_the_executed_copy(app: Application) -> larave
         .await
         .assert_inertia()
         .equals("shared.0.state", "Signed by all parties (version 1.0)");
+    // (ai) The review is closed: its page says so instead of offering the form, and the sender's page shows a note.
+    app.get(format!("/review/{review}"))
+        .await
+        .assert_inertia()
+        .equals("review.signed", true);
+    app.get(format!("/agreements/{}/review-invitations", started.id))
+        .acting_as(&started.user)
+        .await
+        .assert_inertia()
+        .equals("review.signed_version", "1.0");
+    // (ai) No "please review" to-do is left in counsel's inbox.
+    assert_eq!(inbox::status::unread_count(&counsel).await?, 1);
     // (ai) Asking for a review of a version everyone has signed is refused: a new version comes first.
     let page = format!("/agreements/{}/review-invitations", started.id);
     app.post(&page)
@@ -1002,5 +1014,21 @@ async fn a_cold_signer_can_review_first_and_still_sign(app: Application) -> lara
         .form([("name", "Pat Lee"), ("consent", "1")])
         .await
         .assert_redirect();
+    Ok(())
+}
+
+// (ai) A tester published and signed two blank Cover Page fields ("not filled in"): the Versions page lists blank
+// fields so publishing them is a deliberate choice.
+#[laravel::test]
+async fn the_versions_page_lists_blank_cover_page_fields(app: Application) -> laravel::Result<()> {
+    let started = start_nda(&app).await?;
+    let page = app
+        .get(format!("/agreements/{}/versions", started.id))
+        .acting_as(&started.user)
+        .await;
+    let blank = page.assert_inertia().prop("blank_fields").cloned().unwrap_or_default();
+    let blank: Vec<String> = serde_json::from_value(blank)?;
+    assert!(blank.contains(&"Party 1".to_string()), "{blank:?}");
+    assert!(blank.contains(&"Party 2 Notice Address".to_string()), "{blank:?}");
     Ok(())
 }

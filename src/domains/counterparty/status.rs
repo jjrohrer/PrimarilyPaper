@@ -63,6 +63,7 @@ pub async fn page(team_id: Uuid, document_id: Uuid) -> laravel::Result<Option<Re
     }
 
     Ok(Some(ReviewPageDto {
+        signed_version: crate::domains::signing::status::signed_version(current.id).await?,
         id: current.id,
         title: current.title,
         sendable,
@@ -165,6 +166,19 @@ pub async fn shared_with(user: &User) -> laravel::Result<Vec<super::SharedDto>> 
     Ok(shared)
 }
 
+/// (ai) This agreement's review invitations that weren't withdrawn, as (id, email): once everyone has signed, their
+/// "please review" to-dos are settled.
+pub async fn open_reviews(document_id: Uuid) -> laravel::Result<Vec<(Uuid, String)>> {
+    Ok(ReviewInvitation::query()
+        .filter(ReviewInvitation::document_id.eq(document_id))
+        .filter(ReviewInvitation::withdrawn_at.is_null())
+        .get()
+        .await?
+        .into_iter()
+        .map(|invitation| (invitation.id, invitation.email.to_lowercase()))
+        .collect())
+}
+
 /// (ai) Everyone asked to review this agreement whose request wasn't withdrawn (counsel, usually): they get the
 /// executed copy when everyone has signed.
 pub async fn reviewer_emails(document_id: Uuid) -> laravel::Result<Vec<String>> {
@@ -239,6 +253,7 @@ pub async fn for_reviewer(key: ReviewerKey<'_>) -> laravel::Result<Option<Review
             changes_since: None,
             standard_check: None,
             signatory: SignatoryDto::default(),
+            signed: false,
         }));
     }
     let Some(view) = documents::status::view_at(invitation.document_id, invitation.version_id).await? else {
@@ -276,7 +291,11 @@ pub async fn for_reviewer(key: ReviewerKey<'_>) -> laravel::Result<Option<Review
             title: None,
         },
     };
+    let signed = crate::domains::signing::status::signed_version(invitation.document_id)
+        .await?
+        .is_some_and(|signed| signed == invitation.version);
     Ok(Some(ReviewerViewDto {
+        signed,
         signatory,
         decisions,
         notes,

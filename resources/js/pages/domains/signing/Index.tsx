@@ -1,7 +1,7 @@
 import { Form, Link } from '@inertiajs/react';
 import { useState } from 'react';
 
-import { Badge, Button, Card, LinkButton, Page, TextField } from '../../../ui';
+import { Badge, BlankFields, Button, Card, LinkButton, Page, TextField } from '../../../ui';
 import { SignerList, when, type Signer } from '../../../signing/SignerList';
 
 type RequestState = 'open' | 'completed' | 'declined' | 'cancelled';
@@ -192,6 +192,7 @@ function SendForm({
         (party, index) => index > 0 && !!namedOrg && !!party.organization?.toLowerCase().includes(namedOrg),
     );
     const namedRow = sendable.named_signer ? (matched > 0 ? matched : 1) : -1;
+    const [blankOk, setBlankOk] = useState(false);
     const [rows, setRows] = useState<Row[]>(() =>
         from && from.signers.length > 0
             ? from.signers.map((signer, index) => ({
@@ -230,12 +231,6 @@ function SendForm({
                     <Link href={`/agreements/${agreement}/versions`} className="underline">
                         Publish a new version
                     </Link>
-                </p>
-            )}
-            {sendable.unfilled.length > 0 && (
-                <p className="mb-3 rounded-md bg-amber-50 px-3 py-2 text-sm text-amber-900 ring-1 ring-amber-300">
-                    The Cover Page in version {sendable.version} leaves{' '}
-                    {sendable.unfilled.length === 1 ? 'a field' : 'fields'} blank: {sendable.unfilled.join(', ')}.
                 </p>
             )}
             <Form action={`/agreements/${agreement}/signatures`} method="post" className="space-y-4">
@@ -332,9 +327,17 @@ function SendForm({
                                 + Add a signer
                             </button>
                         )}
+                        {sendable.unfilled.length > 0 && (
+                            <BlankFields
+                                fields={sendable.unfilled}
+                                confirmed={blankOk}
+                                onConfirm={setBlankOk}
+                                action="send"
+                            />
+                        )}
                         <div className="flex flex-wrap items-center justify-between gap-3 border-t border-stone-200 pt-4">
                             <p className="font-mono text-xs break-all text-stone-500">sha256 {sendable.content_hash}</p>
-                            <Button type="submit" disabled={processing}>
+                            <Button type="submit" disabled={processing || (sendable.unfilled.length > 0 && !blankOk)}>
                                 Send for signature
                             </Button>
                         </div>

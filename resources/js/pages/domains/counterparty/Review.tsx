@@ -37,6 +37,8 @@ interface Props {
         standard_check: StandardCheck | null;
         /** (ai) Who will sign for the reviewer's side: as they named it before, or the reviewer themselves. */
         signatory: { name: string; email: string; title: string | null };
+        /** (ai) The version is signed by all parties: nothing left to review. */
+        signed: boolean;
     };
 }
 
@@ -274,71 +276,77 @@ function Reviewing({ review }: Props) {
                     </Card>
                 )}
 
-                <Card title="Your answer">
-                    <div className="space-y-3">
-                        <fieldset className="grid gap-3 sm:grid-cols-3">
-                            <legend className="mb-2 text-sm font-medium text-stone-700">
-                                Who will sign for your side
-                            </legend>
-                            <TextField
-                                label="Name"
-                                name="signatory_name"
-                                value={signer.name}
-                                onChange={(event) => setSigner({ ...signer, name: event.target.value })}
+                {review.signed ? (
+                    <Card title={`Version ${version} is signed by all parties`}>
+                        <p className="text-sm text-stone-600">This review is closed. No response is needed.</p>
+                    </Card>
+                ) : (
+                    <Card title="Your answer">
+                        <div className="space-y-3">
+                            <fieldset className="grid gap-3 sm:grid-cols-3">
+                                <legend className="mb-2 text-sm font-medium text-stone-700">
+                                    Who will sign for your side
+                                </legend>
+                                <TextField
+                                    label="Name"
+                                    name="signatory_name"
+                                    value={signer.name}
+                                    onChange={(event) => setSigner({ ...signer, name: event.target.value })}
+                                />
+                                <TextField
+                                    label="Email"
+                                    name="signatory_email"
+                                    type="email"
+                                    value={signer.email}
+                                    onChange={(event) => setSigner({ ...signer, email: event.target.value })}
+                                />
+                                <TextField
+                                    label="Title (optional)"
+                                    name="signatory_title"
+                                    value={signer.title}
+                                    onChange={(event) => setSigner({ ...signer, title: event.target.value })}
+                                />
+                            </fieldset>
+                            <TextArea
+                                label={`A note for ${sent_by} (optional)`}
+                                name="response"
+                                rows={3}
+                                value={note}
+                                onChange={(event) => setNote(event.target.value)}
                             />
-                            <TextField
-                                label="Email"
-                                name="signatory_email"
-                                type="email"
-                                value={signer.email}
-                                onChange={(event) => setSigner({ ...signer, email: event.target.value })}
-                            />
-                            <TextField
-                                label="Title (optional)"
-                                name="signatory_title"
-                                value={signer.title}
-                                onChange={(event) => setSigner({ ...signer, title: event.target.value })}
-                            />
-                        </fieldset>
-                        <TextArea
-                            label={`A note for ${sent_by} (optional)`}
-                            name="response"
-                            rows={3}
-                            value={note}
-                            onChange={(event) => setNote(event.target.value)}
-                        />
-                        {error && <p className="text-sm text-red-700">{error}</p>}
-                        <div className="flex flex-wrap justify-end gap-2">
-                            {proposals.length > 0 ? (
-                                <Button type="button" disabled={sending} onClick={() => send(false)}>
-                                    Send {proposals.length} proposal{proposals.length === 1 ? '' : 's'}
-                                </Button>
-                            ) : (
-                                <Button
-                                    type="button"
-                                    disabled={sending}
-                                    onClick={() => {
-                                        // (ai) With their earlier proposals still undecided, "ready" is easy to click by
-                                        // mistake (a lawyer nearly did): ask first.
-                                        const undecided = decisions.filter(
-                                            (decision) => decision.outcome === 'open',
-                                        ).length;
-                                        if (
-                                            undecided > 0 &&
-                                            !window.confirm(
-                                                `${undecided} of your proposals ${undecided === 1 ? 'is' : 'are'} still undecided. Confirm it is ready to sign as it stands?`,
+                            {error && <p className="text-sm text-red-700">{error}</p>}
+                            <div className="flex flex-wrap justify-end gap-2">
+                                {proposals.length > 0 ? (
+                                    <Button type="button" disabled={sending} onClick={() => send(false)}>
+                                        Send {proposals.length} proposal{proposals.length === 1 ? '' : 's'}
+                                    </Button>
+                                ) : (
+                                    <Button
+                                        type="button"
+                                        disabled={sending}
+                                        onClick={() => {
+                                            // (ai) With their earlier proposals still undecided, "ready" is easy to click by
+                                            // mistake (a lawyer nearly did): ask first.
+                                            const undecided = decisions.filter(
+                                                (decision) => decision.outcome === 'open',
+                                            ).length;
+                                            if (
+                                                undecided > 0 &&
+                                                !window.confirm(
+                                                    `${undecided} of your proposals ${undecided === 1 ? 'is' : 'are'} still undecided. Confirm it is ready to sign as it stands?`,
+                                                )
                                             )
-                                        )
-                                            return;
-                                        send(true);
-                                    }}
-                                >
-                                    It&apos;s ready to sign
-                                </Button>
-                            )}
+                                                return;
+                                            send(true);
+                                        }}
+                                    >
+                                        It&apos;s ready to sign
+                                    </Button>
+                                )}
+                            </div>
                         </div>
-                    </div>
-                </Card>
+                    </Card>
+                )}
             </div>
         </Page>
     );

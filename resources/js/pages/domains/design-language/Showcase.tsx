@@ -3,6 +3,7 @@ import { useState, type ReactNode } from 'react';
 
 import {
     Badge,
+    BlankFields,
     Button,
     Card,
     CheckCopyLink,
@@ -243,6 +244,12 @@ export default function Showcase({ fingerprint }: { fingerprint: Fingerprint }) 
                         <span className="text-stone-500">or click to choose one</span>
                     </FileDrop>
                 </div>
+            </Entry>
+            <Entry
+                name="BlankFields"
+                use="Before publishing or sending: lists blank Cover Page fields; the button waits for the checkbox."
+            >
+                <BlankFields fields={['Party 2 Notice Address']} confirmed={false} onConfirm={() => undefined} />
             </Entry>
             <Entry
                 name="CheckCopyLink"

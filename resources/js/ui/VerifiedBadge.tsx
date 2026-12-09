@@ -43,7 +43,7 @@ export function VerifiedBadge({
 
     const look = {
         checking: { label: 'Checking…', tone: 'bg-stone-100 text-stone-600 ring-stone-300' },
-        verified: { label: 'Verified', tone: 'bg-emerald-50 text-emerald-900 ring-emerald-300' },
+        verified: { label: 'Fingerprint matches', tone: 'bg-emerald-50 text-emerald-900 ring-emerald-300' },
         mismatch: { label: 'Fingerprint mismatch', tone: 'bg-red-50 text-red-800 ring-red-300' },
         unchecked: { label: 'Fingerprint', tone: 'bg-stone-100 text-stone-700 ring-stone-300' },
     }[check];
