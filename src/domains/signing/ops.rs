@@ -72,7 +72,12 @@ pub async fn send(
             name: signer.name.trim(),
             email: email.as_str(),
             title: trimmed(signer.title.as_deref()),
-            notice_address: trimmed(signer.notice_address.as_deref()),
+            // (ai) Where the Cover Page has this party's notice address field, it is the one source: a different
+            // address sent with the form can't contradict the signed text.
+            notice_address: match cover_notice(&published, &signer.party) {
+                Some(on_cover) => on_cover,
+                None => trimmed(signer.notice_address.as_deref()),
+            },
             token_hash: hashing::sha256(&token),
             reminders: 0,
         })
@@ -850,4 +855,17 @@ fn signer_count(count: usize) -> String {
     } else {
         format!("{count} signers")
     }
+}
+
+/// (ai) The party's "<Party> Notice Address" on the published Cover Page: Some(value or None when blank) if the
+/// field exists, None if it doesn't.
+fn cover_notice(published: &documents::DocumentViewDto, party: &str) -> Option<Option<String>> {
+    let heading = format!("{party} Notice Address");
+    published
+        .sections
+        .iter()
+        .find(|section| {
+            section.kind == documents::blocks::BlockKind::Field && section.heading.as_deref() == Some(heading.as_str())
+        })
+        .map(|section| Some(section.text.trim().to_string()).filter(|text| !text.is_empty()))
 }

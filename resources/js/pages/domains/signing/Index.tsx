@@ -297,8 +297,14 @@ function SendForm({
                                     <div className="text-sm">
                                         <span className="font-medium text-stone-700">Address for notices</span>
                                         <p className="mt-1 text-stone-600">
-                                            {row.notice_address || 'Blank on the Cover Page'}{' '}
-                                            <span className="text-stone-500">(from the Cover Page)</span>
+                                            {row.notice_address ? (
+                                                <>
+                                                    {row.notice_address}{' '}
+                                                    <span className="text-stone-500">(from the Cover Page)</span>
+                                                </>
+                                            ) : (
+                                                'Blank on the Cover Page'
+                                            )}
                                         </p>
                                         <input
                                             type="hidden"

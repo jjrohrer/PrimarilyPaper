@@ -919,6 +919,23 @@ async fn counsel_names_the_signer_and_notice_addresses_come_from_the_cover_page(
         .equals("signing.sendable.named_signer.organization", "Globex")
         .equals("signing.sendable.parties.1.notice_address", "legal@globex.test")
         .equals("signing.sendable.parties.1.notice_on_cover", true);
+
+    // (ai) A different address posted with the form can't override the Cover Page's.
+    app.post(format!("/agreements/{}/signatures", started.id))
+        .acting_as(&started.user)
+        .form([
+            ("signers[0][party]", "Party 2"),
+            ("signers[0][name]", "Pat Lee"),
+            ("signers[0][email]", "pat@globex.test"),
+            ("signers[0][notice_address]", "attacker@evil.test"),
+        ])
+        .await
+        .assert_redirect();
+    let sent = mail.queued::<app::domains::signing::mail::SignatureRequestEmail>();
+    app.get(format!("/sign/{}", token_of(&sent[0].mailable().url)))
+        .await
+        .assert_inertia()
+        .equals("signing.me.notice_address", "legal@globex.test");
     Ok(())
 }
 
