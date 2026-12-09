@@ -238,7 +238,8 @@ export default function AgreementsIndex({
                                     </span>
                                 )}
                                 {/* (ai) On a phone the actions sit under the title: a column beside it didn't fit. */}
-                                <span className="mt-2 flex flex-wrap gap-x-4 gap-y-1 text-sm font-normal sm:hidden">
+                                {/* (ai) Each action is at least 44px tall to tap; the menu button inside MoreMenu too. */}
+                                <span className="mt-1 flex flex-wrap items-center gap-x-4 text-sm font-normal sm:hidden [&_a]:inline-flex [&_a]:min-h-11 [&_a]:items-center [&_button]:min-h-11">
                                     {actions(agreement)}
                                 </span>
                             </td>
