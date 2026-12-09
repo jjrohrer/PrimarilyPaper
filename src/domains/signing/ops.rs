@@ -8,7 +8,9 @@ use laravel::time::{Dates, ToSpan};
 
 use super::mail::{SignatureReminderEmail, SignatureRequestEmail, SignedCopyEmail};
 use super::models::{SignatureRequest, Signer};
-use super::{NewSignerDto, RemindRefusal, RequestState, SendRefusal, SignRefusal, SignerKey, record, status};
+use super::{
+    ChangeEmailRefusal, NewSignerDto, RemindRefusal, RequestState, SendRefusal, SignRefusal, SignerKey, record, status,
+};
 use crate::domains::inbox::{self, InboxTone, NewInboxItemDto};
 use crate::domains::{documents, hashing};
 use crate::models::User;
@@ -66,6 +68,8 @@ pub async fn send(
                 .filter(|value| !value.is_empty()),
             name: signer.name.trim(),
             email: email.as_str(),
+            title: trimmed(signer.title.as_deref()),
+            notice_address: trimmed(signer.notice_address.as_deref()),
             token_hash: hashing::sha256(&token),
             reminders: 0,
         })
@@ -283,15 +287,18 @@ pub async fn send_due_reminders() -> laravel::Result<()> {
     Ok(())
 }
 
-/// (ai) A fresh signing link for one signer, for the sender to pass on however they like (chat, text): only link
-/// hashes are stored, so the old link stops working. No email is sent. Returns (name, link). None when the signer
-/// isn't on this agreement's request.
-pub async fn fresh_link(
+/// (ai) Corrects a signer's email address (a typo, a different inbox) and sends them a fresh link there, as if the
+/// request had gone to it in the first place: the old link stops working, and an account with the new address finds
+/// it in its inbox. The sender never sees a link: links only ever go to the signer's own inbox, so nobody else can
+/// sign in their name. Returns their name. None when the signer isn't on this agreement's request.
+pub async fn change_email(
     team_id: Uuid,
     document_id: Uuid,
     request_id: Uuid,
     signer_id: Uuid,
-) -> laravel::Result<Option<Result<(String, String), RemindRefusal>>> {
+    email: &str,
+    sender: &User,
+) -> laravel::Result<Option<Result<String, ChangeEmailRefusal>>> {
     let Some(request) = SignatureRequest::query()
         .filter(SignatureRequest::id.eq(request_id))
         .filter(SignatureRequest::team_id.eq(team_id))
@@ -310,19 +317,48 @@ pub async fn fresh_link(
         return Ok(None);
     };
     if request.state() != RequestState::Open {
-        return Ok(Some(Err(RemindRefusal::Closed)));
+        return Ok(Some(Err(ChangeEmailRefusal::Closed)));
     }
     if !signer.pending() {
-        return Ok(Some(Err(RemindRefusal::Done(signer.name))));
+        return Ok(Some(Err(ChangeEmailRefusal::Done(signer.name))));
     }
+    let email = email.trim().to_lowercase();
+    if signers_of(request.id)
+        .await?
+        .iter()
+        .any(|each| each.id != signer.id && each.email == email)
+    {
+        return Ok(Some(Err(ChangeEmailRefusal::Taken)));
+    }
+
     let token = str::random(48);
     Signer::query()
         .filter(Signer::id.eq(signer.id))
         .update()
+        .email(email.clone())
         .token_hash(hashing::sha256(&token))
+        .viewed_at(None::<laravel::time::Timestamp>)
+        .reminded_at(None::<laravel::time::Timestamp>)
+        .reminders(0)
+        .await?;
+    let signer = Signer::find(signer.id)
+        .await?
+        .ok_or_else(|| laravel::Error::msg("(ai) the signer was just updated"))?;
+    if let Some(account) = User::first_where(User::email.eq(email.as_str())).await? {
+        please_sign(&account, &signer, &request, sender).await?;
+    }
+    mail::to(email.as_str())
+        .queue(SignatureRequestEmail {
+            sender: sender.name.clone(),
+            title: request.title.clone(),
+            version: request.version.clone(),
+            party: signer.party.clone(),
+            hash: request.content_hash.clone(),
+            url: url::to(&format!("/sign/{token}")),
+        })
         .await?;
 
-    Ok(Some(Ok((signer.name, url::to(&format!("/sign/{token}"))))))
+    Ok(Some(Ok(signer.name)))
 }
 
 /// (ai) Only a hash of each link is stored, so a reminder carries a new link and the earlier one stops working.
@@ -375,6 +411,22 @@ pub(super) async fn find(key: SignerKey<'_>) -> laravel::Result<Option<(Signer, 
 }
 
 /// (ai) The open, unsigned signer rows sent to this person's email: "waiting for you to sign".
+/// (ai) Ends a sentence with one full stop, even after a name that ends in one ("… for Lumen Labs, Inc.").
+fn sentence(text: &str) -> String {
+    if text.ends_with('.') {
+        text.to_string()
+    } else {
+        format!("{text}.")
+    }
+}
+
+fn trimmed(value: Option<&str>) -> Option<String> {
+    value
+        .map(str::trim)
+        .filter(|value| !value.is_empty())
+        .map(str::to_string)
+}
+
 /// (ai) The inbox note asking someone with an account to sign: "Maya Chen asks you to sign version 1.0 as Party 2
 /// (Globex)", or "Sign your copy" when they sent it themselves.
 async fn please_sign(
@@ -394,12 +446,18 @@ async fn please_sign(
     let (title, body) = if account.id == sender.id {
         (
             format!("Sign your copy of {}", request.title),
-            format!("You sent version {} for signature. Sign it{side}.", request.version),
+            sentence(&format!(
+                "You sent version {} for signature. Sign it{side}",
+                request.version
+            )),
         )
     } else {
         (
             format!("Please sign {}", request.title),
-            format!("{} asks you to sign version {}{side}.", sender.name, request.version),
+            sentence(&format!(
+                "{} asks you to sign version {}{side}",
+                sender.name, request.version
+            )),
         )
     };
     inbox::ops::deliver(

@@ -151,6 +151,29 @@ pub fn check(sections: &[SectionDto]) -> Vec<TermIssueDto> {
             undefined.entry(phrase).or_insert((index, 0)).1 += 1;
         }
     }
+    // (ai) Single words slip past the Title Case rule (sentences start with capitals), but in text people write
+    // themselves, a Change, "the Employee" or "the Company" reads as a defined term. Flag it unless something defines
+    // it, a quoted definition or a Cover Page value that names it in parentheses ("Lumen Labs, Inc. (the Company)").
+    let mut cover_names: HashSet<String> = HashSet::new();
+    for (index, section) in sections.iter().enumerate() {
+        if section.kind == BlockKind::Field {
+            for found in COVER_NAME.captures_iter(&texts[index]) {
+                cover_names.insert(found[1].to_string());
+            }
+        }
+    }
+    for (index, text) in texts.iter().enumerate() {
+        if sections[index].kind != BlockKind::Change {
+            continue;
+        }
+        for found in THE_WORD.captures_iter(text) {
+            let word = &found[1];
+            if known.contains(word) || cover_names.contains(word) || is_name(word) || title.contains(word) {
+                continue;
+            }
+            undefined.entry(word.to_string()).or_insert((index, 0)).1 += 1;
+        }
+    }
     for (term, (index, count)) in undefined {
         let (section_id, reference) = where_is(index);
         let times = if count > 1 {
@@ -173,6 +196,12 @@ pub fn check(sections: &[SectionDto]) -> Vec<TermIssueDto> {
     issues.sort_by(|a, b| a.kind.cmp(&b.kind).then_with(|| a.term.cmp(&b.term)));
     issues
 }
+
+/// (ai) "the Employee", "the Company": a capitalised word right after "the", the usual way a defined term is used.
+static THE_WORD: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"\b[Tt]he ([A-Z][a-z]{2,})\b").unwrap());
+
+/// (ai) A name a Cover Page value gives in parentheses: "(the Company)", "(Employee)", "(\"Discloser\")".
+static COVER_NAME: LazyLock<Regex> = LazyLock::new(|| Regex::new(r#"\((?:the )?"?([A-Z][A-Za-z]+)"?\)"#).unwrap());
 
 /// (ai) The terms a section defines: quoted phrases followed by "means" (or by another quoted phrase that is, as in
 /// `"Train" or "Training" means`), or quoted inside parentheses (`(the "Effective Date")`).

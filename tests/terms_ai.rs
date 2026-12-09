@@ -277,3 +277,42 @@ async fn an_ai_reads_the_term_checks_and_proposes_a_rename_over_mcp(app: Applica
 
     Ok(())
 }
+
+#[test]
+fn a_change_using_the_company_or_the_employee_needs_them_named_somewhere() {
+    use app::domains::documents::blocks::{Amendment, Effect};
+    let change = |id: &str, body: &str| Block {
+        amends: Some(Amendment {
+            target: "use".into(),
+            effect: Effect::AddsTo,
+        }),
+        ..block(id, BlockKind::Change, None, body)
+    };
+    let tree = |party_two: &str| {
+        vec![
+            block(
+                "cover-party-1",
+                BlockKind::Field,
+                Some("Party 1"),
+                "Lumen Labs, Inc. (the Company)",
+            ),
+            block("cover-party-2", BlockKind::Field, Some("Party 2"), party_two),
+            clause("use", "Each party keeps the other's information secret."),
+            change(
+                "change-1",
+                "The Employee assigns to the Company every invention made in the job.",
+            ),
+        ]
+    };
+
+    // (ai) "the Company" is named on the Cover Page; "the Employee" isn't, until Party 2 says "(Employee)".
+    let undefined = |found: Vec<(TermIssueKind, String, String)>| {
+        found
+            .into_iter()
+            .filter(|(kind, _, _)| *kind == TermIssueKind::Undefined)
+            .map(|(_, term, _)| term)
+            .collect::<Vec<_>>()
+    };
+    assert_eq!(undefined(issues(&tree("Sam Ortiz"))), vec!["Employee".to_string()]);
+    assert!(undefined(issues(&tree("Sam Ortiz (Employee)"))).is_empty());
+}

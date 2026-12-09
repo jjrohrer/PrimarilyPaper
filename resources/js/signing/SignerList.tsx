@@ -1,4 +1,5 @@
-import { Form, router } from '@inertiajs/react';
+import { Form } from '@inertiajs/react';
+import { useState } from 'react';
 
 /** (ai) Who signs an agreement and where each of them is: waiting, opened, signed (with the typed name), declined. */
 
@@ -9,6 +10,10 @@ export interface Signer {
     party: string;
     organization: string | null;
     name: string;
+    /** (ai) Their title when signing for a company ("CEO"). */
+    title: string | null;
+    /** (ai) Where notices under the agreement go. */
+    notice_address: string | null;
     email: string | null;
     state: SignerState;
     signed_at: string | null;
@@ -47,8 +52,8 @@ export function SignerList({
                         <span className="font-medium">{signer.name}</span>
                         {signer.email && <span className="text-stone-500"> · {signer.email}</span>}
                         <span className="block text-stone-600">
-                            for {signer.party}
-                            {signer.organization ? ` (${signer.organization})` : ''}
+                            {signer.organization ? `for ${signer.organization}` : 'as an individual'}
+                            {signer.title && `, ${signer.title}`}
                         </span>
                     </span>
                     <span className="text-right">
@@ -88,23 +93,7 @@ function Reminder({ signer, action, mine }: { signer: Signer; action: string; mi
     return (
         <span className="block text-xs text-stone-500">
             {signer.reminded_at && <>Reminded {when(signer.reminded_at)}</>}
-            {!mine && (
-                <button
-                    type="button"
-                    title="A new link to send them yourself, by chat or text. It replaces the link in our emails."
-                    onClick={() => {
-                        if (
-                            window.confirm(
-                                `Get a new signing link for ${signer.name}? The link we emailed them stops working; you send them the new one yourself.`,
-                            )
-                        )
-                            router.post(action.replace(/\/reminders$/, '/links'), {}, { preserveScroll: true });
-                    }}
-                    className="ml-2 cursor-pointer underline hover:text-stone-900"
-                >
-                    Get a new link
-                </button>
-            )}
+            {!mine && <ChangeEmail signer={signer} action={action.replace(/\/reminders$/, '/emails')} />}
             {signer.can_remind && (
                 <Form action={action} method="post" options={{ preserveScroll: true }} className="inline">
                     {({ processing }) => (
@@ -120,5 +109,58 @@ function Reminder({ signer, action, mine }: { signer: Signer; action: string; mi
                 </Form>
             )}
         </span>
+    );
+}
+
+/**
+ * (ai) Fixes a mistyped address: the fresh link goes to the new one, never to the sender, so nobody else can sign in
+ * this person's name.
+ */
+function ChangeEmail({ signer, action }: { signer: Signer; action: string }) {
+    const [open, setOpen] = useState(false);
+    if (!open) {
+        return (
+            <button
+                type="button"
+                onClick={() => setOpen(true)}
+                className="ml-2 cursor-pointer underline hover:text-stone-900"
+            >
+                Change email
+            </button>
+        );
+    }
+
+    return (
+        <Form
+            action={action}
+            method="post"
+            options={{ preserveScroll: true }}
+            onSuccess={() => setOpen(false)}
+            className="mt-1 flex flex-wrap items-center justify-end gap-2"
+        >
+            {({ errors, processing }) => (
+                <>
+                    <input
+                        type="email"
+                        name="email"
+                        required
+                        defaultValue={signer.email ?? ''}
+                        aria-label={`New email for ${signer.name}`}
+                        className="w-56 rounded border border-stone-300 px-2 py-1 text-sm"
+                    />
+                    <button
+                        type="submit"
+                        disabled={processing}
+                        className="cursor-pointer rounded bg-stone-900 px-2 py-1 text-xs text-white"
+                    >
+                        Send to this address
+                    </button>
+                    <button type="button" onClick={() => setOpen(false)} className="cursor-pointer underline">
+                        Cancel
+                    </button>
+                    {errors.email && <span className="w-full text-right text-red-700">{errors.email}</span>}
+                </>
+            )}
+        </Form>
     );
 }

@@ -6,8 +6,8 @@
 
 pub mod account_pages;
 pub mod decline_pages;
+pub mod email_pages;
 pub mod file_pages;
-pub mod link_pages;
 pub mod mail;
 mod models;
 pub mod ops;
@@ -62,6 +62,10 @@ pub struct NewSignerDto {
     pub organization: Option<String>,
     pub name: String,
     pub email: String,
+    /// (ai) Their title when signing for a company ("CEO"): evidence of their authority to sign.
+    pub title: Option<String>,
+    /// (ai) Where notices under the agreement go.
+    pub notice_address: Option<String>,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize)]
@@ -88,6 +92,8 @@ pub struct SignerDto {
     pub party: String,
     pub organization: Option<String>,
     pub name: String,
+    pub title: Option<String>,
+    pub notice_address: Option<String>,
     /// (ai) Shown to the sender's team only; None on the signing page, where signers see each other's names.
     pub email: Option<String>,
     pub state: SignerState,
@@ -255,6 +261,16 @@ pub enum SendRefusal {
     AlreadyOut,
     #[error("Each signer needs their own email address.")]
     SameEmailTwice,
+}
+
+#[derive(Debug, PartialEq, thiserror::Error)]
+pub enum ChangeEmailRefusal {
+    #[error("This request is closed, so there's no one to send it to.")]
+    Closed,
+    #[error("{0} has already signed or declined.")]
+    Done(String),
+    #[error("Another signer on this request already has that email address.")]
+    Taken,
 }
 
 #[derive(Debug, PartialEq, thiserror::Error)]

@@ -1,8 +1,7 @@
-import { Form, Link, usePage } from '@inertiajs/react';
+import { Form, Link } from '@inertiajs/react';
 import { useState } from 'react';
 
-import { Badge, Button, Card, CopyBox, LinkButton, Page, TextField } from '../../../ui';
-import type { SharedProps } from '../../../ui';
+import { Badge, Button, Card, LinkButton, Page, TextField } from '../../../ui';
 import { SignerList, when, type Signer } from '../../../signing/SignerList';
 
 type RequestState = 'open' | 'completed' | 'declined' | 'cancelled';
@@ -63,31 +62,28 @@ const requestBadge: Record<RequestState, { tone: 'neutral' | 'info' | 'concern' 
 export default function Index({ signing, me }: Props) {
     const { id, title, sendable, unpublished_drafts, requests, log } = signing;
     const open = requests.find((request) => request.state === 'open');
-    const fresh = usePage<SharedProps>().props.fresh_link?.split('\n');
     // (ai) Once this version has gone out, the send form folds away under the status: a usability test found a
     // founder about to send a signed agreement again. A newer published version opens it again.
+    const signedAll = !open ? requests.find((request) => request.state === 'completed') : undefined;
     const freshVersion = !requests.some((request) => request.version === sendable?.version);
     const [sendingAgain, setSendingAgain] = useState(false);
 
     return (
         <Page eyebrow="Signatures" title={title}>
-            {fresh && fresh.length === 2 && (
-                <div className="mb-6">
-                    <Card title={`A fresh signing link for ${fresh[0]}`}>
-                        <p className="mb-2 text-sm text-stone-600">
-                            Send it to them however you like (chat, text, your own email). It&apos;s theirs alone; the
-                            link in earlier emails no longer works. It&apos;s shown only now, so copy it before you
-                            leave this page.
-                        </p>
-                        <CopyBox text={fresh[1]} wrap />
-                    </Card>
-                </div>
-            )}
             <p className="mb-6 max-w-2xl text-sm text-stone-600">
-                Send the published version for signature. Each signer gets a link by email, reads the exact text with
-                its fingerprint, and signs by typing their name; no account needed. Anyone who hasn&apos;t signed after
-                3 days gets a reminder (up to 3), and you can remind them yourself once a day. When everyone has signed,
-                they all get the signed text.{' '}
+                {signedAll ? (
+                    <>
+                        Everyone has signed version {signedAll.version}. The signed copy, its printout and the signed
+                        files are below, and every signer has them by email.{' '}
+                    </>
+                ) : (
+                    <>
+                        Send the published version for signature. Each signer gets a link by email, reads the exact text
+                        with its fingerprint, and signs by typing their name; no account needed. Anyone who hasn&apos;t
+                        signed after 3 days gets a reminder (up to 3), and you can remind them yourself once a day. When
+                        everyone has signed, they all get the signed text.{' '}
+                    </>
+                )}
                 <Link href={`/agreements/${id}/edit`} className="underline">
                     Edit the agreement
                 </Link>{' '}
@@ -148,6 +144,8 @@ interface Row {
     organization: string;
     name: string;
     email: string;
+    title: string;
+    notice_address: string;
 }
 
 function SendForm({
@@ -172,6 +170,8 @@ function SendForm({
                 organization: person ? '' : (party.organization ?? ''),
                 name: index === 0 ? me.name : person ? (party.organization ?? '') : '',
                 email: index === 0 ? me.email : '',
+                title: '',
+                notice_address: '',
             };
         }),
     );
@@ -241,6 +241,22 @@ function SendForm({
                                     required
                                 />
                                 <TextField
+                                    label="Title, if signing for a company (e.g. CEO)"
+                                    name={`signers[${index}][title]`}
+                                    value={row.title}
+                                    onChange={(event) => change(row.key, { title: event.target.value })}
+                                    error={errors[`signers.${index}.title`]}
+                                    autoComplete="off"
+                                />
+                                <TextField
+                                    label="Address for notices (optional)"
+                                    name={`signers[${index}][notice_address]`}
+                                    value={row.notice_address}
+                                    onChange={(event) => change(row.key, { notice_address: event.target.value })}
+                                    error={errors[`signers.${index}.notice_address`]}
+                                    autoComplete="off"
+                                />
+                                <TextField
                                     label="Email"
                                     type="email"
                                     name={`signers[${index}][email]`}
@@ -264,6 +280,8 @@ function SendForm({
                                             organization: current[current.length - 1]?.organization ?? '',
                                             name: '',
                                             email: '',
+                                            title: '',
+                                            notice_address: '',
                                         },
                                     ])
                                 }

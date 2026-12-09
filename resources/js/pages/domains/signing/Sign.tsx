@@ -51,7 +51,13 @@ export default function Sign({ signing }: Props) {
                 ))}
             </article>
 
-            <SignatureBlock signers={signers} fingerprint={fingerprint} files={files} />
+            <SignatureBlock
+                signers={signers}
+                fingerprint={fingerprint}
+                files={files}
+                agreement={title}
+                version={version}
+            />
             {files && (
                 <p className="mt-3 text-sm">
                     <Link href={`${action}/printout`} className="underline">

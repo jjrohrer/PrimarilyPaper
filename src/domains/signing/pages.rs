@@ -27,6 +27,10 @@ pub struct NewSigner {
     #[transform(lowercase)]
     #[validate(required, email, max_length(255))]
     email: String,
+    #[validate(max_length(100))]
+    title: Option<String>,
+    #[validate(max_length(500))]
+    notice_address: Option<String>,
 }
 
 pub async fn index(Authenticated(user): Authenticated<User>, Params(agreement): Params<Uuid>) -> laravel::Result<Page> {
@@ -62,6 +66,8 @@ pub async fn store(
             organization: signer.organization,
             name: signer.name,
             email: signer.email,
+            title: signer.title,
+            notice_address: signer.notice_address,
         })
         .collect();
     let message = match ops::send(team, agreement, &user, signers).await?.or_abort(404)? {

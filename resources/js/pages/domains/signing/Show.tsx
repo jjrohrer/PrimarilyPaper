@@ -62,7 +62,13 @@ export default function Show({ copy }: Props) {
                     </div>
                 ))}
             </article>
-            <SignatureBlock signers={copy.signers} fingerprint={copy.fingerprint} files={copy.files} />
+            <SignatureBlock
+                signers={copy.signers}
+                fingerprint={copy.fingerprint}
+                files={copy.files}
+                agreement={copy.title}
+                version={copy.version}
+            />
             {copy.record_number && copy.record_hash && (
                 <p className="mt-3 text-xs text-stone-500">
                     The signature record is record {copy.record_number} in this agreement&apos;s signing log. Its

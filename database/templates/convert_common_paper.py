@@ -21,7 +21,7 @@ SOURCES = [
             ("Party 1", ""),
             ("Party 2", ""),
             ("Purpose", "Evaluating whether to enter into a business relationship with the other party."),
-            ("Effective Date", ""),
+            ("Effective Date", "The date of the last signature on this agreement"),
             ("MNDA Term", "Expires 1 year from the Effective Date."),
             ("Term of Confidentiality", "1 year from the Effective Date, but in the case of trade secrets until Confidential Information is no longer considered a trade secret under applicable laws."),
             ("Governing Law", ""),
@@ -54,7 +54,7 @@ SOURCES = [
         "cover": [
             ("Provider", ""),
             ("Customer", ""),
-            ("Effective Date", ""),
+            ("Effective Date", "The date of the last signature on this agreement"),
             ("Pilot Period", ""),
             ("General Cap Amount", ""),
             ("Governing Law", ""),
@@ -72,7 +72,7 @@ SOURCES = [
         "cover": [
             ("Provider", ""),
             ("Partner", ""),
-            ("Effective Date", ""),
+            ("Effective Date", "The date of the last signature on this agreement"),
             ("Program", ""),
             ("Term", ""),
             ("Fees", ""),
@@ -91,7 +91,7 @@ SOURCES = [
         "cover": [
             ("Provider", ""),
             ("Customer", ""),
-            ("Effective Date", ""),
+            ("Effective Date", "The date of the last signature on this agreement"),
             ("Order Date", ""),
             ("Subscription Period", ""),
             ("Non-Renewal Notice Date", ""),
@@ -114,7 +114,7 @@ SOURCES = [
         "cover": [
             ("Provider", ""),
             ("Customer", ""),
-            ("Effective Date", ""),
+            ("Effective Date", "The date of the last signature on this agreement"),
             ("SOW Term", ""),
             ("General Cap Amount", ""),
             ("Increased Cap Amount", ""),

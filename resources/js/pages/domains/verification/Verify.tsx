@@ -113,7 +113,9 @@ function Result({ verify }: { verify: NonNullable<Props['verify']> }) {
             }
         >
             <p className="text-sm text-stone-700">
-                A copy whose text hashes to this fingerprint is word for word this version.
+                The fingerprint identifies the wording, not the deal: two agreements with exactly the same words share
+                it. Who signed, and when, is in each signing below, with its own signed fingerprint. A copy whose text
+                hashes to this fingerprint is word for word this version.
                 {several &&
                     ` Identical text was published ${verify.matches.length} times (a template before anyone filled it in, say), so each is listed with its own signatures.`}
             </p>

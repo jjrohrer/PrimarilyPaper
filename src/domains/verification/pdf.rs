@@ -382,12 +382,13 @@ fn signature_page(pager: &mut Pager, printout: &PrintoutDto, signed: &SignedPrin
     pager.new_page();
     pager.text(LEFT, Face::Strong, 16.0, INK, "Signatures");
     pager.y += 26.0;
-    let mut line = words("Each person below signs", Face::Text, INK);
+    let mut line = words("By signing below, each party agrees to enter into", Face::Text, INK);
     line.extend(words(
-        &format!("{}, version {}.", printout.title, printout.version),
+        &format!("{}, version {},", printout.title, printout.version),
         Face::Strong,
         INK,
     ));
+    line.extend(words("as of its Effective Date.", Face::Text, INK));
     pager.paragraph(line, BODY, LEFT, RIGHT);
     pager.y += 18.0;
     for signer in &signed.signers {
@@ -416,10 +417,21 @@ fn signature_page(pager: &mut Pager, printout: &PrintoutDto, signed: &SignedPrin
         });
         pager.y += 5.0;
         let mut details = signer.name.clone();
+        if let Some(title) = &signer.title {
+            details.push_str(&format!(", {title}"));
+        }
         if let Some(at) = signer.signed_at {
             details.push_str(&format!(" \u{b7} signed {}", when(at)));
         }
         pager.paragraph(words(&details, Face::Text, MUTED), 8.5, LEFT, RIGHT);
+        if let Some(address) = &signer.notice_address {
+            pager.paragraph(
+                words(&format!("Notices to: {address}"), Face::Text, MUTED),
+                8.5,
+                LEFT,
+                RIGHT,
+            );
+        }
         if let Some(seal) = signed.seals.iter().find(|seal| seal.signer_id == signer.id) {
             pager.text(LEFT, Face::Mono, 6.5, MUTED, &format!("seal {}", seal.seal));
             pager.y += 10.0;

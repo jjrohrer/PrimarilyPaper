@@ -35,7 +35,12 @@
             "id": "cover-effective-date",
             "kind": "field",
             "heading": "Effective Date",
-            "content": []
+            "content": [
+                {
+                    "type": "text",
+                    "text": "The date of the last signature on this agreement"
+                }
+            ]
         },
         {
             "id": "cover-program",

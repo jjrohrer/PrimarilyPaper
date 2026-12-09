@@ -35,6 +35,10 @@ pub(super) fn record(request: &SignatureRequest, sender: &str, signers: &[Signer
          \"{}\", and running `shasum -a 256` on it prints the SHA-256 below.\n\n",
         text_name(request)
     ));
+    out.push_str(&format!(
+        "By signing, each person below agreed to enter into this agreement, version {}, as of its Effective Date.\n\n",
+        request.version
+    ));
     out.push_str(&format!("Agreement:  {}\n", request.title));
     out.push_str(&format!("Version:    {}\n", request.version));
     out.push_str(&format!("SHA-256:    {}\n", request.content_hash));
@@ -55,6 +59,15 @@ pub(super) fn record(request: &SignatureRequest, sender: &str, signers: &[Signer
 
     for (index, signer) in signers.iter().enumerate() {
         out.push_str(&format!("\n{}. {}, for {}\n", index + 1, signer.name, side(signer)));
+        if let Some(title) = &signer.title {
+            out.push_str(&format!("   Title:       {title}\n"));
+        }
+        if let Some(address) = &signer.notice_address {
+            out.push_str(&format!(
+                "   Notices to:  {}\n",
+                address.split_whitespace().collect::<Vec<_>>().join(" ")
+            ));
+        }
         match (&signer.signed_at, &signer.signed_name) {
             (Some(at), Some(typed)) => {
                 out.push_str(&format!(

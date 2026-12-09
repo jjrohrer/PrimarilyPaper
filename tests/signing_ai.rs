@@ -742,7 +742,7 @@ fn emails_in_signing_order(copy: &laravel::inertia::AssertablePage, index: usize
 }
 
 #[laravel::test]
-async fn someone_who_signs_up_later_finds_the_request_and_the_sender_can_hand_them_a_fresh_link(
+async fn someone_who_signs_up_later_finds_the_request_and_the_sender_can_fix_their_address(
     app: Application,
 ) -> laravel::Result<()> {
     let mail = mail::fake();
@@ -769,44 +769,48 @@ async fn someone_who_signs_up_later_finds_the_request_and_the_sender_can_hand_th
         Some(format!("{} asks you to sign version 1.0 for Globex.", started.user.name).as_str())
     );
 
-    // (ai) The sender copies a fresh link to pass on themselves: shown once, and the emailed one stops working.
+    // (ai) The sender fixes Alex's address: the fresh link goes to the new address, never to the sender, and the
+    // old link stops working.
     let (request, [_, alex_id]) = ids(&app, &started).await;
     let signatures = format!("/agreements/{}/signatures", started.id);
+    let change = format!("{signatures}/{request}/signers/{alex_id}/emails");
     let response = app
-        .post(format!("{signatures}/{request}/signers/{alex_id}/links"))
+        .post(&change)
         .acting_as(&started.user)
         .from(&signatures)
+        .form([("email", "Alex.Kim@Globex.test")])
         .await;
-    response.assert_redirect();
-    let shown = response
-        .session("fresh_link")
-        .and_then(|link| link.as_str())
-        .unwrap()
-        .to_string();
-    let (name, link) = shown.split_once('\n').unwrap();
-    assert_eq!(name, "Alex Kim");
-    assert!(mail.queued::<SignatureReminderEmail>().is_empty(), "nothing is emailed");
+    response.assert_session_has(
+        "status",
+        "Sent Alex Kim a fresh link at alex.kim@globex.test. The link at the old address no longer works.",
+    );
+    assert!(!response.text().contains("/sign/"), "the sender never sees a link");
+    let sent = mail.queued::<SignatureRequestEmail>();
+    assert_eq!(sent.len(), 3);
+    assert_eq!(sent[2].to()[0].email(), "alex.kim@globex.test");
     app.get(format!("/sign/{emailed}")).await.assert_not_found();
-    let fresh = token_of(link);
+    let fresh = token_of(&sent[2].mailable().url);
     app.get(format!("/sign/{fresh}"))
         .await
         .assert_inertia()
         .equals("signing.me.name", "Alex Kim")
         .equals("signing.sent_by_me", false);
     let stranger = User::factory().create().await?;
-    app.post(format!("{signatures}/{request}/signers/{alex_id}/links"))
+    app.post(&change)
         .acting_as(&stranger)
+        .form([("email", "x@example.com")])
         .await
         .assert_not_found();
 
-    // (ai) Once they've signed, there's no link to hand out.
+    // (ai) Once they've signed, the address can't change.
     app.post(format!("/sign/{fresh}"))
         .form([("name", "Alex Kim"), ("consent", "1")])
         .await
         .assert_redirect();
-    app.post(format!("{signatures}/{request}/signers/{alex_id}/links"))
+    app.post(&change)
         .acting_as(&started.user)
         .from(&signatures)
+        .form([("email", "elsewhere@globex.test")])
         .await
         .assert_session_has("status", "Alex Kim has already signed or declined.");
 
@@ -835,6 +839,56 @@ async fn the_last_signature_says_everyone_has_signed(app: Application) -> larave
             "status",
             "Signed. Everyone has now signed: the signed copy is below, and it's on its way by email.",
         );
+
+    Ok(())
+}
+
+#[laravel::test]
+async fn signers_can_give_a_title_and_a_notice_address_and_the_record_states_the_assent(
+    app: Application,
+) -> laravel::Result<()> {
+    let mail = mail::fake();
+    let started = start_nda(&app, true).await?;
+    app.post(format!("/agreements/{}/signatures", started.id))
+        .acting_as(&started.user)
+        .form([
+            ("signers[0][party]", "Party 1"),
+            ("signers[0][organization]", "Acme, Inc."),
+            ("signers[0][name]", "Sam Rivera"),
+            ("signers[0][email]", "sam@acme.test"),
+            ("signers[0][title]", "CEO"),
+            ("signers[0][notice_address]", "1 Main St\nSpringfield"),
+            ("signers[1][party]", "Party 2"),
+            ("signers[1][name]", "Alex Kim"),
+            ("signers[1][email]", "alex@globex.test"),
+        ])
+        .await
+        .assert_redirect();
+    let links = mail.queued::<SignatureRequestEmail>();
+    app.get(format!("/sign/{}", token_of(&links[1].mailable().url)))
+        .await
+        .assert_inertia()
+        .equals("signing.signers.0.title", "CEO")
+        .equals("signing.signers.0.notice_address", "1 Main St\nSpringfield")
+        .equals("signing.signers.1.title", json!(null));
+    for link in &links {
+        app.post(format!("/sign/{}", token_of(&link.mailable().url)))
+            .form([("name", "Signer"), ("consent", "1")])
+            .await
+            .assert_redirect();
+    }
+    let (request, _) = ids(&app, &started).await;
+    let record = app
+        .get(format!("/agreements/{}/signatures/{request}/files/record", started.id))
+        .acting_as(&started.user)
+        .await
+        .assert_ok()
+        .text();
+    assert!(record.contains(
+        "By signing, each person below agreed to enter into this agreement, version 1.0, as of its Effective Date."
+    ));
+    assert!(record.contains("   Title:       CEO\n"));
+    assert!(record.contains("   Notices to:  1 Main St Springfield\n"));
 
     Ok(())
 }

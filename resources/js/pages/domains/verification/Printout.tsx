@@ -98,7 +98,13 @@ export default function Printout({ printout }: Props) {
 
                 {signed && (
                     <div className="break-inside-avoid">
-                        <SignatureBlock signers={signed.signers} fingerprint={fingerprint} files={null} />
+                        <SignatureBlock
+                            signers={signed.signers}
+                            fingerprint={fingerprint}
+                            files={null}
+                            agreement={title}
+                            version={version}
+                        />
                         <p className="mt-3 text-xs text-stone-600">
                             Signed by everyone {when(signed.completed_at)}.
                             {signed.record_number && signed.record_hash && (

@@ -18,18 +18,30 @@ export function SignatureBlock({
     signers,
     fingerprint,
     files,
+    agreement,
+    version,
 }: {
     signers: Signer[];
     fingerprint: Fingerprint;
     files: SignedFiles | null;
+    /** (ai) The agreement's title and version, for the sentence the signatures agree to. */
+    agreement: string;
+    version: string;
 }) {
     return (
         <section aria-labelledby="signatures" className="mt-8 rounded-lg border border-stone-300 bg-white p-6 sm:p-8">
             <h2 id="signatures" className="text-lg font-semibold">
                 Signatures
             </h2>
+            <p className="mt-1 text-stone-800">
+                By signing below, each party agrees to enter into{' '}
+                <span className="font-semibold">
+                    {agreement}, version {version},
+                </span>{' '}
+                as of its Effective Date.
+            </p>
             <p className="mt-1 text-sm text-stone-600">
-                Not part of the signed text. Each person below signed the text with this fingerprint:
+                The signatures sit outside the signed text, which has this fingerprint:
             </p>
             <div className="mt-3">
                 <HashFingerprint fingerprint={fingerprint} />
@@ -53,8 +65,14 @@ export function SignatureBlock({
                         </p>
                         <p className="mt-1 text-sm">
                             {signer.name}
+                            {signer.title && `, ${signer.title}`}
                             {signer.email && <span className="text-stone-500"> · {signer.email}</span>}
                         </p>
+                        {signer.notice_address && (
+                            <p className="text-sm whitespace-pre-line text-stone-500">
+                                Notices to: {signer.notice_address}
+                            </p>
+                        )}
                         <p className="text-sm text-stone-500">
                             {signer.state === 'signed' && signer.signed_at
                                 ? `Signed ${when(signer.signed_at)}`
