@@ -20,7 +20,7 @@ use krilla::text::{Font, TextDirection};
 use krilla::{Data, Document};
 use laravel::time::{Dates, Timestamp};
 
-use super::{PrintoutDto, SignedPrintDto};
+use super::PrintoutDto;
 use crate::domains::documents::blocks::{BlockKind, CHANGES_INTRO, Effect, ResolvedSpan, SectionDto};
 use crate::domains::hashing::FingerprintDto;
 
@@ -360,7 +360,9 @@ fn render_stating(printout: &PrintoutDto, file_bytes: usize) -> laravel::Result<
         section_text(&mut pager, section);
     }
     if let Some(signed) = &printout.signed {
-        signature_page(&mut pager, printout, signed);
+        signature_page(&mut pager, printout, &signed.signers, &signed.seals);
+    } else if !printout.pending.is_empty() {
+        signature_page(&mut pager, printout, &printout.pending, &[]);
     }
     about_page(&mut pager, printout, file_bytes);
 
@@ -453,7 +455,12 @@ fn render_stating(printout: &PrintoutDto, file_bytes: usize) -> laravel::Result<
 
 /// (ai) A page of signatures that stands on its own: the agreement and version they sign, then each signature. How
 /// to check them is on the last page, and the footer carries the text fingerprint.
-fn signature_page(pager: &mut Pager, printout: &PrintoutDto, signed: &SignedPrintDto) {
+fn signature_page(
+    pager: &mut Pager,
+    printout: &PrintoutDto,
+    signers: &[crate::domains::signing::SignerDto],
+    seals: &[crate::domains::signing::SealDto],
+) {
     pager.new_page();
     pager.text(LEFT, Face::Strong, 16.0, INK, "Signatures");
     pager.y += 26.0;
@@ -466,7 +473,7 @@ fn signature_page(pager: &mut Pager, printout: &PrintoutDto, signed: &SignedPrin
     line.extend(words("as of its Effective Date.", Face::Text, INK));
     pager.paragraph(line, BODY, LEFT, RIGHT);
     pager.y += 18.0;
-    for signer in &signed.signers {
+    for signer in signers {
         pager.room(90.0);
         let party = match &signer.organization {
             Some(organization) => format!("{} \u{b7} {organization}", signer.party),
@@ -507,7 +514,7 @@ fn signature_page(pager: &mut Pager, printout: &PrintoutDto, signed: &SignedPrin
                 RIGHT,
             );
         }
-        if let Some(seal) = signed.seals.iter().find(|seal| seal.signer_id == signer.id) {
+        if let Some(seal) = seals.iter().find(|seal| seal.signer_id == signer.id) {
             pager.text(LEFT, Face::Mono, 6.5, MUTED, &format!("seal {}", seal.seal));
             pager.y += 10.0;
         }

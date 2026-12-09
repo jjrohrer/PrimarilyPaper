@@ -283,6 +283,7 @@ pub async fn printout(team_id: Uuid, document_id: Uuid, version_id: Uuid) -> lar
         back_url: format!("/agreements/{document_id}/versions"),
         back_label: "Versions".to_string(),
         signed: None,
+        pending: Vec::new(),
     };
 
     Ok(Some(lay_out(view, layout).await?))
@@ -317,6 +318,7 @@ pub async fn signed_printout(
             seals: copy.seals,
             record_file: signing::status::team_file(team_id, document_id, request_id, SignedFile::Record).await?,
         }),
+        pending: Vec::new(),
     };
 
     Ok(Some(lay_out(view, layout).await?))
@@ -343,6 +345,7 @@ pub async fn signer_printout(key: SignerKey<'_>) -> laravel::Result<Option<Print
             back_url: signer.action,
             back_label: "Back".to_string(),
             signed: None,
+            pending: signer.signers,
         };
         return Ok(Some(lay_out(view, layout).await?));
     };
@@ -360,6 +363,7 @@ pub async fn signer_printout(key: SignerKey<'_>) -> laravel::Result<Option<Print
             seals: signer.seals,
             record_file: signing::status::signer_file(key, SignedFile::Record).await?,
         }),
+        pending: Vec::new(),
     };
 
     Ok(Some(lay_out(view, layout).await?))
@@ -380,6 +384,7 @@ pub async fn reviewer_printout(key: counterparty::ReviewerKey<'_>) -> laravel::R
         back_url: action,
         back_label: "Back to the review".to_string(),
         signed: None,
+        pending: Vec::new(),
     };
 
     Ok(Some(lay_out(view, layout).await?))
@@ -403,6 +408,7 @@ struct Layout {
     back_url: String,
     back_label: String,
     signed: Option<SignedPrintDto>,
+    pending: Vec<signing::SignerDto>,
 }
 
 async fn lay_out(view: DocumentViewDto, layout: Layout) -> laravel::Result<PrintoutDto> {
@@ -430,6 +436,7 @@ async fn lay_out(view: DocumentViewDto, layout: Layout) -> laravel::Result<Print
         back_url: layout.back_url,
         back_label: layout.back_label,
         signed: layout.signed,
+        pending: layout.pending,
     })
 }
 

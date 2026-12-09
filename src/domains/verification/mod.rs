@@ -135,6 +135,8 @@ pub struct PrintoutDto {
     pub back_label: String,
     /// (ai) On a signed copy's printout: the signature block and the signature record.
     pub signed: Option<SignedPrintDto>,
+    /// (ai) Before everyone has signed: who will sign, for a blank signature block (lawyers want to see it first).
+    pub pending: Vec<crate::domains::signing::SignerDto>,
     /// (ai) Where the same printout downloads as a PDF made on the server.
     pub pdf_url: String,
     /// (ai) The exact text that was hashed, attached inside the PDF.

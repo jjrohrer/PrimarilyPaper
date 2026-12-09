@@ -189,7 +189,8 @@ async fn everyone_signs_the_published_version_and_gets_the_signed_text(app: Appl
     app.get(format!("/sign/{sam}/printout"))
         .await
         .assert_inertia()
-        .equals("printout.signed", json!(null));
+        .equals("printout.signed", json!(null))
+        .has_count("printout.pending", 2);
     app.get(format!("/sign/{sam}/pdf")).await.assert_ok();
     app.get(format!("/sign/{sam}/files/text")).await.assert_ok();
     app.get(format!("/sign/{sam}/files/record")).await.assert_not_found();

@@ -32,6 +32,8 @@ interface Props {
             record_number: number | null;
             record_hash: string | null;
         } | null;
+        /** (ai) Before everyone has signed: who will sign, for a blank signature block. */
+        pending: Signer[];
     };
 }
 
@@ -98,6 +100,17 @@ export default function Printout({ printout }: Props) {
                         ))}
                 </div>
 
+                {!signed && printout.pending.length > 0 && (
+                    <div className="break-inside-avoid">
+                        <SignatureBlock
+                            signers={printout.pending}
+                            fingerprint={fingerprint}
+                            files={null}
+                            agreement={title}
+                            version={version}
+                        />
+                    </div>
+                )}
                 {signed && (
                     <div className="break-inside-avoid">
                         <SignatureBlock
