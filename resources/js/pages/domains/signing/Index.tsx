@@ -39,7 +39,7 @@ interface Props {
         sendable: {
             version: string;
             content_hash: string;
-            parties: { party: string; organization: string | null }[];
+            parties: { party: string; organization: string | null; person: boolean }[];
             unfilled: string[];
         } | null;
         unpublished_drafts: boolean;
@@ -165,7 +165,7 @@ function SendForm({
         sendable.parties.map((party, index) => {
             // (ai) A Cover Page party can be a person ("Sam Ortiz"), not a company: then it's their name, and
             // there's no company to sign for.
-            const person = party.organization !== null && !looksLikeCompany(party.organization);
+            const person = party.person && party.organization !== null;
             return {
                 key: index,
                 party: party.party,
@@ -397,12 +397,5 @@ function SigningLog({ agreement, log }: { agreement: string; log: Props['signing
                 ))}
             </ol>
         </Card>
-    );
-}
-
-/** (ai) Whether a Cover Page name reads as a company ("Lumen Labs, Inc.", "Globex LLC") rather than a person. */
-function looksLikeCompany(name: string): boolean {
-    return /\b(inc|llc|l\.l\.c|ltd|limited|corp|corporation|co|gmbh|plc|llp|lp|labs|company|group|partners|holdings|technologies|ventures|studio|studios|bank|university|foundation)\b\.?/i.test(
-        name,
     );
 }

@@ -32,6 +32,7 @@ pub async fn page(viewer: &User, team_id: Uuid, document_id: Uuid) -> laravel::R
                 .map(|field| PartyDto {
                     party: field.heading.clone().unwrap_or_default(),
                     organization: Some(super::short_name(&field.text)).filter(|text| !text.is_empty()),
+                    person: super::describes_a_person(&field.text),
                 })
                 .collect()
         } else {
@@ -40,6 +41,7 @@ pub async fn page(viewer: &User, team_id: Uuid, document_id: Uuid) -> laravel::R
                 .map(|party| PartyDto {
                     party: party.to_string(),
                     organization: None,
+                    person: false,
                 })
                 .collect()
         };

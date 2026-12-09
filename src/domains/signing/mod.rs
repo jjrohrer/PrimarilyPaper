@@ -123,6 +123,9 @@ pub struct SignatureRequestDto {
 pub struct PartyDto {
     pub party: String,
     pub organization: Option<String>,
+    /// (ai) The Cover Page describes this side as a person ("Sam Ortiz (Employee)", "an individual"), so the name is
+    /// theirs and there's no company to sign for.
+    pub person: bool,
 }
 
 /// (ai) What would be sent for signature right now: the newest published version.
@@ -274,6 +277,22 @@ pub enum SignRefusal {
         "The agreement no longer matches the version that was sent, so it can't be signed. Ask the sender to send it again."
     )]
     Changed,
+}
+
+/// (ai) Whether a Cover Page description says this side is a person rather than a company.
+pub fn describes_a_person(description: &str) -> bool {
+    let lower = description.to_lowercase();
+    [
+        "(employee)",
+        "an individual",
+        "(individual)",
+        "(contractor)",
+        "(consultant)",
+        "(advisor)",
+        "(intern)",
+    ]
+    .iter()
+    .any(|marker| lower.contains(marker))
 }
 
 /// (ai) A party's short name from its Cover Page description: "Lumen Labs, Inc., a Delaware corporation (the

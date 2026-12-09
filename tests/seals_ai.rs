@@ -46,3 +46,14 @@ fn a_cover_page_party_reads_as_a_short_name() {
         "Acme LLC"
     );
 }
+
+#[test]
+fn only_a_cover_page_that_says_so_names_a_person() {
+    use app::domains::signing::describes_a_person;
+    assert!(describes_a_person("Sam Ortiz (Employee)"));
+    assert!(describes_a_person("Jo Lee, an individual"));
+    assert!(!describes_a_person("Globex"));
+    assert!(!describes_a_person(
+        "Lumen Labs, Inc., a Delaware corporation (the Company)"
+    ));
+}
