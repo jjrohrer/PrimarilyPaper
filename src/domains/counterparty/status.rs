@@ -287,6 +287,19 @@ pub async fn for_reviewer(key: ReviewerKey<'_>) -> laravel::Result<Option<Review
 
 /// (ai) An invitation by emailed link, or by signed-in account: an account reaches it only when its (verified) email
 /// is the one invited, exactly as if the email had been opened.
+/// (ai) The agreement and version a reviewer's link or account page shows, and that page's address; None when the
+/// key finds nothing or the request was withdrawn.
+pub async fn reviewer_document(key: ReviewerKey<'_>) -> laravel::Result<Option<(Uuid, Uuid, String)>> {
+    let action = match key {
+        ReviewerKey::Token(token) => format!("/review/{token}"),
+        ReviewerKey::Account(_, id) => format!("/review-requests/{id}"),
+    };
+    Ok(find(key)
+        .await?
+        .filter(|invitation| invitation.withdrawn_at.is_none())
+        .map(|invitation| (invitation.document_id, invitation.version_id, action)))
+}
+
 pub(super) async fn find(key: ReviewerKey<'_>) -> laravel::Result<Option<ReviewInvitation>> {
     match key {
         ReviewerKey::Token(token) => {

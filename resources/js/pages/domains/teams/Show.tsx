@@ -56,7 +56,9 @@ export default function TeamShow({
                                 <td className="px-3 py-2">{member.name}</td>
                                 <td className="px-3 py-2">{member.email}</td>
                                 <td className="px-3 py-2">
-                                    <Badge tone={member.role === 'owner' ? 'info' : 'neutral'}>{member.role}</Badge>
+                                    <Badge tone={member.role === 'owner' ? 'info' : 'neutral'}>
+                                        {member.role === 'owner' ? 'Owner' : 'Member'}
+                                    </Badge>
                                 </td>
                                 <td className="px-3 py-2 text-right">
                                     {isOwner && member.role !== 'owner' && (
@@ -78,7 +80,7 @@ export default function TeamShow({
                             {invitations.map((invitation) => (
                                 <tr key={invitation.id}>
                                     <td className="px-3 py-2">{invitation.email}</td>
-                                    <td className="px-3 py-2">{invitation.role}</td>
+                                    <td className="px-3 py-2">{invitation.role === 'owner' ? 'Owner' : 'Member'}</td>
                                     <td className="px-3 py-2 text-right">
                                         {isOwner && (
                                             <Link

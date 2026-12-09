@@ -20,7 +20,7 @@ export function AskAi({ title, task }: { title: string; task: 'review' | 'sugges
             <ol className="space-y-3">
                 <li>
                     <p className="mb-1">
-                        1. Connect your AI tool once (it opens your browser to approve). With Claude Code, run this in a
+                        1. Connect your AI tool once; approval opens in your browser. For Claude Code, run in a
                         terminal:
                     </p>
                     <CopyBox text={connect} />
@@ -35,9 +35,7 @@ export function AskAi({ title, task }: { title: string; task: 'review' | 'sugges
                 </li>
             </ol>
             <p className="mt-3 text-xs text-stone-500">
-                {task === 'review'
-                    ? 'Its review appears on this page, clause by clause.'
-                    : 'Its suggestions appear here for you to accept or reject; nothing changes until you do.'}
+                {task === 'review' ? 'Reviews appear on this page.' : 'Suggestions appear on this page for review.'}
             </p>
         </div>
     );

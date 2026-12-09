@@ -98,7 +98,7 @@ async fn the_other_side_proposes_changes_that_arrive_as_suggestions(app: Applica
     publish(&app, &started).await?;
     invite(&app, &started)
         .await
-        .assert_session_has("status", "Sent. They have an email with a link to read it and respond.");
+        .assert_session_has("status", "Review request sent.");
     let sent = mail.queued::<ReviewInvitationEmail>();
     assert_eq!(sent.len(), 1);
     let published = documents::status::published_in_team(started.team, started.id)
@@ -819,6 +819,14 @@ async fn counsel_who_reviewed_gets_the_executed_copy(app: Application) -> larave
     publish(&app, &started).await?;
     invite(&app, &started).await.assert_redirect();
     let counsel = create_alex().await?;
+    // (ai) Counsel can print the version under review, download it as a PDF, and get its exact text.
+    let review = token_of(&mail.queued::<ReviewInvitationEmail>()[0].mailable().url);
+    app.get(format!("/review/{review}/printout"))
+        .await
+        .assert_inertia()
+        .component("domains/verification/Printout");
+    app.get(format!("/review/{review}/pdf")).await.assert_ok();
+    app.get(format!("/review/{review}/text")).await.assert_ok();
 
     app.post(format!("/agreements/{}/signatures", started.id))
         .acting_as(&started.user)
@@ -847,5 +855,16 @@ async fn counsel_who_reviewed_gets_the_executed_copy(app: Application) -> larave
         .await
         .assert_inertia()
         .equals("shared.0.state", "Signed by all parties (version 1.0)");
+    // (ai) Asking for a review of a version everyone has signed is refused: a new version comes first.
+    let page = format!("/agreements/{}/review-invitations", started.id);
+    app.post(&page)
+        .acting_as(&started.user)
+        .from(&page)
+        .form([("name", "Morgan Chen"), ("email", "morgan@northwind.test")])
+        .await
+        .assert_session_has(
+            "status",
+            "Version 1.0 is already signed by all parties. Publish a new version to request a review.",
+        );
     Ok(())
 }

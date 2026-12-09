@@ -43,7 +43,7 @@ export function HashFingerprint({ fingerprint, paper = false, showArt = true, wh
                 </div>
                 <p className="mt-1 font-mono text-[11px] break-all text-stone-500">sha256 {fingerprint.hash}</p>
                 <div className="mt-2 print:hidden">
-                    <VerifiedBadge fingerprint={fingerprint} what={what} />
+                    <VerifiedBadge fingerprint={fingerprint} what={what} above />
                 </div>
             </div>
             {showArt && (

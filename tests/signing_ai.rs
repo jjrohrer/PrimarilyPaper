@@ -185,9 +185,14 @@ async fn everyone_signs_the_published_version_and_gets_the_signed_text(app: Appl
         .equals("signing.requests.0.signers.0.state", "signed")
         .equals("signing.requests.0.signers.1.state", "waiting")
         .equals("signing.requests.0.signers.1.email", "alex@globex.test");
-    // (ai) Nothing to print as a signed copy until everyone has signed.
-    app.get(format!("/sign/{sam}/printout")).await.assert_not_found();
-    app.get(format!("/sign/{sam}/pdf")).await.assert_not_found();
+    // (ai) Before everyone has signed, the text to sign prints and downloads, without signatures (a lawyer asked).
+    app.get(format!("/sign/{sam}/printout"))
+        .await
+        .assert_inertia()
+        .equals("printout.signed", json!(null));
+    app.get(format!("/sign/{sam}/pdf")).await.assert_ok();
+    app.get(format!("/sign/{sam}/files/text")).await.assert_ok();
+    app.get(format!("/sign/{sam}/files/record")).await.assert_not_found();
 
     app.post(format!("/sign/{alex}"))
         .form([("name", "Alex Kim"), ("consent", "on")])

@@ -108,7 +108,7 @@ export default function Printout({ printout }: Props) {
                             version={version}
                         />
                         <p className="mt-3 text-xs text-stone-600">
-                            Signed by everyone {when(signed.completed_at)}.
+                            Signed by all parties {when(signed.completed_at)}.
                             {signed.record_number && signed.record_hash && (
                                 <>
                                     {' '}

@@ -36,7 +36,7 @@ const STYLE: Record<Level, string> = {
 const SEVERITY: Record<Level, string> = {
     genuine: 'Verified',
     caution: 'Verified with warnings',
-    odd: 'Text verified; pages not verified',
+    odd: 'Verified with warnings',
     altered: 'Modified: do not rely on this copy',
     unknown: 'Not found',
 };
@@ -45,6 +45,8 @@ const list = (parts: PartName[]) => {
     const names = parts.map((part) => PART_LABELS[part]);
     return names.length <= 1 ? names.join('') : `${names.slice(0, -1).join(', ')} and ${names[names.length - 1]}`;
 };
+
+const capitalized = (text: string) => text.charAt(0).toUpperCase() + text.slice(1);
 
 const day = (iso: string) =>
     new Date(iso).toLocaleDateString(undefined, { day: 'numeric', month: 'long', year: 'numeric' });
@@ -72,7 +74,7 @@ export function findingFor(diagnosis: Diagnosis | null, check: PdfCheck | null, 
     ) : null;
     const signIn = (why: string) => (
         <span key="sign-in">
-            If you&apos;re a party to this agreement,{' '}
+            If you’re a party to this agreement,{' '}
             <a href="/login" className="font-medium underline">
                 sign in
             </a>{' '}
@@ -161,7 +163,6 @@ export function findingFor(diagnosis: Diagnosis | null, check: PdfCheck | null, 
         if (diagnosis.differs.length === 1 && diagnosis.differs[0] === 'credit') {
             return {
                 level: 'caution',
-                label: 'Every term as published; only the credit line differs',
                 headline: `Only the credit line differs from ${versionPhrase(diagnosis)}.`,
                 explain:
                     'Every term is word for word as published; the line that credits the standard’s publisher was changed or left out. That doesn’t change what was agreed, but it isn’t an exact copy.',
@@ -171,11 +172,10 @@ export function findingFor(diagnosis: Diagnosis | null, check: PdfCheck | null, 
         const swapped = diagnosis.differs.includes('terms') && diagnosis.terms_known_as;
         return {
             level: 'altered',
-            headline: `Altered: this copy differs from ${versionPhrase(diagnosis)} in ${list(diagnosis.differs)}.`,
+            headline: `${capitalized(list(diagnosis.differs))} ${diagnosis.differs.length === 1 ? 'differs' : 'differ'} from ${versionPhrase(diagnosis)}.`,
             explain: (
                 <>
-                    Every other part is word for word as published, so this looks like a published copy that someone
-                    edited.
+                    Every other part matches the published text.
                     {swapped &&
                         ` Its Standard Terms are word for word ${diagnosis.terms_known_as}: a different standard was swapped in.`}
                     {check &&
@@ -191,7 +191,6 @@ export function findingFor(diagnosis: Diagnosis | null, check: PdfCheck | null, 
     if (diagnosis.verdict === 'genuine_other_version') {
         return {
             level: 'caution',
-            label: 'Verified, but not the signed version',
             headline: `Matches version ${diagnosis.matched_version}, but the signed version is ${diagnosis.signed_version}.`,
             explain: `Every word is version ${diagnosis.matched_version} as published, so nothing was tampered with. But it isn’t what everyone signed: even a “minor” version can change what you agreed to.`,
             next: [
@@ -224,11 +223,6 @@ export function findingFor(diagnosis: Diagnosis | null, check: PdfCheck | null, 
     if (!check) {
         return {
             level: lookalikesExist || !diagnosis.signed_version ? 'caution' : 'genuine',
-            label: lookalikesExist
-                ? 'Text verified: confirm the signers'
-                : !diagnosis.signed_version
-                  ? 'Verified, but not signed yet'
-                  : undefined,
             headline: lookalikesExist
                 ? `Word for word ${versionPhrase(diagnosis)} of one of ${diagnosis.agreements_with_title} agreements with this title. Make sure it’s the one you mean.`
                 : `Word for word ${versionPhrase(diagnosis)}.`,
@@ -241,7 +235,6 @@ export function findingFor(diagnosis: Diagnosis | null, check: PdfCheck | null, 
     if (issued?.issued) {
         return {
             level: lookalikesExist ? 'caution' : 'genuine',
-            label: lookalikesExist ? 'Verified: confirm the signers' : undefined,
             headline: lookalikesExist
                 ? `An unaltered file we issued, for one of ${diagnosis.agreements_with_title} agreements with this title. Make sure it’s the one you mean.`
                 : `Verified: this is the exact file issued for ${versionPhrase(diagnosis)}.`,
@@ -272,7 +265,6 @@ export function findingFor(diagnosis: Diagnosis | null, check: PdfCheck | null, 
     }
     return {
         level: 'caution',
-        label: 'Text verified; pages not verified',
         headline: `The words are genuine: ${versionPhrase(diagnosis)}.`,
         explain:
             'This PDF file predates our register of issued files (or is a re-saved copy of one), so we can vouch for its words but not for what its pages show.',
@@ -422,8 +414,8 @@ function WhoSigned({ signers, inPdf }: { signers: Diagnosis['signed_by']; inPdf:
                     </p>
                 ))}
             <p className="text-xs opacity-80">
-                The address you type is checked in this browser against the signers&apos; keys (a SHA-256 of each
-                email); it isn&apos;t sent to us.
+                The address you type is checked in this browser against the signers’ keys (a SHA-256 of each email); it
+                isn’t sent to us.
             </p>
         </div>
     );

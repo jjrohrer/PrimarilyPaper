@@ -6,7 +6,7 @@ use super::{DiagnosisDto, IssuedPdfDto, MatchDto, PrintoutDto, SignedPrintDto, V
 use crate::domains::documents::{self, DocumentViewDto, blocks};
 use crate::domains::signing::{SignedFile, SignerKey};
 use crate::domains::versioning::VersionStatus;
-use crate::domains::{hashing, signing, teams, templates};
+use crate::domains::{counterparty, hashing, signing, teams, templates};
 use crate::models::User;
 
 /// (ai) The fingerprints of a copy's parts, as the browser or check_pdf.py computed them from its text
@@ -328,11 +328,23 @@ pub async fn signer_printout(key: SignerKey<'_>) -> laravel::Result<Option<Print
     let Some(signer) = signing::status::for_signer(key).await? else {
         return Ok(None);
     };
-    let (Some(files), Some(completed_at)) = (signer.files, signer.completed_at) else {
-        return Ok(None);
-    };
     let Some(view) = documents::status::view_at(signer.document_id, signer.version_id).await? else {
         return Ok(None);
+    };
+    // (ai) Before everyone has signed: the text to sign, printable and as a PDF, without signatures.
+    let (Some(files), Some(completed_at)) = (signer.files, signer.completed_at) else {
+        let Some((text_name, _)) = signing::status::signer_file(key, SignedFile::Text).await? else {
+            return Ok(None);
+        };
+        let layout = Layout {
+            pdf_url: format!("{}/pdf", signer.action),
+            text_url: format!("{}/files/text", signer.action),
+            text_name,
+            back_url: signer.action,
+            back_label: "Back".to_string(),
+            signed: None,
+        };
+        return Ok(Some(lay_out(view, layout).await?));
     };
     let layout = Layout {
         pdf_url: format!("{}/pdf", signer.action),
@@ -351,6 +363,36 @@ pub async fn signer_printout(key: SignerKey<'_>) -> laravel::Result<Option<Print
     };
 
     Ok(Some(lay_out(view, layout).await?))
+}
+
+/// (ai) The version a reviewer was asked to review, printable and as a PDF, through their link or their account.
+pub async fn reviewer_printout(key: counterparty::ReviewerKey<'_>) -> laravel::Result<Option<PrintoutDto>> {
+    let Some((document_id, version_id, action)) = counterparty::status::reviewer_document(key).await? else {
+        return Ok(None);
+    };
+    let Some(view) = documents::status::view_at(document_id, version_id).await? else {
+        return Ok(None);
+    };
+    let layout = Layout {
+        pdf_url: format!("{action}/pdf"),
+        text_url: format!("{action}/text"),
+        text_name: text_name(&view.title, &short(&view.version)),
+        back_url: action,
+        back_label: "Back to the review".to_string(),
+        signed: None,
+    };
+
+    Ok(Some(lay_out(view, layout).await?))
+}
+
+/// (ai) A reviewer's copy of the text they were asked to review: the same canonical file anyone can hash.
+pub async fn reviewer_text(key: counterparty::ReviewerKey<'_>) -> laravel::Result<Option<(String, String)>> {
+    let Some((document_id, version_id, _)) = counterparty::status::reviewer_document(key).await? else {
+        return Ok(None);
+    };
+    Ok(documents::status::view_at(document_id, version_id)
+        .await?
+        .map(|view| (text_name(&view.title, &short(&view.version)), view.canonical_text)))
 }
 
 /// (ai) What differs between printouts: where the text downloads from, where "back" goes, and any signatures.

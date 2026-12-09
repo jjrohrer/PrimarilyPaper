@@ -227,7 +227,7 @@ export function CoverPage({ fields, locked = false, bare = false, onChange }: Pr
                         onClick={() => setAdding(true)}
                         className="mt-4 text-sm text-stone-600 underline hover:text-stone-900"
                     >
-                        + Add a field
+                        + Add field
                     </button>
                 ))}
         </section>

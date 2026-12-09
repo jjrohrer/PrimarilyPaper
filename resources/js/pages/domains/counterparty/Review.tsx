@@ -1,4 +1,4 @@
-import { router } from '@inertiajs/react';
+import { Link, router } from '@inertiajs/react';
 import { useEffect, useState } from 'react';
 
 import { Button, Card, ClauseText, HashFingerprint, Page, TextArea } from '../../../ui';
@@ -173,11 +173,11 @@ function Reviewing({ review }: Props) {
                 </div>
             )}
             <p className="mb-6 max-w-2xl text-sm text-stone-600">
-                Read it through, and use <span className="font-medium">Propose a change</span> beside any section you
-                want different, with your reason.
-                {standard &&
-                    ` It's built on the standard terms of the ${standard}, which stay exactly as published: you propose Changes that replace, add to or remove a section.`}{' '}
-                Nothing changes until {sent_by} accepts.
+                Use <span className="font-medium">Propose a change</span> beside a section to propose new wording.
+                {standard && ` The ${standard} standard terms are amended through Changes, not edited.`}{' '}
+                <Link href={`${action}/printout`} className="underline">
+                    Printout and PDF
+                </Link>
             </p>
 
             {review.standard_check && (
@@ -221,12 +221,9 @@ function Reviewing({ review }: Props) {
                     </div>
                 ))}
             </article>
-            <details className="mt-3 text-sm text-stone-600">
-                <summary className="cursor-pointer">The fingerprint of this exact version</summary>
-                <div className="mt-2">
-                    <HashFingerprint fingerprint={fingerprint} />
-                </div>
-            </details>
+            <div className="mt-3">
+                <HashFingerprint fingerprint={fingerprint} />
+            </div>
 
             <div className="mt-8 space-y-6">
                 {proposals.length > 0 && (

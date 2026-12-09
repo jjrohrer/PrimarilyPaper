@@ -40,18 +40,10 @@ export function SignatureBlock({
                 </span>{' '}
                 as of its Effective Date.
             </p>
-            {/* (ai) The fingerprint is for checking a copy later; at the moment of signing it's noise to most people,
-                so it folds away. The signed PDF and the verify page carry it too. */}
-            <details className="mt-2 text-sm text-stone-600">
-                <summary className="cursor-pointer">The text&apos;s fingerprint, for checking a copy later</summary>
-                <p className="mt-2">
-                    The signatures sit outside the signed text, so they don&apos;t change it. The text&apos;s SHA-256
-                    fingerprint:
-                </p>
-                <div className="mt-3">
-                    <HashFingerprint fingerprint={fingerprint} />
-                </div>
-            </details>
+            {/* (ai) The badge stays in view (a tester found it folded away); its details explain the fingerprint. */}
+            <div className="mt-2">
+                <HashFingerprint fingerprint={fingerprint} />
+            </div>
 
             <div className="mt-6 grid gap-8 sm:grid-cols-2">
                 {signers.map((signer) => (

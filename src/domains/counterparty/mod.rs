@@ -208,6 +208,8 @@ pub struct ProposalDto {
 pub enum InviteRefusal {
     #[error("Only a published version can be sent for review. Publish a version first.")]
     NotPublished,
+    #[error("Version {0} is already signed by all parties. Publish a new version to request a review.")]
+    AlreadySigned(String),
 }
 
 #[derive(Debug, thiserror::Error)]

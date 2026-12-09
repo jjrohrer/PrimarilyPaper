@@ -91,8 +91,8 @@ export default function Verify({ verify, standards }: Props) {
             <div className="space-y-6">
                 {verify && !verify.well_formed && (
                     <p className="rounded-md bg-amber-50 px-4 py-3 text-sm text-amber-900 ring-1 ring-amber-300">
-                        &ldquo;{verify.hash}&rdquo; isn&apos;t a SHA-256 fingerprint: those are 64 characters, 0&ndash;9
-                        and a&ndash;f.
+                        &ldquo;{verify.hash}&rdquo; isn’t a SHA-256 fingerprint: those are 64 characters, 0&ndash;9 and
+                        a&ndash;f.
                     </p>
                 )}
 
@@ -269,9 +269,7 @@ function CheckCopy({ expected }: { expected: string | null }) {
                             result === expected ? (
                                 <Badge tone="info">✓ Matches: word for word the version above</Badge>
                             ) : (
-                                <Badge tone="blocker">
-                                    Doesn&apos;t match: this text differs from the version above
-                                </Badge>
+                                <Badge tone="blocker">Doesn’t match: this text differs from the version above</Badge>
                             )
                         ) : (
                             <a href={`/verify/${result}`} className="underline">
@@ -348,17 +346,15 @@ function CheckPdf({
             <div className="space-y-3 text-sm">
                 <FileDrop accept=".pdf,application/pdf" onFile={read}>
                     <span className="font-medium text-stone-800">Choose the PDF you were sent</span>
-                    <span className="text-stone-500">
-                        or drop it here. It&apos;s read in this browser, not uploaded.
-                    </span>
+                    <span className="text-stone-500">or drop it here. It’s read in this browser, not uploaded.</span>
                 </FileDrop>
                 {problem && <p className="text-red-700">{problem}</p>}
                 {check?.text && <Verdict diagnosis={diagnosis} check={check} issued={issued} text={check.text} />}
                 {check && check.attachments.length === 0 && (
                     <p className="text-stone-600">
-                        &ldquo;{name}&rdquo; has no attached text, so it can&apos;t be checked this way. PDFs made here
-                        carry the exact text inside them; a PDF printed from a browser doesn&apos;t. Check its printed
-                        fingerprint instead.
+                        &ldquo;{name}&rdquo; has no attached text, so it can’t be checked this way. PDFs made here carry
+                        the exact text inside them; a PDF printed from a browser doesn’t. Check its printed fingerprint
+                        instead.
                     </p>
                 )}
                 {check && check.attachments.length > 0 && (
@@ -368,8 +364,8 @@ function CheckPdf({
                             {check && check.printed && check.printed !== 'same' && (
                                 <div className="space-y-1 rounded-md bg-red-50 p-3 text-red-900 ring-1 ring-red-300">
                                     <p className="font-semibold">
-                                        The printed pages don&apos;t say what was signed. Trust the attached text, not
-                                        the pages.
+                                        The printed pages don’t say what was signed. Trust the attached text, not the
+                                        pages.
                                     </p>
                                     <p>Where they part ways (spaces removed):</p>
                                     <p className="font-mono text-xs break-all">signed: …{check.printed.signed}…</p>
@@ -393,8 +389,8 @@ function CheckPdf({
                                         />
                                     ) : (
                                         <p className="rounded-md bg-amber-50 px-4 py-3 text-amber-900 ring-1 ring-amber-300">
-                                            Its Standard Terms (sha256 {check.standard}) aren&apos;t a published
-                                            standard we know. Read them in full, not only the Cover Page and Changes.
+                                            Its Standard Terms (sha256 {check.standard}) aren’t a published standard we
+                                            know. Read them in full, not only the Cover Page and Changes.
                                         </p>
                                     );
                                 })()}

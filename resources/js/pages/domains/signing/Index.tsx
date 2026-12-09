@@ -445,7 +445,7 @@ function SigningLog({ agreement, log }: { agreement: string; log: Props['signing
                             sha256 {entry.record_hash}
                         </span>
                         <span className="block font-mono text-xs break-all text-stone-400">
-                            previous {entry.previous_record_hash ?? '(first record)'}
+                            {entry.previous_record_hash ? `previous ${entry.previous_record_hash}` : 'first record'}
                         </span>
                         {entry.problem && <span className="block text-red-700">{entry.problem}</span>}
                     </li>

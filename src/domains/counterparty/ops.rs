@@ -33,6 +33,12 @@ pub async fn invite(
     let Some(published) = documents::status::published_in_team(team_id, document_id).await? else {
         return Ok(Some(Err(InviteRefusal::NotPublished)));
     };
+    // (ai) Reviewing a version everyone has already signed changes nothing: a new version is needed first.
+    if let Some(signed) = crate::domains::signing::status::signed_version(document_id).await?
+        && (signed == published.version || published.version.strip_suffix(".0") == Some(signed.as_str()))
+    {
+        return Ok(Some(Err(InviteRefusal::AlreadySigned(signed))));
+    }
 
     let token = str::random(48);
     let version = published
@@ -74,7 +80,7 @@ pub async fn invite(
         InboxTone::Info,
         format!("Please review {}", current.title),
         format!(
-            "{} asks you to review version {version} before anyone signs: propose changes, or say it's ready to sign.",
+            "{} asks you to review version {version}: propose changes, or confirm it is ready to sign.",
             sender.name
         ),
     )
@@ -477,7 +483,7 @@ pub async fn claim_waiting(account: &User) -> laravel::Result<usize> {
             InboxTone::Info,
             format!("Please review {}", invitation.title),
             format!(
-                "{sender} asks you to review version {} before anyone signs: propose changes, or say it's ready to sign.",
+                "{sender} asks you to review version {}: propose changes, or confirm it is ready to sign.",
                 invitation.version
             ),
         )

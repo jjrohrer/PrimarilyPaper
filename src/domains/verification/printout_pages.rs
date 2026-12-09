@@ -6,6 +6,7 @@ use laravel::prelude::*;
 use laravel::str::Uuid;
 
 use super::{PrintoutDto, pdf, status};
+use crate::domains::counterparty::ReviewerKey;
 use crate::domains::signing::SignerKey;
 use crate::domains::{documents, teams};
 use crate::models::User;
@@ -110,4 +111,63 @@ async fn member_team(user: &User, agreement: Uuid) -> laravel::Result<Uuid> {
     teams::status::role_in(user, team).await?.or_abort(404)?;
 
     Ok(team)
+}
+
+/// (ai) The version a reviewer is reviewing, as a printout, a PDF and the exact text: through their emailed link...
+pub async fn review_link(Params(token): Params<String>) -> laravel::Result<Page> {
+    let printout = status::reviewer_printout(ReviewerKey::Token(&token))
+        .await?
+        .or_abort(404)?;
+
+    Ok(inertia::render("domains/verification/Printout", props! { printout }))
+}
+
+pub async fn review_link_pdf(Params(token): Params<String>) -> laravel::Result<Download> {
+    as_pdf(
+        status::reviewer_printout(ReviewerKey::Token(&token))
+            .await?
+            .or_abort(404)?,
+    )
+    .await
+}
+
+pub async fn review_link_text(Params(token): Params<String>) -> laravel::Result<Download> {
+    let (name, contents) = status::reviewer_text(ReviewerKey::Token(&token)).await?.or_abort(404)?;
+
+    Ok(Download::new(name, contents))
+}
+
+/// (ai) ...or from their account.
+pub async fn review_account(
+    Authenticated(user): Authenticated<User>,
+    Params(invitation): Params<Uuid>,
+) -> laravel::Result<Page> {
+    let printout = status::reviewer_printout(ReviewerKey::Account(&user, invitation))
+        .await?
+        .or_abort(404)?;
+
+    Ok(inertia::render("domains/verification/Printout", props! { printout }))
+}
+
+pub async fn review_account_pdf(
+    Authenticated(user): Authenticated<User>,
+    Params(invitation): Params<Uuid>,
+) -> laravel::Result<Download> {
+    as_pdf(
+        status::reviewer_printout(ReviewerKey::Account(&user, invitation))
+            .await?
+            .or_abort(404)?,
+    )
+    .await
+}
+
+pub async fn review_account_text(
+    Authenticated(user): Authenticated<User>,
+    Params(invitation): Params<Uuid>,
+) -> laravel::Result<Download> {
+    let (name, contents) = status::reviewer_text(ReviewerKey::Account(&user, invitation))
+        .await?
+        .or_abort(404)?;
+
+    Ok(Download::new(name, contents))
 }

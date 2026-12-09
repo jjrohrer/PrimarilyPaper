@@ -281,7 +281,7 @@ pub async fn shared_with(user: &User) -> laravel::Result<Vec<crate::domains::cou
             .map(|user| user.name)
             .unwrap_or_default();
         let state = match (request.state(), signer.signed_at.is_some()) {
-            (RequestState::Completed, _) => "Signed by everyone",
+            (RequestState::Completed, _) => "Signed by all parties",
             (RequestState::Declined, _) => "Declined",
             (RequestState::Cancelled, _) => "Withdrawn by the sender",
             (RequestState::Open, true) => "You signed; waiting for the others",
@@ -388,10 +388,20 @@ pub async fn signer_file(key: SignerKey<'_>, file: SignedFile) -> laravel::Resul
 }
 
 async fn pick(request: &SignatureRequest, file: SignedFile) -> laravel::Result<Option<(String, String)>> {
-    Ok(ops::signed_files(request).await?.map(|[text, record]| match file {
-        SignedFile::Text => text,
-        SignedFile::Record => record,
-    }))
+    if let Some([text, record]) = ops::signed_files(request).await? {
+        return Ok(Some(match file {
+            SignedFile::Text => text,
+            SignedFile::Record => record,
+        }));
+    }
+    // (ai) Before everyone has signed, the text to sign is still theirs to download and read (a lawyer asked for it);
+    // the signature record only exists once it's complete.
+    if file == SignedFile::Record {
+        return Ok(None);
+    }
+    Ok(documents::status::view_at(request.document_id, request.version_id)
+        .await?
+        .map(|view| (super::record::text_name(request), view.canonical_text)))
 }
 
 async fn team_request(team_id: Uuid, document_id: Uuid, id: Uuid) -> laravel::Result<Option<SignatureRequest>> {

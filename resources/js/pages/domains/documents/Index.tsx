@@ -204,9 +204,6 @@ export default function AgreementsIndex({
                     </Card>
                 </div>
             )}
-            <div className="mb-6">
-                <CheckCopyLink />
-            </div>
             {agreements.length === 0 && archived.length > 0 ? (
                 <p className="text-sm text-stone-600">No active agreements. Archived agreements are listed below.</p>
             ) : agreements.length === 0 && visitor ? (
@@ -314,6 +311,10 @@ export default function AgreementsIndex({
                     )}
                 </section>
             )}
+
+            <div className="mt-8">
+                <CheckCopyLink />
+            </div>
 
             <Modal open={renaming !== null} onClose={() => setRenaming(null)} title="Rename agreement">
                 {renaming && (

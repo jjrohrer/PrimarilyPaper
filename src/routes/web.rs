@@ -62,6 +62,15 @@ pub fn routes(route: &mut Router) {
         .get("/review/{token}", counterparty::review_pages::show)
         .middleware(Throttle::per_minute(30).bucket("review-view"));
     route
+        .get("/review/{token}/printout", verification::printout_pages::review_link)
+        .middleware(Throttle::per_minute(30).bucket("review-view"));
+    route
+        .get("/review/{token}/pdf", verification::printout_pages::review_link_pdf)
+        .middleware(Throttle::per_minute(30).bucket("review-view"));
+    route
+        .get("/review/{token}/text", verification::printout_pages::review_link_text)
+        .middleware(Throttle::per_minute(30).bucket("review-view"));
+    route
         .post("/review/{token}", counterparty::review_pages::store)
         .middleware(Throttle::per_minute(6).bucket("review-respond"));
 
@@ -181,6 +190,18 @@ pub fn routes(route: &mut Router) {
             );
             route.get("/signatures/{signer}/files/{file}", signing::file_pages::show_signed_in);
             route.get("/review-requests/{invitation}", counterparty::account_pages::show);
+            route.get(
+                "/review-requests/{invitation}/printout",
+                verification::printout_pages::review_account,
+            );
+            route.get(
+                "/review-requests/{invitation}/pdf",
+                verification::printout_pages::review_account_pdf,
+            );
+            route.get(
+                "/review-requests/{invitation}/text",
+                verification::printout_pages::review_account_text,
+            );
             route
                 .post("/review-requests/{invitation}", counterparty::account_pages::store)
                 .middleware(Throttle::per_minute(6).bucket("review-respond"));

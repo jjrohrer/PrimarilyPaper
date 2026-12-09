@@ -4,7 +4,7 @@
 
 {% block content %}
     <h1>A reminder to review {{ title }}</h1>
-    <p>On {{ sent_on }}, {{ sender }} asked you to review <strong>{{ title }}</strong>, version {{ version }}, before anyone signs. They haven't heard back yet.</p>
+    <p>On {{ sent_on }}, {{ sender }} asked you to review <strong>{{ title }}</strong>, version {{ version }}. They have not received a response yet.</p>
 
     {{ mail.button("Read and respond", url) }}
 

@@ -69,7 +69,7 @@ export default function Index({ agreement, clusters, fingerprint, signed_version
                 <Link href={`${base}/review-invitations`} className="underline">
                     counterparty review
                 </Link>
-                . Accepted changes are saved as a draft.{' '}
+                .{' '}
                 <Link href={`${base}/reviews`} className="underline">
                     AI reviews
                 </Link>
@@ -78,7 +78,7 @@ export default function Index({ agreement, clusters, fingerprint, signed_version
             {/* (ai) Accepting saves a draft (1.0.1); the next step is publishing it, which happens on Versions. */}
             {!agreement.version.endsWith('.0') && (
                 <p className="mb-6 flex flex-wrap items-center gap-3 rounded-md bg-sky-50 px-3 py-2 text-sm text-sky-950 ring-1 ring-sky-200">
-                    <span>Accepted changes are saved as a draft.</span>
+                    <span>Accepted changes are saved in a draft.</span>
                     <Link href={`${base}/versions`} className="font-medium underline">
                         Publish a new version
                     </Link>
@@ -86,8 +86,7 @@ export default function Index({ agreement, clusters, fingerprint, signed_version
             )}
             {signed_version && (
                 <p className="mb-6 rounded-md bg-amber-50 px-3 py-2 text-sm text-amber-950 ring-1 ring-amber-300">
-                    Version {signed_version} is signed. Accepted changes are saved as a draft; version {signed_version}{' '}
-                    remains in effect until a new version is signed.
+                    Version {signed_version} is signed and remains in effect until a new version is signed.
                 </p>
             )}
 

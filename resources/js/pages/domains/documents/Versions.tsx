@@ -243,7 +243,7 @@ export default function Versions({ publications, signed_version }: Props) {
                             <p className="mb-2 text-sm text-stone-600">
                                 {publication.previous
                                     ? `Since ${publication.previous}: ${publication.changes.length} section${publication.changes.length === 1 ? '' : 's'} changed.`
-                                    : 'Initial version.'}
+                                    : null}
                             </p>
                             {publication.previous && <NetChanges changes={publication.changes} />}
                             <p className="mt-2 flex flex-wrap items-baseline justify-between gap-x-4 font-mono text-[11px] break-all text-stone-400">

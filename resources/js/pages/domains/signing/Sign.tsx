@@ -105,13 +105,11 @@ export default function Sign({ signing }: Props) {
                 agreement={title}
                 version={version}
             />
-            {files && (
-                <p className="mt-3 text-sm">
-                    <Link href={`${action}/printout`} className="underline">
-                        Printout and PDF
-                    </Link>
-                </p>
-            )}
+            <p className="mt-3 text-sm">
+                <Link href={`${action}/printout`} className="underline">
+                    Printout and PDF
+                </Link>
+            </p>
 
             {canSign && (
                 <div id="sign-here" className="scroll-mt-4">
@@ -127,7 +125,7 @@ export default function Sign({ signing }: Props) {
 function Outcome({ state, me }: { state: Props['signing']['state']; me: Signer }) {
     const text =
         me.state === 'signed' && me.signed_at
-            ? `You signed as “${me.signed_name}” on ${when(me.signed_at)}.${state === 'completed' ? ' Everyone has signed; the signed text was emailed to you.' : ' You’ll get the signed text by email once everyone has signed.'}`
+            ? `You signed as “${me.signed_name}” on ${when(me.signed_at)}.${state === 'completed' ? ' All parties have signed; the signed copy was emailed to you.' : ' You will receive the signed copy by email once all parties have signed.'}`
             : me.state === 'declined'
               ? 'You declined to sign. The sender has been told.'
               : state === 'cancelled'
@@ -249,7 +247,7 @@ function ReadingBar() {
                 >
                     <div className="h-full bg-stone-700" style={{ width: `${Math.round(read * 100)}%` }} />
                 </div>
-                <span className="text-stone-600 tabular-nums">{Math.round(read * 100)}%</span>
+                <span className="text-stone-600 tabular-nums">Read {Math.round(read * 100)}%</span>
                 <a href="#sign-here" className="font-medium underline">
                     Go to signing ↓
                 </a>

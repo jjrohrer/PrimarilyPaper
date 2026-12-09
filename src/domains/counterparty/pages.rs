@@ -54,7 +54,7 @@ pub async fn store(
         message: form.message,
     };
     let message = match ops::invite(team, agreement, &user, invitation).await?.or_abort(404)? {
-        Ok(_) => "Sent. They have an email with a link to read it and respond.".to_string(),
+        Ok(_) => "Review request sent.".to_string(),
         Err(refusal) => refusal.to_string(),
     };
 

@@ -11,7 +11,16 @@ type Check = 'checking' | 'verified' | 'mismatch' | 'unchecked';
  * itself each time the badge is shown and compares the result with the recorded fingerprint, so "Verified" is a check
  * run here and now, not our say-so. Hover, focus or tap it for what was checked.
  */
-export function VerifiedBadge({ fingerprint, what = 'this version' }: { fingerprint: Fingerprint; what?: string }) {
+export function VerifiedBadge({
+    fingerprint,
+    what = 'this version',
+    above = false,
+}: {
+    fingerprint: Fingerprint;
+    what?: string;
+    /** (ai) Open the details above the badge, where something below mustn't be covered (the printout's randomart). */
+    above?: boolean;
+}) {
     const [check, setCheck] = useState<Check>(fingerprint.text === undefined ? 'unchecked' : 'checking');
     const [open, setOpen] = useState(false);
     const tip = useId();
@@ -58,11 +67,11 @@ export function VerifiedBadge({ fingerprint, what = 'this version' }: { fingerpr
                 id={tip}
                 role="tooltip"
                 hidden={!open}
-                className="absolute right-0 z-30 mt-2 w-80 max-w-[calc(100vw-2rem)] rounded-md bg-white p-3 text-left text-xs leading-relaxed text-stone-700 shadow-lg ring-1 ring-stone-200"
+                className={`absolute z-30 w-80 ${above ? 'bottom-full left-0 mb-2' : 'right-0 mt-2'} max-w-[calc(100vw-2rem)] rounded-md bg-white p-3 text-left text-xs leading-relaxed text-stone-700 shadow-lg ring-1 ring-stone-200`}
             >
                 <span className="block font-semibold text-stone-900">
                     {check === 'verified'
-                        ? 'Verified in your browser'
+                        ? 'Fingerprint checked in your browser'
                         : check === 'mismatch'
                           ? 'The text does not match its fingerprint'
                           : check === 'checking'
@@ -71,9 +80,9 @@ export function VerifiedBadge({ fingerprint, what = 'this version' }: { fingerpr
                 </span>
                 <span className="mt-1 block">
                     {check === 'verified' &&
-                        `Your browser just computed the SHA-256 fingerprint of the text of ${what} and it matches the fingerprint recorded for it. Changing a single character would change the fingerprint.`}
+                        `Your browser computed the SHA-256 fingerprint of the text of ${what} that this page loaded from PrincipallyPaper, and it matches the recorded fingerprint. This checks the page's data, not a copy, a screenshot or a saved page; to check a copy you were sent, use Verify a copy.`}
                     {check === 'mismatch' &&
-                        `Your browser computed a different SHA-256 fingerprint from the text of ${what} than the one recorded for it. Do not rely on this page; contact the sender.`}
+                        `The text of ${what} that this page loaded does not produce its recorded SHA-256 fingerprint. Do not rely on this page; contact the sender.`}
                     {check === 'checking' && 'Computing the SHA-256 fingerprint of the text in your browser.'}
                     {check === 'unchecked' &&
                         (fingerprint.text === undefined

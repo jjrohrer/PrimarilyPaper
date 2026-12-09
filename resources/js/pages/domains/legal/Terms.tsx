@@ -55,8 +55,8 @@ export default function Terms() {
                 <h2>6. Electronic signatures</h2>
                 <ul>
                     <li>
-                        Signers agree to sign electronically before signing. A typed name, with the time, IP address and
-                        browser of the signer, is recorded in a signature record that every signer receives.
+                        Before signing, each signer consents to signing electronically. A typed name, with the time, IP
+                        address and browser of the signer, is recorded in a signature record that every signer receives.
                     </li>
                     <li>
                         Only a published, fixed version can be signed. A signed version stays in effect until all
