@@ -20,6 +20,8 @@ interface ToSign {
     title: string;
     version: string;
     party: string;
+    sent_by: string;
+    sent_by_organization: string | null;
 }
 
 interface ToReview {
@@ -73,7 +75,9 @@ export default function AgreementsIndex({
                                     <span>
                                         <span className="font-medium">{each.title}</span>{' '}
                                         <span className="text-stone-500">
-                                            · version {each.version} · for {each.party}
+                                            · from {each.sent_by}
+                                            {each.sent_by_organization ? ` at ${each.sent_by_organization}` : ''} ·
+                                            version {each.version} · you sign as {each.party}
                                         </span>
                                     </span>
                                     <LinkButton href={`/signatures/${each.signer_id}`}>Read and sign</LinkButton>

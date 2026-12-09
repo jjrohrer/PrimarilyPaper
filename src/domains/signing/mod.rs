@@ -7,6 +7,7 @@
 pub mod account_pages;
 pub mod decline_pages;
 pub mod file_pages;
+pub mod link_pages;
 pub mod mail;
 mod models;
 pub mod ops;
@@ -212,6 +213,8 @@ pub struct SignerViewDto {
     pub title: String,
     pub version: String,
     pub sent_by: String,
+    /// (ai) The signer is the one who sent it: the page says "your copy to sign", not "X asks you to sign".
+    pub sent_by_me: bool,
     pub state: RequestState,
     pub me: SignerDto,
     pub signers: Vec<SignerDto>,
@@ -236,6 +239,9 @@ pub struct WaitingDto {
     pub title: String,
     pub version: String,
     pub party: String,
+    /// (ai) Who sent it, and the side they're on ("Maya Chen", "Lumen Labs"), so the card says who it's from.
+    pub sent_by: String,
+    pub sent_by_organization: Option<String>,
 }
 
 #[derive(Debug, PartialEq, thiserror::Error)]

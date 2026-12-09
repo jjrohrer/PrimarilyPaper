@@ -1,7 +1,8 @@
-import { Form, Link } from '@inertiajs/react';
+import { Form, Link, usePage } from '@inertiajs/react';
 import { useState } from 'react';
 
-import { Badge, Button, Card, LinkButton, Page, TextField } from '../../../ui';
+import { Badge, Button, Card, CopyBox, LinkButton, Page, TextField } from '../../../ui';
+import type { SharedProps } from '../../../ui';
 import { SignerList, when, type Signer } from '../../../signing/SignerList';
 
 type RequestState = 'open' | 'completed' | 'declined' | 'cancelled';
@@ -62,9 +63,22 @@ const requestBadge: Record<RequestState, { tone: 'neutral' | 'info' | 'concern' 
 export default function Index({ signing, me }: Props) {
     const { id, title, sendable, unpublished_drafts, requests, log } = signing;
     const open = requests.find((request) => request.state === 'open');
+    const fresh = usePage<SharedProps>().props.fresh_link?.split('\n');
 
     return (
         <Page eyebrow="Signatures" title={title}>
+            {fresh && fresh.length === 2 && (
+                <div className="mb-6">
+                    <Card title={`A fresh signing link for ${fresh[0]}`}>
+                        <p className="mb-2 text-sm text-stone-600">
+                            Send it to them however you like (chat, text, your own email). It&apos;s theirs alone; the
+                            link in earlier emails no longer works. It&apos;s shown only now, so copy it before you
+                            leave this page.
+                        </p>
+                        <CopyBox text={fresh[1]} wrap />
+                    </Card>
+                </div>
+            )}
             <p className="mb-6 max-w-2xl text-sm text-stone-600">
                 Send the published version for signature. Each signer gets a link by email, reads the exact text with
                 its fingerprint, and signs by typing their name; no account needed. Anyone who hasn&apos;t signed after

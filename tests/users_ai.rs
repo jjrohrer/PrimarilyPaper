@@ -155,3 +155,22 @@ async fn admins_can_disable_others_but_not_themselves(app: Application) -> larav
 
     Ok(())
 }
+
+#[laravel::test]
+async fn a_form_left_open_until_its_session_expired_says_so(app: Application) -> laravel::Result<()> {
+    // (ai) No CSRF token and no same-origin header: what an expired session looks like. An Inertia visit goes back
+    // with a note instead of a bare 419.
+    app.post("/login")
+        .header("X-Inertia", "true")
+        .header("Sec-Fetch-Site", "cross-site")
+        .from("/login")
+        .form([("email", "someone@example.com"), ("password", PASSWORD)])
+        .await
+        .assert_status(303)
+        .assert_session_has(
+            "warning",
+            "This page had expired, so nothing was sent. Please try again.",
+        );
+
+    Ok(())
+}

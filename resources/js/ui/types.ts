@@ -62,5 +62,7 @@ export interface SharedProps {
     teams: Team[];
     /** (ai) How many inbox notes the viewer hasn't opened yet (the bell's badge). */
     inbox_unread: number;
+    /** (ai) A signing link shown once to the sender, as "name\nlink". */
+    fresh_link: string | null;
     [key: string]: unknown;
 }

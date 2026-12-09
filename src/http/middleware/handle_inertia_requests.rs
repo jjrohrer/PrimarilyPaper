@@ -23,6 +23,8 @@ impl inertia::Middleware for HandleInertiaRequests {
             name => laravel::config().app.name.clone(),
             status => request.session().ok().and_then(|session| session.get::<String>("status")),
             warning => request.session().ok().and_then(|session| session.get::<String>("warning")),
+            // (ai) A signing link shown once to the sender, as "name\nlink" (see `signing::link_pages`).
+            fresh_link => request.session().ok().and_then(|session| session.get::<String>("fresh_link")),
             viewer => viewer,
             current_team => current_team,
             teams => teams,

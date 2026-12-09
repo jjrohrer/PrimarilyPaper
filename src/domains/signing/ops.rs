@@ -72,20 +72,7 @@ pub async fn send(
         .await?;
         // (ai) Someone with an account (the sender, a colleague) can also sign from inside the app.
         if let Some(account) = User::first_where(User::email.eq(email.as_str())).await? {
-            inbox::ops::deliver(
-                account.id,
-                NewInboxItemDto {
-                    tone: InboxTone::Info,
-                    title: format!("Please sign {}", current.title),
-                    body: Some(format!(
-                        "{} asks you to sign version {version} for the {}.",
-                        sender.name,
-                        signer.party.trim()
-                    )),
-                    link: Some(format!("/signatures/{}", row.id)),
-                },
-            )
-            .await?;
+            please_sign(&account, &row, &request, sender).await?;
         }
         mail::to(email.as_str())
             .queue(SignatureRequestEmail {
@@ -125,7 +112,7 @@ pub async fn sign(
     typed_name: &str,
     ip: &str,
     user_agent: Option<&str>,
-) -> laravel::Result<Option<Result<(), SignRefusal>>> {
+) -> laravel::Result<Option<Result<bool, SignRefusal>>> {
     let Some((signer, request)) = find(key).await? else {
         return Ok(None);
     };
@@ -156,7 +143,8 @@ pub async fn sign(
 
     let everyone = signers_of(request.id).await?;
     let signed = everyone.iter().filter(|each| each.signed_at.is_some()).count();
-    if signed == everyone.len() {
+    let everyone_signed = signed == everyone.len();
+    if everyone_signed {
         complete(&request, &everyone).await?;
     } else {
         tell_sender(
@@ -172,7 +160,7 @@ pub async fn sign(
         .await?;
     }
 
-    Ok(Some(Ok(())))
+    Ok(Some(Ok(everyone_signed)))
 }
 
 /// (ai) Declines to sign, which closes the request for everyone; the sender hears why.
@@ -295,6 +283,48 @@ pub async fn send_due_reminders() -> laravel::Result<()> {
     Ok(())
 }
 
+/// (ai) A fresh signing link for one signer, for the sender to pass on however they like (chat, text): only link
+/// hashes are stored, so the old link stops working. No email is sent. Returns (name, link). None when the signer
+/// isn't on this agreement's request.
+pub async fn fresh_link(
+    team_id: Uuid,
+    document_id: Uuid,
+    request_id: Uuid,
+    signer_id: Uuid,
+) -> laravel::Result<Option<Result<(String, String), RemindRefusal>>> {
+    let Some(request) = SignatureRequest::query()
+        .filter(SignatureRequest::id.eq(request_id))
+        .filter(SignatureRequest::team_id.eq(team_id))
+        .filter(SignatureRequest::document_id.eq(document_id))
+        .first()
+        .await?
+    else {
+        return Ok(None);
+    };
+    let Some(signer) = Signer::query()
+        .filter(Signer::id.eq(signer_id))
+        .filter(Signer::signature_request_id.eq(request.id))
+        .first()
+        .await?
+    else {
+        return Ok(None);
+    };
+    if request.state() != RequestState::Open {
+        return Ok(Some(Err(RemindRefusal::Closed)));
+    }
+    if !signer.pending() {
+        return Ok(Some(Err(RemindRefusal::Done(signer.name))));
+    }
+    let token = str::random(48);
+    Signer::query()
+        .filter(Signer::id.eq(signer.id))
+        .update()
+        .token_hash(hashing::sha256(&token))
+        .await?;
+
+    Ok(Some(Ok((signer.name, url::to(&format!("/sign/{token}"))))))
+}
+
 /// (ai) Only a hash of each link is stored, so a reminder carries a new link and the earlier one stops working.
 async fn send_reminder(request: &SignatureRequest, signer: &Signer) -> laravel::Result<()> {
     let token = str::random(48);
@@ -345,6 +375,57 @@ pub(super) async fn find(key: SignerKey<'_>) -> laravel::Result<Option<(Signer, 
 }
 
 /// (ai) The open, unsigned signer rows sent to this person's email: "waiting for you to sign".
+/// (ai) The inbox note asking someone with an account to sign: "Maya Chen asks you to sign version 1.0 as Party 2
+/// (Globex)", or "Sign your copy" when they sent it themselves.
+async fn please_sign(
+    account: &User,
+    signer: &Signer,
+    request: &SignatureRequest,
+    sender: &User,
+) -> laravel::Result<()> {
+    let side = match &signer.organization {
+        Some(organization) => format!("{} ({organization})", signer.party),
+        None => signer.party.clone(),
+    };
+    let (title, body) = if account.id == sender.id {
+        (
+            format!("Sign your copy of {}", request.title),
+            format!("You sent version {} for signature. Sign it as {side}.", request.version),
+        )
+    } else {
+        (
+            format!("Please sign {}", request.title),
+            format!(
+                "{} asks you to sign version {} as {side}.",
+                sender.name, request.version
+            ),
+        )
+    };
+    inbox::ops::deliver(
+        account.id,
+        NewInboxItemDto {
+            tone: InboxTone::Info,
+            title,
+            body: Some(body),
+            link: Some(format!("/signatures/{}", signer.id)),
+        },
+    )
+    .await
+}
+
+/// (ai) A new account, at sign-up: any open signature request already waiting for its email lands in its inbox, as
+/// if it had existed when the request went out.
+pub async fn claim_waiting(account: &User) -> laravel::Result<usize> {
+    let waiting = waiting_for(account).await?;
+    for (signer, request) in &waiting {
+        let sender = User::find(request.sent_by)
+            .await?
+            .ok_or_else(|| laravel::Error::msg("(ai) a request's sender exists (cascade on delete)"))?;
+        please_sign(account, signer, request, &sender).await?;
+    }
+    Ok(waiting.len())
+}
+
 pub(super) async fn waiting_for(user: &User) -> laravel::Result<Vec<(Signer, SignatureRequest)>> {
     let mut waiting = Vec::new();
     for signer in Signer::query()

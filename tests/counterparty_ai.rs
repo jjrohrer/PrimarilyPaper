@@ -573,3 +573,27 @@ async fn someone_invited_who_has_an_account_reviews_from_their_inbox(app: Applic
 async fn create_alex() -> laravel::Result<User> {
     laravel::model::create!(User::factory() { email: "alex@globex.test", name: "Alex Kim" }).await
 }
+
+#[laravel::test]
+async fn someone_who_signs_up_later_finds_the_review_request(app: Application) -> laravel::Result<()> {
+    let _mail = mail::fake();
+    let started = start_nda(&app).await?;
+    publish(&app, &started).await?;
+    invite(&app, &started).await.assert_redirect();
+
+    let password = "correct-horse-battery-staple";
+    app.post("/register")
+        .form([
+            ("name", "Alex Kim"),
+            ("email", "alex@globex.test"),
+            ("password", password),
+            ("password_confirmation", password),
+        ])
+        .await
+        .assert_redirect();
+    let alex = User::first_where(User::email.eq("alex@globex.test")).await?.unwrap();
+    let notes = inbox::status::recent(&alex, 10).await?;
+    assert!(notes.iter().any(|note| note.title == "Please review Acme NDA"));
+
+    Ok(())
+}

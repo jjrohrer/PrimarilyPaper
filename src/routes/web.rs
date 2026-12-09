@@ -160,6 +160,12 @@ pub fn routes(route: &mut Router) {
                     signing::reminder_pages::store,
                 )
                 .middleware(Throttle::per_minute(6).bucket("signature-remind"));
+            route
+                .post(
+                    "/agreements/{agreement}/signatures/{request}/signers/{signer}/links",
+                    signing::link_pages::store,
+                )
+                .middleware(Throttle::per_minute(6).bucket("signature-remind"));
             route.get(
                 "/agreements/{agreement}/signatures/{request}/files/{file}",
                 signing::file_pages::show,

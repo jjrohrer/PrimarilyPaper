@@ -1,6 +1,6 @@
 import { Form, Link } from '@inertiajs/react';
 
-import { Badge, Button, Card, Page, WordDiff } from '../../../ui';
+import { Badge, Button, Card, LinkButton, Page, WordDiff } from '../../../ui';
 import type { WordChange } from '../../../ui';
 
 interface NetChange {
@@ -52,33 +52,55 @@ export default function Versions({ publications }: Props) {
     return (
         <Page eyebrow="Versions" title={title}>
             <p className="mb-6 max-w-2xl text-sm text-stone-600">
-                Drafts are your working versions; readers never see them. Publishing collapses every draft since the
-                last published version into one version, described only by what actually changed. Rolling back to a
-                published version saves its text as a new draft, so nothing is lost.{' '}
+                Your edits save as drafts that only your team sees. When it&apos;s ready, publish it: that fixes the
+                text as a numbered version (1.0, 1.1, …) that the other side can review and everyone can sign. Going
+                back to an older version keeps everything; it just becomes the newest draft.{' '}
                 <Link href={`/agreements/${id}/edit`} className="underline">
-                    Edit the agreement
+                    Back to editing
                 </Link>
-                . See also{' '}
-                <Link href={`/agreements/${id}/suggestions`} className="underline">
-                    Suggestions
-                </Link>{' '}
-                and{' '}
-                <Link href={`/agreements/${id}/signatures`} className="underline">
-                    Signatures
-                </Link>{' '}
-                (only a published version can be signed).
             </p>
+
+            {published.length > 0 && !pending && (
+                <div className="mb-6">
+                    <Card title={`Version ${published[0].number} is published. What next?`}>
+                        <div className="flex flex-wrap items-center gap-3">
+                            <LinkButton href={`/agreements/${id}/signatures`}>Send for signature →</LinkButton>
+                            <LinkButton href={`/agreements/${id}/review-invitations`} variant="secondary">
+                                Ask the other side to review first
+                            </LinkButton>
+                            <a
+                                href={`/agreements/${id}/versions/${published[0].version_id}/printout`}
+                                className="text-sm text-stone-600 underline hover:text-stone-900"
+                            >
+                                Printout and PDF
+                            </a>
+                        </div>
+                    </Card>
+                </div>
+            )}
 
             {pending ? (
                 <Card
-                    title={`Ready to publish: ${pending.drafts} draft${pending.drafts === 1 ? '' : 's'} since ${pending.since ?? 'the start'}`}
+                    title={
+                        published.length === 0
+                            ? 'Ready to publish version 1.0'
+                            : `Ready to publish: what changed since ${pending.since ?? 'the last version'}`
+                    }
                 >
-                    <p className="mb-3 text-sm text-stone-600">
-                        Readers will see {pending.changes.length} change
-                        {pending.changes.length === 1 ? '' : 's'}, not {pending.drafts} draft
-                        {pending.drafts === 1 ? '' : 's'}. Newest draft: {pending.latest_draft}.
-                    </p>
-                    <Changes changes={pending.changes} />
+                    {published.length === 0 ? (
+                        <p className="mb-3 text-sm text-stone-600">
+                            This will be the first version the other side sees. After publishing, you can send it for
+                            signature or ask them to review it.
+                        </p>
+                    ) : (
+                        <>
+                            <p className="mb-3 text-sm text-stone-600">
+                                {pending.changes.length} section{pending.changes.length === 1 ? '' : 's'} changed since{' '}
+                                {pending.since}.
+                            </p>
+                            <Changes changes={pending.changes} />
+                        </>
+                    )}
                     <Form
                         action={`/agreements/${id}/versions`}
                         method="post"
@@ -128,12 +150,7 @@ export default function Versions({ publications }: Props) {
                                         {publication.published_by ?? 'Someone'} ·{' '}
                                         {new Date(publication.published_at).toLocaleString()}
                                         {publication.collapsed_count > 0 &&
-                                            ` · collapses ${publication.collapsed_count} draft${publication.collapsed_count === 1 ? '' : 's'}` +
-                                                (publication.collapses_from &&
-                                                publication.collapses_to &&
-                                                publication.collapses_from !== publication.collapses_to
-                                                    ? ` (${publication.collapses_from} to ${publication.collapses_to})`
-                                                    : '')}
+                                            ` · from ${publication.collapsed_count} saved draft${publication.collapsed_count === 1 ? '' : 's'}`}
                                     </span>
                                     {publication === current && <Badge>Current text</Badge>}
                                 </span>
@@ -147,7 +164,7 @@ export default function Versions({ publications }: Props) {
                         >
                             <p className="mb-2 text-sm text-stone-600">
                                 {publication.previous
-                                    ? `Since ${publication.previous}: ${publication.changes.length} change${publication.changes.length === 1 ? '' : 's'}.`
+                                    ? `Since ${publication.previous}: ${publication.changes.length} section${publication.changes.length === 1 ? '' : 's'} changed.`
                                     : 'The first published version.'}
                             </p>
                             {publication.previous && <Changes changes={publication.changes} />}

@@ -1,7 +1,7 @@
 import { Form, Link } from '@inertiajs/react';
 import { useState } from 'react';
 
-import { Button, Card, ClauseText, HashFingerprint, Page, TextArea, TextField } from '../../../ui';
+import { Button, Card, ClauseText, Page, TextArea, TextField } from '../../../ui';
 import type { Fingerprint, Section } from '../../../ui';
 import { SignatureBlock, type SignedFiles } from '../../../signing/SignatureBlock';
 import { when, type Signer } from '../../../signing/SignerList';
@@ -13,6 +13,7 @@ interface Props {
         title: string;
         version: string;
         sent_by: string;
+        sent_by_me: boolean;
         state: 'open' | 'completed' | 'declined' | 'cancelled';
         me: Signer;
         signers: Signer[];
@@ -28,14 +29,17 @@ interface Props {
  * or a way to decline.
  */
 export default function Sign({ signing }: Props) {
-    const { action, title, version, sent_by, state, me, signers, sections, fingerprint, files } = signing;
+    const { action, title, version, sent_by, sent_by_me, state, me, signers, sections, fingerprint, files } = signing;
     const canSign = state === 'open' && me.state !== 'signed' && me.state !== 'declined';
 
     return (
         <Page
-            eyebrow={`${sent_by} asks you to sign · version ${version}`}
+            eyebrow={
+                sent_by_me
+                    ? `Your copy to sign · version ${version}`
+                    : `${sent_by} asks you to sign · version ${version}`
+            }
             title={title}
-            aside={<HashFingerprint fingerprint={fingerprint} />}
         >
             {!canSign && <Outcome state={state} me={me} />}
 
@@ -118,7 +122,7 @@ function SignatureForm({ action, me, version, hash }: { action: string; me: Sign
                                 <TextField
                                     label="Type your full name to sign"
                                     name="name"
-                                    placeholder={me.name}
+                                    defaultValue={me.name}
                                     autoComplete="name"
                                     error={errors.name}
                                     required

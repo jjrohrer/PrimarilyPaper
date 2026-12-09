@@ -1,4 +1,4 @@
-import { Link, router } from '@inertiajs/react';
+import { router } from '@inertiajs/react';
 import { useEffect, useMemo, useRef, useState } from 'react';
 
 import {
@@ -13,7 +13,7 @@ import { CoverPage, withFields } from '../../../editor/CoverPage';
 import { StandardAgreement } from '../../../editor/StandardAgreement';
 import { TermIssues, type DefinedTerm, type TermIssue } from '../../../editor/TermIssues';
 import { ExplainerCarousel } from '../../../explainers/ExplainerCarousel';
-import { Page } from '../../../ui';
+import { LinkButton, Page } from '../../../ui';
 import type { Section } from '../../../ui';
 
 interface EditorProps {
@@ -169,17 +169,19 @@ export default function Edit({ editor, history }: { editor: EditorProps; history
             title={editor.title}
             aside={
                 <div className="flex flex-col items-end gap-2">
-                    <ViewToggle view={view} setView={setView} />
+                    <div className="flex flex-wrap items-center justify-end gap-2">
+                        <ViewToggle view={view} setView={setView} />
+                        <LinkButton href={`/agreements/${editor.id}/versions`}>
+                            {editor.published ? 'Publish changes…' : 'Publish…'}
+                        </LinkButton>
+                    </div>
                     <SaveStatus state={state} />
                 </div>
             }
         >
             <p className="mb-4 text-sm text-stone-600">
-                Every change is saved as a draft straight away; readers see only what you{' '}
-                <Link href={`/agreements/${editor.id}/versions`} className="underline">
-                    publish
-                </Link>
-                . Each section&apos;s history shows who changed what.
+                Every edit saves straight away, for your team only. The other side sees it once you publish. Each
+                section&apos;s history shows who changed what.
             </p>
             {editor.standard ? (
                 <>
@@ -241,17 +243,18 @@ export default function Edit({ editor, history }: { editor: EditorProps; history
 }
 
 function SaveStatus({ state }: { state: SaveState }) {
+    // (ai) No draft numbers here: authors care that it's saved, and whether there's anything unpublished.
     const opened =
         state.kind === 'opened' && state.published && state.version === `${state.published}.0`
-            ? `Up to date with published ${state.published}`
-            : `Latest draft ${state.kind === 'opened' ? state.version : ''}`;
+            ? `Published ${state.published} · nothing unpublished`
+            : 'Unpublished changes';
     const text =
         state.kind === 'opened'
             ? opened
             : state.kind === 'saving'
               ? 'Saving…'
               : state.kind === 'saved'
-                ? `Saved · draft ${state.version}`
+                ? 'Saved ✓ · unpublished'
                 : state.message;
 
     return (

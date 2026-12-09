@@ -26,6 +26,7 @@ export const when = (at: string) => new Date(at).toLocaleString(undefined, { dat
  * request.
  */
 export function SignerList({ signers, remindAt }: { signers: Signer[]; remindAt?: (signer: string) => string }) {
+    // (ai) `remindAt` gives …/signers/{id}/reminders; the fresh-link action sits beside it at …/links.
     return (
         <ul className="divide-y divide-stone-200">
             {signers.map((signer) => (
@@ -72,6 +73,23 @@ function Reminder({ signer, action }: { signer: Signer; action: string }) {
     return (
         <span className="block text-xs text-stone-500">
             {signer.reminded_at && <>Reminded {when(signer.reminded_at)}</>}
+            <Form
+                action={action.replace(/\/reminders$/, '/links')}
+                method="post"
+                options={{ preserveScroll: true }}
+                className="inline"
+            >
+                {({ processing }) => (
+                    <button
+                        type="submit"
+                        disabled={processing}
+                        title="Get a new link to send them yourself, by chat or text (the old link stops working)"
+                        className="ml-2 cursor-pointer underline hover:text-stone-900"
+                    >
+                        Copy a fresh link
+                    </button>
+                )}
+            </Form>
             {signer.can_remind && (
                 <Form action={action} method="post" options={{ preserveScroll: true }} className="inline">
                     {({ processing }) => (

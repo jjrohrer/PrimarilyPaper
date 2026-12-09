@@ -445,7 +445,7 @@ async fn a_signer_with_an_account_signs_inside_the_app(app: Application) -> lara
 
     // (ai) The inbox note and the agreement list both lead to the signing page in the app.
     let inbox = app.get("/inbox").acting_as(&started.user).await.assert_inertia();
-    inbox.equals("items.0.title", "Please sign Acme NDA");
+    inbox.equals("items.0.title", "Sign your copy of Acme NDA");
     let link = inbox
         .prop("items.0.link")
         .and_then(|link| link.as_str())
@@ -739,4 +739,108 @@ fn emails_in_signing_order(copy: &laravel::inertia::AssertablePage, index: usize
         })
         .unwrap()
         .to_string()
+}
+
+#[laravel::test]
+async fn someone_who_signs_up_later_finds_the_request_and_the_sender_can_hand_them_a_fresh_link(
+    app: Application,
+) -> laravel::Result<()> {
+    let mail = mail::fake();
+    let started = start_nda(&app, true).await?;
+    send(&app, &started).await.assert_redirect();
+    let emailed = token_of(&mail.queued::<SignatureRequestEmail>()[1].mailable().url);
+
+    // (ai) Alex has no account yet; signing up afterwards still puts the request in their inbox.
+    let password = "correct-horse-battery-staple";
+    app.post("/register")
+        .form([
+            ("name", "Alex Kim"),
+            ("email", "alex@globex.test"),
+            ("password", password),
+            ("password_confirmation", password),
+        ])
+        .await
+        .assert_redirect();
+    let alex = User::first_where(User::email.eq("alex@globex.test")).await?.unwrap();
+    let notes = inbox::status::recent(&alex, 10).await?;
+    let note = notes.iter().find(|note| note.title == "Please sign Acme NDA").unwrap();
+    assert_eq!(
+        note.body.as_deref(),
+        Some(
+            format!(
+                "{} asks you to sign version 1.0 as Party 2 (Globex).",
+                started.user.name
+            )
+            .as_str()
+        )
+    );
+
+    // (ai) The sender copies a fresh link to pass on themselves: shown once, and the emailed one stops working.
+    let (request, [_, alex_id]) = ids(&app, &started).await;
+    let signatures = format!("/agreements/{}/signatures", started.id);
+    let response = app
+        .post(format!("{signatures}/{request}/signers/{alex_id}/links"))
+        .acting_as(&started.user)
+        .from(&signatures)
+        .await;
+    response.assert_redirect();
+    let shown = response
+        .session("fresh_link")
+        .and_then(|link| link.as_str())
+        .unwrap()
+        .to_string();
+    let (name, link) = shown.split_once('\n').unwrap();
+    assert_eq!(name, "Alex Kim");
+    assert!(mail.queued::<SignatureReminderEmail>().is_empty(), "nothing is emailed");
+    app.get(format!("/sign/{emailed}")).await.assert_not_found();
+    let fresh = token_of(link);
+    app.get(format!("/sign/{fresh}"))
+        .await
+        .assert_inertia()
+        .equals("signing.me.name", "Alex Kim")
+        .equals("signing.sent_by_me", false);
+    let stranger = User::factory().create().await?;
+    app.post(format!("{signatures}/{request}/signers/{alex_id}/links"))
+        .acting_as(&stranger)
+        .await
+        .assert_not_found();
+
+    // (ai) Once they've signed, there's no link to hand out.
+    app.post(format!("/sign/{fresh}"))
+        .form([("name", "Alex Kim"), ("consent", "1")])
+        .await
+        .assert_redirect();
+    app.post(format!("{signatures}/{request}/signers/{alex_id}/links"))
+        .acting_as(&started.user)
+        .from(&signatures)
+        .await
+        .assert_session_has("status", "Alex Kim has already signed or declined.");
+
+    Ok(())
+}
+
+#[laravel::test]
+async fn the_last_signature_says_everyone_has_signed(app: Application) -> laravel::Result<()> {
+    let mail = mail::fake();
+    let started = start_nda(&app, true).await?;
+    send(&app, &started).await.assert_redirect();
+    let links = mail.queued::<SignatureRequestEmail>();
+    let (sam, alex) = (token_of(&links[0].mailable().url), token_of(&links[1].mailable().url));
+
+    app.post(format!("/sign/{sam}"))
+        .form([("name", "Sam Rivera"), ("consent", "1")])
+        .await
+        .assert_session_has(
+            "status",
+            "Signed. Thank you! Once everyone has signed, you'll get the signed copy by email.",
+        );
+    app.post(format!("/sign/{alex}"))
+        .form([("name", "Alex Kim"), ("consent", "1")])
+        .await
+        .assert_session_has(
+            "status",
+            "Signed. Everyone has now signed: the signed copy is below, and it's on its way by email.",
+        );
+
+    Ok(())
 }

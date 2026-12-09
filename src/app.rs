@@ -43,6 +43,21 @@ pub fn configure() -> ApplicationBuilder {
                         .into_response(),
                 )
             });
+            // (ai) A form whose session has expired (left open for hours, or across a deploy) fails its CSRF check
+            // with a 419. Inertia would show a bare error, or nothing useful; send the person back to the form with a
+            // note instead. 303 makes the browser follow with a GET.
+            errors.respond(|response, _error, request| {
+                if response.status() == 419 && request.header("X-Inertia").is_some() {
+                    return Redirect::back()
+                        .status(303)
+                        .with(
+                            "warning",
+                            "This page had expired, so nothing was sent. Please try again.",
+                        )
+                        .into_response();
+                }
+                response
+            });
         })
         .with_middleware(|middleware, config| {
             // (ai) Herd serves the app through nginx on this machine (https://example-app.test). Trusting only loopback

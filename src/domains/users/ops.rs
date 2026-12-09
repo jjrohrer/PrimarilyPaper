@@ -2,15 +2,18 @@ use laravel::db;
 use laravel::hash::Password;
 use laravel::model::{create, update};
 
-use crate::domains::teams;
+use crate::domains::{counterparty, signing, teams};
 use crate::models::User;
 
-/// (ai) Creates the account, its personal team, and any team memberships waiting for this email.
+/// (ai) Creates the account, its personal team, and any team memberships waiting for this email; signature and review
+/// requests already sent to it land in its inbox.
 pub async fn register(name: &str, email: &str, password: &Password) -> laravel::Result<User> {
     db::transaction(async |_| {
         let mut user = create!(User { name, email, password }).await?;
         teams::ops::create_team(&mut user, &format!("{name}'s team"), true).await?;
         teams::ops::claim_invitations(&user).await?;
+        signing::ops::claim_waiting(&user).await?;
+        counterparty::ops::claim_waiting(&user).await?;
 
         Ok(user)
     })

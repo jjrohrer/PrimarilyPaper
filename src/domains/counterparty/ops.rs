@@ -432,6 +432,34 @@ pub async fn withdraw(
     Ok(Some(Ok(invitation.name)))
 }
 
+/// (ai) A new account, at sign-up: any review request already waiting for its email (unanswered, not withdrawn)
+/// lands in its inbox, as if the account had existed when it was sent.
+pub async fn claim_waiting(account: &User) -> laravel::Result<usize> {
+    let waiting = ReviewInvitation::query()
+        .filter(ReviewInvitation::email.eq(account.email.to_lowercase()))
+        .filter(ReviewInvitation::responded_at.is_null())
+        .filter(ReviewInvitation::withdrawn_at.is_null())
+        .get()
+        .await?;
+    for invitation in &waiting {
+        let sender = User::find(invitation.invited_by)
+            .await?
+            .map(|user| user.name)
+            .unwrap_or_default();
+        tell_invitee(
+            invitation,
+            InboxTone::Info,
+            format!("Please review {}", invitation.title),
+            format!(
+                "{sender} asks you to review version {} before anyone signs: propose changes, or say it's ready to sign.",
+                invitation.version
+            ),
+        )
+        .await?;
+    }
+    Ok(waiting.len())
+}
+
 /// (ai) A note in the invitee's inbox when they have an account with the invited email; it opens their review page.
 async fn tell_invitee(
     invitation: &ReviewInvitation,

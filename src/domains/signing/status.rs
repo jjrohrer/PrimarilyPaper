@@ -170,10 +170,11 @@ pub async fn for_signer(key: SignerKey<'_>) -> laravel::Result<Option<SignerView
     let Some(view) = documents::status::view_at(request.document_id, request.version_id).await? else {
         return Ok(None);
     };
-    let sent_by = User::find(request.sent_by)
-        .await?
-        .map(|user| user.name)
-        .unwrap_or_default();
+    let sender = User::find(request.sent_by).await?;
+    let sent_by_me = sender
+        .as_ref()
+        .is_some_and(|sender| sender.email.to_lowercase() == signer.email);
+    let sent_by = sender.map(|user| user.name).unwrap_or_default();
     let me_id = signer.id;
     let rows = ops::signers_of(request.id).await?;
     let seals = completed_seals(&request, &rows);
@@ -198,6 +199,7 @@ pub async fn for_signer(key: SignerKey<'_>) -> laravel::Result<Option<SignerView
         title: request.title.clone(),
         version: request.version.clone(),
         sent_by,
+        sent_by_me,
         state: request.state(),
         me,
         signers,
@@ -241,16 +243,28 @@ pub async fn states_for(team_id: Uuid) -> laravel::Result<std::collections::Hash
 
 /// (ai) Agreements waiting for this person's signature, on any team, for the agreement list.
 pub async fn waiting_for(user: &User) -> laravel::Result<Vec<WaitingDto>> {
-    Ok(ops::waiting_for(user)
-        .await?
-        .into_iter()
-        .map(|(signer, request)| WaitingDto {
+    let mut waiting = Vec::new();
+    for (signer, request) in ops::waiting_for(user).await? {
+        let sender = User::find(request.sent_by).await?;
+        // (ai) The sender's side, when they sign too ("Lumen Labs"): who the card is from.
+        let sent_by_organization = match &sender {
+            Some(sender) => ops::signers_of(request.id)
+                .await?
+                .into_iter()
+                .find(|each| each.email == sender.email.to_lowercase())
+                .and_then(|each| each.organization),
+            None => None,
+        };
+        waiting.push(WaitingDto {
             signer_id: signer.id,
             title: request.title,
             version: request.version,
             party: signer.party,
-        })
-        .collect())
+            sent_by: sender.map(|sender| sender.name).unwrap_or_default(),
+            sent_by_organization,
+        });
+    }
+    Ok(waiting)
 }
 
 /// (ai) One of the team's signature requests as a signed copy; None when it isn't this agreement's or team's.

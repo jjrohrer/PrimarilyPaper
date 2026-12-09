@@ -99,11 +99,7 @@ function Reviewing({ review }: Props) {
     };
 
     return (
-        <Page
-            eyebrow={`${sent_by} asks you to review · version ${version}`}
-            title={title}
-            aside={<HashFingerprint fingerprint={fingerprint} />}
-        >
+        <Page eyebrow={`${sent_by} asks you to review · version ${version}`} title={title}>
             {message && (
                 <p className="mb-4 max-w-2xl border-l-2 border-stone-300 pl-3 text-sm text-stone-700">
                     <span className="font-medium">{sent_by}:</span> {message}
@@ -168,6 +164,12 @@ function Reviewing({ review }: Props) {
                     </div>
                 ))}
             </article>
+            <details className="mt-3 text-sm text-stone-600">
+                <summary className="cursor-pointer">The fingerprint of this exact version</summary>
+                <div className="mt-2">
+                    <HashFingerprint fingerprint={fingerprint} />
+                </div>
+            </details>
 
             <div className="mt-8 space-y-6">
                 {proposals.length > 0 && (
