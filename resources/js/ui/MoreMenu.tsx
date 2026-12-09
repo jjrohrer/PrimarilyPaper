@@ -1,4 +1,4 @@
-import { type ReactNode, useEffect, useRef, useState } from 'react';
+import React, { type ReactNode, useEffect, useRef, useState } from 'react';
 
 /**
  * (ai) The less-used actions of a row, folded behind "More ▾", so a row shows only what a newcomer needs. Each item is
@@ -7,12 +7,42 @@ import { type ReactNode, useEffect, useRef, useState } from 'react';
 export function MoreMenu({ label = 'More', children }: { label?: string; children: ReactNode }) {
     const [open, setOpen] = useState(false);
     const box = useRef<HTMLSpanElement>(null);
+    const menu = useRef<HTMLSpanElement>(null);
+    const button = useRef<HTMLButtonElement>(null);
+    const items = () => Array.from(menu.current?.querySelectorAll<HTMLElement>('a, button') ?? []);
+    // (ai) A menu, as screen readers announce it: items are menuitems, focus moves into it on opening, and the arrow
+    // keys, Home and End move between them.
+    useEffect(() => {
+        if (!open) return;
+        const all = items();
+        all.forEach((item) => {
+            item.setAttribute('role', 'menuitem');
+            item.setAttribute('tabindex', '-1');
+        });
+        all[0]?.focus();
+    }, [open]);
+    const move = (event: React.KeyboardEvent) => {
+        const all = items();
+        const at = all.indexOf(document.activeElement as HTMLElement);
+        const go = (index: number) => all[(index + all.length) % all.length]?.focus();
+        if (event.key === 'ArrowDown') go(at + 1);
+        else if (event.key === 'ArrowUp') go(at - 1);
+        else if (event.key === 'Home') go(0);
+        else if (event.key === 'End') go(all.length - 1);
+        else if (event.key === 'Tab') setOpen(false);
+        else return;
+        event.preventDefault();
+    };
     useEffect(() => {
         if (!open) return;
         const away = (event: MouseEvent) => {
             if (!box.current?.contains(event.target as Node)) setOpen(false);
         };
-        const escape = (event: KeyboardEvent) => event.key === 'Escape' && setOpen(false);
+        const escape = (event: KeyboardEvent) => {
+            if (event.key !== 'Escape') return;
+            setOpen(false);
+            button.current?.focus();
+        };
         document.addEventListener('mousedown', away);
         document.addEventListener('keydown', escape);
         return () => {
@@ -23,17 +53,26 @@ export function MoreMenu({ label = 'More', children }: { label?: string; childre
     return (
         <span ref={box} className="relative inline-block text-left">
             <button
+                ref={button}
                 type="button"
                 aria-haspopup="menu"
                 aria-expanded={open}
                 onClick={() => setOpen(!open)}
+                onKeyDown={(event) => {
+                    if (event.key === 'ArrowDown') {
+                        event.preventDefault();
+                        setOpen(true);
+                    }
+                }}
                 className="cursor-pointer text-stone-500 underline hover:text-stone-900"
             >
                 {label} ▾
             </button>
             {open && (
                 <span
+                    ref={menu}
                     role="menu"
+                    onKeyDown={move}
                     onClick={() => setOpen(false)}
                     className="absolute right-0 z-20 mt-1 flex min-w-40 flex-col rounded-md bg-white py-1 text-left shadow-lg ring-1 ring-stone-200 [&>*]:px-3 [&>*]:py-1.5 [&>*]:text-left [&>*:hover]:bg-stone-100"
                 >

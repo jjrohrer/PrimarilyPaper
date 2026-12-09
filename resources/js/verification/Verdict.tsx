@@ -18,6 +18,8 @@ type Level = 'genuine' | 'caution' | 'odd' | 'altered' | 'unknown';
 
 interface Finding {
     level: Level;
+    /** (ai) The label above the headline, when the level's general one would undersell it. */
+    label?: string;
     headline: string;
     explain: ReactNode;
     next: ReactNode[];
@@ -33,7 +35,7 @@ const STYLE: Record<Level, string> = {
 
 const SEVERITY: Record<Level, string> = {
     genuine: 'Genuine',
-    caution: 'Genuine words, but check one thing',
+    caution: 'Genuine, but check one thing',
     odd: 'Odd: probably innocent, but don’t rely on the pages',
     altered: 'Altered: don’t rely on this copy',
     unknown: 'Not one we can vouch for',
@@ -159,6 +161,7 @@ export function findingFor(diagnosis: Diagnosis | null, check: PdfCheck | null, 
         if (diagnosis.differs.length === 1 && diagnosis.differs[0] === 'credit') {
             return {
                 level: 'caution',
+                label: 'Every term as published; only the credit line differs',
                 headline: `Only the credit line differs from ${versionPhrase(diagnosis)}.`,
                 explain:
                     'Every term is word for word as published; the line that credits the standard’s publisher was changed or left out. That doesn’t change what was agreed, but it isn’t an exact copy.',
@@ -188,6 +191,7 @@ export function findingFor(diagnosis: Diagnosis | null, check: PdfCheck | null, 
     if (diagnosis.verdict === 'genuine_other_version') {
         return {
             level: 'caution',
+            label: 'Genuine, but not the signed version',
             headline: `Genuine version ${diagnosis.matched_version}, but the signed version is ${diagnosis.signed_version}.`,
             explain: `Every word is version ${diagnosis.matched_version} as published, so nothing was tampered with. But it isn’t what everyone signed: even a “minor” version can change what you agreed to.`,
             next: [
@@ -220,6 +224,11 @@ export function findingFor(diagnosis: Diagnosis | null, check: PdfCheck | null, 
     if (!check) {
         return {
             level: lookalikesExist || !diagnosis.signed_version ? 'caution' : 'genuine',
+            label: lookalikesExist
+                ? 'Genuine words, but check who signed'
+                : !diagnosis.signed_version
+                  ? 'Genuine, but not signed yet'
+                  : undefined,
             headline: lookalikesExist
                 ? `Word for word ${versionPhrase(diagnosis)} of one of ${diagnosis.agreements_with_title} agreements with this title. Make sure it’s the one you mean.`
                 : `Word for word ${versionPhrase(diagnosis)}.`,
@@ -232,6 +241,7 @@ export function findingFor(diagnosis: Diagnosis | null, check: PdfCheck | null, 
     if (issued?.issued) {
         return {
             level: lookalikesExist ? 'caution' : 'genuine',
+            label: lookalikesExist ? 'Unaltered, but check who signed' : undefined,
             headline: lookalikesExist
                 ? `An unaltered file we issued, for one of ${diagnosis.agreements_with_title} agreements with this title. Make sure it’s the one you mean.`
                 : `Genuine: this is the exact file we issued for ${versionPhrase(diagnosis)}.`,
@@ -262,6 +272,7 @@ export function findingFor(diagnosis: Diagnosis | null, check: PdfCheck | null, 
     }
     return {
         level: 'caution',
+        label: 'Genuine words; the pages can’t be vouched for',
         headline: `The words are genuine: ${versionPhrase(diagnosis)}.`,
         explain:
             'This PDF file predates our register of issued files (or is a re-saved copy of one), so we can vouch for its words but not for what its pages show.',
@@ -285,7 +296,7 @@ export function Verdict({
     const copy = textParts(text);
     return (
         <div className={`space-y-2 rounded-md px-4 py-3 ring-1 ${STYLE[finding.level]}`}>
-            <p className="text-xs font-semibold tracking-wide uppercase">{SEVERITY[finding.level]}</p>
+            <p className="text-xs font-semibold tracking-wide uppercase">{finding.label ?? SEVERITY[finding.level]}</p>
             <p className="font-semibold">{finding.headline}</p>
             <p>{finding.explain}</p>
             {diagnosis && diagnosis.signed_by.length > 0 && (

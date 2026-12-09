@@ -56,7 +56,7 @@ export default function Index({ items, view }: { items: Item[]; view: View }) {
                 <p className="text-sm text-stone-600">
                     {view === 'archived'
                         ? 'Nothing archived.'
-                        : 'Nothing here yet. Invitations and other news will show up here.'}
+                        : 'Nothing new. Requests to sign or review, and news about your agreements, show up here; finished to-dos move to Archived.'}
                 </p>
             ) : (
                 <Card>
