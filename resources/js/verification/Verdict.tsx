@@ -401,12 +401,13 @@ function WhoSigned({ signers, inPdf }: { signers: Diagnosis['signed_by']; inPdf:
                 (answer.signedAt !== undefined ? (
                     <p className="text-xs text-emerald-800">
                         ✓ {answer.email} signed this copy
-                        {answer.signedAt ? ` on ${new Date(answer.signedAt).toLocaleString()}` : ''}.
+                        {answer.signedAt ? ` at ${answer.signedAt.slice(0, 19).replace('T', ' ')} UTC` : ''}.
                     </p>
                 ) : (
                     <p className="text-xs text-red-800">
-                        ✗ Nobody with the address {answer.email} signed this copy. If you expected them to, it may be a
-                        look-alike: ask them directly.
+                        ✗ Nobody with the address {answer.email} signed this copy. They may have signed with another
+                        address (a work or personal one, or an alias); if not, it may be a look-alike: ask them
+                        directly.
                     </p>
                 ))}
             <p className="text-xs opacity-80">

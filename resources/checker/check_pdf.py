@@ -372,6 +372,16 @@ def fetch(url):
     return urllib.request.urlopen(request, timeout=30).read()
 
 
+def email_key(email):
+    """A signer's key: SHA-256 of their email address, lowercased."""
+    return hashlib.sha256(email.strip().lower().encode("utf-8")).hexdigest()
+
+
+def utc(iso):
+    """An ISO time as "2026-12-09 13:16:38 UTC", as the verify page shows it."""
+    return (iso or "")[:19].replace("T", " ") + " UTC" if iso else "an unrecorded time"
+
+
 def text_parts(text):
     """The parts of a signed text, by the same rules as the app: title line ("# ..."), Cover Page, Changes (from
     "Changes. Where they conflict"), Standard Terms ("1. " up to "Based on the ...") and credit."""
@@ -545,7 +555,15 @@ def main(argv):
             print()
             signers = (found or {}).get("signed_by") or []
             lookalikes = (found or {}).get("agreements_with_title", 0) > 1
-            if problems["text"]:
+            keys = {signer.get("key"): signer for signer in signers}
+            expected = [arg.split("=", 1)[1] for arg in argv if arg.startswith("--signer=")]
+            missing = [email for email in expected if email_key(email) not in keys]
+            if missing and not any(problems.values()) and found and found.get("verdict") == "genuine":
+                # (ai) The file is unaltered, but the person the reader expected didn't sign it: that's the verdict.
+                print("VERDICT: NOT SIGNED BY %s. This file is unaltered, but it's an agreement that person didn't" % ", ".join(missing))
+                print("  sign. They may have signed with another address (work or personal, or an alias); if not, it")
+                print("  may be a look-alike agreement with the same title: ask them directly.")
+            elif problems["text"]:
                 print("VERDICT: ALTERED. The text inside this PDF isn't the text it states a fingerprint for: it was")
                 print("  changed after the PDF was made. Don't rely on it; ask the person who sent it where it came from.")
             elif problems["record"]:
@@ -587,25 +605,19 @@ def main(argv):
                 ok = False
                 print("VERDICT: WORDS GENUINE (version %s); PAGES NOT VOUCHED FOR. The app has no record of this" % found.get("matched_version"))
                 print("  file or of any other file of these words: it predates the register, or was re-saved.")
-            keys = {signer.get("key"): signer for signer in signers}
             if record_emails:
                 print("  Who signed, from the signature record inside this PDF:")
                 for email in record_emails:
-                    key = hashlib.sha256(email.strip().lower().encode("utf-8")).hexdigest()
-                    print("    %s  %s" % (email, "matches the app's signing record" if key in keys else "NOT in the app's signing record"))
+                    print("    %s  %s" % (email, "matches the app's signing record" if email_key(email) in keys else "NOT in the app's signing record"))
             elif signers:
                 print("  Signed by (email shortened to first letter and domain): %s" % ", ".join(s.get("shown", "") for s in signers))
-            for arg in argv:
-                if arg.startswith("--signer="):
-                    email = arg.split("=", 1)[1]
-                    key = hashlib.sha256(email.strip().lower().encode("utf-8")).hexdigest()
-                    if key in keys:
-                        print("  %s signed this copy (at %s)." % (email, keys[key].get("signed_at")))
-                    else:
-                        ok = False
-                        print("  NOBODY WITH THE ADDRESS %s SIGNED THIS COPY. If you expected them to, it may be a" % email)
-                        print("  look-alike: ask them directly.")
-                    check_signers = False
+            for email in expected:
+                if email in missing:
+                    ok = False
+                    print("  Nobody with the address %s signed this copy." % email)
+                else:
+                    print("  %s signed this copy (at %s)." % (email, utc(keys[email_key(email)].get("signed_at"))))
+                check_signers = False
             if lookalikes:
                 print("  %d different agreements in the app have this title, and anyone can publish a look-alike and" % found["agreements_with_title"])
                 print("  have friends sign it. Check the signers are the people you expect (--signer=EMAIL checks one).")
