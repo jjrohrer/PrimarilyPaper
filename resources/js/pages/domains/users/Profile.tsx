@@ -156,7 +156,7 @@ export default function Profile({ profile, tokens, teams, mcp_url }: Props) {
                     renews itself; disconnect it below at any time.
                 </p>
 
-                <h3 className="mb-1 text-sm font-semibold">Or create a token by hand</h3>
+                <h3 className="mb-1 text-sm font-semibold">Personal access tokens</h3>
                 <p className="mb-3 max-w-2xl text-sm text-stone-600">
                     For tools that can&apos;t open a browser. A token acts for your current team and is shown once.
                 </p>

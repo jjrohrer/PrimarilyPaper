@@ -60,7 +60,7 @@ export function TermIssues({
                     <span className="flex flex-wrap items-center gap-2">
                         Defined terms
                         <Badge tone={issues.length === 0 ? 'neutral' : 'concern'}>
-                            {issues.length === 0 ? '✓ Nothing to check' : `${issues.length} to check`}
+                            {issues.length === 0 ? 'No issues found' : `${issues.length} to check`}
                         </Badge>
                     </span>
                 }
@@ -70,7 +70,7 @@ export function TermIssues({
                         ? 'Checks the Cover Page and your Changes against the terms the agreement defines. '
                         : ''}
                     A defined term is a quoted phrase given a meaning (&ldquo;Purpose&rdquo; means &hellip;) or a Cover
-                    Page field. These are suggestions, never blockers.
+                    Page field. Advisory only; publishing is not blocked.
                 </p>
                 {issues.length > 0 && (
                     <ul className="mt-3 divide-y divide-stone-200 rounded-md border border-stone-200 text-sm">

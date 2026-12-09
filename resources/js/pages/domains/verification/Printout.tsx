@@ -125,7 +125,7 @@ export default function Printout({ printout }: Props) {
                     <section className="mt-8 border-t border-stone-300 pt-4 text-sm break-inside-avoid">
                         {printout.signatures.map((signed, index) => (
                             <p key={index}>
-                                Signed by all {signed.signers} signer{signed.signers === 1 ? '' : 's'}{' '}
+                                Signed by all parties ({signed.signers} signer{signed.signers === 1 ? '' : 's'}){' '}
                                 {when(signed.completed_at)}
                                 {signed.record_number && `, record ${signed.record_number} in its signing log`}.
                             </p>
@@ -152,8 +152,8 @@ export default function Printout({ printout }: Props) {
                             must give {fingerprint.hash.slice(0, 16)}&hellip; as printed above.
                         </li>
                         <li>
-                            The colour strip is drawn from the same fingerprint, so a copy of a different version looks
-                            different at a glance.
+                            The color strip is derived from the same fingerprint, so a different version looks different
+                            at a glance.
                         </li>
                     </ol>
                 </section>

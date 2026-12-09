@@ -65,31 +65,29 @@ export default function Index({ agreement, clusters, fingerprint, signed_version
             aside={<FoldedFingerprint fingerprint={fingerprint} />}
         >
             <p className="mb-6 text-sm text-stone-600">
-                AIs, and the other side through{' '}
+                Proposed changes from AI tools and{' '}
                 <Link href={`${base}/review-invitations`} className="underline">
                     counterparty review
                 </Link>
-                , propose changes in clusters. Accept or reject each one, or a whole cluster; accepting saves a new
-                version. See also{' '}
+                . Accepted changes are saved as a draft.{' '}
                 <Link href={`${base}/reviews`} className="underline">
                     AI reviews
                 </Link>
-                .
             </p>
 
             {/* (ai) Accepting saves a draft (1.0.1); the next step is publishing it, which happens on Versions. */}
             {!agreement.version.endsWith('.0') && (
                 <p className="mb-6 flex flex-wrap items-center gap-3 rounded-md bg-sky-50 px-3 py-2 text-sm text-sky-950 ring-1 ring-sky-200">
-                    <span>What you accepted is saved as a draft. Publish it as a new version to send it.</span>
+                    <span>Accepted changes are saved as a draft.</span>
                     <Link href={`${base}/versions`} className="font-medium underline">
-                        Review and publish →
+                        Publish a new version
                     </Link>
                 </p>
             )}
             {signed_version && (
                 <p className="mb-6 rounded-md bg-amber-50 px-3 py-2 text-sm text-amber-950 ring-1 ring-amber-300">
-                    Version {signed_version} is signed by everyone. Accepting a suggestion saves a new draft; it only
-                    replaces {signed_version} once you publish it and everyone signs it again.
+                    Version {signed_version} is signed. Accepted changes are saved as a draft; version {signed_version}{' '}
+                    remains in effect until a new version is signed.
                 </p>
             )}
 
@@ -97,8 +95,7 @@ export default function Index({ agreement, clusters, fingerprint, signed_version
                 <div className="mb-6 space-y-4">
                     <Card title="No suggestions yet" muted>
                         <p className="text-sm text-stone-600">
-                            Suggestions from an AI, or from the other side&apos;s review, land here for you to accept or
-                            reject.
+                            Proposed changes from AI tools and counterparty review appear here.
                         </p>
                     </Card>
                     <AskAi title={agreement.title} task="suggest" />

@@ -209,7 +209,7 @@ export default function Showcase({ fingerprint }: { fingerprint: Fingerprint }) 
             >
                 <SegmentedDemo />
             </Entry>
-            <Entry name="Badge" use="Small labels. Severity tones are the only colours with meaning.">
+            <Entry name="Badge" use="Small labels. Severity tones are the only colors with meaning.">
                 <div className="flex flex-wrap gap-2">
                     <Badge>neutral</Badge>
                     <Badge tone="info">info</Badge>
@@ -284,7 +284,7 @@ export default function Showcase({ fingerprint }: { fingerprint: Fingerprint }) 
             <Entry name="ClauseText" use="A clause as it reads on screen, with references as links.">
                 <ClauseText section={sampleClause} />
             </Entry>
-            <Entry name="HashFingerprint" use="A hash people can compare at a glance: colour strip and randomart.">
+            <Entry name="HashFingerprint" use="A hash people can compare at a glance: color strip and randomart.">
                 <HashFingerprint fingerprint={fingerprint} />
             </Entry>
         </Page>

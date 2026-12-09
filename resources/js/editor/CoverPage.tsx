@@ -48,7 +48,7 @@ const HINTS: [RegExp, string][] = [
     [/effective date/i, 'When the agreement starts, e.g. “January 5, 2027”, or “the date of the last signature”.'],
     [/governing law/i, 'The state or country whose law applies, e.g. “California”.'],
     [/jurisdiction/i, 'Where disputes are heard, e.g. “the courts of San Francisco County, California”.'],
-    [/term of confidentiality/i, 'How long information must stay secret after the agreement ends.'],
+    [/term of confidentiality/i, 'How long information remains confidential after the agreement ends.'],
     [/term$/i, 'How long the agreement lasts, e.g. “1 year from the Effective Date”.'],
 ];
 

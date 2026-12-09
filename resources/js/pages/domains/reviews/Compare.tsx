@@ -41,7 +41,7 @@ export default function Compare({ agreement, reviews, fingerprint }: Props) {
 
     return (
         <Page
-            eyebrow={`Reviews of version ${agreement.version}`}
+            eyebrow={`Reviews of version ${agreement.version.replace(/^(\d+\.\d+)\.0$/, '$1')}`}
             title={agreement.title}
             aside={<FoldedFingerprint fingerprint={fingerprint} />}
         >
@@ -51,7 +51,7 @@ export default function Compare({ agreement, reviews, fingerprint }: Props) {
             <div className="mb-8 grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
                 {reviews.length === 0 && (
                     <Card title="No reviews yet" muted>
-                        <p className="text-sm text-stone-600">Each review lands here, from any AI you connect.</p>
+                        <p className="text-sm text-stone-600">Reviews from connected AI tools appear here.</p>
                     </Card>
                 )}
                 {reviews.map((review) => (

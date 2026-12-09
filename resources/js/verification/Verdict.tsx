@@ -34,11 +34,11 @@ const STYLE: Record<Level, string> = {
 };
 
 const SEVERITY: Record<Level, string> = {
-    genuine: 'Genuine',
-    caution: 'Genuine, but check one thing',
-    odd: 'Odd: probably innocent, but don’t rely on the pages',
-    altered: 'Altered: don’t rely on this copy',
-    unknown: 'Not one we can vouch for',
+    genuine: 'Verified',
+    caution: 'Verified with warnings',
+    odd: 'Text verified; pages not verified',
+    altered: 'Modified: do not rely on this copy',
+    unknown: 'Not found',
 };
 
 const list = (parts: PartName[]) => {
@@ -118,7 +118,7 @@ export function findingFor(diagnosis: Diagnosis | null, check: PdfCheck | null, 
                     : 'Redoing the signers’ seals from the record doesn’t give the signed fingerprint: a signer, an email or a time in the record was changed, added or removed.'
                 : 'The PDF states a signature record, but the record inside isn’t it: it was edited.',
             next: [
-                'Don’t treat this copy as signed. Ask the other side for the signed copy from the app.',
+                'Do not treat this copy as signed. Ask the counterparty for the signed copy.',
                 ...toParty(getSigned),
             ],
         };
@@ -183,7 +183,7 @@ export function findingFor(diagnosis: Diagnosis | null, check: PdfCheck | null, 
                 </>
             ),
             next: [
-                'Don’t sign or rely on this copy. Talk to the other side: ask where the change came from, and agree on the published text.',
+                'Do not sign or rely on this copy. Ask the counterparty where the change came from, and agree on the published text.',
                 ...toParty(seeWords),
             ],
         };
@@ -191,11 +191,11 @@ export function findingFor(diagnosis: Diagnosis | null, check: PdfCheck | null, 
     if (diagnosis.verdict === 'genuine_other_version') {
         return {
             level: 'caution',
-            label: 'Genuine, but not the signed version',
-            headline: `Genuine version ${diagnosis.matched_version}, but the signed version is ${diagnosis.signed_version}.`,
+            label: 'Verified, but not the signed version',
+            headline: `Matches version ${diagnosis.matched_version}, but the signed version is ${diagnosis.signed_version}.`,
             explain: `Every word is version ${diagnosis.matched_version} as published, so nothing was tampered with. But it isn’t what everyone signed: even a “minor” version can change what you agreed to.`,
             next: [
-                `Rely on version ${diagnosis.signed_version}. Ask the other side why they sent ${diagnosis.matched_version}.`,
+                `Rely on version ${diagnosis.signed_version}. Ask the counterparty why they sent version ${diagnosis.matched_version}.`,
                 ...toParty(getSigned),
             ],
         };
@@ -205,7 +205,7 @@ export function findingFor(diagnosis: Diagnosis | null, check: PdfCheck | null, 
     const lookalikesExist = !party && diagnosis.agreements_with_title > 1;
     const whoSigned = lookalikesExist
         ? [
-              `${diagnosis.agreements_with_title} different agreements here have this title, and anyone can publish a look-alike and have friends sign it. Check that it was signed by the people you expect: type an email address you know into the box above.`,
+              `${diagnosis.agreements_with_title} agreements share this title. Confirm the signers are who you expect by entering a known email address above.`,
           ]
         : [];
     if (check?.printed && check.printed !== 'same') {
@@ -225,9 +225,9 @@ export function findingFor(diagnosis: Diagnosis | null, check: PdfCheck | null, 
         return {
             level: lookalikesExist || !diagnosis.signed_version ? 'caution' : 'genuine',
             label: lookalikesExist
-                ? 'Genuine words, but check who signed'
+                ? 'Text verified: confirm the signers'
                 : !diagnosis.signed_version
-                  ? 'Genuine, but not signed yet'
+                  ? 'Verified, but not signed yet'
                   : undefined,
             headline: lookalikesExist
                 ? `Word for word ${versionPhrase(diagnosis)} of one of ${diagnosis.agreements_with_title} agreements with this title. Make sure it’s the one you mean.`
@@ -241,10 +241,10 @@ export function findingFor(diagnosis: Diagnosis | null, check: PdfCheck | null, 
     if (issued?.issued) {
         return {
             level: lookalikesExist ? 'caution' : 'genuine',
-            label: lookalikesExist ? 'Unaltered, but check who signed' : undefined,
+            label: lookalikesExist ? 'Verified: confirm the signers' : undefined,
             headline: lookalikesExist
                 ? `An unaltered file we issued, for one of ${diagnosis.agreements_with_title} agreements with this title. Make sure it’s the one you mean.`
-                : `Genuine: this is the exact file we issued for ${versionPhrase(diagnosis)}.`,
+                : `Verified: this is the exact file issued for ${versionPhrase(diagnosis)}.`,
             explain: lookalikesExist
                 ? 'Every byte matches a PDF we handed out, so nobody changed it after we made it. That doesn’t tell you it’s the agreement you expect: only who signed it does.'
                 : 'Every byte matches a PDF we handed out, so its text, its signatures and what its pages show are exactly as we made them.',
@@ -272,7 +272,7 @@ export function findingFor(diagnosis: Diagnosis | null, check: PdfCheck | null, 
     }
     return {
         level: 'caution',
-        label: 'Genuine words; the pages can’t be vouched for',
+        label: 'Text verified; pages not verified',
         headline: `The words are genuine: ${versionPhrase(diagnosis)}.`,
         explain:
             'This PDF file predates our register of issued files (or is a re-saved copy of one), so we can vouch for its words but not for what its pages show.',
@@ -296,7 +296,7 @@ export function Verdict({
     const copy = textParts(text);
     return (
         <div className={`space-y-2 rounded-md px-4 py-3 ring-1 ${STYLE[finding.level]}`}>
-            <p className="text-xs font-semibold tracking-wide uppercase">{finding.label ?? SEVERITY[finding.level]}</p>
+            <p className="text-xs font-semibold">{finding.label ?? SEVERITY[finding.level]}</p>
             <p className="font-semibold">{finding.headline}</p>
             <p>{finding.explain}</p>
             {diagnosis && diagnosis.signed_by.length > 0 && (

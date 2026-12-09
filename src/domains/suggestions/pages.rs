@@ -47,7 +47,7 @@ pub(super) async fn decide(
     let message = match decision {
         Decision::Accept => match ops::accept(team, agreement, user, ids).await? {
             Ok(_) => format!(
-                "Accepted {}: saved as a draft. Publish it from Versions when you're ready, so the other side can see it.",
+                "Accepted {}. Saved as a draft; publish a new version from Versions.",
                 plural(ids.len())
             ),
             Err(SuggestionRefusal::NotFound) => return Err(laravel::abort(404)),

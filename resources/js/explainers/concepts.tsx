@@ -216,7 +216,7 @@ export function Blanks() {
                     about this Agreement…
                 </p>
                 <p className="mt-4 text-xs text-stone-500">
-                    The words stay put; the coloured blanks take your Cover Page values.
+                    The words stay put; the colored blanks take your Cover Page values.
                 </p>
             </div>
         </div>

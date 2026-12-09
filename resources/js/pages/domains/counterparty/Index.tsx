@@ -46,22 +46,16 @@ export default function Index({ review }: Props) {
     return (
         <Page eyebrow="Counterparty review" title={title}>
             <p className="mb-6 max-w-2xl text-sm text-stone-600">
-                Ask the other side to review before anyone signs. They read the published version through their own link
-                (no account needed) and propose changes, each with a reason, or say it&apos;s ready to sign. Their
-                proposals arrive on{' '}
+                The counterparty can propose changes without creating an account. Proposals appear under{' '}
                 <Link href={`/agreements/${id}/suggestions`} className="underline">
                     Suggestions
-                </Link>{' '}
-                for you to accept or reject; nothing changes until you do. Then publish and{' '}
-                <Link href={`/agreements/${id}/signatures`} className="underline">
-                    send for signature
                 </Link>
                 .
             </p>
 
             <div className="space-y-6">
                 {sendable ? (
-                    <Card title={`Ask the other side to review version ${sendable}`}>
+                    <Card title={`Request review of version ${sendable}`}>
                         <Form
                             action={`/agreements/${id}/review-invitations`}
                             method="post"
@@ -95,7 +89,7 @@ export default function Index({ review }: Props) {
                                         />
                                     </div>
                                     <TextArea
-                                        label="A note for them (optional; it goes in the email)"
+                                        label="Message (optional)"
                                         name="message"
                                         rows={3}
                                         error={errors.message}
@@ -110,13 +104,12 @@ export default function Index({ review }: Props) {
                         </Form>
                     </Card>
                 ) : (
-                    <Card title="Nothing to review yet">
+                    <Card title="No published version">
                         <p className="text-sm text-stone-600">
-                            The other side reviews a fixed, published version.{' '}
+                            Only a published version can be sent for review.{' '}
                             <Link href={`/agreements/${id}/versions`} className="underline">
                                 Publish a version
-                            </Link>{' '}
-                            first.
+                            </Link>
                         </p>
                     </Card>
                 )}

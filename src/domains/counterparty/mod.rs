@@ -188,7 +188,7 @@ pub struct ProposalDto {
 
 #[derive(Debug, thiserror::Error)]
 pub enum InviteRefusal {
-    #[error("Publish a version first: the other side reviews a fixed, published version.")]
+    #[error("Only a published version can be sent for review. Publish a version first.")]
     NotPublished,
 }
 

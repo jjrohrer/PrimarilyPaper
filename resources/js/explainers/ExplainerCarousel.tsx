@@ -59,9 +59,7 @@ export function ExplainerCarousel({ collapsible = true }: { collapsible?: boolea
                 className="mb-6 flex w-full items-center gap-2 rounded-lg border border-indigo-200 bg-indigo-50/60 px-4 py-2.5 text-left text-sm text-indigo-900 hover:bg-indigo-50"
             >
                 <span aria-hidden>▸</span>
-                <span className="font-medium">How agreements on standard terms work</span>
-                <span className="text-indigo-700/70">(optional, 1 minute)</span>
-                <span className="text-indigo-700/70">· {CONCEPTS.length} ways to picture it</span>
+                <span className="font-medium">How it works</span>
             </button>
         );
     }
@@ -69,7 +67,7 @@ export function ExplainerCarousel({ collapsible = true }: { collapsible?: boolea
     return (
         <section
             aria-roledescription="carousel"
-            aria-label="How agreements on standard terms work"
+            aria-label="How it works"
             tabIndex={-1}
             onKeyDown={(event) => {
                 if (event.target instanceof HTMLElement && event.target.closest('[role=radiogroup]')) return;

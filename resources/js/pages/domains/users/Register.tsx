@@ -8,7 +8,7 @@ export default function Register() {
             title="Create an account"
             footer={
                 <>
-                    Already have one?{' '}
+                    Already have an account?{' '}
                     <Link href="/login" className="font-medium underline">
                         Sign in
                     </Link>

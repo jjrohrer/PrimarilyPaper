@@ -46,7 +46,7 @@ export function StandardAgreement({ standard, fields, changes, sections, printou
                 <PartHeading
                     number={1}
                     title="Cover Page"
-                    note="Your deal: who, when, how much. The terms refer to these by name."
+                    note="Deal details referenced by the Standard Terms."
                     status={
                         <span className={filled < fields.length ? 'text-amber-700' : 'text-emerald-700'}>
                             {filled} of {fields.length} filled in
@@ -60,7 +60,7 @@ export function StandardAgreement({ standard, fields, changes, sections, printou
                 <PartHeading
                     number={2}
                     title="Standard Terms"
-                    note="Used exactly as published, so both sides already know them."
+                    note="Used exactly as published."
                     status={<span className="text-emerald-700">✓ Unchanged</span>}
                 />
                 <Card>
@@ -72,7 +72,7 @@ export function StandardAgreement({ standard, fields, changes, sections, printou
                             </p>
                             <p className="mt-3 flex items-center gap-2 text-sm text-stone-700">
                                 <LockIcon />
-                                Not edited here. Anything you want different goes in Changes below.
+                                Not editable. Record deviations under Changes.
                             </p>
                         </div>
                         <Button variant="secondary" onClick={() => read('part-terms')}>
@@ -86,7 +86,7 @@ export function StandardAgreement({ standard, fields, changes, sections, printou
                 <PartHeading
                     number={3}
                     title="Changes"
-                    note="What this deal does differently. Each one names the section it changes, and wins over it."
+                    note="Amendments to the Standard Terms. Each takes precedence over the section it references."
                     status={
                         <span className="text-stone-500">
                             {changes.length} {changes.length === 1 ? 'change' : 'changes'}

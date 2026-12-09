@@ -489,7 +489,7 @@ async fn a_signer_with_an_account_signs_inside_the_app(app: Application) -> lara
         .await
         .assert_session_has(
             "status",
-            "Signed. Thank you! Once everyone has signed, you'll get the signed copy by email.",
+            "Signed. You will receive the signed copy by email once all parties have signed.",
         );
 
     app.get(format!("/agreements/{}/signatures", started.id))
@@ -872,14 +872,14 @@ async fn the_last_signature_says_everyone_has_signed(app: Application) -> larave
         .await
         .assert_session_has(
             "status",
-            "Signed. Thank you! Once everyone has signed, you'll get the signed copy by email.",
+            "Signed. You will receive the signed copy by email once all parties have signed.",
         );
     app.post(format!("/sign/{alex}"))
         .form([("name", "Alex Kim"), ("consent", "1")])
         .await
         .assert_session_has(
             "status",
-            "Signed. Everyone has now signed: the signed copy is below, and it's on its way by email.",
+            "Signed. All parties have signed; the signed copy has been emailed to you.",
         );
 
     // (ai) From now on the editor and Versions say that edits make a new version that needs signing again.

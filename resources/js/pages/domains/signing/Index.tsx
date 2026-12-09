@@ -52,7 +52,7 @@ interface Props {
 
 const requestBadge: Record<RequestState, { tone: 'neutral' | 'info' | 'concern' | 'blocker'; label: string }> = {
     open: { tone: 'info', label: 'Out for signature' },
-    completed: { tone: 'neutral', label: '✓ Signed by everyone' },
+    completed: { tone: 'neutral', label: 'Signed' },
     declined: { tone: 'blocker', label: 'Declined' },
     cancelled: { tone: 'neutral', label: 'Withdrawn' },
 };
@@ -81,19 +81,14 @@ export default function Index({ signing, me }: Props) {
             <p className="mb-6 max-w-2xl text-sm text-stone-600">
                 {signedAll ? (
                     <>
-                        Everyone has signed version {signedAll.version}. The signed copy, its printout and the signed
-                        files are below, and every signer has them by email.{' '}
+                        Version {signedAll.version} is signed by all parties. Signed copies were emailed to every
+                        signer.{' '}
                     </>
                 ) : (
-                    <>
-                        Send the published version for signature. Each signer gets a link by email, reads the exact text
-                        with its fingerprint, and signs by typing their name; no account needed. Anyone who hasn&apos;t
-                        signed after 3 days gets a reminder (up to 3), and you can remind them yourself once a day. When
-                        everyone has signed, they all get the signed text.{' '}
-                    </>
+                    <>Signers receive an email link; no account required. Automatic reminders every 3 days (max 3). </>
                 )}
                 <Link href={`/agreements/${id}/edit`} className="underline">
-                    Edit the agreement
+                    Editor
                 </Link>{' '}
                 ·{' '}
                 <Link href={`/agreements/${id}/versions`} className="underline">
@@ -105,7 +100,7 @@ export default function Index({ signing, me }: Props) {
                         {' '}
                         ·{' '}
                         <Link href={`/agreements/${id}/review-invitations`} className="underline">
-                            Ask the other side to review first
+                            Request counterparty review
                         </Link>
                     </>
                 )}
@@ -115,21 +110,19 @@ export default function Index({ signing, me }: Props) {
                 {open && <RequestCard agreement={id} request={open} me={me} />}
 
                 {!sendable && (
-                    <Card title="Nothing to sign yet">
+                    <Card title="No published version">
                         <p className="text-sm text-stone-600">
-                            Only a published version can be signed, so that everyone signs the same fixed text.{' '}
+                            Only a published version can be sent for signature.{' '}
                             <Link href={`/agreements/${id}/versions`} className="underline">
                                 Publish a version
-                            </Link>{' '}
-                            first.
+                            </Link>
                         </p>
                     </Card>
                 )}
                 {sendable && !open && freshVersion && signedBefore && (
                     <p className="rounded-md bg-amber-50 px-4 py-3 text-sm text-amber-950 ring-1 ring-amber-300">
-                        Everyone signed version {signedBefore.version}. Sending {sendable.version} asks them all to sign
-                        it as the new agreement: {signedBefore.version} stays in force until everyone signs{' '}
-                        {sendable.version}, and stays if they don&apos;t.
+                        Version {signedBefore.version} is signed. It remains in effect until version {sendable.version}{' '}
+                        is signed by all parties.
                     </p>
                 )}
                 {sendable && !open && freshVersion && (
@@ -224,18 +217,16 @@ function SendForm({
         <Card title={`Send version ${sendable.version} for signature`}>
             {unpublishedDrafts && (
                 <p className="mb-3 rounded-md bg-amber-50 px-3 py-2 text-sm text-amber-900 ring-1 ring-amber-300">
-                    There are drafts since version {sendable.version}; they won&apos;t be included.{' '}
+                    Drafts made after version {sendable.version} are not included.{' '}
                     <Link href={`/agreements/${agreement}/versions`} className="underline">
-                        Publish them first
-                    </Link>{' '}
-                    to send them.
+                        Publish a new version
+                    </Link>
                 </p>
             )}
             {sendable.unfilled.length > 0 && (
                 <p className="mb-3 rounded-md bg-amber-50 px-3 py-2 text-sm text-amber-900 ring-1 ring-amber-300">
                     The Cover Page in version {sendable.version} leaves{' '}
-                    {sendable.unfilled.length === 1 ? 'a field' : 'fields'} blank: {sendable.unfilled.join(', ')}. You
-                    can still send it.
+                    {sendable.unfilled.length === 1 ? 'a field' : 'fields'} blank: {sendable.unfilled.join(', ')}.
                 </p>
             )}
             <Form action={`/agreements/${agreement}/signatures`} method="post" className="space-y-4">
@@ -259,7 +250,7 @@ function SendForm({
                                     )}
                                 </legend>
                                 <TextField
-                                    label="Their side (as named in the agreement)"
+                                    label="Party"
                                     name={`signers[${index}][party]`}
                                     value={row.party}
                                     onChange={(event) => change(row.key, { party: event.target.value })}
@@ -267,7 +258,7 @@ function SendForm({
                                     required
                                 />
                                 <TextField
-                                    label="Company they sign for (empty for an individual)"
+                                    label="Organization (leave blank for individuals)"
                                     name={`signers[${index}][organization]`}
                                     value={row.organization}
                                     onChange={(event) => change(row.key, { organization: event.target.value })}
@@ -283,7 +274,7 @@ function SendForm({
                                     required
                                 />
                                 <TextField
-                                    label="Title, if signing for a company (e.g. CEO)"
+                                    label="Title"
                                     name={`signers[${index}][title]`}
                                     value={row.title}
                                     onChange={(event) => change(row.key, { title: event.target.value })}
@@ -426,14 +417,14 @@ function SigningLog({ agreement, log }: { agreement: string; log: Props['signing
                 <span className="flex flex-wrap items-center gap-2">
                     Signing log
                     <Badge tone={log.intact ? 'neutral' : 'blocker'}>
-                        {log.intact ? '✓ Every record checks out' : 'A record doesn’t check out'}
+                        {log.intact ? 'Integrity verified' : 'Integrity check failed'}
                     </Badge>
                 </span>
             }
         >
             <p className="mb-3 text-sm text-stone-600">
-                Each signature record names the SHA-256 of the one before it, and every signer was emailed theirs. So a
-                record can&apos;t be dropped or changed without it showing here, and in the copies people keep.
+                Each record includes the SHA-256 of the previous record, so a removed or altered record breaks the
+                chain.
             </p>
             <ol className="divide-y divide-stone-200">
                 {log.entries.map((entry) => (
@@ -454,7 +445,7 @@ function SigningLog({ agreement, log }: { agreement: string; log: Props['signing
                             sha256 {entry.record_hash}
                         </span>
                         <span className="block font-mono text-xs break-all text-stone-400">
-                            previous {entry.previous_record_hash ?? 'none (first record)'}
+                            previous {entry.previous_record_hash ?? '(first record)'}
                         </span>
                         {entry.problem && <span className="block text-red-700">{entry.problem}</span>}
                     </li>

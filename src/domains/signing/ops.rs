@@ -680,9 +680,9 @@ async fn complete(request: &SignatureRequest, signers: &[Signer]) -> laravel::Re
                 tone: InboxTone::Success,
                 title: format!("Everyone signed {}", request.title),
                 body: Some(format!(
-                    "Version {} is signed by all {} signers. Your signed copy, its printout and the signature record are here.",
+                    "Version {} is signed by all parties ({}). The signed copy, printout and signature record are available.",
                     request.version,
-                    signers.len()
+                    signer_count(signers.len())
                 )),
                 link: Some(format!("/signatures/{}", signer.id)),
             },
@@ -695,9 +695,9 @@ async fn complete(request: &SignatureRequest, signers: &[Signer]) -> laravel::Re
         InboxTone::Success,
         format!("Everyone signed {}", request.title),
         format!(
-            "Version {} is signed by all {} signers. Everyone was emailed the signed text and the signature record.",
+            "Version {} is signed by all parties ({}). The signed text and signature record were emailed to every signer.",
             request.version,
-            signers.len()
+            signer_count(signers.len())
         ),
     )
     .await
@@ -750,4 +750,13 @@ async fn tell_sender(request: &SignatureRequest, tone: InboxTone, title: String,
         },
     )
     .await
+}
+
+/// (ai) "1 signer", "2 signers": a count that reads right after "all parties".
+fn signer_count(count: usize) -> String {
+    if count == 1 {
+        "1 signer".to_string()
+    } else {
+        format!("{count} signers")
+    }
 }

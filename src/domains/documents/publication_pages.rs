@@ -48,10 +48,7 @@ pub async fn store(
         Ok(published) => {
             let changes = published.changes.len();
             match &published.previous {
-                None => format!(
-                    "Published version {}. Next: send it for signature, or ask the other side to review it.",
-                    published.number
-                ),
+                None => format!("Published version {}.", published.number),
                 Some(previous) => format!(
                     "Published version {}: {} section{} changed since {previous}.",
                     published.number,

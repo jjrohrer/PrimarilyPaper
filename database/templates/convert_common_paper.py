@@ -301,7 +301,7 @@ def convert(source, folder):
                 {
                     "type": "text",
                     "text": f"Based on the Common Paper {source['title']} ({url}), used under the Creative Commons "
-                    "Attribution 4.0 licence (https://creativecommons.org/licenses/by/4.0/). Changes made since are "
+                    "Attribution 4.0 license (https://creativecommons.org/licenses/by/4.0/). Changes made since are "
                     "recorded in this agreement's version history.",
                 }
             ],

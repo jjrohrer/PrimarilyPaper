@@ -225,7 +225,7 @@ export function Changes({ changes, sections, locked = false, onChange, onShow }:
                         onClick={() => setAdding(true)}
                         className="w-full rounded-lg border border-dashed border-stone-300 px-4 py-3 text-sm text-stone-600 hover:border-stone-400 hover:bg-white hover:text-stone-900"
                     >
-                        + Add a change: pick a section of the Standard Terms, then say what&apos;s different
+                        + Add change
                     </button>
                 ))}
         </div>
@@ -310,7 +310,7 @@ function ChangeText({
                 <ChangeSpans content={content} sections={sections} link={onShow} />
             )}
             <span className="ml-2 text-xs text-stone-400 opacity-0 group-hover:opacity-100 group-focus:opacity-100">
-                Click to edit · {'{{'} refers to a section
+                Click to edit · Type {'{{'} to reference a section
             </span>
         </div>
     );

@@ -162,8 +162,8 @@ export default function AgreementsIndex({
                                         </span>
                                         {nowToSign.has(each.document_id) && (
                                             <span className="block text-amber-900">
-                                                Now sent for signature too (above). Sign it if you&apos;re happy; answer
-                                                this review only if something&apos;s still wrong.
+                                                Also sent for signature (above). Respond to this review only if you have
+                                                further changes.
                                             </span>
                                         )}
                                     </span>
@@ -208,29 +208,22 @@ export default function AgreementsIndex({
                 <CheckCopyLink />
             </div>
             {agreements.length === 0 && archived.length > 0 ? (
-                <p className="text-sm text-stone-600">
-                    Nothing active: your agreements are archived below. Start a new one with New agreement, or restore
-                    one.
-                </p>
+                <p className="text-sm text-stone-600">No active agreements. Archived agreements are listed below.</p>
             ) : agreements.length === 0 && visitor ? (
                 <p className="text-sm text-stone-600">
-                    Want to write an agreement of your own?{' '}
+                    No agreements of your own yet.{' '}
                     <Link href="/templates" className="underline">
-                        Choose a template, or start blank
+                        New agreement
                     </Link>
-                    .
                 </p>
             ) : agreements.length === 0 ? (
                 <>
                     <ExplainerCarousel />
-                    <Card title="Start your first agreement">
+                    <Card title="No agreements yet">
                         <p className="mb-4 max-w-xl text-sm text-stone-600">
-                            Start from an open-source standard agreement written by lawyers (a mutual NDA, a cloud
-                            service agreement, an AI addendum…). You fill in its Cover Page (names, dates, the details)
-                            and add any Changes you need; the standard wording itself stays as published. Then publish
-                            and send it for signature. Or start from a blank page and write your own.
+                            Start from a standard template or a blank page.
                         </p>
-                        <LinkButton href="/templates">Choose a template, or start blank</LinkButton>
+                        <LinkButton href="/templates">New agreement</LinkButton>
                     </Card>
                 </>
             ) : (
@@ -340,7 +333,7 @@ export default function AgreementsIndex({
                                     error={errors.name}
                                 />
                                 <p className="text-xs text-stone-500">
-                                    The title line in its text changes too, saved as a draft like any edit.
+                                    Also updates the title in the agreement text, as a new draft.
                                 </p>
                                 <ModalButtons
                                     processing={processing}
@@ -357,15 +350,15 @@ export default function AgreementsIndex({
                 {archiving && (
                     <div className="space-y-4 text-sm text-stone-700">
                         <p>
-                            <span className="font-medium text-stone-900">{archiving.title}</span> will leave this list
-                            and AI tools won&apos;t see it. Nothing is deleted: its versions and history stay, and you
-                            can restore it from Archived.
+                            <span className="font-medium text-stone-900">{archiving.title}</span> will be removed from
+                            this list and hidden from connected AI tools. Versions and history are kept, and it can be
+                            restored from Archived.
                         </p>
                         {signatures[archiving.id]?.state === 'open' && (
                             <p className="rounded-md bg-amber-50 px-3 py-2 text-amber-950 ring-1 ring-amber-300">
-                                It&apos;s out for signature (version {signatures[archiving.id].version}). Archiving
-                                withdraws that request: the signing links stop working, and signers with an account are
-                                told. Restoring it later doesn&apos;t send it again.
+                                Version {signatures[archiving.id].version} is out for signature. Archiving withdraws the
+                                request and disables the signing links; signers with an account are notified. Restoring
+                                the agreement does not resend it.
                             </p>
                         )}
                         <div className="flex justify-end gap-2">

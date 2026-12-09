@@ -94,24 +94,21 @@ export function SignatureBlock({
 
             {files && (
                 <div className="mt-8 border-t border-stone-200 pt-4">
-                    <p className="text-sm text-stone-600">
-                        Keep both files. Running <code className="font-mono text-xs">shasum -a 256</code> on the signed
-                        text prints the fingerprint above (under “The text’s fingerprint”).
-                    </p>
+                    <p className="text-sm text-stone-600">Download and keep both files.</p>
                     <div className="mt-3 flex flex-wrap gap-2">
                         <a
                             href={files.text_url}
                             download={files.text_name}
                             className="inline-flex items-center rounded-md bg-stone-900 px-3 py-1.5 text-sm font-medium text-white hover:bg-stone-700"
                         >
-                            ↓ Signed text
+                            ↓ Download signed text
                         </a>
                         <a
                             href={files.record_url}
                             download={files.record_name}
                             className="inline-flex items-center rounded-md bg-white px-3 py-1.5 text-sm font-medium text-stone-900 ring-1 ring-stone-300 hover:bg-stone-100"
                         >
-                            ↓ Signature record
+                            ↓ Download signature record
                         </a>
                     </div>
                 </div>

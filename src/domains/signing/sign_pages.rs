@@ -41,10 +41,8 @@ pub async fn store(Params(token): Params<String>, input: ValidRequest<Signature>
 
 pub(super) fn outcome(result: Result<bool, SignRefusal>) -> String {
     match result {
-        Ok(true) => {
-            "Signed. Everyone has now signed: the signed copy is below, and it's on its way by email.".to_string()
-        }
-        Ok(false) => "Signed. Thank you! Once everyone has signed, you'll get the signed copy by email.".to_string(),
+        Ok(true) => "Signed. All parties have signed; the signed copy has been emailed to you.".to_string(),
+        Ok(false) => "Signed. You will receive the signed copy by email once all parties have signed.".to_string(),
         Err(refusal) => refusal.to_string(),
     }
 }

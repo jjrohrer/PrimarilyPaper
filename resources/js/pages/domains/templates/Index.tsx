@@ -44,9 +44,8 @@ export default function TemplatesIndex({ templates, preview }: { templates: Temp
     return (
         <Page eyebrow="New agreement" title="Start from a template">
             <p className="mb-6 max-w-2xl text-sm text-stone-600">
-                Open-source standard agreements written by lawyers, free to use with credit to the publisher. Starting
-                one makes your own copy: you fill in its Cover Page and add any Changes, while the standard wording
-                stays as published. Then publish it and send it for signature.
+                Standard agreements from Common Paper (CC BY 4.0). You complete the Cover Page and list any changes; the
+                standard terms are not edited.
             </p>
 
             <ExplainerCarousel />
@@ -54,17 +53,16 @@ export default function TemplatesIndex({ templates, preview }: { templates: Temp
             {/* (ai) JJ's call (2026-12-09): we point employers to well-known free forms rather than write employee
                 terms ourselves. The Mutual NDA here is business to business. */}
             <section className="mb-8">
-                <Card title="Hiring someone?">
+                <Card title="Employment agreements">
                     <div className="space-y-2 text-sm text-stone-700">
                         <p>
-                            The Mutual NDA below is for two businesses exploring a deal. It isn&apos;t an employee
-                            agreement: it has no invention assignment (so work an employee creates isn&apos;t
-                            automatically the company&apos;s) and no whistleblower notice under the US Defend Trade
-                            Secrets Act.
+                            The Mutual NDA below is for business-to-business discussions. It is not an employee
+                            agreement: it has no invention assignment and no whistleblower notice under the US Defend
+                            Trade Secrets Act.
                         </p>
                         <p>
-                            For employees, start from a free, widely used form drafted by a law firm, and have a lawyer
-                            check it for your state or country:
+                            For employees, these widely used forms from Cooley GO are a common starting point. Have
+                            counsel review them for your jurisdiction.
                         </p>
                         <ul className="list-disc space-y-1 pl-5">
                             <li>
@@ -90,14 +88,14 @@ export default function TemplatesIndex({ templates, preview }: { templates: Temp
                                 <span className="text-stone-500">(Cooley GO)</span>
                             </li>
                         </ul>
-                        <p className="text-stone-500">These are outside links; we don&apos;t host or change them.</p>
+                        <p className="text-stone-500">External links.</p>
                     </div>
                 </Card>
             </section>
 
             {categories.map((category) => (
                 <section key={category} className="mb-8">
-                    <h2 className="mb-3 text-sm font-semibold tracking-wide text-stone-500 uppercase">{category}</h2>
+                    <h2 className="mb-3 text-sm font-semibold text-stone-500">{category}</h2>
                     <div className="grid gap-4 md:grid-cols-2">
                         {templates
                             .filter((template) => template.category === category)
@@ -112,13 +110,7 @@ export default function TemplatesIndex({ templates, preview }: { templates: Temp
                                             <p className="flex flex-wrap items-center gap-2 text-xs text-stone-500">
                                                 <span>{template.publisher}</span>
                                                 <Badge>{template.license}</Badge>
-                                                <span>{template.clauses} clauses</span>
-                                            </p>
-                                            <p
-                                                className="font-mono text-[11px] break-all text-stone-400"
-                                                title={`Converted from ${template.source_url}/blob/${template.source_commit}/${template.source_file}`}
-                                            >
-                                                Standard Terms sha256 {template.standard_sha256}
+                                                <span>{template.clauses} sections</span>
                                             </p>
                                             <div className="mt-auto flex gap-2">
                                                 <Button
@@ -141,12 +133,11 @@ export default function TemplatesIndex({ templates, preview }: { templates: Temp
             ))}
 
             <section className="mb-8">
-                <h2 className="mb-3 text-sm font-semibold tracking-wide text-stone-500 uppercase">Or</h2>
                 <Card muted>
                     <div className="flex flex-wrap items-center justify-between gap-3">
                         <div>
                             <h3 className="font-semibold">Blank agreement</h3>
-                            <p className="mt-1 text-sm text-stone-600">Start from an empty page and write your own.</p>
+                            <p className="mt-1 text-sm text-stone-600">An empty agreement with no standard terms.</p>
                         </div>
                         <Button variant="secondary" onClick={() => setStarting({ slug: 'blank', title: '' })}>
                             Start blank

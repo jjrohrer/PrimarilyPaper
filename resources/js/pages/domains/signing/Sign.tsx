@@ -109,8 +109,7 @@ export default function Sign({ signing }: Props) {
                 <p className="mt-3 text-sm">
                     <Link href={`${action}/printout`} className="underline">
                         Printout and PDF
-                    </Link>{' '}
-                    <span className="text-stone-500">with the signatures and a code anyone can scan to check it</span>
+                    </Link>
                 </p>
             )}
 
@@ -158,7 +157,7 @@ function SignatureForm({ action, me, version }: { action: string; me: Signer; ve
                         {({ errors, processing }) => (
                             <>
                                 <TextArea
-                                    label="Why are you declining? (optional; the sender will see this)"
+                                    label="Reason for declining (optional)"
                                     name="reason"
                                     rows={3}
                                     error={errors.reason}
@@ -251,7 +250,7 @@ function ReadingBar() {
                 >
                     <div className="h-full bg-stone-700" style={{ width: `${Math.round(read * 100)}%` }} />
                 </div>
-                <span className="text-stone-600 tabular-nums">{Math.round(read * 100)}% read</span>
+                <span className="text-stone-600 tabular-nums">{Math.round(read * 100)}%</span>
                 <a href="#sign-here" className="font-medium underline">
                     Go to signing ↓
                 </a>

@@ -93,7 +93,7 @@ async fn the_other_side_proposes_changes_that_arrive_as_suggestions(app: Applica
 
     invite(&app, &started).await.assert_session_has(
         "status",
-        "Publish a version first: the other side reviews a fixed, published version.",
+        "Only a published version can be sent for review. Publish a version first.",
     );
     publish(&app, &started).await?;
     invite(&app, &started)

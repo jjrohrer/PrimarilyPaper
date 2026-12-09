@@ -19,7 +19,7 @@ export function StandardBadge({ check }: { check: StandardCheck }) {
     if (!check.matches) {
         return (
             <p className="rounded-md bg-red-50 px-4 py-3 text-sm text-red-900 ring-1 ring-red-300">
-                ✗ The Standard Terms differ from {check.name} as published. Read them closely: this agreement changes
+                ✗ The Standard Terms differ from the published {check.name}. Review them closely: this agreement changes
                 more than its Cover Page and Changes show.
             </p>
         );
@@ -28,15 +28,18 @@ export function StandardBadge({ check }: { check: StandardCheck }) {
     return (
         <div className="rounded-md bg-emerald-50 px-4 py-3 text-sm text-emerald-950 ring-1 ring-emerald-200">
             <p>
-                ✓ The Standard Terms are word for word{' '}
+                ✓ The Standard Terms match the published{' '}
                 <a href={upstream} className="underline" target="_blank" rel="noreferrer">
                     {check.name}
-                </a>
-                , as published. Everything this agreement does differently is on the Cover Page and in the Changes.
+                </a>{' '}
+                exactly. All deal-specific terms are on the Cover Page and in Changes.
             </p>
-            <p className="mt-1 font-mono text-xs break-all text-emerald-900/80">
-                Standard Terms sha256 {check.expected} · from {check.source_file} @ {check.source_commit.slice(0, 12)}
-            </p>
+            <details className="mt-1 text-xs text-emerald-900/80">
+                <summary>Details</summary>
+                <p className="mt-1 font-mono break-all">
+                    Standard Terms sha256 {check.expected} · {check.source_file} @ {check.source_commit.slice(0, 12)}
+                </p>
+            </details>
         </div>
     );
 }

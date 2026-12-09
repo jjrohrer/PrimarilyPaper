@@ -196,15 +196,10 @@ export default function Edit({
         >
             {signed_version && (
                 <p className="mb-4 rounded-md bg-amber-50 px-4 py-3 text-sm text-amber-950 ring-1 ring-amber-300">
-                    <span className="font-semibold">Version {signed_version} is signed by everyone.</span> What you
-                    change here becomes a new version. It changes nothing for anyone until you publish it and everyone
-                    signs it again; until then, the signed {signed_version} is the agreement.
+                    <span className="font-semibold">Version {signed_version} is signed.</span> Edits create a new draft.
+                    Version {signed_version} remains in effect until a new version is signed.
                 </p>
             )}
-            <p className="mb-4 text-sm text-stone-600">
-                Every edit saves straight away, for your team only. The other side sees it once you publish. Each
-                section&apos;s history shows who changed what.
-            </p>
             {editor.standard ? (
                 <>
                     {view === 'editor' && <ExplainerCarousel />}
@@ -268,7 +263,7 @@ function SaveStatus({ state }: { state: SaveState }) {
     // (ai) No draft numbers here: authors care that it's saved, and whether there's anything unpublished.
     const opened =
         state.kind === 'opened' && state.published && state.version === `${state.published}.0`
-            ? `Published ${state.published} · nothing unpublished`
+            ? `Published ${state.published} · No unpublished changes`
             : 'Unpublished changes';
     const text =
         state.kind === 'opened'
@@ -276,7 +271,7 @@ function SaveStatus({ state }: { state: SaveState }) {
             : state.kind === 'saving'
               ? 'Saving…'
               : state.kind === 'saved'
-                ? 'Saved ✓ · unpublished'
+                ? 'Saved · Visible to your team until published'
                 : state.message;
 
     return (

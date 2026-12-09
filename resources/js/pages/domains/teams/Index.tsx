@@ -17,9 +17,11 @@ export default function TeamsIndex({ teams }: { teams: Team[] }) {
                                 <Link href={`/teams/${team.id}`} className="font-medium underline">
                                     {team.name}
                                 </Link>
-                                <span className="space-x-1">
-                                    {team.personal && <Badge>personal</Badge>}
-                                    <Badge tone={team.role === 'owner' ? 'info' : 'neutral'}>{team.role}</Badge>
+                                <span className="flex gap-1">
+                                    {team.personal && <Badge>Personal</Badge>}{' '}
+                                    <Badge tone={team.role === 'owner' ? 'info' : 'neutral'}>
+                                        {team.role === 'owner' ? 'Owner' : 'Member'}
+                                    </Badge>
                                 </span>
                             </div>
                         </Card>
@@ -37,7 +39,7 @@ export default function TeamsIndex({ teams }: { teams: Team[] }) {
                     {({ errors, processing }) => (
                         <>
                             <TextField label="Team name" name="name" required autoFocus error={errors.name} />
-                            <p className="text-xs text-stone-500">You&apos;ll own it and switch to it straight away.</p>
+                            <p className="text-xs text-stone-500">You will own it and switch to it.</p>
                             <ModalButtons
                                 processing={processing}
                                 onCancel={() => setCreating(false)}

@@ -52,8 +52,8 @@ export default function Verify({ verify, standards }: Props) {
 
     return (
         <Page
-            eyebrow="Check a copy"
-            title={known ? 'Is this the agreement?' : 'Check a copy of an agreement'}
+            eyebrow="Verify"
+            title={known ? 'Fingerprint lookup' : 'Verify an agreement'}
             aside={known?.fingerprint ? <HashFingerprint fingerprint={known.fingerprint} /> : undefined}
         >
             {/* (ai) Someone arriving from a QR code or a link should see whose checker this is. */}
@@ -63,28 +63,26 @@ export default function Verify({ verify, standards }: Props) {
                 </div>
             )}
             <p className="mb-3 max-w-2xl text-sm text-stone-600">
-                Were you sent an agreement made here? Check that it&apos;s genuine and signed: choose the PDF, or paste
-                its text. It&apos;s checked right here in your browser; the file isn&apos;t uploaded.
+                Upload a PDF or paste its text. Files are checked in your browser and not uploaded.
             </p>
             {!known && (
                 <div className="mb-6 max-w-2xl text-sm text-stone-600">
-                    <p>You&apos;ll get one of these answers, with what to do next:</p>
+                    <p>Possible results:</p>
                     <ul className="mt-1 list-disc pl-5">
                         <li>
-                            <span className="font-medium text-emerald-800">Genuine</span>: exactly what was published
-                            and signed, and who signed it.
+                            <span className="font-medium text-emerald-800">Verified</span>: matches the published and
+                            signed text, with the signers.
                         </li>
                         <li>
-                            <span className="font-medium text-amber-800">Genuine, but check one thing</span>: for
-                            example, it isn&apos;t the version everyone signed.
+                            <span className="font-medium text-amber-800">Verified with warnings</span>: for example, not
+                            the signed version.
                         </li>
                         <li>
-                            <span className="font-medium text-red-800">Altered</span>: it was changed after it was made,
-                            and where.
+                            <span className="font-medium text-red-800">Modified</span>: changed after issue, with the
+                            changed parts.
                         </li>
                         <li>
-                            <span className="font-medium">Not one we can vouch for</span>: it wasn&apos;t published
-                            here.
+                            <span className="font-medium">Not found</span>: not published here.
                         </li>
                     </ul>
                 </div>
@@ -105,9 +103,7 @@ export default function Verify({ verify, standards }: Props) {
 
                 {!known && (
                     <details className="rounded-lg border border-stone-200 bg-white p-4 text-sm">
-                        <summary className="cursor-pointer font-medium text-stone-800">
-                            Have a fingerprint instead? Look it up
-                        </summary>
+                        <summary className="cursor-pointer font-medium text-stone-800">Look up a fingerprint</summary>
                         <p className="mt-2 text-stone-600">
                             The fingerprint (SHA-256) is the 64-character code printed at the foot of every page.
                         </p>
@@ -164,16 +160,15 @@ function Result({ verify, dropped }: { verify: NonNullable<Props['verify']>; dro
             }
         >
             <p className="text-sm text-stone-700">
-                The fingerprint identifies the wording, not the deal: two agreements with exactly the same words share
-                it. Who signed, and when, is in each signing below, with its own signed fingerprint. A copy whose text
-                hashes to this fingerprint is word for word this version.
+                A copy whose text produces this fingerprint is identical to this version. The fingerprint identifies the
+                text, not the parties.
                 {several &&
-                    ` Identical text was published ${verify.matches.length} times (a template before anyone filled it in, say), so each is listed with its own signatures.`}
+                    ` ${verify.matches.length} published copies share this text. Each is listed with its signatures.`}
             </p>
             {verify.matches.some((match) => match.title === null) && (
                 <p className="mt-2 text-sm text-stone-500">
-                    The agreement&apos;s name and when it was published are shown only to its parties (sign in with the
-                    address it was sent to). The signings below say when and how many signed, never who.
+                    Titles and publication dates are shown only to the parties when signed in. Signings show when and
+                    how many signed, not who.
                 </p>
             )}
             <ul className="mt-3 divide-y divide-stone-200 text-sm">
@@ -183,10 +178,10 @@ function Result({ verify, dropped }: { verify: NonNullable<Props['verify']>; dro
                         className={`py-2 ${dropped && !match.signatures.some((signed) => signed.signed_fingerprint === dropped) ? 'opacity-40' : ''}`}
                     >
                         <span className="text-stone-600">
-                            {match.published_at ? `Published ${when(match.published_at)}` : 'A published copy'}
+                            {match.published_at ? `Published ${when(match.published_at)}` : 'Published copy'}
                         </span>
                         {match.signatures.length === 0 ? (
-                            <span className="text-stone-500"> · not signed by everyone yet</span>
+                            <span className="text-stone-500"> · not fully signed</span>
                         ) : (
                             match.signatures.map((signed, at) => (
                                 <span
@@ -199,7 +194,8 @@ function Result({ verify, dropped }: { verify: NonNullable<Props['verify']>; dro
                                         </span>
                                     )}
                                     <span className="font-medium">
-                                        ✓ Signed by all {signed.signers} signer{signed.signers === 1 ? '' : 's'}
+                                        ✓ Signed by all parties ({signed.signers} signer
+                                        {signed.signers === 1 ? '' : 's'})
                                     </span>{' '}
                                     {when(signed.completed_at)}
                                     {signed.record_number && ` · record ${signed.record_number} in its signing log`}
@@ -285,7 +281,7 @@ function CheckCopy({ expected }: { expected: string | null }) {
                     </div>
                 )}
                 <details className="text-stone-500">
-                    <summary className="cursor-pointer">Check it without us (for technical people)</summary>
+                    <summary className="cursor-pointer">Verify offline</summary>
                     <p className="mt-2">
                         Or check it without us:{' '}
                         <code className="rounded bg-stone-100 px-1">shasum -a 256 copy.txt</code> prints the same
@@ -505,7 +501,7 @@ function CheckPdf({
                     </details>
                 )}
                 <details className="text-stone-500">
-                    <summary className="cursor-pointer">Check it without us (for technical people)</summary>
+                    <summary className="cursor-pointer">Verify offline</summary>
                     <p className="mt-2">
                         Or check it without us:{' '}
                         <a href="/verify/check_pdf.py" className="underline">

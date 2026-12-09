@@ -41,7 +41,7 @@ export default function TeamShow({
                 <div className="flex gap-2">
                     {isOwner && (
                         <Button variant={current ? 'primary' : 'secondary'} onClick={() => setInviting(true)}>
-                            Invite someone
+                            Invite member
                         </Button>
                     )}
                     {!current && <Button onClick={open}>Open its agreements</Button>}
@@ -122,7 +122,7 @@ export default function TeamShow({
                     </div>
                 )}
             </Modal>
-            <Modal open={inviting} onClose={() => setInviting(false)} title={`Invite someone to ${team.name}`}>
+            <Modal open={inviting} onClose={() => setInviting(false)} title={`Invite member to ${team.name}`}>
                 <Form
                     action={`/teams/${team.id}/members`}
                     method="post"

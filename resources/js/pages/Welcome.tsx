@@ -34,12 +34,11 @@ export default function Welcome({ sample_clause, fingerprint }: Props) {
             <main className="mx-auto max-w-5xl px-4 pb-16 sm:px-6">
                 <section className="py-12 sm:py-16">
                     <h1 className="max-w-2xl text-4xl font-semibold tracking-tight sm:text-5xl">
-                        An NDA signed in five minutes, and you can prove what was signed.
+                        Sign standard agreements. Prove what was signed.
                     </h1>
                     <p className="mt-4 max-w-2xl text-lg text-stone-600">
-                        Start from a lawyer-written standard agreement, fill in the names and details, and send it for
-                        signature. Everyone gets the same signed copy, and anyone can check later that it hasn&apos;t
-                        been changed.
+                        Start from a lawyer-written standard agreement, complete the Cover Page and send it for
+                        signature. Every party receives the same signed copy, and any copy can be verified later.
                     </p>
                     {!viewer && (
                         <div className="mt-8 flex flex-wrap gap-3">
@@ -57,50 +56,59 @@ export default function Welcome({ sample_clause, fingerprint }: Props) {
                 <section className="grid gap-4 md:grid-cols-3">
                     <Card title="Standard terms, unchanged">
                         <p className="text-sm text-stone-600">
-                            The main wording is an open standard agreement, used exactly as published. Your deal sits on
-                            a short Cover Page, so it&apos;s easy to see what&apos;s different about yours.
+                            The standard terms are used exactly as published. Deal-specific terms go on a one-page Cover
+                            Page, so differences from the standard are easy to review.
                         </p>
                     </Card>
-                    <Card title="Proof you can check">
+                    <Card title="Verifiable copies">
                         <p className="text-sm text-stone-600">
-                            Every version gets a fingerprint printed on every page. Anyone can check a copy against it,
-                            on our site or with tools already on their own computer, without trusting us.
+                            Every version carries a fingerprint on each page. Copies can be verified on this site or
+                            independently with standard tools.
                         </p>
                     </Card>
-                    <Card title="Your AI can review it">
+                    <Card title="AI review">
                         <p className="text-sm text-stone-600">
-                            Connect the AI assistant you already use (Claude, Codex and others) to read an agreement and
-                            suggest changes, clause by clause. Nothing changes until you accept.
+                            Connect Claude, Codex or another assistant to review agreements and propose edits for your
+                            approval.
                         </p>
                     </Card>
                 </section>
 
                 <section className="mt-12">
-                    <Card title="For the curious: this clause has a fingerprint">
-                        <blockquote className="border-l-2 border-stone-300 pl-3 text-stone-800">
-                            {sample_clause}
-                        </blockquote>
-                        <div className="mt-4">
-                            <HashFingerprint fingerprint={fingerprint} />
+                    <h2 className="text-lg font-semibold">How verification works</h2>
+                    <p className="mt-1 max-w-2xl text-sm text-stone-600">
+                        Each agreement&apos;s text is reduced to a SHA-256 fingerprint, printed on every page. Changing
+                        a single character changes the fingerprint.
+                    </p>
+                    <details className="mt-4">
+                        <summary className="text-sm font-medium">Example</summary>
+                        <div className="mt-3">
+                            <Card title="Sample clause">
+                                <blockquote className="border-l-2 border-stone-300 pl-3 text-stone-800">
+                                    {sample_clause}
+                                </blockquote>
+                                <div className="mt-4">
+                                    <HashFingerprint fingerprint={fingerprint} />
+                                </div>
+                                <p className="mt-4 text-sm text-stone-600">To reproduce it on macOS or Linux:</p>
+                                <div className="mt-1">
+                                    <CopyBox text={`printf '%s\\n' "${sample_clause}" | shasum -a 256`} />
+                                </div>
+                            </Card>
                         </div>
-                        <p className="mt-4 text-sm text-stone-600">Check it on a Mac or Linux:</p>
-                        <div className="mt-1">
-                            <CopyBox text={`printf '%s\\n' "${sample_clause}" | shasum -a 256`} />
-                        </div>
-                    </Card>
+                    </details>
                 </section>
             </main>
 
             <footer className="border-t border-stone-200 py-6 text-center text-xs text-stone-500">
-                Early prototype ·{' '}
-                <a href="https://github.com/jjrohrer/PrimarilyPaper" className="underline">
-                    Open source on GitHub (code name PrimarilyPaper)
+                © 2026 PrincipallyPaper · Prototype ·{' '}
+                <a href="/verify" className="underline">
+                    Verify a copy
                 </a>{' '}
                 ·{' '}
-                <a href="/verify" className="underline">
-                    Check a copy
-                </a>{' '}
-                · Built with Laravel for Rust
+                <a href="https://github.com/jjrohrer/PrimarilyPaper" className="underline">
+                    Source code
+                </a>
             </footer>
         </div>
     );
