@@ -314,7 +314,25 @@ function Reviewing({ review }: Props) {
                                     Send {proposals.length} proposal{proposals.length === 1 ? '' : 's'}
                                 </Button>
                             ) : (
-                                <Button type="button" disabled={sending} onClick={() => send(true)}>
+                                <Button
+                                    type="button"
+                                    disabled={sending}
+                                    onClick={() => {
+                                        // (ai) With their earlier proposals still undecided, "ready" is easy to click by
+                                        // mistake (a lawyer nearly did): ask first.
+                                        const undecided = decisions.filter(
+                                            (decision) => decision.outcome === 'open',
+                                        ).length;
+                                        if (
+                                            undecided > 0 &&
+                                            !window.confirm(
+                                                `${undecided} of your proposals ${undecided === 1 ? 'is' : 'are'} still undecided. Confirm it is ready to sign as it stands?`,
+                                            )
+                                        )
+                                            return;
+                                        send(true);
+                                    }}
+                                >
                                     It&apos;s ready to sign
                                 </Button>
                             )}

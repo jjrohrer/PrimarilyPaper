@@ -46,6 +46,7 @@ interface ToReview {
 }
 
 interface Shared {
+    document_id: string;
     title: string;
     version: string;
     sent_by: string;
@@ -86,9 +87,10 @@ export default function AgreementsIndex({
         ...to_sign.map((each) => `/signatures/${each.signer_id}`),
         ...to_review.map((each) => `/review-requests/${each.invitation_id}`),
     ]);
-    const sharedOnly = shared.filter((each) => !waiting.has(each.link));
     // (ai) A review whose agreement has since been sent for signature: signing is what's asked now.
     const nowToSign = new Set(to_sign.map((each) => each.document_id));
+    // (ai) One row per agreement: one waiting for your signature isn't repeated under "Shared with you".
+    const sharedOnly = shared.filter((each) => !waiting.has(each.link) && !nowToSign.has(each.document_id));
     // (ai) Someone who came only to sign or review gets a one-line offer, not the first-agreement pitch.
     const actions = (agreement: Agreement) => (
         <>

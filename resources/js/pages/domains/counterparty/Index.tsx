@@ -140,7 +140,7 @@ function InvitationRow({ agreement, invitation }: { agreement: string; invitatio
                 <Status invitation={invitation} />
             </div>
             <p className="text-stone-500">
-                Version {invitation.version}, sent by {invitation.invited_by} {when(invitation.sent_at)}
+                Requested by {invitation.invited_by} {when(invitation.sent_at)} · reviewing version {invitation.version}
                 {invitation.viewed_at && ` · opened ${when(invitation.viewed_at)}`}
                 {invitation.responded_at && ` · answered ${when(invitation.responded_at)}`}
                 {invitation.update_sent_at && ` · update sent ${when(invitation.update_sent_at)}`}

@@ -143,10 +143,12 @@ function SuggestionRow({ suggestion, action }: { suggestion: Suggestion; action:
     return (
         <li className={`space-y-2 py-4 ${open ? '' : 'opacity-70'}`}>
             <div className="flex flex-wrap items-center gap-2 text-sm">
-                <Badge>{kindLabel[suggestion.kind]}</Badge>
+                <span className="text-stone-500">{kindLabel[suggestion.kind]}:</span>
                 <span className="font-medium">{suggestion.section ?? suggestion.section_id}</span>
                 {!open && (
-                    <Badge tone={suggestion.status === 'accepted' ? 'info' : 'neutral'}>{suggestion.status}</Badge>
+                    <Badge tone={suggestion.status === 'accepted' ? 'info' : 'neutral'}>
+                        {suggestion.status === 'accepted' ? 'Accepted' : 'Rejected'}
+                    </Badge>
                 )}
             </div>
 
@@ -218,7 +220,7 @@ function Comments({ cluster, action }: { cluster: Cluster; action: string }) {
             <Form action={action} method="post" resetOnSuccess options={{ preserveScroll: true }} className="space-y-2">
                 {({ errors, processing }) => (
                     <>
-                        <TextArea label="Comment on this cluster" name="body" rows={2} error={errors.body} required />
+                        <TextArea label="Comment" name="body" rows={2} error={errors.body} required />
                         <Button type="submit" variant="secondary" disabled={processing}>
                             Comment
                         </Button>

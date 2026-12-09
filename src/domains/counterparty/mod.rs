@@ -114,6 +114,8 @@ pub enum Outcome {
 /// list: where it stands, and the page to open.
 #[derive(Clone, Debug, PartialEq, Serialize)]
 pub struct SharedDto {
+    /// (ai) The agreement, so one listed as waiting for the viewer's signature isn't listed twice.
+    pub document_id: Uuid,
     pub title: String,
     pub version: String,
     pub sent_by: String,

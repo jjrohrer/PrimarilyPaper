@@ -9,7 +9,7 @@ const tones = {
 };
 
 /**
- * (ai) The note after an action ("Archived.", "Too many attempts…"), floating at the top right so it never pushes
+ * (ai) The note after an action ("Archived.", "Too many attempts…"), floating at the bottom right (at the top it covered page actions) so it never pushes
  * the page down or moves the scroll. It closes with ✕ and fades on its own: confirmations after 4 seconds,
  * warnings after 8 (hovering keeps it open).
  */
@@ -34,7 +34,7 @@ export function Toast() {
     if (!note) return null;
 
     return (
-        <div className="pointer-events-none fixed inset-x-4 top-16 z-50 flex justify-end sm:inset-x-auto sm:right-6">
+        <div className="pointer-events-none fixed inset-x-4 bottom-6 z-50 flex justify-end sm:inset-x-auto sm:right-6">
             <div
                 role={note.tone === 'warning' ? 'alert' : 'status'}
                 onMouseEnter={() => setHovered(true)}

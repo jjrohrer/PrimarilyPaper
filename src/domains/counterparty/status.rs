@@ -153,6 +153,7 @@ pub async fn shared_with(user: &User) -> laravel::Result<Vec<super::SharedDto>> 
             "Waiting for your review".to_string()
         };
         shared.push(super::SharedDto {
+            document_id: invitation.document_id,
             link: format!("/review-requests/{}", invitation.id),
             at: invitation.update_sent_at.unwrap_or(invitation.created_at),
             title: invitation.title,

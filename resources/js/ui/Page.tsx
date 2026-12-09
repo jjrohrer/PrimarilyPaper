@@ -23,23 +23,24 @@ export function Page({ title, eyebrow, aside, children }: Props) {
         <div className="min-h-screen bg-stone-50 text-stone-900">
             {viewer && (
                 <nav className="border-b border-stone-200 bg-white">
-                    <div className="mx-auto flex max-w-6xl flex-wrap items-center gap-x-5 gap-y-2 px-4 py-3 text-sm sm:px-6">
+                    <div className="mx-auto flex max-w-6xl items-center gap-x-3 px-4 py-3 text-sm sm:gap-x-5 sm:px-6">
                         <Wordmark href="/agreements" />
                         <Link href="/agreements" className="text-stone-600 hover:text-stone-900">
                             Agreements
                         </Link>
-                        <Link href="/teams" className="text-stone-600 hover:text-stone-900">
+                        {/* (ai) On a phone, Teams and Admin move into the account menu so the bar stays one line. */}
+                        <Link href="/teams" className="hidden text-stone-600 hover:text-stone-900 sm:inline">
                             Teams
                         </Link>
                         {viewer.is_admin && (
-                            <Link href="/admin/users" className="text-stone-600 hover:text-stone-900">
+                            <Link href="/admin/users" className="hidden text-stone-600 hover:text-stone-900 sm:inline">
                                 Admin
                             </Link>
                         )}
-                        <div className="ml-auto flex items-center gap-4">
+                        <div className="ml-auto flex min-w-0 items-center gap-3 sm:gap-4">
                             {current_team && teams.length > 1 && <TeamChip name={current_team.name} />}
                             <InboxBell unread={inbox_unread} />
-                            <AccountMenu name={viewer.name} canSwitch={teams.length > 1} />
+                            <AccountMenu name={viewer.name} canSwitch={teams.length > 1} admin={viewer.is_admin} />
                         </div>
                     </div>
                 </nav>
@@ -87,7 +88,7 @@ function TeamChip({ name }: { name: string }) {
         <Link
             href="/switch-team"
             title={`Working in ${name}. Switch team`}
-            className="flex max-w-48 items-center gap-1.5 rounded-full bg-indigo-50 px-2.5 py-1 text-xs font-medium text-indigo-900 ring-1 ring-indigo-200 hover:bg-indigo-100"
+            className="flex max-w-28 items-center gap-1.5 rounded-full sm:max-w-48 bg-indigo-50 px-2.5 py-1 text-xs font-medium text-indigo-900 ring-1 ring-indigo-200 hover:bg-indigo-100"
         >
             <svg
                 aria-hidden
@@ -111,7 +112,7 @@ function TeamChip({ name }: { name: string }) {
 }
 
 /** (ai) Your name opens a small menu, like Jutly's: Profile, Switch team (with more than one team), Sign out. */
-function AccountMenu({ name, canSwitch }: { name: string; canSwitch: boolean }) {
+function AccountMenu({ name, canSwitch, admin }: { name: string; canSwitch: boolean; admin: boolean }) {
     const [open, setOpen] = useState(false);
     const box = useRef<HTMLDivElement>(null);
     useEffect(() => {
@@ -136,9 +137,9 @@ function AccountMenu({ name, canSwitch }: { name: string; canSwitch: boolean }) 
                 aria-haspopup="menu"
                 aria-expanded={open}
                 onClick={() => setOpen(!open)}
-                className="flex items-center gap-1 text-stone-600 hover:text-stone-900"
+                className="flex min-w-0 items-center gap-1 text-stone-600 hover:text-stone-900"
             >
-                {name}
+                <span className="max-w-24 truncate sm:max-w-none">{name}</span>
                 <svg aria-hidden viewBox="0 0 20 20" fill="currentColor" className="size-4">
                     <path d="M5.2 7.7a.75.75 0 0 1 1.06.02L10 11.6l3.74-3.88a.75.75 0 1 1 1.08 1.04l-4.28 4.44a.75.75 0 0 1-1.08 0L5.18 8.76a.75.75 0 0 1 .02-1.06Z" />
                 </svg>
@@ -151,6 +152,19 @@ function AccountMenu({ name, canSwitch }: { name: string; canSwitch: boolean }) 
                     <Link role="menuitem" href="/profile" className={item} onClick={() => setOpen(false)}>
                         Profile
                     </Link>
+                    <Link role="menuitem" href="/teams" className={`${item} sm:hidden`} onClick={() => setOpen(false)}>
+                        Teams
+                    </Link>
+                    {admin && (
+                        <Link
+                            role="menuitem"
+                            href="/admin/users"
+                            className={`${item} sm:hidden`}
+                            onClick={() => setOpen(false)}
+                        >
+                            Admin
+                        </Link>
+                    )}
                     {canSwitch && (
                         <Link role="menuitem" href="/switch-team" className={item} onClick={() => setOpen(false)}>
                             Switch team

@@ -307,6 +307,7 @@ pub async fn shared_with(user: &User) -> laravel::Result<Vec<crate::domains::cou
             (RequestState::Open, false) => "Waiting for your signature",
         };
         shared.push(crate::domains::counterparty::SharedDto {
+            document_id: request.document_id,
             link: format!("/signatures/{}", signer.id),
             at: request.completed_at.unwrap_or(request.created_at),
             title: request.title,
