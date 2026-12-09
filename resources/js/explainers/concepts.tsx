@@ -372,12 +372,12 @@ export function StickyNotes() {
 export function Software() {
     return (
         <div className="grid gap-6 md:grid-cols-[minmax(0,1fr)_17rem]">
-            <pre className="overflow-x-auto rounded-lg bg-action p-5 font-mono text-xs leading-6 text-ink-faint">
-                <span className="text-ink-faint"># acme-cloud-service.agreement</span>
+            <pre className="overflow-x-auto rounded-lg bg-action p-5 font-mono text-xs leading-6 text-accent-line">
+                <span className="text-accent-line"># acme-cloud-service.agreement</span>
                 {'\n'}
                 <span className="text-info-line">standard</span>
                 {' = "commonpaper/cloud-service@<version>"   '}
-                <span className="text-ink-faint"># pinned by its hash (illustrative)</span>
+                <span className="text-accent-line"># pinned by its hash (illustrative)</span>
                 {'\n\n'}
                 <span className="text-accent">[cover]</span>
                 {

@@ -15,7 +15,11 @@ export function CopyBox({ text, wrap = false, label = 'Copy' }: { text: string; 
     return (
         <div className="relative">
             <pre
-                className={`rounded-md bg-surface py-2 pr-24 pl-3 font-mono text-xs ring-1 ring-line-soft ${wrap ? 'whitespace-pre-wrap' : 'overflow-x-auto'}`}
+                // (ai) A box that scrolls sideways must be reachable by keyboard to scroll it (A11Y-20).
+                tabIndex={wrap ? undefined : 0}
+                role={wrap ? undefined : 'region'}
+                aria-label={wrap ? undefined : 'Text to copy'}
+                className={`rounded-md focus-visible:outline-2 focus-visible:outline-accent bg-surface py-2 pr-24 pl-3 font-mono text-xs ring-1 ring-line-soft ${wrap ? 'whitespace-pre-wrap' : 'overflow-x-auto'}`}
             >
                 {text}
             </pre>

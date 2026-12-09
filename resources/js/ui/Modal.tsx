@@ -1,4 +1,4 @@
-import { useEffect, useRef, type ReactNode } from 'react';
+import { useEffect, useId, useRef, type ReactNode } from 'react';
 
 /**
  * (ai) A form in a pop-up, over the page it edits: settings pages show their data read-only and open one of these
@@ -16,6 +16,7 @@ export function Modal({
     children: ReactNode;
 }) {
     const dialog = useRef<HTMLDialogElement>(null);
+    const heading = useId();
     useEffect(() => {
         const element = dialog.current;
         if (!element) return;
@@ -30,6 +31,7 @@ export function Modal({
     return (
         <dialog
             ref={dialog}
+            aria-labelledby={heading}
             onClose={onClose}
             onClick={(event) => {
                 if (event.target === dialog.current) onClose();
@@ -39,12 +41,14 @@ export function Modal({
             {open && (
                 <div className="p-5">
                     <div className="mb-4 flex items-start justify-between gap-4">
-                        <h2 className="text-lg font-semibold">{title}</h2>
+                        <h2 id={heading} className="text-lg font-semibold">
+                            {title}
+                        </h2>
                         <button
                             type="button"
                             aria-label="Close"
                             onClick={onClose}
-                            className="rounded-sm px-1 text-ink-3 hover:bg-surface-muted hover:text-ink"
+                            className="inline-flex min-h-6 min-w-6 items-center justify-center rounded-sm text-ink-3 hover:bg-surface-muted hover:text-ink"
                         >
                             ✕
                         </button>

@@ -20,6 +20,12 @@
 }
 
 @layer base {
+    /* (ai) Hashes, tokens and commands are long unbroken strings: let them wrap anywhere rather than push the page
+       sideways at 320px (A11Y-9). Scrolling boxes (CopyBox) keep their own nowrap. */
+    .font-mono {
+        overflow-wrap: anywhere;
+    }
+
     /* (ai) Everything clickable shows the hand. Tailwind v4 leaves buttons on the default arrow. */
     button:not(:disabled),
     [role='button'],

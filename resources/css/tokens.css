@@ -7,9 +7,10 @@
     --color-surface-muted: #f1f3f6;
     --color-line: #d5d9e0;
     --color-line-soft: #e5e8ee;
+    --color-line-strong: #868d9c;
     --color-ink: #1f2433;
     --color-ink-2: #4b5263;
-    --color-ink-3: #687080;
+    --color-ink-3: #636b7b;
     --color-ink-faint: #a3aab7;
     --color-action: #1e3c70;
     --color-action-hover: #2b4f8f;
@@ -54,6 +55,7 @@
     --color-surface-muted: #1f2531;
     --color-line: #363e4d;
     --color-line-soft: #272e3b;
+    --color-line-strong: #7a8394;
     --color-ink: #eef1f6;
     --color-ink-2: #c5cbd6;
     --color-ink-3: #9ba3b2;

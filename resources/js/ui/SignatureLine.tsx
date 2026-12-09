@@ -1,6 +1,6 @@
 /**
  * (ai) A typed signature in the serif italic on a rule, as on paper. It uses `signature-ink`, never the link accent,
- * so it reads as a pen mark. Unsigned lines stay blank; a declined one says so in the faint ink.
+ * so it reads as a pen mark. Unsigned lines stay blank; a declined one says so in ink-3.
  */
 export function SignatureLine({
     state,
@@ -14,11 +14,11 @@ export function SignatureLine({
     return (
         <div>
             <p
-                className={`min-h-10 border-b border-ink-faint pb-1 font-serif text-3xl italic ${state === 'signed' ? 'text-signature-ink' : 'text-ink-faint'}`}
+                className={`min-h-10 border-b border-ink-faint pb-1 font-serif text-3xl italic ${state === 'signed' ? 'text-signature-ink' : 'text-ink-3'}`}
             >
                 {state === 'signed' ? name : state === 'declined' ? 'Declined' : ''}
             </p>
-            <p className="mt-0.5 text-xs tracking-wide text-ink-faint uppercase">{label}</p>
+            <p className="mt-0.5 text-xs tracking-wide text-ink-3 uppercase">{label}</p>
         </div>
     );
 }

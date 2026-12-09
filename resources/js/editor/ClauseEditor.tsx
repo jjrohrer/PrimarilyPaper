@@ -402,7 +402,7 @@ export function ClauseEditor({
                                 return;
                             save({ flash: true });
                         }}
-                        className="outline-none empty:before:font-normal empty:before:text-ink-faint empty:before:content-[attr(data-placeholder)]"
+                        className="outline-none empty:before:font-normal empty:before:text-ink-3 empty:before:content-[attr(data-placeholder)]"
                     >
                         {heading ?? ''}
                     </span>
@@ -438,7 +438,7 @@ export function ClauseEditor({
             )}
 
             {/* (ai) A small floating bar under the clause: it never pushes the page down. */}
-            <div className="absolute top-full right-0 z-10 mt-1 flex items-center gap-3 rounded-md bg-surface/95 px-2 py-0.5 text-xs text-ink-faint shadow-raised ring-1 ring-line-soft">
+            <div className="absolute top-full right-0 z-10 mt-1 flex items-center gap-3 rounded-md bg-surface/95 px-2 py-0.5 text-xs text-ink-3 shadow-raised ring-1 ring-line-soft">
                 <span aria-live="polite">
                     {armed
                         ? 'Press Esc again to cancel'

@@ -163,7 +163,7 @@ export function CoverPage({ fields, locked = false, bare = false, onChange }: Pr
                                         />
                                         {/date/i.test(field.heading ?? '') && (
                                             <TextField
-                                                label="Pick a date"
+                                                label={`${field.heading}: pick a date`}
                                                 name={`date-${field.id}`}
                                                 type="date"
                                                 className="mt-2 w-48"

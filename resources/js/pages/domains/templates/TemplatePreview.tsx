@@ -1,6 +1,6 @@
 import { Link } from '@inertiajs/react';
 
-import { Card, ClauseText } from '../../../ui';
+import { Card, ClauseText, ExternalLink } from '../../../ui';
 import type { Section } from '../../../ui';
 import type { Template } from './Index';
 
@@ -19,14 +19,9 @@ export function TemplatePreview({ preview }: { preview: Preview }) {
         <>
             <p className="mb-4 max-w-2xl text-sm text-ink-2">
                 {template.summary} Published by {template.publisher} at{' '}
-                <a href={template.source_url} className="underline" target="_blank" rel="noreferrer">
-                    {template.source_url.replace('https://', '')}
-                </a>{' '}
-                under{' '}
-                <a href={template.license_url} className="underline" target="_blank" rel="noreferrer">
-                    {template.license}
-                </a>
-                : free to use, with credit (the last paragraph gives it).{' '}
+                <ExternalLink href={template.source_url}>{template.source_url.replace('https://', '')}</ExternalLink>{' '}
+                under <ExternalLink href={template.license_url}>{template.license}</ExternalLink>: free to use, with
+                credit (the last paragraph gives it).{' '}
                 <Link href="/templates" className="underline">
                     All templates
                 </Link>

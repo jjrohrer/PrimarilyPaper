@@ -19,28 +19,32 @@ export function Select({
     compact?: boolean;
     children: ReactNode;
 }) {
-    const id = useId();
+    const generated = useId();
+    const id = props.id ?? generated;
     return (
-        <label className={`${compact ? 'inline-block' : 'block'} ${className}`}>
-            <span className={labelHidden ? 'sr-only' : 'text-sm font-medium text-ink-2'}>{label}</span>
+        <div className={`${compact ? 'inline-block' : 'block'} ${className}`}>
+            <label htmlFor={id} className={labelHidden ? 'sr-only' : 'text-sm font-medium text-ink-2'}>
+                {label}
+            </label>
             <select
                 {...props}
+                id={id}
                 aria-invalid={error ? true : undefined}
                 aria-describedby={[hint && `${id}-hint`, error && `${id}-error`].filter(Boolean).join(' ') || undefined}
-                className={`block rounded-md border bg-surface focus:border-accent focus:ring-2 focus:ring-accent-line focus:outline-none ${compact ? 'px-2 py-1 text-sm' : 'mt-1 w-full px-3 py-2 text-base'} ${error ? 'border-danger-line' : 'border-line'}`}
+                className={`block rounded-md border bg-surface focus:border-accent focus:ring-1 focus:ring-accent focus:outline-none ${compact ? 'px-2 py-1 text-sm' : 'mt-1 w-full px-3 py-2 text-base'} ${error ? 'border-danger-ink' : 'border-line-strong'}`}
             >
                 {children}
             </select>
             {hint && (
-                <span id={`${id}-hint`} className="mt-1 block text-sm text-ink-3">
+                <p id={`${id}-hint`} className="mt-1 block text-sm text-ink-3">
                     {hint}
-                </span>
+                </p>
             )}
             {error && (
-                <span id={`${id}-error`} className="mt-1 block text-sm text-danger-ink">
+                <p id={`${id}-error`} className="mt-1 block text-sm text-danger-ink">
                     {error}
-                </span>
+                </p>
             )}
-        </label>
+        </div>
     );
 }

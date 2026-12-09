@@ -1,5 +1,5 @@
 import { Link, router } from '@inertiajs/react';
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 
 import { Button, Card, ClauseText, HashFingerprint, Page, Radio, TextArea, TextButton, TextField } from '../../../ui';
 import type { Fingerprint, Section } from '../../../ui';
@@ -80,6 +80,13 @@ function Reviewing({ review }: Props) {
     const saved = readDraft(draftKey);
     const [proposals, setProposals] = useState<Proposal[]>(saved?.proposals ?? []);
     const [drafting, setDrafting] = useState<string | null>(null);
+    const [announcement, setAnnouncement] = useState('');
+    // (ai) Closing a proposal form puts focus back on that section's "Propose a change" and says what happened.
+    const closeDraft = (sectionId: string, said = '') => {
+        setDrafting(null);
+        setAnnouncement(said);
+        window.requestAnimationFrame(() => document.getElementById(`propose-${sectionId}`)?.focus());
+    };
     const [note, setNote] = useState(saved?.note ?? '');
     const [error, setError] = useState<string | null>(null);
     const [sending, setSending] = useState(false);
@@ -146,6 +153,9 @@ function Reviewing({ review }: Props) {
 
     return (
         <Page eyebrow={`${sent_by} asks you to review · version ${version}`} title={title}>
+            <p role="status" className="sr-only">
+                {announcement}
+            </p>
             {message && (
                 <p className="mb-4 max-w-2xl border-l-2 border-line pl-3 text-sm text-ink-2">
                     <span className="font-medium">{sent_by}:</span> {message}
@@ -225,21 +235,25 @@ function Reviewing({ review }: Props) {
                                 <ProposalForm
                                     section={section}
                                     takesChange={takesChange(section)}
-                                    onCancel={() => setDrafting(null)}
+                                    onCancel={() => closeDraft(section.id)}
                                     onAdd={(proposal) => {
                                         setProposals((current) => [
                                             ...current,
                                             { ...proposal, key: Date.now(), section_id: section.id },
                                         ]);
-                                        setDrafting(null);
+                                        closeDraft(
+                                            section.id,
+                                            `Proposal for ${place(section)} added to Your proposals.`,
+                                        );
                                     }}
                                 />
                             ) : (
                                 <TextButton
+                                    id={`propose-${section.id}`}
                                     onClick={() => setDrafting(section.id)}
-                                    className="text-xs text-ink-3 opacity-60 group-hover:opacity-100"
+                                    className="text-xs"
                                 >
-                                    Propose a change
+                                    Propose a change<span className="sr-only"> to {place(section)}</span>
                                 </TextButton>
                             ))}
                     </div>
@@ -381,8 +395,14 @@ function ProposalForm({
           ? `New value for ${section.heading}`
           : 'New wording';
 
+    // (ai) Opening the form puts focus in it, so keyboard users don't lose their place (A11Y-2).
+    const box = useRef<HTMLDivElement>(null);
+    useEffect(() => {
+        box.current?.querySelector<HTMLElement>('textarea, input')?.focus();
+    }, []);
+
     return (
-        <div className="mt-2 space-y-3 rounded-md border border-line-soft bg-surface-muted p-3 text-sm">
+        <div ref={box} className="mt-2 space-y-3 rounded-md border border-line-soft bg-surface-muted p-3 text-sm">
             {takesChange && (
                 <fieldset className="flex flex-wrap gap-4">
                     <legend className="sr-only">What the change does</legend>

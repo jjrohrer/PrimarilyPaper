@@ -22,28 +22,32 @@ export function TextArea({
     className = '',
     ...props
 }: Props) {
-    const id = useId();
+    const generated = useId();
+    const id = props.id ?? generated;
     return (
-        <label className={`block ${className}`}>
-            <span className={labelHidden ? 'sr-only' : 'text-sm font-medium text-ink-2'}>{label}</span>
+        <div className={`block ${className}`}>
+            <label htmlFor={id} className={labelHidden ? 'sr-only' : 'text-sm font-medium text-ink-2'}>
+                {label}
+            </label>
             <textarea
                 {...props}
+                id={id}
                 name={name}
                 rows={rows}
                 aria-invalid={error ? true : undefined}
                 aria-describedby={[hint && `${id}-hint`, error && `${id}-error`].filter(Boolean).join(' ') || undefined}
-                className={`block w-full rounded-md border bg-surface px-3 py-2 text-base placeholder:text-ink-faint focus:border-accent focus:ring-2 focus:ring-accent-line focus:outline-none ${labelHidden ? '' : 'mt-1'} ${autoGrow ? 'field-sizing-content min-h-10 resize-y' : ''} ${error ? 'border-danger-line' : 'border-line'}`}
+                className={`block w-full rounded-md border bg-surface px-3 py-2 text-base placeholder:text-ink-3 focus:border-accent focus:ring-1 focus:ring-accent focus:outline-none ${labelHidden ? '' : 'mt-1'} ${autoGrow ? 'field-sizing-content min-h-10 resize-y' : ''} ${error ? 'border-danger-ink' : 'border-line-strong'}`}
             />
             {hint && (
-                <span id={`${id}-hint`} className="mt-1 block text-xs text-ink-3">
+                <p id={`${id}-hint`} className="mt-1 block text-xs text-ink-3">
                     {hint}
-                </span>
+                </p>
             )}
             {error && (
-                <span id={`${id}-error`} className="mt-1 block text-sm text-danger-ink">
+                <p id={`${id}-error`} className="mt-1 block text-sm text-danger-ink">
                     {error}
-                </span>
+                </p>
             )}
-        </label>
+        </div>
     );
 }

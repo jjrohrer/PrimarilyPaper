@@ -1,3 +1,4 @@
+import { Head } from '@inertiajs/react';
 import type { ReactNode } from 'react';
 
 import { SiteFooter, Wordmark } from '../ui';
@@ -6,7 +7,8 @@ import { LEGAL } from './details';
 /** (ai) The frame for Terms, Privacy and Contact: wordmark, title, the draft notice while there is one, and the footer. */
 export function LegalPage({ title, children }: { title: string; children: ReactNode }) {
     return (
-        <div className="min-h-screen bg-surface-muted text-ink">
+        <div className="min-h-screen bg-paper text-ink">
+            <Head title={title} />
             <header className="mx-auto max-w-3xl px-4 py-5 sm:px-6">
                 <Wordmark />
             </header>

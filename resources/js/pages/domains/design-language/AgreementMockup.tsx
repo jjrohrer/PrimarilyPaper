@@ -7,6 +7,7 @@ import {
     Button,
     Card,
     ClauseText,
+    ExternalLink,
     flash,
     jumpTo,
     LinkButton,
@@ -168,15 +169,8 @@ export default function AgreementMockup({ preview }: { preview: Preview }) {
                                     </p>
                                     <p className="mt-1 text-sm text-ink-2">
                                         {terms.filter((section) => section.kind === 'clause').length} sections ·{' '}
-                                        <a
-                                            href={template.source_url}
-                                            className="underline"
-                                            target="_blank"
-                                            rel="noreferrer"
-                                        >
-                                            published source
-                                        </a>{' '}
-                                        · {template.license}
+                                        <ExternalLink href={template.source_url}>published source</ExternalLink> ·{' '}
+                                        {template.license}
                                     </p>
                                     <p className="mt-3 flex items-center gap-2 text-sm text-ink-2">
                                         <LockIcon />

@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 
 import { AddButton, Badge, Button, Card, RadioCard, SectionRef, Select, TextArea, TextButton, ToolButton } from '../ui';
 import type { Section } from '../ui';
@@ -178,6 +178,7 @@ export function Changes({ changes, sections, locked = false, onChange, onShow }:
                             ) : (
                                 <ChangeText
                                     key={change.id}
+                                    id={change.id}
                                     label={label}
                                     optional={effect === 'removes'}
                                     content={change.content}
@@ -202,6 +203,10 @@ export function Changes({ changes, sections, locked = false, onChange, onShow }:
                         onAdd={(block, summary) => {
                             setAdding(false);
                             onChange([...changes, block], summary);
+                            // (ai) Focus lands on the new Change, not the page body (A11Y-2).
+                            window.requestAnimationFrame(() =>
+                                document.getElementById(`edit-change-${block.id}`)?.focus(),
+                            );
                         }}
                     />
                 ) : (
@@ -224,6 +229,7 @@ const pickable = (numbered: Section[]): PickableSection[] =>
  * replaces or adds can't be emptied (the server refuses it), so clearing its text keeps the old words.
  */
 function ChangeText({
+    id,
     label,
     optional,
     content,
@@ -232,6 +238,7 @@ function ChangeText({
     onShow,
     onSave,
 }: {
+    id: string;
     label: string;
     /** (ai) A Change that removes a section may say why, or nothing. */
     optional: boolean;
@@ -242,6 +249,12 @@ function ChangeText({
     onSave: (content: Span[]) => void;
 }) {
     const [editing, setEditing] = useState(false);
+    // (ai) Leaving the editor puts focus back on this Change's Edit button rather than the page body.
+    const wasEditing = useRef(false);
+    useEffect(() => {
+        if (wasEditing.current && !editing) document.getElementById(`edit-change-${id}`)?.focus();
+        wasEditing.current = editing;
+    }, [editing, id]);
 
     if (editing) {
         return (
@@ -266,31 +279,30 @@ function ChangeText({
     }
 
     return (
-        // (ai) The text reads like a clause, so it's a box you click into rather than a button; the references
-        // inside it stay links of their own.
-        <div
-            tabIndex={0}
-            aria-label={`${label}: text. Press Enter to edit.`}
-            onClick={() => setEditing(true)}
-            onKeyDown={(event) => {
-                if (event.key !== 'Enter' || event.target !== event.currentTarget) return;
-                event.preventDefault();
-                setEditing(true);
-            }}
-            className="group mt-2 cursor-text rounded-md px-3 py-2 leading-relaxed ring-1 ring-line-soft hover:ring-line focus:ring-2 focus:ring-line focus:outline-none"
-        >
-            {blank(content) ? (
-                <span className="text-ink-faint">
-                    {optional
-                        ? 'Optional: why, or what applies instead'
-                        : 'What this deal says instead, or in addition'}
+        // (ai) The text reads like a clause, so it's a box you click into; the references inside stay links of their
+        // own. Keyboard and screen-reader users get a real "Edit" button beside it instead (A11Y-17).
+        <div className="group mt-2 flex items-start gap-2 rounded-md px-3 py-2 leading-relaxed ring-1 ring-line-soft hover:ring-line-strong">
+            <div className="min-w-0 flex-1 cursor-text" onClick={() => setEditing(true)}>
+                {blank(content) ? (
+                    <span className="text-ink-3">
+                        {optional
+                            ? 'Optional: why, or what applies instead'
+                            : 'What this deal says instead, or in addition'}
+                    </span>
+                ) : (
+                    <ChangeSpans content={content} sections={sections} link={onShow} />
+                )}
+                <span className="ml-2 text-xs text-ink-3 opacity-0 group-hover:opacity-100">
+                    Click to edit · Type {'{{'} to reference a section
                 </span>
-            ) : (
-                <ChangeSpans content={content} sections={sections} link={onShow} />
-            )}
-            <span className="ml-2 text-xs text-ink-faint opacity-0 group-hover:opacity-100 group-focus:opacity-100">
-                Click to edit · Type {'{{'} to reference a section
-            </span>
+            </div>
+            <ToolButton
+                id={`edit-change-${id}`}
+                onClick={() => setEditing(true)}
+                aria-label={`Edit the text of ${label}`}
+            >
+                Edit
+            </ToolButton>
         </div>
     );
 }
@@ -311,7 +323,7 @@ function NewChange({
     const ready = target !== '' && (effect === 'removes' || text.trim() !== '');
 
     return (
-        <Card title="New change">
+        <Card title="New change" level={3}>
             <form
                 className="space-y-3"
                 onSubmit={(event) => {

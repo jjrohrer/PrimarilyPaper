@@ -1,3 +1,5 @@
+import { ExternalLink } from '../ui';
+
 export interface StandardCheck {
     name: string;
     expected: string;
@@ -28,13 +30,10 @@ export function StandardBadge({ check }: { check: StandardCheck }) {
     return (
         <div className="rounded-md bg-success-soft px-4 py-3 text-sm text-success-ink ring-1 ring-success-line">
             <p>
-                ✓ The Standard Terms match the published{' '}
-                <a href={upstream} className="underline" target="_blank" rel="noreferrer">
-                    {check.name}
-                </a>{' '}
+                ✓ The Standard Terms match the published <ExternalLink href={upstream}>{check.name}</ExternalLink>{' '}
                 exactly. All deal-specific terms are on the Cover Page and in Changes.
             </p>
-            <details className="mt-1 text-xs text-success-ink/80">
+            <details className="mt-1 text-xs text-success-ink">
                 <summary>Details</summary>
                 <p className="mt-1 font-mono break-all">
                     Standard Terms sha256 {check.expected} · {check.source_file} @ {check.source_commit.slice(0, 12)}

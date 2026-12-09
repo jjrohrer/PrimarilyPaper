@@ -38,7 +38,7 @@ export default function TeamShow({
             eyebrow="Team"
             title={team.name}
             aside={
-                <div className="flex gap-2">
+                <div className="flex flex-wrap gap-2">
                     {isOwner && (
                         <Button variant={current ? 'primary' : 'secondary'} onClick={() => setInviting(true)}>
                             Invite member
@@ -48,7 +48,7 @@ export default function TeamShow({
                 </div>
             }
         >
-            <div className="grid gap-6 lg:grid-cols-[minmax(0,2fr)_minmax(0,1fr)]">
+            <div className="grid grid-cols-1 gap-6 lg:grid-cols-[minmax(0,2fr)_minmax(0,1fr)]">
                 <div className="space-y-6">
                     <Table head={['Name', 'Email', 'Role', '']}>
                         {members.map((member) => (
@@ -62,8 +62,8 @@ export default function TeamShow({
                                 </td>
                                 <td className="px-3 py-2 text-right">
                                     {isOwner && member.role !== 'owner' && (
-                                        <TextButton onClick={() => setRemoving(member)} className="text-danger-ink">
-                                            Remove
+                                        <TextButton tone="danger" onClick={() => setRemoving(member)}>
+                                            Remove<span className="sr-only"> {member.name}</span>
                                         </TextButton>
                                     )}
                                 </td>

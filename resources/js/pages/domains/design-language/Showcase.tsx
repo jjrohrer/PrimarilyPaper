@@ -3,6 +3,7 @@ import { useState, type ReactNode } from 'react';
 
 import {
     AddButton,
+    ExternalLink,
     StickyNote,
     AskAi,
     MenuItem,
@@ -462,7 +463,7 @@ export default function Showcase({ fingerprint }: { fingerprint: Fingerprint }) 
                 use="A small control on an editing surface: drag handle, history, Save and Cancel."
             >
                 <p className="flex gap-3">
-                    <ToolButton tone="faint">⋮⋮</ToolButton>
+                    <ToolButton tone="quiet">⋮⋮</ToolButton>
                     <ToolButton tone="strong">Save</ToolButton>
                     <ToolButton>Cancel</ToolButton>
                     <ToolButton tone="danger">✕</ToolButton>
@@ -479,6 +480,14 @@ export default function Showcase({ fingerprint }: { fingerprint: Fingerprint }) 
                     <span className="block font-semibold">§4 Term</span>
                     Three years is longer than the MNDA.
                 </StickyNote>
+            </Entry>
+            <Entry
+                name="ExternalLink"
+                use="A link to another site, in a new tab; it says so with ↗ and to screen readers."
+            >
+                <p className="text-sm">
+                    Published at <ExternalLink href="https://commonpaper.com">commonpaper.com</ExternalLink>
+                </p>
             </Entry>
             <Entry name="EmptyState" use="What an empty list shows, and the one action that fills it.">
                 <EmptyState title="No agreements yet" action={<Button>New agreement</Button>}>

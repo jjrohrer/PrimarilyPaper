@@ -10,6 +10,7 @@ export { Card } from './Card';
 export { DefinedTerm } from './DefinedTerm';
 export { DetailList } from './DetailList';
 export { EmptyState } from './EmptyState';
+export { ExternalLink } from './ExternalLink';
 export { FileDrop } from './FileDrop';
 export { ClauseText } from './ClauseText';
 export { CheckCopyLink } from './CheckCopyLink';

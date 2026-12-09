@@ -1,0 +1,323 @@
+# Accessibility audit
+
+- **Audited:** 2026-12-09, Laravel Cloud preview, branch `preview1` at `f6e7de8` (after the design migration).
+- **Standard:** WCAG 2.2 AA. Items marked *advisory* go beyond AA and are suggestions only.
+- **By:** the accessibility audit session (Claude), for the building session. Reply by ID (A11Y-n).
+- **Out of scope, as agreed:** dark mode, placeholder legal text, explainer illustrations, email delivery.
+
+## How it was tested
+
+- **Accounts:** two disposable accounts (A and B) were registered on the preview. With them I drove the whole flow end to end:
+  - template → editor → publish;
+  - A requests a review; B proposes a change; A sees it under Suggestions;
+  - A sends for signature; B signs;
+  - inbox, teams, profile, verify and printouts on both sides.
+- **Automated scan:** axe-core 4 with the `wcag2a/2aa/21a/21aa/22aa` and best-practice rules. It covered 36 pages across signed-out, A and B, and recorded every Tab stop.
+- **Keyboard only:**
+  - Tab order and focus visibility on every page.
+  - Then by hand: menus, dialogs, slide-over, explainer, Add change, Propose a change, form errors and signing.
+- **Reflow and zoom:** 320 CSS px wide, which is what 400% zoom of a 1280px window gives, so it covers 200% too.
+- **Colour:**
+  - The token contrast ratios were computed directly.
+  - Pages were re-rendered with simulated deuteranopia and full colour blindness (achromatopsia).
+- **Screen reader:**
+  - I read the Chromium accessibility tree (names, roles, states) on every page.
+  - **VoiceOver itself was not run.** It needs "Allow VoiceOver to be controlled with AppleScript" (VoiceOver Utility → General) and macOS automation permission. I did not change system settings. JJ can turn that on if a real VoiceOver pass is wanted.
+
+Severity:
+- **High:** blocks or seriously misleads a keyboard, screen-reader or low-vision user on a main flow.
+- **Medium:** an AA failure with a workaround.
+- **Low:** a minor AA failure or best practice.
+
+## Summary
+
+| ID | Severity | WCAG | Finding |
+|---|---|---|---|
+| A11Y-1 | High | 2.4.2 | Every page has the same title, "PrincipallyPaper" |
+| A11Y-2 | High | 2.4.3 | Focus drops to the page body after many in-page actions |
+| A11Y-3 | High | 1.4.3 | `ink-faint` (2.3:1) is used for text, including "Propose a change" |
+| A11Y-4 | Medium | 1.4.3 | `ink-3` is 4.48:1 on `surface-muted` and 4.06:1 on the segmented-control track |
+| A11Y-5 | Medium | 1.4.11 | Form-control borders (`line`) are 1.42:1 against the page |
+| A11Y-6 | Medium | 2.4.7 | Missing or near-invisible focus on FileDrop and on the Change text box |
+| A11Y-7 | Medium | 1.3.1, 2.5.3 | Field hints and errors sit inside `<label>`, so they become part of the field's name |
+| A11Y-8 | Medium | 1.3.1, 2.4.1 | No `<main>` landmark or skip link; the page title sits in a "banner" |
+| A11Y-9 | Medium | 1.4.10 | Pages scroll sideways at 320px (app bar, long hashes, team table) |
+| A11Y-10 | Medium | 1.3.1 | Agreement sections are paragraphs, not headings; some heading levels are wrong |
+| A11Y-11 | Medium | 4.1.2, 2.1.1 | The account menu says "menu" but doesn't behave like one; Esc loses focus |
+| A11Y-12 | Medium | 2.2.1, 4.1.3 | Toasts vanish after 4–8s and may not be announced |
+| A11Y-13 | Medium | 3.3.1, 4.1.3 | After a server-side form error, focus stays on the body and nothing is announced |
+| A11Y-14 | Medium | 1.4.1 | Added words in a diff are marked by colour only |
+| A11Y-15 | Medium | 4.1.2 | Modal dialogs have no accessible name |
+| A11Y-16 | Low | 2.4.6 | Many identical button names ("Propose a change" ×21, "Use this template" ×8, …) |
+| A11Y-17 | Low | 4.1.2 | The editable Change text box: `aria-label` on a role-less div, with a button nested inside |
+| A11Y-18 | Low | 4.1.2 | Inbox items are buttons that navigate |
+| A11Y-19 | Low | 1.3.1 | Empty table header cells (action columns) |
+| A11Y-20 | Low | 2.1.1 | The scrollable `<pre>` on Profile can't be reached by keyboard |
+| A11Y-21 | Low | 2.5.8 | Small ✕ targets (modal close, toast dismiss, remove buttons) |
+| A11Y-22 | Low (advisory) | 3.2.5 (AAA) | External links open a new tab without saying so |
+
+---
+
+## Findings
+
+### A11Y-1: Every page has the same title (High, 2.4.2 Page Titled)
+
+**Where:** all 36 pages scanned (`/agreements`, the editor, review, signing, inbox, …). `document.title` is always "PrincipallyPaper".
+
+**Who it affects:**
+- Screen-reader users hear the title when a page loads, and on an Inertia visit the title change is the main clue that the page changed. Right now every page sounds the same.
+- Everyone who has several tabs open sees the same name on each tab.
+
+**Suggested fix:** set `<Head title=…>` in `Page` (and `AuthCard`/the public layout) from the `title` prop already passed, e.g. `Globex – NDA · Signatures – PrincipallyPaper`. The `eyebrow` gives the sub-page name. Also set the Inertia `title` callback in `app.tsx` so the suffix is added in one place.
+
+### A11Y-2: Focus drops to the page body after in-page actions (High, 2.4.3 Focus Order)
+
+When the control you activated disappears or the content changes, focus falls back to `<body>`. A keyboard user then has to Tab from the top of the page. A screen-reader user isn't told what changed.
+
+| Where | Action | Focus after | Should go to |
+|---|---|---|---|
+| Review page (`/review-requests/…`) | **Propose a change** | body | the "New value for …" field that opens |
+| Review page | **Add proposal** | body | the new item under "Your proposals", or back to that section's Propose button |
+| Editor, Changes | **Add change** (submit) | body | the new Change's text box (`Change 1: text`) |
+| `/templates`, editor | **How it works** (open) | body | the explainer `<section>` (it already has `tabIndex=-1`) |
+| Account menu (`Page.tsx`) | **Esc** | body | the account button |
+| Login, register, … | submit with a server error | body | see A11Y-13 |
+
+This is most serious on the counterparty review page. A reviewer can't make a proposal without losing their place in a long agreement.
+
+**Suggested fix:**
+- After each of these state changes, call `.focus()` on the target. Use `useEffect` keyed on the new item, or a ref.
+- For the account menu, copy what `MoreMenu` already does (`button.current?.focus()` on Escape).
+
+### A11Y-3: `ink-faint` used for text (High, 1.4.3 Contrast)
+
+`ink-faint` (#a3aab7) is 2.34:1 on `surface` and 2.10:1 on `surface-muted`. AA needs 4.5:1 for text, and 3:1 for icons and other non-text controls.
+
+- **"Propose a change"** on the review page: ×21, 11–12px, measured at 2.35:1. This is the counterparty's main action, and it's the hardest thing on the page to see.
+- `ToolButton` tones `faint` and `danger`, used for the ✕ "Remove the … field" and "Remove Change n" buttons.
+- `SignatureLine` "SIGNATURE" captions (`/signatures/…`, signature request page).
+- sha256 lines (`signing/Index.tsx:485`, `documents/Versions.tsx:251`).
+- "Click to edit · Type {{ …" hint in Changes (`editor/Changes.tsx:291`), the `(⌘Z)` hint, the ClauseEditor floating bar, and MenuItem shortcuts.
+- Placeholders "Not filled in yet" (`placeholder:text-ink-faint`). Placeholder contrast is generally treated as in scope for 1.4.3.
+
+**Suggested fix:**
+- Keep `ink-faint` for decoration only (rules, the dashed signature line, disabled states).
+- Use `ink-3` for small text, and the `quiet` ToolButton tone for "Propose a change" and the ✕ buttons.
+- If a third, quieter step is wanted, `#767d8c` is about 4.1:1. That's fine for icons (≥3:1) but still not enough for text.
+- A design-rules test could fail any `text-ink-faint` outside `placeholder:` and `line-through`.
+
+### A11Y-4: `ink-3` just misses 4.5:1 on muted backgrounds (Medium, 1.4.3)
+
+`ink-3` #687080 gives 4.98:1 on `surface` (passes), but:
+- **4.48:1** on `surface-muted`: footer "© 2026 PrincipallyPaper · Prototype", Terms, Privacy and Contact links (landing and legal pages, 12px), and "Last updated …" on legal pages.
+- **4.25:1** on the segmented-control track (`bg-line-soft/70`): the unselected option, e.g. "Printout" on the editor and "Archived" on the inbox.
+
+**Suggested fix:** darken the `ink-3` token to **#636b7b**. That gives 4.82:1 on `surface-muted` and 4.57:1 on the track, and it still reads as distinct from `ink-2`. It's a one-token change that fixes every instance.
+
+### A11Y-5: Form-control borders are 1.42:1 (Medium, 1.4.11 Non-text Contrast)
+
+`line` #d5d9e0 is the only thing that shows where a text field, textarea, select or RadioCard is. The secondary button ring uses it too. Its contrast is 1.42:1 on white and 1.34:1 on `paper`, and 1.4.11 needs 3:1 for the visual boundary of a control.
+
+Low-vision users see the Cover Page and signing forms as floating labels with no boxes.
+
+**Suggested fix:**
+- Add a `line-strong` token (e.g. **#868d9c**, 3.33:1 on surface and 3.16:1 on paper).
+- Use it for the borders of input, textarea and select, the Checkbox/Radio outline, and the FileDrop dashed border.
+- Keep `line` for card borders and dividers. Those are decorative and exempt.
+
+### A11Y-6: Missing or near-invisible focus indicators (Medium, 2.4.7 Focus Visible)
+
+- **FileDrop** (`/verify`, Verify a copy): the real `<input type=file>` is `sr-only`. When it has focus nothing visible changes, so a keyboard user can't tell they're on the drop area. Add `has-focus-visible:ring-2 has-focus-visible:ring-accent` (or `focus-within:`) to the label.
+- **Change text box** (editor): `focus:ring-2 focus:ring-line` gives a ring at 1.42:1, which is barely visible. Use `focus-visible:outline-2 focus-visible:outline-accent` like `Button`.
+- Fields (TextField/TextArea/Select) turn the border `accent` on focus, which is fine. Their extra 2px `ring-accent-line` is only 1.55:1. Not a failure, but `ring-accent` would match buttons.
+- The explainer carousel and SlideOver body use `outline-none` while focused programmatically. That's acceptable for containers; just make sure no control inside inherits it.
+
+### A11Y-7: Hints and errors become part of the field's name (Medium, 1.3.1 / 2.5.3 Label in Name)
+
+`TextField` and `TextArea` wrap the hint `<span>` and the error `<span>` inside the `<label>`. So:
+- The accessible name becomes e.g. "Party 1 **The full legal name of the person or company, e.g. "Lumen Labs, Inc." or "Sam Ortiz".**"
+- The same text is then read again as the description.
+- When an error shows, it becomes part of the field's *name*, so a screen-reader user hears it twice.
+- Voice-control users ("click Party 1") still work, but the name no longer matches the visible label.
+
+The Changes "What it says instead" textarea and every Cover Page field show this.
+
+The date picker beside Effective Date is named only "Pick a date", which doesn't say which field it sets.
+
+**Suggested fix:**
+- In both components, use `<label htmlFor={id}>` around only the label text. Put the hint and error after the label, as siblings, keeping their `id`s for `aria-describedby`.
+- Name the date input "Effective Date: pick a date", or give it `aria-describedby` pointing at the field label.
+
+### A11Y-8: No `<main>` landmark or skip link; the page title sits in a "banner" (Medium, 1.3.1 / 2.4.1 Bypass Blocks)
+
+- No signed-in page, auth page or verify page has `<main>` (axe `landmark-one-main` on 36 pages). Only the landing and legal pages have one.
+- `Page.tsx` renders the title block as a top-level `<header>`, which screen readers expose as the site **banner**. Meanwhile the app bar `<nav>` sits outside it.
+- There is no "Skip to content" link. The app bar has only 5 stops, so this matters less than it would on a bigger site, but landmarks are the usual way to satisfy 2.4.1.
+
+**Suggested fix** in `Page.tsx`:
+- `<header>` wraps the `<nav>`.
+- The content wrapper becomes `<main id="main">`, and the title block goes inside it as a `<div>` (or a `<header>` inside `<main>`, which is no longer a banner).
+- Add `<a href="#main" class="sr-only focus:not-sr-only …">Skip to content</a>` as the first element.
+- Apply the same to `AuthCard` and the public pages.
+
+### A11Y-9: Pages scroll sideways at 320px (Medium, 1.4.10 Reflow)
+
+- **App bar on every signed-in page:** the page is 358px wide at a 320px viewport. The account-name button and chevron push past the edge, even with Teams moved into the menu. Let the name shrink to the chevron alone below `sm` (keep the name as `sr-only`), or let the bar wrap.
+- **Printouts** (`…/printout`, all three kinds): 401px. The sha256 `<span>` doesn't break. Add `break-all`, as `Versions.tsx` already does.
+- **Team page:** 400px. The whole page scrolls instead of just the members table. Tables may scroll in 2D under the 1.4.10 exception, but only inside their own container: wrap `Table` in `overflow-x-auto`.
+- **Review page, signature request page:** 394px, again an unbroken hash `<span>`.
+- **Reviews page, Profile:** 369px. On Reviews it's a `<p class="scroll-mt-6 leading-relaxed">` holding an unbroken token. On Profile it's an icon path inside the token table.
+
+### A11Y-10: Agreement sections aren't headings; some heading levels are wrong (Medium, 1.3.1)
+
+- **Sections:** on the review, signing and printout pages, each section ("1. Introduction.") is a bold run at the start of a `<p>`. A screen-reader user can't jump section by section, which matters most on the 116-section Cloud Service Agreement. Make each section title a heading (h3 under the agreement's h2), or at least give each section a `<section aria-labelledby>`. It can still look like inline bold.
+- **Heading levels and names:**
+  - Versions: each published version is an `h2` *inside* the list under the "Published" `h2`. Make them `h3`.
+  - Editor: "New change" is an `h2` inside "3 Changes" (`h2`). Make it `h3`.
+  - Editor: the "Defined terms" `h2` includes its badge, so it's announced as "Defined terms No issues found". That's acceptable, but nicer as a heading plus a status line.
+  - Suggestions: the group heading "A11y Tester B via counterparty review · written for version 1.0 1 open" folds the badge into the name in the same way.
+- **Section numbers in names:** the numbered circles in the editor ("1 Cover Page") are read as part of the heading. That's fine. On review pages, though, "1.Introduction.This Mutual…" is read with no space after the number or the title. Add a real space or a visually hidden separator.
+
+### A11Y-11: The account menu says "menu" but doesn't behave like one (Medium, 4.1.2 / 2.1.1)
+
+`Page.tsx` `AccountMenu` declares `aria-haspopup="menu"`, and its items have `role="menu"`/`role="menuitem"`. But:
+- opening it leaves focus on the button;
+- the arrow keys do nothing;
+- **Esc closes it and focus falls to the body** (see A11Y-2).
+
+Screen readers announce a menu and tell the user to use the arrow keys, and that doesn't work. `MoreMenu` does all of this correctly.
+
+**Suggested fix:** build the account menu on `MoreMenu`'s behaviour: focus the first item on open, Arrow/Home/End to move, Tab and Esc close it and return focus to the button. The alternative is to drop the menu roles and treat it as a plain disclosure (`aria-expanded` only).
+
+### A11Y-12: Toasts vanish and may not be announced (Medium, 2.2.1 Timing Adjustable / 4.1.3 Status Messages)
+
+- **Timing:** `Toast.tsx` removes confirmations after 4s and warnings after 8s. Hovering pauses it; **keyboard focus does not**, and the message can't be got back. Some warnings carry needed information ("Too many attempts…"). Suggested:
+  - pause on `focus-within` as well as hover;
+  - don't auto-dismiss `warning` toasts;
+  - or give at least 20s plus a way to dismiss.
+- **Announcement:** the live region (`role=status|alert`) is created at the same moment as its text. Several screen readers (VoiceOver especially) don't announce a live region that appears already filled. Suggested: render an empty, always-present `<div role="status" aria-live="polite">` in `Page`, and put the text into it.
+- **Dismiss ✕:** it is shown at `opacity-60` on the tone background. Check that it meets 3:1, or drop the opacity.
+- **Covering focus:** the toast is fixed at the bottom right. On the signer page, a focused control sat under it while it showed. That's a 2.4.11 Focus Not Obscured risk, small because the toast is short-lived.
+
+### A11Y-13: After a server-side form error, nothing moves or is announced (Medium, 3.3.1 / 4.1.3)
+
+Login with a wrong password, and register with a taken email and short password, were both tested:
+- The errors are linked to their fields correctly (`aria-invalid` plus `aria-describedby`).
+- **But focus ends on `<body>` and nothing is announced.** A screen-reader user only learns of the error by tabbing back through the form.
+
+**Suggested fix:**
+- On `onError` from the Inertia form, focus the first field with `aria-invalid="true"`. One helper used by every form would cover this.
+- For forms with several errors, add a short error summary with `role="alert"` at the top.
+
+Client-side `required` checks use the browser's native bubble and move focus correctly, so those are fine.
+
+### A11Y-14: Added words in a diff are marked by colour only (Medium, 1.4.1 Use of Color)
+
+In `WordDiff` (Suggestions, review decisions), removed words are struck through, which works without colour. Added words get `underline decoration-success-line`. That underline is #a7f3d0 on #ecfdf5, so it's effectively invisible, and under simulated colour blindness, "New Castle" and "Delaware" looked like plain text.
+
+**Suggested fix:**
+- Use `decoration-success-ink` (or `decoration-2`) for the underline.
+- Add hidden text, because VoiceOver and NVDA don't announce `<ins>`/`<del>` by default: `<span class="sr-only">added: </span>` and `<span class="sr-only">removed: </span>`, or an `aria-label` on each run.
+
+### A11Y-15: Modal dialogs have no accessible name (Medium, 4.1.2)
+
+`ui/Modal.tsx`'s `<dialog>` has neither `aria-label` nor `aria-labelledby`. The accessibility tree shows a bare "dialog" (e.g. "Start from Mutual Non-Disclosure Agreement"). `SlideOver` already passes `aria-label={title}`.
+
+**Suggested fix:** give the `h2` an id from `useId()` and add `aria-labelledby` to the dialog.
+
+Initial focus on the first field and focus return on close both work.
+
+### A11Y-16: Many identical button names (Low, 2.4.6 Headings and Labels)
+
+Out of context (a screen reader's list of buttons, or voice control) these can't be told apart:
+- "Propose a change" ×21 on the review page;
+- "Use this template" / "Preview" ×8 on `/templates`;
+- "Remove" per signer group on Signatures. The group is also named "Signer 1 Remove", because the button sits inside the `<legend>`;
+- "Archive" per inbox item;
+- "Withdraw" for review invitations and signature requests;
+- "Accept" / "Accept and edit" / "Reject…" per suggestion.
+
+**Suggested fix:**
+- Add hidden context, e.g. `Propose a change<span class="sr-only"> to Section 3, Exceptions</span>`, "Use this template: Pilot Agreement", "Archive: Please sign Globex – NDA".
+- Move the signer Remove button out of the `<legend>`.
+
+### A11Y-17: The editable Change text box (Low, 4.1.2)
+
+In the editor, each Change's text is a `<div tabindex="0" aria-label="Change 1: text. Press Enter to edit.">`:
+- `aria-label` on a role-less `div` is ignored by several screen readers, so they read only the raw text, and the "Press Enter to edit" instruction is lost.
+- It contains a focusable "Section 3" `<button>`. That's an interactive control nested inside another.
+
+**Suggested fix:**
+- Give the box `role="button"` (Enter already opens it), or put an "Edit" button beside the text.
+- Make section references inside it non-focusable until editing starts.
+
+### A11Y-18: Inbox items are buttons that navigate (Low, 4.1.2)
+
+Each inbox row is a `<button>` that marks the item read and goes to the agreement. Screen readers announce "button", and you can't open the item in a new tab or copy its link.
+
+The accessible name is also the whole row, including the date ("Please sign Globex – NDA (unread) A11y Tester A asks you … Dec 9, 2026, 5:07 PM").
+
+**Suggested fix:**
+- Make the row an `<a>` (Inertia `Link`) and mark it read on the server when the target loads, or by `onClick`.
+- Name it from the title only, and link the body text with `aria-describedby`.
+
+### A11Y-19: Empty table header cells (Low, 1.3.1)
+
+The action column `<th>` is empty on `/agreements`, `/profile` (tokens) and the team page. Put `<span class="sr-only">Actions</span>` in it, once, in `ui/Table.tsx`.
+
+### A11Y-20: The scrollable `<pre>` on Profile can't be reached by keyboard (Low, 2.1.1)
+
+The `claude mcp add …` command box (`CopyBox`) is `overflow-x-auto` but not focusable, so a keyboard user can't scroll it. The Copy button gets the text, which softens this. Either add `tabIndex={0}` plus `role="region"` and `aria-label="Command"`, or let it wrap (`whitespace-pre-wrap break-all`).
+
+### A11Y-21: Small ✕ targets (Low, 2.5.8 Target Size Minimum)
+
+These are under 24×24 CSS px:
+- Modal close (`px-1` ✕);
+- Toast dismiss (`px-1`);
+- ToolButton ✕ "Remove the … field" (17×24);
+- the inbox bell (20×20).
+
+Most have enough space around them to pass the 2.5.8 spacing exception. A shared `min-h-6 min-w-6` (24px) on `ToolButton` and the two ✕ buttons would settle it. `Button` already does this with `min-h-9` / `pointer-coarse:min-h-11`.
+
+### A11Y-22: External links open a new tab without saying so (Low, advisory: 3.2.5 is AAA)
+
+These use `target=_blank` with nothing visible or hidden to say so:
+- Cooley GO links on `/templates`;
+- the "Common Paper Mutual Non-Disclosure Agreement" source link on the review and sign pages.
+
+Add `<span class="sr-only"> (opens in a new tab)</span>`, or a small ↗ with that label.
+
+---
+
+## What already works
+
+- `<html lang="en">` is set. Each page has exactly one `h1`.
+- **Keyboard:** every control on every page tested can be reached and used by keyboard, and there are no keyboard traps.
+- `Button` has a clear `focus-visible` outline.
+- **`MoreMenu`** is a correct menu: focus moves into it, Arrow/Home/End work, and Esc and Tab return focus to the button.
+- **`SegmentedControl`** is a correct radio group: roving tabindex, arrow keys, `aria-checked`.
+- **`SlideOver`** and **`Modal`**:
+  - built on `<dialog>`, so Esc works and focus is contained;
+  - sensible first focus;
+  - focus returns to the opener on close.
+- **Fields:** `aria-invalid` and `aria-describedby` are linked, fields are labelled (apart from A11Y-7), and `fieldset`/`legend` is used for radio choices and signer groups.
+- **Status isn't shown by colour alone:** badges and signer states always carry words ("Waiting", "Out for signature 1.0", "Fingerprint matches"), and removed diff words are struck through.
+- **Main token pairs pass easily:**
+  - `ink` and `ink-2`: 7:1 or better on every surface;
+  - `accent` links: 6.7:1;
+  - `action` buttons: 10.9:1;
+  - status `-ink` on `-soft`: 5.9 to 8.8:1.
+- The inbox bell has a good label ("Inbox, 2 unread"), and the team chip has hidden "Team:" text.
+- The signing page's "Go to signing ↓" link and its read-progress bar have proper names.
+
+## Suggested order
+
+1. **Token fixes, cheap and wide:** A11Y-3, A11Y-4, A11Y-5. That's darkening `ink-3`, adding `line-strong` and removing `ink-faint` from text. A design-rules test could catch them coming back.
+2. **Layout fixes in `Page.tsx` and the kit:**
+   - A11Y-1 (titles), A11Y-8 (landmarks and skip link), A11Y-9 (app bar);
+   - A11Y-15 (Modal name), A11Y-7 (TextField/TextArea labels), A11Y-11 (account menu), A11Y-12 (Toast).
+3. **Focus handling:** A11Y-2 and A11Y-13. One `focusFirstError` helper, plus focus targets on the review page and in the editor.
+4. **Content structure:** A11Y-10 (section headings), A11Y-14 (diff), A11Y-16 (button names).
+5. **The rest:** A11Y-17 to A11Y-22.
+
+Once the fixes land, I'll re-run the same scan and the keyboard checks against the preview and add a "Re-check" column here.

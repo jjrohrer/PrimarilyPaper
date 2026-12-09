@@ -3,8 +3,7 @@ import type { ButtonHTMLAttributes, ReactNode, Ref } from 'react';
 const tones = {
     quiet: 'text-ink-3 hover:text-ink',
     strong: 'font-medium text-ink-2 hover:text-ink',
-    faint: 'text-ink-faint hover:text-ink-2',
-    danger: 'text-ink-faint hover:text-danger-ink',
+    danger: 'text-ink-3 hover:text-danger-ink',
 };
 
 /**
@@ -27,7 +26,7 @@ export function ToolButton({
         <button
             {...props}
             type={type}
-            className={`rounded-sm px-1 text-xs focus-visible:outline-2 focus-visible:outline-accent ${tones[tone]} ${className}`}
+            className={`inline-flex min-h-6 min-w-6 items-center justify-center rounded-sm px-1 text-xs focus-visible:outline-2 focus-visible:outline-accent ${tones[tone]} ${className}`}
         >
             {children}
         </button>

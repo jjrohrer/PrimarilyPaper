@@ -180,7 +180,7 @@ function Amended({ terms, changes, sections }: { terms: Section[]; changes: Bloc
                 const out = struck(section.id) || coveredByParent(section.id);
                 return (
                     <div key={section.id} style={{ marginLeft: `${Math.max(0, section.depth - 1) * 1.5}rem` }}>
-                        <div className={out ? 'text-ink-faint line-through [&_a]:text-ink-faint' : ''}>
+                        <div className={out ? 'text-ink-3 line-through [&_a]:text-ink-3' : ''}>
                             <ClauseText section={section} />
                         </div>
                         {own.map((change) => {

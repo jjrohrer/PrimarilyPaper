@@ -1,4 +1,4 @@
-import { Link, usePage } from '@inertiajs/react';
+import { Head, Link, usePage } from '@inertiajs/react';
 
 import { Card, CopyBox, SiteFooter, HashFingerprint, LinkButton, Wordmark } from '../ui';
 import type { Fingerprint, SharedProps } from '../ui';
@@ -12,7 +12,8 @@ export default function Welcome({ sample_clause, fingerprint }: Props) {
     const { viewer } = usePage<SharedProps>().props;
 
     return (
-        <div className="min-h-screen bg-surface-muted text-ink">
+        <div className="min-h-screen bg-paper text-ink">
+            <Head title="Sign standard agreements" />
             <header className="mx-auto flex max-w-5xl items-center justify-between px-4 py-5 sm:px-6">
                 <Wordmark />
                 <nav className="flex items-center gap-4 text-sm">

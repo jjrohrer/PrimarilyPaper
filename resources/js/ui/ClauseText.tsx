@@ -28,7 +28,7 @@ export function ClauseText({ section }: { section: Section }) {
                 {/* (ai) The signed text introduces the Changes with this sentence (CHANGES_INTRO in blocks.rs). */}
                 {section.label === 'Change 1' && <p className="leading-relaxed">{CHANGES_INTRO}</p>}
                 <p id={`block-${section.id}`} className="scroll-mt-6 leading-relaxed">
-                    <span className="mr-1 font-semibold">{section.label}</span>(<span>{effect} </span>
+                    <span className="font-semibold">{section.label}</span> (<span>{effect} </span>
                     <SectionRef target={section.amends.target} label={section.amends.reference} />
                     ). {section.text}
                 </p>
@@ -38,8 +38,15 @@ export function ClauseText({ section }: { section: Section }) {
 
     return (
         <p id={`block-${section.id}`} className="scroll-mt-6 leading-relaxed">
-            {section.label && <span className="mr-2 font-semibold tabular-nums">{section.label}</span>}
-            {section.heading && <span className="mr-1 font-semibold">{section.heading}.</span>}
+            {/* (ai) A titled section is a heading for screen readers (jump section by section), though it still reads
+                as inline bold; real spaces keep "1. Introduction. This…" from running together (A11Y-10). */}
+            {section.heading ? (
+                <span role="heading" aria-level={Math.min(6, 2 + Math.max(1, section.depth))} className="font-semibold">
+                    {section.label && <span className="mr-1 tabular-nums">{section.label}</span>} {section.heading}.
+                </span>
+            ) : (
+                section.label && <span className="mr-1 font-semibold tabular-nums">{section.label}</span>
+            )}{' '}
             {section.spans.map((span, index) =>
                 span.type === 'ref' ? (
                     <SectionRef key={index} target={span.target} label={span.label} />

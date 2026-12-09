@@ -31,8 +31,8 @@ export function FileDrop({
                 const file = event.dataTransfer.files[0];
                 if (file) onFile(file);
             }}
-            className={`flex cursor-pointer flex-col items-center justify-center gap-1 rounded-lg border-2 border-dashed px-4 py-8 text-center text-sm transition-colors ${
-                over ? 'border-ink-3 bg-surface-muted' : 'border-line bg-surface hover:border-line'
+            className={`flex cursor-pointer flex-col items-center justify-center gap-1 rounded-lg border-2 border-dashed px-4 py-8 text-center text-sm transition-colors has-focus-visible:ring-2 has-focus-visible:ring-accent has-focus-visible:ring-offset-2 ${
+                over ? 'border-ink-3 bg-surface-muted' : 'border-line-strong bg-surface hover:border-ink-3'
             }`}
         >
             {children}

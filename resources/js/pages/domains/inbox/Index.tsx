@@ -1,4 +1,4 @@
-import { Link, router } from '@inertiajs/react';
+import { router } from '@inertiajs/react';
 
 import { Button, Card, CheckCopyLink, Page, SegmentedControl, ToolButton } from '../../../ui';
 
@@ -62,10 +62,18 @@ export default function Index({ items, view }: { items: Item[]; view: View }) {
                     <ul className="divide-y divide-line-soft">
                         {items.map((item) => (
                             <li key={item.id} className="group flex items-start gap-2">
-                                <Link
-                                    href={`/inbox/${item.id}`}
-                                    method="put"
-                                    as="button"
+                                {/* (ai) A real link to where the note points (A11Y-18): a plain click marks it read on the
+                                    way (PUT /inbox/{id} redirects there); opening it in a new tab just goes. */}
+                                <a
+                                    href={item.link ?? `/inbox`}
+                                    onClick={(event) => {
+                                        if (event.metaKey || event.ctrlKey || event.shiftKey || event.button !== 0)
+                                            return;
+                                        event.preventDefault();
+                                        router.put(`/inbox/${item.id}`);
+                                    }}
+                                    aria-labelledby={`inbox-title-${item.id}`}
+                                    aria-describedby={item.body ? `inbox-body-${item.id}` : undefined}
                                     className="flex min-w-0 flex-1 items-start gap-3 px-1 py-3 text-left hover:bg-surface-muted"
                                 >
                                     <span
@@ -74,12 +82,17 @@ export default function Index({ items, view }: { items: Item[]; view: View }) {
                                     />
                                     <span className="min-w-0 flex-1">
                                         <span
+                                            id={`inbox-title-${item.id}`}
                                             className={`block text-sm ${item.read ? 'text-ink-2' : 'font-semibold text-ink'}`}
                                         >
                                             {item.title}
                                             {!item.read && <span className="sr-only"> (unread)</span>}
                                         </span>
-                                        {item.body && <span className="block text-sm text-ink-2">{item.body}</span>}
+                                        {item.body && (
+                                            <span id={`inbox-body-${item.id}`} className="block text-sm text-ink-2">
+                                                {item.body}
+                                            </span>
+                                        )}
                                     </span>
                                     <time className="shrink-0 text-xs text-ink-3" dateTime={item.created_at}>
                                         {new Date(item.created_at).toLocaleString([], {
@@ -87,12 +100,13 @@ export default function Index({ items, view }: { items: Item[]; view: View }) {
                                             timeStyle: 'short',
                                         })}
                                     </time>
-                                </Link>
+                                </a>
                                 <span className="flex shrink-0 gap-1 py-2.5 sm:opacity-0 sm:group-focus-within:opacity-100 sm:group-hover:opacity-100">
                                     {view === 'archived' ? (
                                         <ToolButton
                                             className={actionClass}
                                             onClick={() => act('delete', `/inbox/${item.id}/archive`)}
+                                            aria-label={`Move to inbox: ${item.title}`}
                                         >
                                             Move to inbox
                                         </ToolButton>
@@ -102,6 +116,7 @@ export default function Index({ items, view }: { items: Item[]; view: View }) {
                                                 <ToolButton
                                                     className={actionClass}
                                                     onClick={() => act('delete', `/inbox/${item.id}/read`)}
+                                                    aria-label={`Mark unread: ${item.title}`}
                                                 >
                                                     Mark unread
                                                 </ToolButton>
@@ -109,6 +124,7 @@ export default function Index({ items, view }: { items: Item[]; view: View }) {
                                             <ToolButton
                                                 className={actionClass}
                                                 onClick={() => act('post', `/inbox/${item.id}/archive`)}
+                                                aria-label={`Archive: ${item.title}`}
                                             >
                                                 Archive
                                             </ToolButton>

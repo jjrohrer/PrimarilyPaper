@@ -373,7 +373,7 @@ export function AgreementEditor({ blocks: initial, view, persistence, resetTo, c
                             <TextButton onClick={undo} className="font-medium">
                                 Undo
                             </TextButton>
-                            <span className="text-ink-faint"> (⌘Z)</span>
+                            <span className="text-ink-3"> (⌘Z)</span>
                         </>
                     )}
                 </p>
@@ -584,7 +584,7 @@ function BlockRow({ block, ...props }: ListProps & { block: Block }) {
                 <div className="relative w-6 shrink-0">
                     {block.kind === 'clause' && !locked && (
                         <ToolButton
-                            tone="faint"
+                            tone="quiet"
                             aria-label={`Options for ${name}`}
                             title="Drag to move · click for options"
                             draggable
@@ -632,7 +632,7 @@ function BlockRow({ block, ...props }: ListProps & { block: Block }) {
                 </div>
                 {!locked && (persistence || revisions.length > 1) && (
                     <ToolButton
-                        tone="faint"
+                        tone="quiet"
                         onClick={toggleHistory}
                         title="Version history"
                         className="order-last mt-1 shrink-0 self-start tabular-nums opacity-0 group-hover:opacity-100 focus:opacity-100"

@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 
 import { Button, SegmentedControl, ToolButton } from '../ui';
 import { CONCEPTS } from './concepts';
@@ -46,7 +46,17 @@ export function ExplainerCarousel({ collapsible = true }: { collapsible?: boolea
         store(REMEMBER, next);
     };
     const step = (by: number) => go(CONCEPTS[(index + by + CONCEPTS.length) % CONCEPTS.length].key);
+    // (ai) Opening moves focus into the explainer and hiding moves it back to "How it works" (A11Y-2).
+    const section = useRef<HTMLElement>(null);
+    const opener = useRef<HTMLButtonElement>(null);
+    const moved = useRef(false);
+    useEffect(() => {
+        if (!moved.current) return;
+        if (open) section.current?.focus();
+        else opener.current?.focus();
+    }, [open]);
     const fold = (next: boolean) => {
+        moved.current = true;
         setOpen(next);
         store(COLLAPSED, next ? '0' : '1');
     };
@@ -54,7 +64,9 @@ export function ExplainerCarousel({ collapsible = true }: { collapsible?: boolea
     if (!open) {
         return (
             <Button
+                ref={opener}
                 variant="quiet"
+                aria-expanded={false}
                 onClick={() => fold(true)}
                 className="mb-6 w-full justify-start rounded-lg border border-accent-line bg-accent-soft/60 px-4 py-2.5 text-accent-strong hover:bg-accent-soft hover:text-accent-strong"
             >
@@ -66,6 +78,7 @@ export function ExplainerCarousel({ collapsible = true }: { collapsible?: boolea
 
     return (
         <section
+            ref={section}
             aria-roledescription="carousel"
             aria-label="How it works"
             tabIndex={-1}

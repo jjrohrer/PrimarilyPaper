@@ -224,6 +224,7 @@ export default function Versions({ publications, signed_version, blank_fields }:
                 {published.map((publication) => (
                     <li key={publication.number}>
                         <Card
+                            level={3}
                             title={
                                 <span className="flex flex-wrap items-center gap-2">
                                     <Badge tone="info">{publication.number}</Badge>
@@ -248,7 +249,7 @@ export default function Versions({ publications, signed_version, blank_fields }:
                                     : null}
                             </p>
                             {publication.previous && <NetChanges changes={publication.changes} />}
-                            <p className="mt-2 flex flex-wrap items-baseline justify-between gap-x-4 font-mono text-xs break-all text-ink-faint">
+                            <p className="mt-2 flex flex-wrap items-baseline justify-between gap-x-4 font-mono text-xs break-all text-ink-3">
                                 <span>sha256 {publication.content_hash}</span>
                                 <a
                                     href={`/agreements/${id}/versions/${publication.version_id}/printout`}

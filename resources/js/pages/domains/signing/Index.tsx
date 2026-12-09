@@ -245,20 +245,19 @@ function SendForm({
                         {rows.map((row, index) => (
                             <fieldset
                                 key={row.key}
-                                className="grid gap-3 rounded-md border border-line-soft p-3 sm:grid-cols-2"
+                                className="relative grid gap-3 rounded-md border border-line-soft p-3 sm:grid-cols-2"
                             >
-                                <legend className="flex items-center gap-2 px-1 text-sm font-semibold">
-                                    Signer {index + 1}
-                                    {rows.length > 1 && (
-                                        <TextButton
-                                            tone="danger"
-                                            onClick={() => setRows((current) => current.filter((each) => each !== row))}
-                                            className="text-xs font-normal"
-                                        >
-                                            Remove
-                                        </TextButton>
-                                    )}
-                                </legend>
+                                <legend className="px-1 text-sm font-semibold">Signer {index + 1}</legend>
+                                {/* (ai) Outside the legend, so the group is just "Signer 2" (A11Y-16). */}
+                                {rows.length > 1 && (
+                                    <TextButton
+                                        tone="danger"
+                                        onClick={() => setRows((current) => current.filter((each) => each !== row))}
+                                        className="absolute -top-2.5 right-3 bg-surface px-1 text-xs"
+                                    >
+                                        Remove<span className="sr-only"> signer {index + 1}</span>
+                                    </TextButton>
+                                )}
                                 <TextField
                                     label="Party"
                                     name={`signers[${index}][party]`}
@@ -402,8 +401,9 @@ function RequestCard({ agreement, request, me }: { agreement: string; request: S
                             options={{ preserveScroll: true }}
                         >
                             {({ processing }) => (
-                                <Button type="submit" variant="danger" disabled={processing}>
+                                <Button type="submit" variant="danger" processing={processing}>
                                     Withdraw
+                                    <span className="sr-only"> the request to sign version {request.version}</span>
                                 </Button>
                             )}
                         </Form>
@@ -482,7 +482,7 @@ function SigningLog({ agreement, log }: { agreement: string; log: Props['signing
                             </a>
                         </span>
                         <span className="block font-mono text-xs break-all text-ink-3">sha256 {entry.record_hash}</span>
-                        <span className="block font-mono text-xs break-all text-ink-faint">
+                        <span className="block font-mono text-xs break-all text-ink-3">
                             {entry.previous_record_hash ? `previous ${entry.previous_record_hash}` : 'first record'}
                         </span>
                         {entry.problem && <span className="block text-danger-ink">{entry.problem}</span>}

@@ -8,12 +8,15 @@ const tones = {
     warning: 'bg-warning-soft text-warning-ink ring-warning-line',
 };
 
+type Tone = keyof typeof tones;
+
 /**
- * (ai) The note after an action ("Archived.", "Too many attempts…"), floating at the bottom right (at the top it covered page actions) so it never pushes
- * the page down or moves the scroll. It closes with ✕ and fades on its own: confirmations after 4 seconds,
- * warnings after 8 (hovering keeps it open).
+ * (ai) The note after an action ("Archived.", "Too many attempts…"), floating at the bottom right so it never pushes
+ * the page down or moves the scroll. Confirmations fade after 6 seconds unless hovered or focused; warnings stay until
+ * dismissed with ✕, since they say what to do next (A11Y-12). Screen readers hear it through live regions that are
+ * always on the page, because some (VoiceOver) ignore a live region that appears with its text already in it.
  */
-export function Toast({ sample }: { sample?: { text: string; tone: keyof typeof tones } }) {
+export function Toast({ sample }: { sample?: { text: string; tone: Tone } }) {
     if (sample) return <Note text={sample.text} tone={sample.tone} onClose={() => {}} />;
     return <LiveToast />;
 }
@@ -21,8 +24,8 @@ export function Toast({ sample }: { sample?: { text: string; tone: keyof typeof 
 function LiveToast() {
     const page = usePage<SharedProps>();
     const { status, warning } = page.props;
-    const [note, setNote] = useState<{ text: string; tone: keyof typeof tones } | null>(null);
-    const [hovered, setHovered] = useState(false);
+    const [note, setNote] = useState<{ text: string; tone: Tone } | null>(null);
+    const [held, setHeld] = useState(false);
 
     useEffect(() => {
         // (ai) A flash message lasts one response, so each new page object with one is a new note.
@@ -31,17 +34,25 @@ function LiveToast() {
     }, [page]); // eslint-disable-line react-hooks/exhaustive-deps
 
     useEffect(() => {
-        if (!note || hovered) return;
-        const timer = window.setTimeout(() => setNote(null), note.tone === 'warning' ? 8000 : 4000);
+        if (!note || held || note.tone === 'warning') return;
+        const timer = window.setTimeout(() => setNote(null), 6000);
         return () => window.clearTimeout(timer);
-    }, [note, hovered]);
-
-    if (!note) return null;
+    }, [note, held]);
 
     return (
-        <div className="pointer-events-none fixed inset-x-4 bottom-6 z-50 flex justify-end sm:inset-x-auto sm:right-6">
-            <Note text={note.text} tone={note.tone} onClose={() => setNote(null)} onHover={setHovered} />
-        </div>
+        <>
+            <div role="status" aria-live="polite" className="sr-only">
+                {note?.tone === 'success' ? note.text : ''}
+            </div>
+            <div role="alert" aria-live="assertive" className="sr-only">
+                {note?.tone === 'warning' ? note.text : ''}
+            </div>
+            {note && (
+                <div className="pointer-events-none fixed inset-x-4 bottom-6 z-50 flex justify-end sm:inset-x-auto sm:right-6">
+                    <Note text={note.text} tone={note.tone} onClose={() => setNote(null)} onHold={setHeld} />
+                </div>
+            )}
+        </>
     );
 }
 
@@ -49,26 +60,29 @@ function Note({
     text,
     tone,
     onClose,
-    onHover,
+    onHold,
 }: {
     text: string;
-    tone: keyof typeof tones;
+    tone: Tone;
     onClose: () => void;
-    onHover?: (hovered: boolean) => void;
+    onHold?: (held: boolean) => void;
 }) {
     return (
         <div
-            role={tone === 'warning' ? 'alert' : 'status'}
-            onMouseEnter={() => onHover?.(true)}
-            onMouseLeave={() => onHover?.(false)}
+            onMouseEnter={() => onHold?.(true)}
+            onMouseLeave={() => onHold?.(false)}
+            onFocus={() => onHold?.(true)}
+            onBlur={() => onHold?.(false)}
             className={`toast pointer-events-auto flex max-w-sm items-start gap-3 rounded-md px-4 py-3 text-sm shadow-pop ring-1 ${tones[tone]}`}
         >
-            <p className="flex-1">{text}</p>
+            <p aria-hidden className="flex-1">
+                {text}
+            </p>
             <button
                 type="button"
-                aria-label="Dismiss"
+                aria-label={`Dismiss: ${text}`}
                 onClick={onClose}
-                className="-mt-0.5 -mr-1 rounded-sm px-1 opacity-60 hover:opacity-100"
+                className="-mt-1 -mr-1 inline-flex min-h-6 min-w-6 items-center justify-center rounded-sm hover:bg-surface/60"
             >
                 ✕
             </button>

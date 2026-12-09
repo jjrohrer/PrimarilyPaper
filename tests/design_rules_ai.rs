@@ -262,3 +262,36 @@ fn emails_use_only_token_colours() {
         stray.join("\n")
     );
 }
+
+/// (ai) Accessibility rules from the audit (docs/accessibility-audit.md), checked everywhere, the kit included:
+/// `ink-faint` is 2.3:1, too faint for text (A11Y-3), and a new-tab link must say so, which `ExternalLink` does
+/// (A11Y-22).
+#[test]
+fn text_is_never_faint_and_new_tabs_are_announced() {
+    let mut files = Vec::new();
+    all_files(Path::new(SCREENS), &mut files);
+    let faint = Regex::new(r"text-ink-faint\b").unwrap();
+    let mut problems = Vec::new();
+    for file in files {
+        let source = fs::read_to_string(&file).unwrap();
+        let name = file.to_string_lossy().replace('\\', "/");
+        if faint.is_match(&source) {
+            problems.push(format!("{name}: text-ink-faint is decoration only; use text-ink-3"));
+        }
+        if source.contains(r#"target="_blank""#) && !name.ends_with("ui/ExternalLink.tsx") {
+            problems.push(format!("{name}: open new tabs with ExternalLink"));
+        }
+    }
+    assert!(problems.is_empty(), "\n{}\n", problems.join("\n"));
+}
+
+fn all_files(dir: &Path, out: &mut Vec<PathBuf>) {
+    for entry in fs::read_dir(dir).unwrap() {
+        let path = entry.unwrap().path();
+        if path.is_dir() {
+            all_files(&path, out);
+        } else if matches!(path.extension().and_then(|e| e.to_str()), Some("tsx" | "ts")) {
+            out.push(path);
+        }
+    }
+}

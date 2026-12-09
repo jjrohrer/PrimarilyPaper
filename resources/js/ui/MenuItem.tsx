@@ -25,7 +25,7 @@ export function MenuItem({
             className={`flex w-full items-center justify-between gap-3 px-3 py-1.5 text-left hover:bg-surface-muted ${active ? 'bg-surface-muted' : ''} ${tone === 'danger' ? 'text-danger-ink' : ''} ${className}`}
         >
             <span className="min-w-0 truncate">{children}</span>
-            {shortcut && <kbd className="font-sans text-xs text-ink-faint">{shortcut}</kbd>}
+            {shortcut && <kbd className="font-sans text-xs text-ink-3">{shortcut}</kbd>}
         </button>
     );
 }

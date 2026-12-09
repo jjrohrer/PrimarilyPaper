@@ -1,7 +1,7 @@
 import { router } from '@inertiajs/react';
 import { useState } from 'react';
 
-import { Badge, Button, Card, flash, Page, SlideOver } from '../../../ui';
+import { Badge, Button, Card, ExternalLink, flash, Page, SlideOver } from '../../../ui';
 import { ExplainerCarousel } from '../../../explainers/ExplainerCarousel';
 import { StartDialog } from './StartDialog';
 import { TemplatePreview, type Preview } from './TemplatePreview';
@@ -66,25 +66,15 @@ export default function TemplatesIndex({ templates, preview }: { templates: Temp
                         </p>
                         <ul className="list-disc space-y-1 pl-5">
                             <li>
-                                <a
-                                    href="https://www.cooleygo.com/documents/form-employee-confidential-information-inventions-assignment-agreement/"
-                                    className="underline"
-                                    target="_blank"
-                                    rel="noreferrer"
-                                >
+                                <ExternalLink href="https://www.cooleygo.com/documents/form-employee-confidential-information-inventions-assignment-agreement/">
                                     Employee Confidential Information and Inventions Assignment Agreement
-                                </a>{' '}
+                                </ExternalLink>{' '}
                                 <span className="text-ink-3">(Cooley GO)</span>
                             </li>
                             <li>
-                                <a
-                                    href="https://www.cooleygo.com/documents/form-employee-offer-letter/"
-                                    className="underline"
-                                    target="_blank"
-                                    rel="noreferrer"
-                                >
+                                <ExternalLink href="https://www.cooleygo.com/documents/form-employee-offer-letter/">
                                     Employee offer letter
-                                </a>{' '}
+                                </ExternalLink>{' '}
                                 <span className="text-ink-3">(Cooley GO)</span>
                             </li>
                         </ul>
@@ -119,9 +109,10 @@ export default function TemplatesIndex({ templates, preview }: { templates: Temp
                                                     }
                                                 >
                                                     Use this template
+                                                    <span className="sr-only">: {template.title}</span>
                                                 </Button>
                                                 <Button variant="secondary" onClick={() => open(template)}>
-                                                    Preview
+                                                    Preview<span className="sr-only">: {template.title}</span>
                                                 </Button>
                                             </div>
                                         </div>

@@ -7,9 +7,9 @@ export function Table({ head, children }: { head: string[]; children: ReactNode 
             <table className="w-full text-left text-sm">
                 <thead className="border-b border-line bg-surface-muted text-ink-2">
                     <tr>
-                        {head.map((cell) => (
-                            <th key={cell} className="px-3 py-2 font-medium">
-                                {cell}
+                        {head.map((cell, index) => (
+                            <th key={index} scope="col" className="px-3 py-2 font-medium">
+                                {cell || <span className="sr-only">Actions</span>}
                             </th>
                         ))}
                     </tr>

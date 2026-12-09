@@ -11,28 +11,32 @@ interface Props extends InputHTMLAttributes<HTMLInputElement> {
 
 /** (ai) A labelled input with an optional hint and its validation error underneath. 16px text so phones don't zoom. */
 export function TextField({ label, name, error, hint, labelHidden = false, className = '', ...props }: Props) {
-    const id = useId();
+    const generated = useId();
+    const id = props.id ?? generated;
     const described = [hint && `${id}-hint`, error && `${id}-error`].filter(Boolean).join(' ') || undefined;
     return (
-        <label className={`block ${className}`}>
-            <span className={labelHidden ? 'sr-only' : 'text-sm font-medium text-ink-2'}>{label}</span>
+        <div className={`block ${className}`}>
+            <label htmlFor={id} className={labelHidden ? 'sr-only' : 'text-sm font-medium text-ink-2'}>
+                {label}
+            </label>
             <input
                 {...props}
+                id={id}
                 name={name}
                 aria-invalid={error ? true : undefined}
                 aria-describedby={described}
-                className={`mt-1 block w-full rounded-md border bg-surface px-3 py-2 text-base read-only:bg-surface-muted focus:border-accent focus:ring-2 focus:ring-accent-line focus:outline-none ${error ? 'border-danger-line' : 'border-line'}`}
+                className={`mt-1 block w-full rounded-md border bg-surface px-3 py-2 text-base read-only:bg-surface-muted focus:border-accent focus:ring-1 focus:ring-accent focus:outline-none ${error ? 'border-danger-ink' : 'border-line-strong'}`}
             />
             {hint && (
-                <span id={`${id}-hint`} className="mt-1 block text-sm text-ink-3">
+                <p id={`${id}-hint`} className="mt-1 block text-sm text-ink-3">
                     {hint}
-                </span>
+                </p>
             )}
             {error && (
-                <span id={`${id}-error`} className="mt-1 block text-sm text-danger-ink">
+                <p id={`${id}-error`} className="mt-1 block text-sm text-danger-ink">
                     {error}
-                </span>
+                </p>
             )}
-        </label>
+        </div>
     );
 }

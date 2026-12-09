@@ -9,7 +9,7 @@ export function RadioCard({
 }: Omit<InputHTMLAttributes<HTMLInputElement>, 'type' | 'title'> & { title: ReactNode; hint?: ReactNode }) {
     return (
         <label
-            className={`block cursor-pointer rounded-md border px-3 py-2 text-sm has-checked:border-accent has-checked:bg-accent-soft has-focus-visible:ring-2 has-focus-visible:ring-accent-line border-line ${className}`}
+            className={`block cursor-pointer rounded-md border px-3 py-2 text-sm has-checked:border-accent has-checked:bg-accent-soft has-focus-visible:ring-2 has-focus-visible:ring-accent-line border-line-strong ${className}`}
         >
             <input {...props} type="radio" className="mr-2 accent-action" />
             <span className="font-medium">{title}</span>
