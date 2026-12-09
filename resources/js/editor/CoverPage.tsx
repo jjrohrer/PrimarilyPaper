@@ -44,10 +44,13 @@ const HINTS: [RegExp, string][] = [
         /^party \d|^provider$|^customer$|^company$|^employee$/i,
         'The full legal name of the person or company, e.g. “Lumen Labs, Inc.” or “Sam Ortiz”.',
     ],
-    [/purpose/i, 'Why you’re sharing confidential information, e.g. “Sam Ortiz’s employment with Lumen Labs”.'],
+    [
+        /purpose/i,
+        'Why confidential information is being shared, e.g. “evaluating a potential supply agreement between the parties”.',
+    ],
     [/effective date/i, 'When the agreement starts, e.g. “January 5, 2027”, or “the date of the last signature”.'],
     [/governing law/i, 'The state or country whose law applies, e.g. “California”.'],
-    [/jurisdiction/i, 'Where disputes are heard, e.g. “the courts of San Francisco County, California”.'],
+    [/jurisdiction/i, 'Where disputes are heard: the place only, e.g. “San Francisco County, California”.'],
     [/term of confidentiality/i, 'How long information remains confidential after the agreement ends.'],
     [/term$/i, 'How long the agreement lasts, e.g. “1 year from the Effective Date”.'],
 ];

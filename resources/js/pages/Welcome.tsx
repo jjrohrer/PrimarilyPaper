@@ -1,6 +1,6 @@
 import { Link, usePage } from '@inertiajs/react';
 
-import { Card, CheckCopyLink, CopyBox, SiteFooter, HashFingerprint, LinkButton, Wordmark } from '../ui';
+import { Card, CopyBox, SiteFooter, HashFingerprint, LinkButton, Wordmark } from '../ui';
 import type { Fingerprint, SharedProps } from '../ui';
 
 interface Props {
@@ -16,6 +16,9 @@ export default function Welcome({ sample_clause, fingerprint }: Props) {
             <header className="mx-auto flex max-w-5xl items-center justify-between px-4 py-5 sm:px-6">
                 <Wordmark />
                 <nav className="flex items-center gap-4 text-sm">
+                    <Link href="/verify" className="text-stone-600 hover:text-stone-900">
+                        Verify a copy
+                    </Link>
                     {viewer ? (
                         <Link href="/agreements" className="font-medium underline">
                             Your agreements
@@ -48,9 +51,6 @@ export default function Welcome({ sample_clause, fingerprint }: Props) {
                             </LinkButton>
                         </div>
                     )}
-                    <div className="mt-6">
-                        <CheckCopyLink />
-                    </div>
                 </section>
 
                 <section className="grid gap-4 md:grid-cols-3">

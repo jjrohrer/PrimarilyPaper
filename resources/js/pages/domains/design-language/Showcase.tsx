@@ -246,7 +246,7 @@ export default function Showcase({ fingerprint }: { fingerprint: Fingerprint }) 
             </Entry>
             <Entry
                 name="CheckCopyLink"
-                use="The one pointer to the public checker (/verify): on the home page, Agreements and the Inbox."
+                use="The pointer to the public checker (/verify) on Agreements and the Inbox. The home page has it in the top bar."
             >
                 <CheckCopyLink />
             </Entry>

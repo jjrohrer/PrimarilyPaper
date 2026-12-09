@@ -734,3 +734,118 @@ async fn inviting_the_same_person_again_continues_their_review(app: Application)
 
     Ok(())
 }
+
+/// (ai) Sets one Cover Page field in a new draft and publishes it, as a sender editing after accepting a proposal.
+async fn publish_field(app: &Application, started: &Started, field: &str, value: &str) -> laravel::Result<()> {
+    let view = documents::status::current_in_team(started.team, started.id)
+        .await?
+        .unwrap();
+    let mut tree: Vec<Block> = documents::status::blocks_at(view.version_id).await?.unwrap();
+    tree.iter_mut().find(|block| block.id == field).unwrap().content = vec![Span::Text { text: value.into() }];
+    app.post(format!("/agreements/{}/drafts", started.id))
+        .acting_as(&started.user)
+        .json(json!({
+            "base_version_id": view.version_id,
+            "blocks": serde_json::to_string(&tree).unwrap(),
+            "summary": "Edited the Cover Page",
+        }))
+        .await
+        .assert_redirect();
+    app.post(format!("/agreements/{}/versions", started.id))
+        .acting_as(&started.user)
+        .form([("bump", "minor")])
+        .await
+        .assert_redirect();
+    Ok(())
+}
+
+// (ai) A lawyer's finding: the sender accepted "Acme Holdings, Inc.", then changed it before publishing, and the
+// update still said "Accepted: Acme Holdings, Inc.". Decisions are judged against the published text.
+#[laravel::test]
+async fn decisions_say_what_the_published_version_actually_says(app: Application) -> laravel::Result<()> {
+    let mail = mail::fake();
+    let started = start_nda(&app).await?;
+    publish(&app, &started).await?;
+    invite(&app, &started).await.assert_redirect();
+    let token = token_of(&mail.queued::<ReviewInvitationEmail>()[0].mailable().url);
+    let proposals = json!([
+        { "section_id": "cover-party-1", "text": "Acme Holdings, Inc.", "reason": "Our legal name." },
+        { "section_id": "cover-party-2", "text": "Globex Corporation", "reason": "Their legal name." }
+    ])
+    .to_string();
+    app.post(format!("/review/{token}"))
+        .json(json!({ "proposals": proposals, "response": "Names." }))
+        .await
+        .assert_redirect();
+
+    let (_, clusters) = suggestions::status::for_document(started.team, started.id)
+        .await?
+        .unwrap();
+    let ids: Vec<_> = clusters[0].suggestions.iter().map(|each| each.id).collect();
+    suggestions::ops::accept(started.team, started.id, &started.user, &ids[..1])
+        .await?
+        .unwrap();
+    suggestions::ops::reject(started.team, started.id, &ids[1..])
+        .await?
+        .unwrap();
+
+    // (ai) Accepted into a draft, not yet published: plainly accepted, nothing to correct.
+    let page = format!("/agreements/{}/review-invitations", started.id);
+    app.get(&page)
+        .acting_as(&started.user)
+        .await
+        .assert_inertia()
+        .equals("review.invitations.0.decisions.0.outcome", "accepted");
+
+    // (ai) Then the sender edits the accepted field and takes the rejected one's wording, and publishes.
+    publish_field(&app, &started, "cover-party-1", "Acme Holdings LLC").await?;
+    publish_field(&app, &started, "cover-party-2", "Globex Corporation").await?;
+    app.get(&page)
+        .acting_as(&started.user)
+        .await
+        .assert_inertia()
+        .equals("review.invitations.0.decisions.0.outcome", "accepted_with_changes")
+        .equals("review.invitations.0.decisions.0.published_text", "Acme Holdings LLC")
+        .equals("review.invitations.0.decisions.1.outcome", "adopted");
+    Ok(())
+}
+
+// (ai) A lawyer's finding: counsel who reviewed it heard nothing when everyone signed. They now get the executed
+// copy (the same email signers get) and their agreement list says it's signed.
+#[laravel::test]
+async fn counsel_who_reviewed_gets_the_executed_copy(app: Application) -> laravel::Result<()> {
+    let mail = mail::fake();
+    let started = start_nda(&app).await?;
+    publish(&app, &started).await?;
+    invite(&app, &started).await.assert_redirect();
+    let counsel = create_alex().await?;
+
+    app.post(format!("/agreements/{}/signatures", started.id))
+        .acting_as(&started.user)
+        .form([
+            ("signers[0][party]", "Party 2"),
+            ("signers[0][name]", "Pat Lee"),
+            ("signers[0][email]", "pat@globex.test"),
+        ])
+        .await
+        .assert_redirect();
+    let sent = mail.queued::<app::domains::signing::mail::SignatureRequestEmail>();
+    app.post(format!("/sign/{}", token_of(&sent[0].mailable().url)))
+        .form([("name", "Pat Lee"), ("consent", "1")])
+        .await
+        .assert_redirect();
+
+    let copies = mail.queued::<app::domains::signing::mail::SignedCopyEmail>();
+    assert!(
+        copies
+            .iter()
+            .any(|copy| copy.to().iter().any(|to| to.email() == "alex@globex.test")),
+        "counsel should get the executed copy"
+    );
+    app.get("/agreements")
+        .acting_as(&counsel)
+        .await
+        .assert_inertia()
+        .equals("shared.0.state", "Signed by all parties (version 1.0)");
+    Ok(())
+}

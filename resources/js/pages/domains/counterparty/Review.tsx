@@ -1,5 +1,5 @@
 import { router } from '@inertiajs/react';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 
 import { Button, Card, ClauseText, HashFingerprint, Page, TextArea } from '../../../ui';
 import type { Fingerprint, Section } from '../../../ui';
@@ -70,14 +70,39 @@ function Withdrawn({ review }: Props) {
 
 function Reviewing({ review }: Props) {
     const { action, title, version, sent_by, message, standard, sections, fingerprint, responded, decisions } = review;
-    const [proposals, setProposals] = useState<Proposal[]>([]);
+    // (ai) Unsent proposals are kept on this device, so a reload or a wrong click doesn't lose them (a reviewer lost
+    // three). Keyed by the version's fingerprint: a new link to the same version finds them again.
+    const draftKey = `review-draft:${fingerprint.hash}`;
+    const saved = readDraft(draftKey);
+    const [proposals, setProposals] = useState<Proposal[]>(saved?.proposals ?? []);
     const [drafting, setDrafting] = useState<string | null>(null);
-    const [note, setNote] = useState('');
+    const [note, setNote] = useState(saved?.note ?? '');
     const [error, setError] = useState<string | null>(null);
     const [sending, setSending] = useState(false);
     const byId = new Map(sections.map((section) => [section.id, section]));
     const takesChange = (section: Section) =>
         standard !== null && (section.kind === 'clause' || section.kind === 'paragraph');
+
+    const unsent = proposals.length > 0 || note.trim() !== '';
+    useEffect(() => {
+        writeDraft(draftKey, unsent ? { proposals, note } : null);
+    }, [draftKey, proposals, note, unsent]);
+    useEffect(() => {
+        if (!unsent) return;
+        const warn = (event: BeforeUnloadEvent) => event.preventDefault();
+        window.addEventListener('beforeunload', warn);
+        // (ai) Leaving through a link in the app: ask, unless it's this page's own answer being sent.
+        const off = router.on(
+            'before',
+            (event) =>
+                event.detail.visit.method !== 'get' ||
+                window.confirm('Your proposals have not been sent. They are saved on this device. Leave this page?'),
+        );
+        return () => {
+            window.removeEventListener('beforeunload', warn);
+            off();
+        };
+    }, [unsent]);
 
     const send = (ready: boolean) => {
         setSending(true);
@@ -96,6 +121,7 @@ function Reviewing({ review }: Props) {
                 onSuccess: () => {
                     setProposals([]);
                     setNote('');
+                    writeDraft(draftKey, null);
                 },
                 onError: (errors) => setError(errors.proposals ?? Object.values(errors)[0] ?? 'Please try again.'),
                 onFinish: () => setSending(false),
@@ -205,6 +231,7 @@ function Reviewing({ review }: Props) {
             <div className="mt-8 space-y-6">
                 {proposals.length > 0 && (
                     <Card title={`Your proposals (${proposals.length})`}>
+                        <p className="mb-2 text-xs text-stone-500">Not sent yet. Saved on this device.</p>
                         <ul className="divide-y divide-stone-200 text-sm">
                             {proposals.map((proposal) => {
                                 const section = byId.get(proposal.section_id);
@@ -345,4 +372,28 @@ function place(section: Section | undefined) {
 /** (ai) The publisher's licence credit (CC BY) isn't open to negotiation, so it gets no "Propose a change". */
 function isCredit(section: Section): boolean {
     return /^Based on the .* used under the Creative Commons/i.test(section.text);
+}
+
+interface Draft {
+    proposals: Proposal[];
+    note: string;
+}
+
+/** (ai) This device's unsent proposals for a version, if any. Storage can be blocked; then there's simply no draft. */
+function readDraft(key: string): Draft | null {
+    try {
+        const raw = window.localStorage.getItem(key);
+        return raw ? (JSON.parse(raw) as Draft) : null;
+    } catch {
+        return null;
+    }
+}
+
+function writeDraft(key: string, draft: Draft | null) {
+    try {
+        if (draft) window.localStorage.setItem(key, JSON.stringify(draft));
+        else window.localStorage.removeItem(key);
+    } catch {
+        // (ai) Private mode or blocked storage: the leave-page warning still protects the work.
+    }
 }

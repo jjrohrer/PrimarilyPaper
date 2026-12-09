@@ -4,6 +4,7 @@ use laravel::str::{self, Uuid};
 use laravel::time::{Dates, Timestamp, ToSpan};
 use laravel::url;
 
+use super::Outcome;
 use super::mail::{ReviewInvitationEmail, ReviewReminderEmail, ReviewUpdateEmail, ReviewWithdrawnEmail};
 use super::models::ReviewInvitation;
 use super::{
@@ -15,7 +16,7 @@ use crate::domains::documents::edits::{self, Edit};
 use crate::domains::documents::{self, DocumentViewDto};
 use crate::domains::hashing;
 use crate::domains::inbox::{self, InboxTone, NewInboxItemDto};
-use crate::domains::suggestions::{self, NewClusterDto, NewSuggestionDto, SuggestionRefusal, SuggestionStatus};
+use crate::domains::suggestions::{self, NewClusterDto, NewSuggestionDto, SuggestionRefusal};
 use crate::models::User;
 
 /// (ai) Invites someone on the other side to review the newest published version of one of the team's agreements:
@@ -283,19 +284,33 @@ pub async fn send_update(
             .await?;
     }
 
-    let line = |decision: &super::DecisionDto| {
-        let text: String = decision.text.chars().take(160).collect();
-        let more = if decision.text.chars().count() > 160 { "…" } else { "" };
-        if text.is_empty() {
-            decision.section.clone()
+    let clip = |text: &str| {
+        let short: String = text.chars().take(160).collect();
+        if text.chars().count() > 160 {
+            format!("{short}…")
         } else {
-            format!("{}: {text}{more}", decision.section)
+            short
         }
     };
-    let pick = |wanted: &[SuggestionStatus]| -> Vec<String> {
+    let line = |decision: &super::DecisionDto| {
+        let mut line = if decision.text.is_empty() {
+            decision.section.clone()
+        } else {
+            format!("{}: {}", decision.section, clip(&decision.text))
+        };
+        match (decision.outcome, &decision.published_text) {
+            (Outcome::AcceptedWithChanges, Some(now)) => {
+                line.push_str(&format!(" (accepted with changes; now reads: {})", clip(now)))
+            }
+            (Outcome::Adopted, _) => line.push_str(" (adopted in the published text)"),
+            _ => {}
+        }
+        line
+    };
+    let pick = |wanted: &[Outcome]| -> Vec<String> {
         decisions
             .iter()
-            .filter(|each| wanted.contains(&each.status))
+            .filter(|each| wanted.contains(&each.outcome))
             .map(line)
             .collect()
     };
@@ -321,9 +336,9 @@ pub async fn send_update(
             } else {
                 invitation.content_hash.clone()
             },
-            accepted: pick(&[SuggestionStatus::Accepted]),
-            declined: pick(&[SuggestionStatus::Rejected, SuggestionStatus::Superseded]),
-            open: pick(&[SuggestionStatus::Open]),
+            accepted: pick(&[Outcome::Accepted, Outcome::AcceptedWithChanges, Outcome::Adopted]),
+            declined: pick(&[Outcome::NotAccepted]),
+            open: pick(&[Outcome::Open]),
             note: note.map(str::trim).filter(|note| !note.is_empty()).map(str::to_string),
             url: url::to(&format!("/review/{token}")),
         })

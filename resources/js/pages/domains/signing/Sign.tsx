@@ -180,8 +180,7 @@ function SignatureForm({ action, me, version }: { action: string; me: Signer; ve
                                 <TextField
                                     label="Type your full name to sign"
                                     name="name"
-                                    defaultValue={me.name}
-                                    autoComplete="name"
+                                    autoComplete="off"
                                     error={errors.name}
                                     required
                                 />

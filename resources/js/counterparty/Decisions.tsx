@@ -1,32 +1,48 @@
 import { Badge } from '../ui';
 
-/** (ai) One of the other side's proposals and what became of it (`counterparty::DecisionDto`). */
+/** (ai) One of the counterparty's proposals and what became of it (`counterparty::DecisionDto`). */
 export interface Decision {
     section: string;
     text: string;
     reason: string;
     status: 'open' | 'accepted' | 'rejected' | 'superseded';
+    /** (ai) Judged against the newest published version, so it never claims more than the agreement says. */
+    outcome: 'accepted' | 'accepted_with_changes' | 'adopted' | 'not_accepted' | 'open';
+    /** (ai) What the published version says, where that isn't what they proposed. */
+    published_text: string | null;
 }
 
-const badge: Record<Decision['status'], { tone: 'neutral' | 'info' | 'concern'; label: string }> = {
-    accepted: { tone: 'info', label: '✓ Accepted' },
-    rejected: { tone: 'neutral', label: 'Not accepted' },
-    superseded: { tone: 'neutral', label: 'Not accepted' },
-    open: { tone: 'concern', label: 'Still open' },
+const badge: Record<Decision['outcome'], { tone: 'neutral' | 'info' | 'concern'; label: string }> = {
+    accepted: { tone: 'info', label: 'Accepted' },
+    accepted_with_changes: { tone: 'concern', label: 'Accepted with changes' },
+    adopted: { tone: 'info', label: 'Adopted' },
+    not_accepted: { tone: 'neutral', label: 'Not accepted' },
+    open: { tone: 'concern', label: 'Open' },
 };
 
-/** (ai) The other side's proposals with what was decided on each; shown to the sender and to the other side. */
+/** (ai) The counterparty's proposals with what was decided on each; shown to the sender and to the counterparty. */
 export function Decisions({ decisions }: { decisions: Decision[] }) {
     return (
         <ul className="divide-y divide-stone-200 rounded-md border border-stone-200 text-sm">
             {decisions.map((decision, index) => (
                 <li key={index} className="space-y-1 px-3 py-2">
                     <div className="flex flex-wrap items-center gap-2">
-                        <Badge tone={badge[decision.status].tone}>{badge[decision.status].label}</Badge>
+                        <Badge tone={badge[decision.outcome].tone}>{badge[decision.outcome].label}</Badge>
                         <span className="font-medium">{decision.section}</span>
                     </div>
-                    {decision.text && <p className="whitespace-pre-wrap">{decision.text}</p>}
-                    {decision.reason && <p className="text-stone-600">Why: {decision.reason}</p>}
+                    {decision.text && (
+                        <p className="whitespace-pre-wrap">
+                            {decision.published_text && <span className="text-stone-500">Proposed: </span>}
+                            {decision.text}
+                        </p>
+                    )}
+                    {decision.published_text && (
+                        <p className="whitespace-pre-wrap">
+                            <span className="text-stone-500">Published text: </span>
+                            {decision.published_text}
+                        </p>
+                    )}
+                    {decision.reason && <p className="text-stone-600">Reason: {decision.reason}</p>}
                 </li>
             ))}
         </ul>

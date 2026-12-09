@@ -647,6 +647,9 @@ async fn complete(request: &SignatureRequest, signers: &[Signer]) -> laravel::Re
     if let Some(sender) = User::find(request.sent_by).await? {
         recipients.push(sender.email.to_lowercase());
     }
+    // (ai) Counsel who reviewed it get the executed copy too, as they would be copied on completion elsewhere.
+    let reviewers = crate::domains::counterparty::status::reviewer_emails(request.document_id).await?;
+    recipients.extend(reviewers.iter().cloned());
     recipients.sort();
     recipients.dedup();
     for email in recipients {
@@ -685,6 +688,33 @@ async fn complete(request: &SignatureRequest, signers: &[Signer]) -> laravel::Re
                     signer_count(signers.len())
                 )),
                 link: Some(format!("/signatures/{}", signer.id)),
+            },
+        )
+        .await?;
+    }
+
+    // (ai) Reviewers with an account (counsel) hear it in the app too; signers and the sender were told above.
+    for email in &reviewers {
+        if signers.iter().any(|signer| signer.email.eq_ignore_ascii_case(email)) {
+            continue;
+        }
+        let Some(account) = User::first_where(User::email.eq(email.as_str())).await? else {
+            continue;
+        };
+        if account.id == request.sent_by {
+            continue;
+        }
+        inbox::ops::deliver(
+            account.id,
+            NewInboxItemDto {
+                tone: InboxTone::Success,
+                title: format!("Everyone signed {}", request.title),
+                body: Some(format!(
+                    "Version {} is signed by all parties ({}). The signed text and signature record were emailed to you.",
+                    request.version,
+                    signer_count(signers.len())
+                )),
+                link: None,
             },
         )
         .await?;

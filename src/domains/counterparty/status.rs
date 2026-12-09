@@ -2,10 +2,11 @@ use laravel::str::Uuid;
 
 use super::models::ReviewInvitation;
 use super::{
-    ChangesSinceDto, DecisionDto, InvitationDto, NoteDto, ResponseDto, ReviewPageDto, ReviewWaitingDto, ReviewerKey,
-    ReviewerViewDto, SinceReviewDto,
+    ChangesSinceDto, DecisionDto, InvitationDto, NoteDto, Outcome, ResponseDto, ReviewPageDto, ReviewWaitingDto,
+    ReviewerKey, ReviewerViewDto, SinceReviewDto,
 };
 use crate::domains::documents::diff::Change;
+use crate::domains::suggestions::SuggestionStatus;
 use crate::domains::{documents, hashing, suggestions, templates};
 use crate::models::User;
 
@@ -135,7 +136,10 @@ pub async fn shared_with(user: &User) -> laravel::Result<Vec<super::SharedDto>> 
             .await?
             .map(|user| user.name)
             .unwrap_or_default();
-        let state = if invitation.withdrawn_at.is_some() {
+        let signed = crate::domains::signing::status::signed_version(invitation.document_id).await?;
+        let state = if let Some(version) = signed {
+            format!("Signed by all parties (version {version})")
+        } else if invitation.withdrawn_at.is_some() {
             "Review withdrawn".to_string()
         } else if invitation.responded_at.is_some() && invitation.proposals > 0 {
             format!(
@@ -158,6 +162,22 @@ pub async fn shared_with(user: &User) -> laravel::Result<Vec<super::SharedDto>> 
         });
     }
     Ok(shared)
+}
+
+/// (ai) Everyone asked to review this agreement whose request wasn't withdrawn (counsel, usually): they get the
+/// executed copy when everyone has signed.
+pub async fn reviewer_emails(document_id: Uuid) -> laravel::Result<Vec<String>> {
+    let mut emails: Vec<String> = ReviewInvitation::query()
+        .filter(ReviewInvitation::document_id.eq(document_id))
+        .filter(ReviewInvitation::withdrawn_at.is_null())
+        .get()
+        .await?
+        .into_iter()
+        .map(|invitation| invitation.email.to_lowercase())
+        .collect();
+    emails.sort();
+    emails.dedup();
+    Ok(emails)
 }
 
 /// (ai) Invitations to review sent to this person's email, on any team, that they haven't answered and that weren't
@@ -319,6 +339,19 @@ pub(super) async fn decisions(
     let Some((_, clusters)) = suggestions::status::for_document(team_id, document_id).await? else {
         return Ok(Vec::new());
     };
+    // (ai) Each section as the newest published version has it, and as the latest draft has it, to judge what
+    // really became of each proposal.
+    let sections = |view: Option<documents::DocumentViewDto>| -> std::collections::HashMap<String, String> {
+        view.map(|view| {
+            view.sections
+                .into_iter()
+                .map(|section| (section.id, section.text))
+                .collect()
+        })
+        .unwrap_or_default()
+    };
+    let published = sections(documents::status::published_in_team(team_id, document_id).await?);
+    let latest = sections(documents::status::current_in_team(team_id, document_id).await?);
 
     Ok(clusters
         .into_iter()
@@ -327,21 +360,53 @@ pub(super) async fn decisions(
             cluster
                 .suggestions
                 .into_iter()
-                .map(|suggestion| DecisionDto {
-                    section: suggestion.section.unwrap_or(suggestion.section_id),
-                    text: suggestion
+                .map(|suggestion| {
+                    let text = suggestion
                         .words
                         .iter()
                         .filter(|word| word.change != Change::Removed)
                         .map(|word| word.text.as_str())
                         .collect::<Vec<_>>()
-                        .join(" "),
-                    reason: suggestion.rationale,
-                    status: suggestion.status,
+                        .join(" ");
+                    let reword = suggestion.kind == "reword";
+                    let in_published = published.get(&suggestion.section_id);
+                    let reads_as_proposed = |map: &std::collections::HashMap<String, String>| {
+                        map.get(&suggestion.section_id)
+                            .is_some_and(|now| words(now) == words(&text))
+                    };
+                    let outcome = match suggestion.status {
+                        SuggestionStatus::Open => Outcome::Open,
+                        // (ai) Published as proposed, or accepted into a draft not yet published: nothing to correct.
+                        SuggestionStatus::Accepted
+                            if !reword || reads_as_proposed(&published) || reads_as_proposed(&latest) =>
+                        {
+                            Outcome::Accepted
+                        }
+                        SuggestionStatus::Accepted if in_published.is_some() => Outcome::AcceptedWithChanges,
+                        SuggestionStatus::Accepted => Outcome::Accepted,
+                        _ if reword && reads_as_proposed(&published) => Outcome::Adopted,
+                        _ => Outcome::NotAccepted,
+                    };
+                    DecisionDto {
+                        section: suggestion.section.unwrap_or(suggestion.section_id.clone()),
+                        // (ai) Where the published text isn't what they proposed, they see what it says instead.
+                        published_text: (outcome == Outcome::AcceptedWithChanges)
+                            .then(|| in_published.cloned())
+                            .flatten(),
+                        text,
+                        reason: suggestion.rationale,
+                        status: suggestion.status,
+                        outcome,
+                    }
                 })
                 .collect()
         })
         .unwrap_or_default())
+}
+
+/// (ai) Text compared word by word, so spacing and line breaks don't count as a change.
+fn words(text: &str) -> Vec<&str> {
+    text.split_whitespace().collect()
 }
 
 pub(super) fn short(number: &str) -> String {

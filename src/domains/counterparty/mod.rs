@@ -90,6 +90,24 @@ pub struct DecisionDto {
     pub text: String,
     pub reason: String,
     pub status: SuggestionStatus,
+    /// (ai) What the newest published version actually says, judged against their proposal, so a decision never
+    /// claims more than the agreement does (a lawyer found "Accepted: 3 years" beside a version that said 2).
+    pub outcome: Outcome,
+    /// (ai) The published text, when it differs from what they proposed.
+    pub published_text: Option<String>,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "snake_case")]
+pub enum Outcome {
+    /// (ai) Accepted, and published as proposed.
+    Accepted,
+    /// (ai) Accepted, then edited before publishing: the published text differs.
+    AcceptedWithChanges,
+    /// (ai) Not accepted as a suggestion, but the published text says what they proposed.
+    Adopted,
+    NotAccepted,
+    Open,
 }
 
 /// (ai) An agreement someone outside the team was asked about (to review or to sign), for that person's agreement
