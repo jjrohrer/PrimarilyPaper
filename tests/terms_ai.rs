@@ -348,3 +348,78 @@ fn a_new_change_goes_right_after_the_cover_page() {
     assert!(text.find("Party 1:").unwrap() < changes);
     assert!(changes < text.find("Each party keeps").unwrap());
 }
+
+#[test]
+fn every_template_publishes_a_standard_terms_fingerprint_the_checker_knows() {
+    // (ai) check_pdf.py names a PDF's standard from its own table; it must hold every template's fingerprint.
+    let checker = include_str!("../resources/checker/check_pdf.py");
+    for template in app::domains::templates::status::all().unwrap() {
+        assert_eq!(
+            template.standard_sha256.len(),
+            64,
+            "{} has a Standard Terms block",
+            template.slug
+        );
+        let name = format!("{} {}", template.publisher, template.title);
+        assert!(
+            checker.contains(&format!("\"{}\": (\"{name}\"", template.standard_sha256)),
+            "check_pdf.py knows {name}"
+        );
+        assert!(checker.contains(&template.source_commit), "and its upstream commit");
+    }
+}
+
+#[test]
+fn the_standard_terms_check_ignores_the_cover_page_and_changes_but_not_the_terms() {
+    use app::domains::documents::blocks::Effect;
+    use app::domains::documents::edits::{self, Edit};
+    let (template, tree) = app::domains::templates::status::find("common-paper-mutual-nda")
+        .unwrap()
+        .unwrap();
+    let name = format!("{} {}", template.publisher, template.title);
+    let check = |tree: &[Block]| {
+        let text = blocks::compile(tree).unwrap().canonical_text;
+        app::domains::templates::status::check_standard(Some(&name), &text)
+            .unwrap()
+            .unwrap()
+    };
+    assert!(check(&tree).matches);
+
+    // (ai) Filling in the Cover Page and adding a Change leaves the Standard Terms as published.
+    let mut deal = tree.clone();
+    deal.iter_mut()
+        .find(|block| block.id == "cover-party-1")
+        .unwrap()
+        .content = vec![Span::Text {
+        text: "Lumen Labs, Inc.".into(),
+    }];
+    let target = deal
+        .iter()
+        .find(|block| block.kind == BlockKind::Clause)
+        .unwrap()
+        .id
+        .clone();
+    let deal = edits::apply(
+        &deal,
+        &Edit::AddChange {
+            section_id: "change-1".into(),
+            target,
+            effect: Effect::AddsTo,
+            content: vec![Span::Text {
+                text: "Also return all notes.".into(),
+            }],
+        },
+    )
+    .unwrap();
+    assert!(check(&deal).matches);
+
+    // (ai) Changing a word of the terms themselves is caught.
+    let mut edited = deal.clone();
+    let clause = edited.iter_mut().find(|block| block.kind == BlockKind::Clause).unwrap();
+    clause.content = vec![Span::Text {
+        text: "Something else entirely.".into(),
+    }];
+    let result = check(&edited);
+    assert!(!result.matches);
+    assert_ne!(result.actual.as_deref(), Some(result.expected.as_str()));
+}

@@ -194,6 +194,10 @@ pub async fn for_signer(key: SignerKey<'_>) -> laravel::Result<Option<SignerView
         record_number: request.record_number,
         record_hash: request.record_hash.clone(),
         seals,
+        standard_check: crate::domains::templates::status::check_standard(
+            view.standard.as_deref(),
+            &view.canonical_text,
+        )?,
         document_id: request.document_id,
         version_id: request.version_id,
         action,

@@ -4,19 +4,29 @@ use laravel::inertia::{self, Page, props};
 use laravel::prelude::*;
 
 use super::status;
+use crate::domains::templates;
 use crate::models::User;
 
 pub async fn index() -> laravel::Result<Page> {
     let verify: Option<super::VerifyDto> = None;
+    let standards = templates::status::all()?;
 
-    Ok(inertia::render("domains/verification/Verify", props! { verify }))
+    Ok(inertia::render(
+        "domains/verification/Verify",
+        props! { verify, standards },
+    ))
 }
 
 pub async fn show(Params(hash): Params<String>, request: Request) -> laravel::Result<Page> {
     let viewer: Option<User> = request.user().await?;
     let verify = status::verify(&hash, viewer.as_ref()).await?;
+    // (ai) The published standards, so a dropped PDF's Standard Terms can be named in the browser.
+    let standards = templates::status::all()?;
 
-    Ok(inertia::render("domains/verification/Verify", props! { verify }))
+    Ok(inertia::render(
+        "domains/verification/Verify",
+        props! { verify, standards },
+    ))
 }
 
 /// (ai) `GET /verify/check_pdf.py`: the open-source checker the PDFs point to, as a plain download.

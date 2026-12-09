@@ -22,6 +22,27 @@ pub struct TemplateSummaryDto {
     pub license: String,
     pub license_url: String,
     pub clauses: usize,
+    /// (ai) The upstream file it was converted from, at a fixed commit, with that file's SHA-256.
+    pub source_file: String,
+    pub source_commit: String,
+    pub source_file_sha256: String,
+    /// (ai) SHA-256 of its Standard Terms block as it reads in an agreement (`blocks::standard_terms`).
+    pub standard_sha256: String,
+}
+
+/// (ai) How an agreement's Standard Terms compare with the published standard it names.
+#[derive(Clone, Debug, PartialEq, Serialize)]
+pub struct StandardCheckDto {
+    /// (ai) "Common Paper Mutual Non-Disclosure Agreement".
+    pub name: String,
+    /// (ai) The template's published Standard Terms fingerprint.
+    pub expected: String,
+    /// (ai) This agreement's, cut from its signed text; None when no Standard Terms block could be found.
+    pub actual: Option<String>,
+    pub matches: bool,
+    pub source_url: String,
+    pub source_file: String,
+    pub source_commit: String,
 }
 
 /// (ai) A template with its text, compiled as the agreement would read.
@@ -41,5 +62,8 @@ struct TemplateFile {
     source_url: String,
     license: String,
     license_url: String,
+    source_file: String,
+    source_commit: String,
+    source_file_sha256: String,
     blocks: Vec<Block>,
 }

@@ -5,6 +5,7 @@ import { Button, Card, ClauseText, HashFingerprint, Page, TextArea } from '../..
 import type { Fingerprint, Section } from '../../../ui';
 import { Decisions, type Decision } from '../../../counterparty/Decisions';
 import { NetChanges, type NetChange } from '../../../versions/NetChanges';
+import { StandardBadge, type StandardCheck } from '../../../verification/StandardBadge';
 import { when } from '../../../signing/SignerList';
 
 type Effect = 'replaces' | 'adds_to' | 'removes';
@@ -33,6 +34,7 @@ interface Props {
         withdrawn_at: string | null;
         notes: { author: string; body: string; created_at: string }[];
         changes_since: { since: string; changes: NetChange[] } | null;
+        standard_check: StandardCheck | null;
     };
 }
 
@@ -152,6 +154,11 @@ function Reviewing({ review }: Props) {
                 Nothing changes until {sent_by} accepts.
             </p>
 
+            {review.standard_check && (
+                <div className="mb-4">
+                    <StandardBadge check={review.standard_check} />
+                </div>
+            )}
             <article className="space-y-3 rounded-lg border border-stone-200 bg-white p-6 leading-relaxed sm:p-8">
                 {sections.map((section) => (
                     <div

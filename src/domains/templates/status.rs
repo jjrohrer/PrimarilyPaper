@@ -1,4 +1,4 @@
-use super::{TemplateFile, TemplatePreviewDto, TemplateSummaryDto};
+use super::{StandardCheckDto, TemplateFile, TemplatePreviewDto, TemplateSummaryDto};
 use crate::domains::documents::blocks::{self, Block, BlockKind};
 
 /// (ai) Compiled in, so every deployment offers the same, reviewed texts. Order is the order people see.
@@ -34,7 +34,39 @@ fn summary(file: &TemplateFile) -> TemplateSummaryDto {
         license: file.license.clone(),
         license_url: file.license_url.clone(),
         clauses: count_clauses(&file.blocks),
+        source_file: file.source_file.clone(),
+        source_commit: file.source_commit.clone(),
+        source_file_sha256: file.source_file_sha256.clone(),
+        standard_sha256: blocks::compile(&file.blocks)
+            .ok()
+            .and_then(|compiled| blocks::standard_terms_fingerprint(&compiled.canonical_text))
+            .unwrap_or_default(),
     }
+}
+
+/// (ai) Checks an agreement's Standard Terms against the standard it names ("Common Paper Mutual Non-Disclosure
+/// Agreement"), from its signed text. None when it names no standard we publish.
+pub fn check_standard(standard: Option<&str>, canonical_text: &str) -> laravel::Result<Option<StandardCheckDto>> {
+    let Some(standard) = standard else {
+        return Ok(None);
+    };
+    let Some(file) = files()?
+        .into_iter()
+        .find(|file| format!("{} {}", file.publisher, file.title) == standard)
+    else {
+        return Ok(None);
+    };
+    let template = summary(&file);
+    let actual = blocks::standard_terms_fingerprint(canonical_text);
+    Ok(Some(StandardCheckDto {
+        name: standard.to_string(),
+        matches: actual.as_deref() == Some(template.standard_sha256.as_str()),
+        expected: template.standard_sha256,
+        actual,
+        source_url: template.source_url,
+        source_file: template.source_file,
+        source_commit: template.source_commit,
+    }))
 }
 
 pub fn all() -> laravel::Result<Vec<TemplateSummaryDto>> {

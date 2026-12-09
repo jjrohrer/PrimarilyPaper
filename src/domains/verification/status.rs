@@ -5,7 +5,7 @@ use super::{MatchDto, PrintoutDto, SignedPrintDto, VerifyDto};
 use crate::domains::documents::{self, DocumentViewDto};
 use crate::domains::signing::{SignedFile, SignerKey};
 use crate::domains::versioning::VersionStatus;
-use crate::domains::{hashing, signing, teams};
+use crate::domains::{hashing, signing, teams, templates};
 use crate::models::User;
 
 /// (ai) What the public verify page says about a hash: which published versions it is, and their signatures.
@@ -161,6 +161,7 @@ async fn lay_out(view: DocumentViewDto, layout: Layout) -> laravel::Result<Print
         published_at,
         sections: view.sections,
         verify_url,
+        standard_check: templates::status::check_standard(view.standard.as_deref(), &view.canonical_text)?,
         canonical_text: view.canonical_text,
         pdf_url: layout.pdf_url,
         text_url: layout.text_url,

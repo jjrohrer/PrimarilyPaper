@@ -16,6 +16,9 @@ export interface Template {
     license: string;
     license_url: string;
     clauses: number;
+    source_file: string;
+    source_commit: string;
+    standard_sha256: string;
 }
 
 /**
@@ -110,6 +113,12 @@ export default function TemplatesIndex({ templates, preview }: { templates: Temp
                                                 <span>{template.publisher}</span>
                                                 <Badge>{template.license}</Badge>
                                                 <span>{template.clauses} clauses</span>
+                                            </p>
+                                            <p
+                                                className="font-mono text-[11px] break-all text-stone-400"
+                                                title={`Converted from ${template.source_url}/blob/${template.source_commit}/${template.source_file}`}
+                                            >
+                                                Standard Terms sha256 {template.standard_sha256}
                                             </p>
                                             <div className="mt-auto flex gap-2">
                                                 <Button

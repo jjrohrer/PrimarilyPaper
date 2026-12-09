@@ -143,6 +143,8 @@ pub struct ReviewerViewDto {
     pub notes: Vec<NoteDto>,
     /// (ai) On a newer version than the one they last answered on: what changed since, section by section.
     pub changes_since: Option<ChangesSinceDto>,
+    /// (ai) Whether its Standard Terms are word for word the published standard it names.
+    pub standard_check: Option<crate::domains::templates::StandardCheckDto>,
 }
 
 /// (ai) A comment from the sender's side on the other side's proposals.

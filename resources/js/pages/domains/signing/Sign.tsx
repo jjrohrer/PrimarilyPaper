@@ -2,6 +2,7 @@ import { Form, Link } from '@inertiajs/react';
 import { useState } from 'react';
 
 import { Button, Card, ClauseText, Page, TextArea, TextField } from '../../../ui';
+import { StandardBadge, type StandardCheck } from '../../../verification/StandardBadge';
 import type { Fingerprint, Section } from '../../../ui';
 import { SignatureBlock, type SignedFiles } from '../../../signing/SignatureBlock';
 import { when, type Signer } from '../../../signing/SignerList';
@@ -14,6 +15,7 @@ interface Props {
         version: string;
         sent_by: string;
         sent_by_me: boolean;
+        standard_check: StandardCheck | null;
         state: 'open' | 'completed' | 'declined' | 'cancelled';
         me: Signer;
         signers: Signer[];
@@ -42,6 +44,11 @@ export default function Sign({ signing }: Props) {
             title={title}
         >
             {!canSign && <Outcome state={state} me={me} />}
+            {signing.standard_check && (
+                <div className="mb-4">
+                    <StandardBadge check={signing.standard_check} />
+                </div>
+            )}
 
             <article className="space-y-3 rounded-lg border border-stone-200 bg-white p-6 leading-relaxed sm:p-8">
                 {sections.map((section) => (

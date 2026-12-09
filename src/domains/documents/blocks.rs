@@ -461,6 +461,27 @@ fn legal_text(sections: &[SectionDto]) -> String {
 
 /// (ai) A fingerprint of an agreement's standard terms: its clauses and paragraphs (with everything nested in them),
 /// leaving out the title, the Cover Page and the Changes. An agreement on standard terms keeps this unchanged.
+/// (ai) The Standard Terms block of a signed text, cut by a fixed rule anyone can repeat: from the first top-level
+/// clause line ("1. …") up to, not including, the publisher's credit line ("Based on the …"), with exactly one
+/// newline at the end. Cover Page lines read "Heading: value" and Changes "Change N …", so neither is mistaken for
+/// clause 1. None for an agreement with no numbered terms or no credit (written from scratch).
+pub fn standard_terms(canonical_text: &str) -> Option<String> {
+    let lines: Vec<&str> = canonical_text.lines().collect();
+    let start = lines.iter().position(|line| line.starts_with("1. "))?;
+    let end = start
+        + lines[start..]
+            .iter()
+            .position(|line| line.starts_with("Based on the "))?;
+    let block = lines[start..end].join("\n");
+    Some(format!("{}\n", block.trim_end()))
+}
+
+/// (ai) SHA-256 of the Standard Terms block (`standard_terms`): the same for every agreement on the same, unchanged
+/// standard, whatever its Cover Page and Changes say.
+pub fn standard_terms_fingerprint(canonical_text: &str) -> Option<String> {
+    standard_terms(canonical_text).map(|text| hashing::sha256(&text))
+}
+
 pub fn standard_fingerprint(blocks: &[Block]) -> String {
     let standard: Vec<&Block> = blocks
         .iter()

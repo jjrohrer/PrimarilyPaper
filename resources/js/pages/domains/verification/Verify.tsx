@@ -5,6 +5,7 @@ import { Badge, Button, Card, FileDrop, HashFingerprint, Page, TextArea, TextFie
 import type { Fingerprint } from '../../../ui';
 import { when } from '../../../signing/SignerList';
 import { checkPdf, type PdfCheck } from '../../../verification/checkPdf';
+import { StandardBadge } from '../../../verification/StandardBadge';
 import { sha256 } from '../../../verification/checkText';
 
 interface Completed {
@@ -16,7 +17,17 @@ interface Completed {
     signed_fingerprint: string | null;
 }
 
+interface Standard {
+    title: string;
+    publisher: string;
+    source_url: string;
+    source_file: string;
+    source_commit: string;
+    standard_sha256: string;
+}
+
 interface Props {
+    standards: Standard[];
     verify: {
         hash: string;
         well_formed: boolean;
@@ -29,7 +40,7 @@ interface Props {
  * (ai) The public verify page, where a printout's QR code leads. It says which published version a SHA-256 is and
  * whether it was signed, and checks a copy of the text in this browser. It never shows an agreement's text.
  */
-export default function Verify({ verify }: Props) {
+export default function Verify({ verify, standards }: Props) {
     const [typed, setTyped] = useState('');
     // (ai) The signed fingerprint of a PDF dropped below, to point at the signing it belongs to.
     const [dropped, setDropped] = useState<string | null>(null);
@@ -81,7 +92,7 @@ export default function Verify({ verify }: Props) {
                     </Card>
                 )}
 
-                <CheckPdf expected={known?.hash ?? null} onSigned={setDropped} />
+                <CheckPdf expected={known?.hash ?? null} onSigned={setDropped} standards={standards} />
                 <CheckCopy expected={known?.hash ?? null} />
             </div>
         </Page>
@@ -123,8 +134,8 @@ function Result({ verify, dropped }: { verify: NonNullable<Props['verify']>; dro
             </p>
             {verify.matches.some((match) => match.title === null) && (
                 <p className="mt-2 text-sm text-stone-500">
-                    The agreement&apos;s name and dates are shown only to its parties: sign in with the address it was
-                    sent to.
+                    The agreement&apos;s name and when it was published are shown only to its parties (sign in with the
+                    address it was sent to). The signings below say when and how many signed, never who.
                 </p>
             )}
             <ul className="mt-3 divide-y divide-stone-200 text-sm">
@@ -239,7 +250,15 @@ function CheckCopy({ expected }: { expected: string | null }) {
  * (ai) Checks one of our PDFs in the browser: the exact text is attached inside it, so hash that and compare it with
  * the fingerprint the PDF states about itself, and with the fingerprint this page is about (when there is one).
  */
-function CheckPdf({ expected, onSigned }: { expected: string | null; onSigned: (signed: string | null) => void }) {
+function CheckPdf({
+    expected,
+    onSigned,
+    standards,
+}: {
+    expected: string | null;
+    onSigned: (signed: string | null) => void;
+    standards: Standard[];
+}) {
     const [name, setName] = useState<string | null>(null);
     const [check, setCheck] = useState<PdfCheck | null>(null);
     const [problem, setProblem] = useState<string | null>(null);
@@ -284,6 +303,28 @@ function CheckPdf({ expected, onSigned }: { expected: string | null; onSigned: (
                         <p className="font-mono text-xs break-all">printed: …{check.printed.printed}…</p>
                     </div>
                 )}
+                {check?.standard &&
+                    (() => {
+                        const standard = standards.find((each) => each.standard_sha256 === check.standard);
+                        return standard ? (
+                            <StandardBadge
+                                check={{
+                                    name: `${standard.publisher} ${standard.title}`,
+                                    expected: standard.standard_sha256,
+                                    actual: check.standard,
+                                    matches: true,
+                                    source_url: standard.source_url,
+                                    source_file: standard.source_file,
+                                    source_commit: standard.source_commit,
+                                }}
+                            />
+                        ) : (
+                            <p className="rounded-md bg-amber-50 px-4 py-3 text-amber-900 ring-1 ring-amber-300">
+                                Its Standard Terms (sha256 {check.standard}) aren&apos;t a published standard we know.
+                                Read them in full, not only the Cover Page and Changes.
+                            </p>
+                        );
+                    })()}
                 {check?.printed === 'same' && (
                     <p>
                         <Badge tone="info">✓ The printed pages say exactly the signed words</Badge>

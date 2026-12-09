@@ -1,13 +1,15 @@
 """(ai) Converts Common Paper's standard agreements (Markdown, CC BY 4.0) into PrimarilyPaper block trees.
 
 Usage: python3 -I database/templates/convert_common_paper.py <downloaded-md-dir> database/templates
-Reads the files listed in SOURCES from <downloaded-md-dir> (fetched from github.com/CommonPaper/<repo>), and writes
+Reads the files listed in SOURCES from <downloaded-md-dir> (each fetched from
+https://raw.githubusercontent.com/CommonPaper/<repo>/<commit>/<path>, saved under its "file" name), and writes
 one <slug>.json per agreement: metadata plus `blocks`, the tree the block compiler accepts. Numbered list items
 become clauses (nested by indent), their heading comes from the header span or the leading bold phrase, and
 "Section 6.3" becomes a reference to that clause so it renumbers when clauses move. An attribution paragraph
 naming the source and licence closes every template (CC BY 4.0 requires credit and a note that it may be changed).
 """
 
+import hashlib
 import html
 import json
 import re
@@ -17,6 +19,8 @@ from pathlib import Path
 SOURCES = [
     {
         "slug": "common-paper-mutual-nda",
+        "path": "Mutual-NDA.md",
+        "commit": "2a3068b6c0ab6015c440f541d5b215bc3ac2f4cb",
         "cover": [
             ("Party 1", ""),
             ("Party 2", ""),
@@ -35,6 +39,8 @@ SOURCES = [
     },
     {
         "slug": "common-paper-ai-addendum",
+        "path": "AI-Addendum.md",
+        "commit": "6d9b044df73a2477c177e5989fca7f8d27df9387",
         "cover": [
             ("Provider", ""),
             ("Customer", ""),
@@ -51,6 +57,8 @@ SOURCES = [
     },
     {
         "slug": "common-paper-pilot-agreement",
+        "path": "Pilot-Agreement.md",
+        "commit": "5e7cdd4678cd9d6b3178872cce4a01d632f41f14",
         "cover": [
             ("Provider", ""),
             ("Customer", ""),
@@ -69,6 +77,8 @@ SOURCES = [
     },
     {
         "slug": "common-paper-design-partner-agreement",
+        "path": "design-partner-agreement.md",
+        "commit": "ab676a7a4b68ae84f1cfdba9f49a514d3aaa6694",
         "cover": [
             ("Provider", ""),
             ("Partner", ""),
@@ -88,6 +98,8 @@ SOURCES = [
     },
     {
         "slug": "common-paper-cloud-service-agreement",
+        "path": "CSA.md",
+        "commit": "3efceb01e3c8bfb7b302a5f34975aa2b084026a3",
         "cover": [
             ("Provider", ""),
             ("Customer", ""),
@@ -111,6 +123,8 @@ SOURCES = [
     },
     {
         "slug": "common-paper-professional-services-agreement",
+        "path": "psa.md",
+        "commit": "3fb650a72d229f6d6e6d64abebae5e83c6699535",
         "cover": [
             ("Provider", ""),
             ("Customer", ""),
@@ -138,6 +152,8 @@ SOURCES = [
     },
     {
         "slug": "common-paper-service-level-agreement",
+        "path": "sla.md",
+        "commit": "5b0e6336f058a66c4976d70ecabf1f5fb9ef3af4",
         "cover": [
             ("Provider", ""),
             ("Customer", ""),
@@ -255,7 +271,8 @@ def blocks(nodes, paths):
 
 
 def convert(source, folder):
-    title, preamble, roots = parse((folder / source["file"]).read_text())
+    raw = (folder / source["file"]).read_bytes()
+    title, preamble, roots = parse(raw.decode("utf-8"))
     number(roots)
     paths = index_by_path(roots, {})
     url = f"https://github.com/CommonPaper/{source['repo']}"
@@ -297,6 +314,11 @@ def convert(source, folder):
         "category": source["category"],
         "publisher": "Common Paper",
         "source_url": url,
+        # The exact upstream file this was converted from: anyone can fetch it at this commit, check its SHA-256 and
+        # re-run this script to get the same template.
+        "source_file": source["path"],
+        "source_commit": source["commit"],
+        "source_file_sha256": hashlib.sha256(raw).hexdigest(),
         "license": "CC BY 4.0",
         "license_url": "https://creativecommons.org/licenses/by/4.0/",
         "source_heading": title,
@@ -308,7 +330,7 @@ if __name__ == "__main__":
     folder, out = Path(sys.argv[1]), Path(sys.argv[2])
     for source in SOURCES:
         template = convert(source, folder)
-        (out / f"{source['slug']}.json").write_text(json.dumps(template, ensure_ascii=False, indent=1) + "\n")
+        (out / f"{source['slug']}.json").write_text(json.dumps(template, ensure_ascii=False, indent=4) + "\n")
         clauses = sum(1 for _ in re.finditer('"kind": "clause"', json.dumps(template["blocks"], indent=1)))
         refs = json.dumps(template["blocks"]).count('"type": "ref"')
         print(f"{source['slug']}: {clauses} clauses, {refs} references")

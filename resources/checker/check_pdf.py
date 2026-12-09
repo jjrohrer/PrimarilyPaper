@@ -11,8 +11,11 @@ which published version the text is and which signings are recorded for it.
 
     python3 check_pdf.py agreement.pdf            # check
     python3 check_pdf.py agreement.pdf --save     # also save the attached text
+    python3 check_pdf.py agreement.pdf --upstream # also compare the Standard Terms, word for word,
+                                                  # with the publisher's own file on GitHub (downloads it)
 
-Standard library only (Python 3.8+). It reads the PDF; it sends nothing anywhere.
+Standard library only (Python 3.8+). It reads the PDF; it sends nothing anywhere, unless you add --upstream, which
+downloads the publisher's file from GitHub (and sends nothing else).
 Open source: MIT licence. Read it before you run it; it's short. Source:
 https://github.com/jjrohrer/PrimarilyPaper/blob/main/resources/checker/check_pdf.py
 """
@@ -124,6 +127,86 @@ def seal_chain(text_fingerprint, record):
         previous = hashlib.sha256(("%s\n%s\n%s\n" % (previous, key, at)).encode()).hexdigest()
         seals.append((email, at, key, previous))
     return seals
+
+
+# Standard Terms: the published standards an agreement can be built on, by the SHA-256 of their Standard Terms block
+# (cut from the signed text by `standard_terms` below), with the publisher's file and the commit they were converted
+# from. The app's own tests keep this table in step with its templates.
+KNOWN_STANDARDS = {
+    "bb44e3bab65dd36cf1c6a8307e33b743a6f02a83395b1f7e190ba133e3ea1529": ("Common Paper Mutual Non-Disclosure Agreement", "CommonPaper/Mutual-NDA", "Mutual-NDA.md", "2a3068b6c0ab6015c440f541d5b215bc3ac2f4cb", "51accb97035821280371ff3088871e3866927ef0ce60e64ed5244883f11b6cfe"),
+    "e5e8f6568897c4932d556bd7b35bd2c1e1939309cae9b47942af4336b8101195": ("Common Paper AI Addendum", "CommonPaper/AI-Addendum", "AI-Addendum.md", "6d9b044df73a2477c177e5989fca7f8d27df9387", "49d44a8ef0d5b0cadfc75abda509683d30e6a45af4ab29c6304a1e1a4d544be7"),
+    "25eaf63b776d4722867f42944afb74dc8904555ee132b03c440b40c2751d89c7": ("Common Paper Cloud Service Agreement", "CommonPaper/CSA", "CSA.md", "3efceb01e3c8bfb7b302a5f34975aa2b084026a3", "cd8015f5f0a2030b424acd5f3efbaef12ffc0a6e269d57db6b8aad42bb1d5e28"),
+    "0551e70ad2014ccd24d3b377cbceeffad93e5b0b4481192f72c19ea6c8a33d9e": ("Common Paper Service Level Agreement", "CommonPaper/SLA", "sla.md", "5b0e6336f058a66c4976d70ecabf1f5fb9ef3af4", "6dd783192c644bdc1f00849d27e294578af11cd06148c7b566805ebef38f026a"),
+    "589c659295b7933ab5ee656bd7c2f76d759382c9762c223145026dc5284f482e": ("Common Paper Pilot Agreement", "CommonPaper/Pilot-Agreement", "Pilot-Agreement.md", "5e7cdd4678cd9d6b3178872cce4a01d632f41f14", "a7cf8decf157093a0d0acd1f35668980c7667e06de6aae3798b996397752b0c3"),
+    "c85b58787cc0a17029c62ef46a2e0b446a3a351079b5e6bac89ee7612e3db803": ("Common Paper Design Partner Agreement", "CommonPaper/Design-Partner-Agreement", "design-partner-agreement.md", "ab676a7a4b68ae84f1cfdba9f49a514d3aaa6694", "778f8432394241e37157cb3951a5b048edbf40aac8a6a3948a1c78bc44fc6bab"),
+    "0f2636c34726eaaca445587497c56eb146cda28e797e3f0f55a22edc7fe24bb1": ("Common Paper Professional Services Agreement", "CommonPaper/PSA", "psa.md", "3fb650a72d229f6d6e6d64abebae5e83c6699535", "cc11a7dd556e0c1512aed33516dd9d283e5db276e55123a142706ef3ec7f0f1e"),
+}
+
+
+def standard_terms(text):
+    """The Standard Terms block of a signed text: from the first top-level clause line ("1. ...") up to, not
+    including, the publisher's credit line ("Based on the ..."), ending with exactly one newline."""
+    lines = text.split("\n")
+    start = next((i for i, line in enumerate(lines) if line.startswith("1. ")), None)
+    if start is None:
+        return None
+    end = next((i for i in range(start, len(lines)) if lines[i].startswith("Based on the ")), None)
+    if end is None:
+        return None
+    return "\n".join(lines[start:end]).rstrip() + "\n"
+
+
+def plain_words(text, markdown=False):
+    """The words of a text, for comparing wording only: Markdown and HTML markup, list numbers and clause labels
+    ("1.", "(a)", "(ii)") and punctuation-only tokens are left out."""
+    if markdown:
+        text = re.sub(r"<[^>]+>", " ", text)
+        text = re.sub(r"\[([^\]]*)\]\([^)]*\)", r"\1", text)
+        text = re.sub(r"[*_#>`|]", " ", text)
+    text = re.sub('["\u201c\u201d]', " ", text).replace("\u2019", "'").replace("\u2018", "'")
+    words = []
+    for word in text.split():
+        if re.fullmatch(r"\(?[0-9ivxlcdm]+\)|[0-9]+(\.[0-9]+)*\.?|\([a-z]\)|[-–—:;,.]+", word, re.I):
+            continue
+        words.append(word.strip(".,;:()").lower())
+    return [word for word in words if word]
+
+
+def upstream_comparison(standard, block):
+    """Downloads the publisher's file at the pinned commit, checks it is the file we converted (its SHA-256), and
+    compares its words with the Standard Terms block. Returns (ok, lines to print)."""
+    import difflib
+    import urllib.request
+
+    name, repo, path, commit, file_sha = standard
+    url = "https://raw.githubusercontent.com/%s/%s/%s" % (repo, commit, path)
+    try:
+        raw = urllib.request.urlopen(url, timeout=30).read()
+    except Exception as error:  # noqa: BLE001
+        return False, ["Couldn't download %s: %s" % (url, error)]
+    out = ["Downloaded %s" % url]
+    if hashlib.sha256(raw).hexdigest() != file_sha:
+        return False, out + ["BUT that file's SHA-256 isn't the one this standard was converted from."]
+    out.append("Its SHA-256 is the one this standard was converted from: %s" % file_sha)
+    theirs = plain_words(raw.decode("utf-8"), markdown=True)
+    ours = plain_words(block)
+    matcher = difflib.SequenceMatcher(None, theirs, ours, autojunk=False)
+    missing = [
+        (" ".join(theirs[a0:a1]), " ".join(ours[b0:b1]))
+        for tag, a0, a1, b0, b1 in matcher.get_opcodes()
+        if tag != "equal"
+    ]
+    # (ai) Their file also holds a title and headings our block puts elsewhere; only words in OUR block that the
+    # publisher's file doesn't have count as differences.
+    extra = [(theirs_part, ours_part) for theirs_part, ours_part in missing if ours_part]
+    if not extra:
+        out.append("Every word of these Standard Terms is in %s's own file, in the same order." % name)
+        return True, out
+    out.append("Words in these Standard Terms that differ from the publisher's file:")
+    for theirs_part, ours_part in extra[:10]:
+        out.append("  publisher: %s" % (theirs_part or "(nothing)"))
+        out.append("  this PDF:  %s" % ours_part)
+    return False, out
 
 
 # The words a reader sees. Our PDFs draw text as 2-byte glyph codes ("Identity-H") whose meaning is in each font's
@@ -269,6 +352,21 @@ def main(argv):
                     print("  printed: ...%s..." % printed_part)
             else:
                 print("The printed pages say exactly the same words.")
+            block = standard_terms(data.decode("utf-8", "replace"))
+            if block is not None:
+                standard_sha = hashlib.sha256(block.encode("utf-8")).hexdigest()
+                standard = KNOWN_STANDARDS.get(standard_sha)
+                if standard:
+                    print("Its Standard Terms are word for word %s (sha256 %s)," % (standard[0], standard_sha))
+                    print("  as converted from github.com/%s/blob/%s/%s." % (standard[1], standard[3], standard[2]))
+                    if "--upstream" in argv:
+                        upstream_ok, lines = upstream_comparison(standard, block)
+                        ok = ok and upstream_ok
+                        for line in lines:
+                            print("  " + line)
+                else:
+                    print("Its Standard Terms (sha256 %s) are NOT a published standard we know:" % standard_sha)
+                    print("  read them in full, not only the Cover Page and Changes.")
             if OLDER:
                 print("(This PDF is from before the pages showed the sentence that introduces the Changes; it is in the")
                 print("attached text, which is what was signed.)")

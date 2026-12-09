@@ -6,7 +6,7 @@ use super::{
     ReviewerViewDto,
 };
 use crate::domains::documents::diff::Change;
-use crate::domains::{documents, hashing, suggestions};
+use crate::domains::{documents, hashing, suggestions, templates};
 use crate::models::User;
 
 /// (ai) An agreement's counterparty review page; None when the agreement is missing or another team's.
@@ -162,6 +162,7 @@ pub async fn for_reviewer(key: ReviewerKey<'_>) -> laravel::Result<Option<Review
             withdrawn_at: invitation.withdrawn_at,
             notes: Vec::new(),
             changes_since: None,
+            standard_check: None,
         }));
     }
     let Some(view) = documents::status::view_at(invitation.document_id, invitation.version_id).await? else {
@@ -186,10 +187,12 @@ pub async fn for_reviewer(key: ReviewerKey<'_>) -> laravel::Result<Option<Review
         _ => None,
     };
 
+    let standard_check = templates::status::check_standard(view.standard.as_deref(), &view.canonical_text)?;
     Ok(Some(ReviewerViewDto {
         decisions,
         notes,
         changes_since,
+        standard_check,
         withdrawn_at: None,
         action,
         title: invitation.title,

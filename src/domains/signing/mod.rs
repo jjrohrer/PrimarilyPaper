@@ -235,6 +235,8 @@ pub struct SignerViewDto {
     pub record_number: Option<i32>,
     pub record_hash: Option<String>,
     pub seals: Vec<SealDto>,
+    /// (ai) Whether its Standard Terms are word for word the published standard it names.
+    pub standard_check: Option<crate::domains::templates::StandardCheckDto>,
     #[serde(skip)]
     pub document_id: Uuid,
     #[serde(skip)]

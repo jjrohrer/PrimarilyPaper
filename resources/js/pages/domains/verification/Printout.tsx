@@ -3,6 +3,7 @@ import { Link } from '@inertiajs/react';
 import { ClauseText, HashFingerprint } from '../../../ui';
 import type { Fingerprint, Section } from '../../../ui';
 import { SignatureBlock } from '../../../signing/SignatureBlock';
+import { StandardBadge, type StandardCheck } from '../../../verification/StandardBadge';
 import { when, type Signer } from '../../../signing/SignerList';
 
 interface Props {
@@ -20,6 +21,7 @@ interface Props {
         text_name: string;
         /** (ai) The same printout as a PDF made on the server, with the exact text attached inside it. */
         pdf_url: string;
+        standard_check: StandardCheck | null;
         signatures: { completed_at: string; signers: number; record_number: number | null }[];
         back_url: string;
         back_label: string;
@@ -129,6 +131,12 @@ export default function Printout({ printout }: Props) {
                             </p>
                         ))}
                     </section>
+                )}
+
+                {printout.standard_check && (
+                    <div className="mt-8 break-inside-avoid">
+                        <StandardBadge check={printout.standard_check} />
+                    </div>
                 )}
 
                 <section className="mt-8 rounded-md border border-stone-300 p-4 text-sm break-inside-avoid">

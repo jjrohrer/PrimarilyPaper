@@ -21,6 +21,7 @@ use serde::Serialize;
 use crate::domains::documents::blocks::SectionDto;
 use crate::domains::hashing::FingerprintDto;
 use crate::domains::signing::{CompletedDto, SealDto, SignerDto};
+use crate::domains::templates::StandardCheckDto;
 
 /// (ai) One published version a hash belongs to, and its completed signatures.
 #[derive(Clone, Debug, PartialEq, Serialize)]
@@ -68,6 +69,8 @@ pub struct PrintoutDto {
     /// (ai) The exact text that was hashed, attached inside the PDF.
     #[serde(skip)]
     pub canonical_text: String,
+    /// (ai) Whether its Standard Terms are word for word the published standard it names.
+    pub standard_check: Option<StandardCheckDto>,
 }
 
 /// (ai) A signed copy's signatures, printed after the text (never inside it: the text is what was hashed).

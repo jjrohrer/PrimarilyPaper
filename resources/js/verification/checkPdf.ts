@@ -34,6 +34,21 @@ export interface PdfCheck {
     printed: PrintedDifference | null | 'same';
     /** (ai) The PDF predates printing the sentence that introduces the Changes (a known gap, not tampering). */
     older: boolean;
+    /** (ai) SHA-256 of the attached text's Standard Terms block (`standardTerms`), when it has one. */
+    standard: string | null;
+}
+
+/**
+ * (ai) The Standard Terms block of a signed text, by the same rule as the server and check_pdf.py: from the first
+ * top-level clause line ("1. …") up to, not including, the credit line ("Based on the …"), with one final newline.
+ */
+export function standardTerms(text: string): string | null {
+    const lines = text.split('\n');
+    const start = lines.findIndex((line) => line.startsWith('1. '));
+    if (start < 0) return null;
+    const end = lines.findIndex((line, index) => index > start && line.startsWith('Based on the '));
+    if (end < 0) return null;
+    return `${lines.slice(start, end).join('\n').trimEnd()}\n`;
 }
 
 /** (ai) Bytes as a string with one character per byte, so regular expressions can find PDF syntax. */
@@ -171,10 +186,15 @@ export async function checkPdf(file: ArrayBuffer): Promise<PdfCheck> {
 
     let printed: PdfCheck['printed'] = null;
     let older = false;
+    let standard: string | null = null;
     const textAttachment = attachments.find((attachment) => stated.has(attachment.hash));
     if (textAttachment) {
         const source = found.find((each) => each.name === textAttachment.name);
         const words = await pageWords(pdf, text, every);
+        if (source) {
+            const block = standardTerms(new TextDecoder().decode(source.data));
+            if (block !== null) standard = await sha256(new TextEncoder().encode(block));
+        }
         if (source && words) {
             const result = compare(new TextDecoder().decode(source.data), words);
             printed = result.difference ?? 'same';
@@ -182,7 +202,7 @@ export async function checkPdf(file: ArrayBuffer): Promise<PdfCheck> {
         }
     }
 
-    return { attachments, stated: [...stated], records: [...records], signed: [...signed], printed, older };
+    return { attachments, stated: [...stated], records: [...records], signed: [...signed], printed, older, standard };
 }
 
 const CHANGES_INTRO = 'Changes. Where they conflict, these Changes control over the Cover Page and the Standard Terms.';

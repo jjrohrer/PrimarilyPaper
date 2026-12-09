@@ -1,0 +1,42 @@
+export interface StandardCheck {
+    name: string;
+    expected: string;
+    actual: string | null;
+    matches: boolean;
+    source_url: string;
+    source_file: string;
+    source_commit: string;
+}
+
+/**
+ * (ai) Whether an agreement's Standard Terms are word for word the published standard it names, checkable without
+ * trusting us: the fingerprint of the Standard Terms block, and the publisher's file at the commit it came from. Shown
+ * where people read the agreement, so "you only need to read the Cover Page and the Changes" holds as they sign.
+ */
+export function StandardBadge({ check }: { check: StandardCheck }) {
+    const upstream = `${check.source_url}/blob/${check.source_commit}/${check.source_file}`;
+
+    if (!check.matches) {
+        return (
+            <p className="rounded-md bg-red-50 px-4 py-3 text-sm text-red-900 ring-1 ring-red-300">
+                ✗ The Standard Terms differ from {check.name} as published. Read them closely: this agreement changes
+                more than its Cover Page and Changes show.
+            </p>
+        );
+    }
+
+    return (
+        <div className="rounded-md bg-emerald-50 px-4 py-3 text-sm text-emerald-950 ring-1 ring-emerald-200">
+            <p>
+                ✓ The Standard Terms are word for word{' '}
+                <a href={upstream} className="underline" target="_blank" rel="noreferrer">
+                    {check.name}
+                </a>
+                , as published. Everything this agreement does differently is on the Cover Page and in the Changes.
+            </p>
+            <p className="mt-1 font-mono text-xs break-all text-emerald-900/80">
+                Standard Terms sha256 {check.expected} · from {check.source_file} @ {check.source_commit.slice(0, 12)}
+            </p>
+        </div>
+    );
+}

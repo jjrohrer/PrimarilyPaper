@@ -482,6 +482,29 @@ fn about_page(pager: &mut Pager, printout: &PrintoutDto) {
     pager.paragraph(line, 9.0, inner, RIGHT);
     pager.y += 4.0;
     fingerprint(pager, &printout.fingerprint, inner);
+    if let Some(check) = &printout.standard_check {
+        // (ai) The second, independent check: the Standard Terms block, cut from the plain-text copy by a fixed rule,
+        // against the published standard's fingerprint, pinned to the publisher's file at a commit.
+        pager.y += 4.0;
+        let commit: String = check.source_commit.chars().take(12).collect();
+        let line = if check.matches {
+            format!(
+                "\u{2713} The Standard Terms are word for word {}, as converted from {} ({} at commit {commit}). Their SHA-256 is {}. Everything this agreement does differently is on the Cover Page and in the Changes.",
+                check.name, check.source_url, check.source_file, check.expected
+            )
+        } else {
+            format!(
+                "\u{2717} The Standard Terms differ from {} as published (expected SHA-256 {}). Read them closely.",
+                check.name, check.expected
+            )
+        };
+        pager.paragraph(
+            words(&line, if check.matches { Face::Text } else { Face::Strong }, INK),
+            9.0,
+            inner,
+            RIGHT,
+        );
+    }
     close_box(pager, top, WHAT);
 
     let colour = if printout.signed.is_some() { WHO } else { CHECK };
@@ -838,6 +861,11 @@ fn metadata(printout: &PrintoutDto) -> Metadata {
                     .as_ref()
                     .and_then(|signed| signed.seals.last())
                     .map(|last| format!("signed-sha256:{}", last.seal)),
+                printout
+                    .standard_check
+                    .as_ref()
+                    .and_then(|check| check.actual.as_ref())
+                    .map(|standard| format!("standard-sha256:{standard}")),
                 Some(format!("verify:{}", printout.verify_url)),
             ]
             .into_iter()
