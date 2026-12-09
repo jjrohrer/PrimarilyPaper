@@ -34,8 +34,11 @@ export function SignerList({
     signers,
     remindAt,
     viewerEmail,
+    closed,
 }: {
     signers: Signer[];
+    /** (ai) Why the request is closed, if it is: then nobody still to sign is "waiting". */
+    closed?: 'withdrawn' | 'declined';
     remindAt?: (signer: string) => string;
     /** (ai) The viewer's own row gets no "Get a new link": they sign from the app. */
     viewerEmail?: string;
@@ -57,7 +60,7 @@ export function SignerList({
                         </span>
                     </span>
                     <span className="text-right">
-                        <SignerStatus signer={signer} />
+                        <SignerStatus signer={signer} closed={closed} />
                         {remindAt && (
                             <Reminder
                                 signer={signer}
@@ -72,7 +75,7 @@ export function SignerList({
     );
 }
 
-function SignerStatus({ signer }: { signer: Signer }) {
+function SignerStatus({ signer, closed }: { signer: Signer; closed?: 'withdrawn' | 'declined' }) {
     if (signer.state === 'signed' && signer.signed_at)
         return (
             <span className="text-emerald-700">
@@ -82,6 +85,12 @@ function SignerStatus({ signer }: { signer: Signer }) {
     if (signer.state === 'declined')
         return (
             <span className="text-red-700">Declined{signer.decline_reason ? `: “${signer.decline_reason}”` : ''}</span>
+        );
+    if (closed)
+        return (
+            <span className="text-stone-500">
+                Not needed: {closed === 'withdrawn' ? 'the request was withdrawn' : 'someone declined'}
+            </span>
         );
     if (signer.state === 'viewed') return <span className="text-stone-600">Opened, not signed yet</span>;
     return <span className="text-stone-500">Waiting</span>;

@@ -68,6 +68,11 @@ export default function Index({ signing, me }: Props) {
     const signedBefore = requests.find((request) => request.state === 'completed');
     const freshVersion = !requests.some((request) => request.version === sendable?.version);
     const [sendingAgain, setSendingAgain] = useState(false);
+    // (ai) The newest withdrawn or declined request for this version: sending again starts from its signers.
+    const unfinished = requests.find(
+        (request) =>
+            request.version === sendable?.version && (request.state === 'cancelled' || request.state === 'declined'),
+    );
 
     return (
         <Page eyebrow="Signatures" title={title}>
@@ -139,10 +144,18 @@ export default function Index({ signing, me }: Props) {
                     !open &&
                     !freshVersion &&
                     (sendingAgain ? (
-                        <SendForm agreement={id} sendable={sendable} unpublishedDrafts={unpublished_drafts} me={me} />
+                        <SendForm
+                            agreement={id}
+                            sendable={sendable}
+                            unpublishedDrafts={unpublished_drafts}
+                            me={me}
+                            from={unfinished}
+                        />
                     ) : (
                         <Button type="button" variant="secondary" onClick={() => setSendingAgain(true)}>
-                            Send version {sendable.version} to someone else…
+                            {unfinished
+                                ? `Send version ${sendable.version} again…`
+                                : `Send version ${sendable.version} to someone else…`}
                         </Button>
                     ))}
 
@@ -167,27 +180,40 @@ function SendForm({
     sendable,
     unpublishedDrafts,
     me,
+    from,
 }: {
     agreement: string;
     sendable: NonNullable<Props['signing']['sendable']>;
     unpublishedDrafts: boolean;
     me: Props['me'];
+    /** (ai) A withdrawn or declined request to start from: same people, titles and notice addresses. */
+    from?: SignatureRequest;
 }) {
     const [rows, setRows] = useState<Row[]>(() =>
-        sendable.parties.map((party, index) => {
-            // (ai) A Cover Page party can be a person ("Sam Ortiz"), not a company: then it's their name, and
-            // there's no company to sign for.
-            const person = party.person && party.organization !== null;
-            return {
-                key: index,
-                party: party.party,
-                organization: person ? '' : (party.organization ?? ''),
-                name: index === 0 ? me.name : person ? (party.organization ?? '') : '',
-                email: index === 0 ? me.email : '',
-                title: '',
-                notice_address: '',
-            };
-        }),
+        from && from.signers.length > 0
+            ? from.signers.map((signer, index) => ({
+                  key: index,
+                  party: signer.party,
+                  organization: signer.organization ?? '',
+                  name: signer.name,
+                  email: signer.email ?? '',
+                  title: signer.title ?? '',
+                  notice_address: signer.notice_address ?? '',
+              }))
+            : sendable.parties.map((party, index) => {
+                  // (ai) A Cover Page party can be a person ("Sam Ortiz"), not a company: then it's their name, and
+                  // there's no company to sign for.
+                  const person = party.person && party.organization !== null;
+                  return {
+                      key: index,
+                      party: party.party,
+                      organization: person ? '' : (party.organization ?? ''),
+                      name: index === 0 ? me.name : person ? (party.organization ?? '') : '',
+                      email: index === 0 ? me.email : '',
+                      title: '',
+                      notice_address: '',
+                  };
+              }),
     );
     const change = (key: number, patch: Partial<Row>) =>
         setRows((current) => current.map((row) => (row.key === key ? { ...row, ...patch } : row)));
@@ -361,6 +387,9 @@ function RequestCard({ agreement, request, me }: { agreement: string; request: S
             <SignerList
                 signers={request.signers}
                 viewerEmail={me.email}
+                closed={
+                    request.state === 'cancelled' ? 'withdrawn' : request.state === 'declined' ? 'declined' : undefined
+                }
                 remindAt={
                     request.state === 'open'
                         ? (signer) => `/agreements/${agreement}/signatures/${request.id}/signers/${signer}/reminders`
