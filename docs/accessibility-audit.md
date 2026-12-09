@@ -31,30 +31,33 @@ Severity:
 
 ## Summary
 
-| ID | Severity | WCAG | Finding |
-|---|---|---|---|
-| A11Y-1 | High | 2.4.2 | Every page has the same title, "PrincipallyPaper" |
-| A11Y-2 | High | 2.4.3 | Focus drops to the page body after many in-page actions |
-| A11Y-3 | High | 1.4.3 | `ink-faint` (2.3:1) is used for text, including "Propose a change" |
-| A11Y-4 | Medium | 1.4.3 | `ink-3` is 4.48:1 on `surface-muted` and 4.06:1 on the segmented-control track |
-| A11Y-5 | Medium | 1.4.11 | Form-control borders (`line`) are 1.42:1 against the page |
-| A11Y-6 | Medium | 2.4.7 | Missing or near-invisible focus on FileDrop and on the Change text box |
-| A11Y-7 | Medium | 1.3.1, 2.5.3 | Field hints and errors sit inside `<label>`, so they become part of the field's name |
-| A11Y-8 | Medium | 1.3.1, 2.4.1 | No `<main>` landmark or skip link; the page title sits in a "banner" |
-| A11Y-9 | Medium | 1.4.10 | Pages scroll sideways at 320px (app bar, long hashes, team table) |
-| A11Y-10 | Medium | 1.3.1 | Agreement sections are paragraphs, not headings; some heading levels are wrong |
-| A11Y-11 | Medium | 4.1.2, 2.1.1 | The account menu says "menu" but doesn't behave like one; Esc loses focus |
-| A11Y-12 | Medium | 2.2.1, 4.1.3 | Toasts vanish after 4–8s and may not be announced |
-| A11Y-13 | Medium | 3.3.1, 4.1.3 | After a server-side form error, focus stays on the body and nothing is announced |
-| A11Y-14 | Medium | 1.4.1 | Added words in a diff are marked by colour only |
-| A11Y-15 | Medium | 4.1.2 | Modal dialogs have no accessible name |
-| A11Y-16 | Low | 2.4.6 | Many identical button names ("Propose a change" ×21, "Use this template" ×8, …) |
-| A11Y-17 | Low | 4.1.2 | The editable Change text box: `aria-label` on a role-less div, with a button nested inside |
-| A11Y-18 | Low | 4.1.2 | Inbox items are buttons that navigate |
-| A11Y-19 | Low | 1.3.1 | Empty table header cells (action columns) |
-| A11Y-20 | Low | 2.1.1 | The scrollable `<pre>` on Profile can't be reached by keyboard |
-| A11Y-21 | Low | 2.5.8 | Small ✕ targets (modal close, toast dismiss, remove buttons) |
-| A11Y-22 | Low (advisory) | 3.2.5 (AAA) | External links open a new tab without saying so |
+| ID | Severity | WCAG | Finding | Re-check (0af57fb) |
+|---|---|---|---|---|
+| A11Y-1 | High | 2.4.2 | Every page has the same title, "PrincipallyPaper" | ✅ Fixed |
+| A11Y-2 | High | 2.4.3 | Focus drops to the page body after many in-page actions | ✅ Fixed |
+| A11Y-3 | High | 1.4.3 | `ink-faint` (2.3:1) is used for text, including "Propose a change" | ✅ Fixed |
+| A11Y-4 | Medium | 1.4.3 | `ink-3` is 4.48:1 on `surface-muted` and 4.06:1 on the segmented-control track | ✅ Fixed |
+| A11Y-5 | Medium | 1.4.11 | Form-control borders (`line`) are 1.42:1 against the page | ✅ Fixed |
+| A11Y-6 | Medium | 2.4.7 | Missing or near-invisible focus on FileDrop and on the Change text box | ✅ Fixed |
+| A11Y-7 | Medium | 1.3.1, 2.5.3 | Field hints and errors sit inside `<label>`, so they become part of the field's name | ✅ Fixed |
+| A11Y-8 | Medium | 1.3.1, 2.4.1 | No `<main>` landmark or skip link; the page title sits in a "banner" | ✅ Fixed |
+| A11Y-9 | Medium | 1.4.10 | Pages scroll sideways at 320px (app bar, long hashes, team table) | ⚠️ Partly fixed: see A11Y-23 |
+| A11Y-10 | Medium | 1.3.1 | Agreement sections are paragraphs, not headings; some heading levels are wrong | ✅ Fixed |
+| A11Y-11 | Medium | 4.1.2, 2.1.1 | The account menu says "menu" but doesn't behave like one; Esc loses focus | ✅ Fixed |
+| A11Y-12 | Medium | 2.2.1, 4.1.3 | Toasts vanish after 4–8s and may not be announced | ✅ Fixed |
+| A11Y-13 | Medium | 3.3.1, 4.1.3 | After a server-side form error, focus stays on the body and nothing is announced | ✅ Fixed |
+| A11Y-14 | Medium | 1.4.1 | Added words in a diff are marked by colour only | ✅ Fixed |
+| A11Y-15 | Medium | 4.1.2 | Modal dialogs have no accessible name | ✅ Fixed |
+| A11Y-16 | Low | 2.4.6 | Many identical button names ("Propose a change" ×21, "Use this template" ×8, …) | ✅ Fixed |
+| A11Y-17 | Low | 4.1.2 | The editable Change text box: `aria-label` on a role-less div, with a button nested inside | ✅ Fixed |
+| A11Y-18 | Low | 4.1.2 | Inbox items are buttons that navigate | ✅ Fixed |
+| A11Y-19 | Low | 1.3.1 | Empty table header cells (action columns) | ✅ Fixed |
+| A11Y-20 | Low | 2.1.1 | The scrollable `<pre>` on Profile can't be reached by keyboard | ✅ Fixed |
+| A11Y-21 | Low | 2.5.8 | Small ✕ targets (modal close, toast dismiss, remove buttons) | ✅ Fixed |
+| A11Y-22 | Low (advisory) | 3.2.5 (AAA) | External links open a new tab without saying so | ✅ Fixed |
+| A11Y-23 | Medium | 1.4.10 | New at re-check: three things still scroll sideways at 320px | Open |
+| A11Y-24 | Low | 1.3.1 | New at re-check: printout pages jump from h1 to h3; their back/download links sit outside `<main>` | Open |
+| A11Y-25 | Low | best practice | New at re-check: several copy boxes on one page share the region name "Text to copy" | Open |
 
 ---
 
@@ -286,6 +289,62 @@ These use `target=_blank` with nothing visible or hidden to say so:
 - the "Common Paper Mutual Non-Disclosure Agreement" source link on the review and sign pages.
 
 Add `<span class="sr-only"> (opens in a new tab)</span>`, or a small ↗ with that label.
+
+---
+
+## Re-check, 2026-12-09, commit `0af57fb`
+
+I used the same accounts and the same scan and keyboard scripts as the first pass, on 36 pages plus hand-tested flows.
+
+**Scan totals:**
+- **0** contrast failures (was 55 instances on 14 pages);
+- **0** missing-`main` / content-outside-landmarks pages, apart from the printout links in A11Y-24;
+- **0** empty table headers;
+- **0** unreachable scroll areas.
+
+**Verified by hand:**
+- **A11Y-1:** every page now has its own title, e.g. "Globex – NDA · Signatures – PrincipallyPaper".
+- **A11Y-2:**
+  - Review page: Propose a change → focus moves to the first field. Add proposal → focus returns to "Propose a change to Section 3", and the polite live region says "Proposal for Section 3 added to Your proposals." Cancel also returns focus.
+  - Editor: Add change → focus moves to "Edit the text of Change 2". Enter → the clause editor opens; Esc → focus returns to the Edit button.
+  - How it works → the explainer section gets focus. Hide → focus returns to "How it works".
+- **A11Y-6:** FileDrop shows a 2px accent ring around the drop zone. The date field shows the accent border and ring. (The scan flagged the date input as having no outline, but that was a false positive: the ring is drawn with a box-shadow.)
+- **A11Y-7:** field labels hold only the label text ("Party 1"); the hint is linked by `aria-describedby`. The date input is named "Effective Date: pick a date".
+- **A11Y-8:** Tab once → "Skip to content". Enter → focus moves to `<main>`.
+- **A11Y-10:** review and sign pages expose "1. Introduction." etc. as level-3 headings under the agreement's h2.
+- **A11Y-11:** the account button has `aria-expanded` and `aria-controls`, Tab enters the links, and Esc returns focus to the button.
+- **A11Y-12:** empty `role=status` / `role=alert` regions are present from page load, and warnings aren't on a timer.
+- **A11Y-13:** after a failed login, focus is on the Email field.
+- **A11Y-14:** `<ins>` reads "[added: New Castle]" and has a 2px #065f46 underline. `<del>` reads "[removed: …]".
+- **A11Y-15:** the modal is named "Start from Mutual Non-Disclosure Agreement", and focus returns to the opener on Esc.
+- **A11Y-16:** for example "Propose a change to Section 3", "Use this template: Mutual Non-Disclosure Agreement", "Archive: A11y Tester B signed Globex – NDA".
+- **A11Y-18:** inbox rows are links, named by their title.
+- **A11Y-19:** table headers read "Actions" and all have `scope=col`.
+- **A11Y-22:** external links read "… ↗ (opens in a new tab)".
+
+**Not an issue:** axe reports `label-content-name-mismatch` on inbox links. They are named by their title, which is the first part of their visible text, so 2.5.3 is met and no change is needed.
+
+### A11Y-23: three things still scroll sideways at 320px (Medium, 1.4.10)
+
+The app bar and the hashes are fixed. Three causes remain:
+
+1. **The Common Paper attribution line.** It reads "Based on the Common Paper … (https://github.com/CommonPaper/Mutual-NDA) …", and the bare URL doesn't wrap. The `<span>` is 353px wide.
+   - Pages affected: review page (394px), signer page in the agreement view (394px), printouts (377px) and the Reviews page (369px).
+   - Fix: add `break-words` (`overflow-wrap: anywhere`) to the agreement text container, or make the URL a link with a short label.
+2. **Team page (387px).** The `sr-only` "Actions" span in the table header is `position:absolute`. Its containing block lies outside the table's `overflow-x-auto` box, so it pushes the page wider.
+   - Fix: add `relative` to the scroll wrapper in `ui/Table.tsx`.
+3. **Profile (369px).** In the details list, the long email address and its copy button sit in a `flex-wrap` span inside a `<dd>`. The email doesn't break, so the row is 196px inside a 114px column.
+   - Fix: add `break-all` (or `min-w-0` plus `break-words`) on the email text.
+
+### A11Y-24: printout pages jump from h1 to h3; links sit outside `<main>` (Low, 1.3.1)
+
+- On `/…/printout`, the section headings are `aria-level=3`, but there is no h2 above them. The agreement title isn't a heading there, unlike on the review page. Either make the agreement title an h2 on printouts, or start sections at level 2 there.
+- The "← Back", "Download the text (.txt)" and "Print" controls sit above `<main>`, outside any landmark. Wrap them in a `<nav aria-label="Printout">` or move them into `<main>`.
+
+### A11Y-25: copy boxes on one page share the region name "Text to copy" (Low, best practice)
+
+- The Reviews page has more than one scrolling `CopyBox`. Each one is a `role=region` named "Text to copy", so a screen reader's landmark list shows identical entries.
+- Fix: pass a label from the caller (e.g. "Command to add the MCP server", "Prompt for the review").
 
 ---
 

@@ -48,27 +48,27 @@ export default function Printout({ printout }: Props) {
     return (
         <div className="min-h-screen bg-surface-muted py-8 print:bg-surface print:py-0">
             <Head title={`${title}, version ${version} · Printout`} />
-            <div className="mx-auto mb-4 flex max-w-paper flex-wrap items-center justify-between gap-3 px-4 text-sm print:hidden">
-                <Link href={printout.back_url} className="underline">
-                    ← {printout.back_label}
-                </Link>
-                <span className="flex flex-wrap items-center gap-3">
-                    {signed && <span className="text-ink-3">Signed copy</span>}
-                    <a href={text_url} download={text_name} className="underline">
-                        Download the text (.txt)
-                    </a>
-                    <TextButton onClick={() => window.print()}>Print</TextButton>
-                    <a
-                        href={printout.pdf_url}
-                        title="Made on the server, with the exact text attached inside so anyone can check it"
-                        className="rounded-md bg-action px-3 py-1.5 font-medium text-on-action hover:bg-action-hover"
-                    >
-                        Download PDF
-                    </a>
-                </span>
-            </div>
-
             <main className="contents">
+                <div className="mx-auto mb-4 flex max-w-paper flex-wrap items-center justify-between gap-3 px-4 text-sm print:hidden">
+                    <Link href={printout.back_url} className="underline">
+                        ← {printout.back_label}
+                    </Link>
+                    <span className="flex flex-wrap items-center gap-3">
+                        {signed && <span className="text-ink-3">Signed copy</span>}
+                        <a href={text_url} download={text_name} className="underline">
+                            Download the text (.txt)
+                        </a>
+                        <TextButton onClick={() => window.print()}>Print</TextButton>
+                        <a
+                            href={printout.pdf_url}
+                            title="Made on the server, with the exact text attached inside so anyone can check it"
+                            className="rounded-md bg-action px-3 py-1.5 font-medium text-on-action hover:bg-action-hover"
+                        >
+                            Download PDF
+                        </a>
+                    </span>
+                </div>
+
                 <article className="mx-auto max-w-paper bg-surface p-6 sm:p-12 leading-relaxed shadow-raised print:max-w-none print:p-0 print:shadow-none">
                     <header className="mb-8 flex items-start justify-between gap-6 border-b border-line pb-6">
                         <div className="min-w-0">
@@ -95,7 +95,7 @@ export default function Printout({ printout }: Props) {
                                     className="break-inside-avoid-page"
                                     style={{ marginLeft: `${Math.max(0, section.depth - 1) * 1.5}rem` }}
                                 >
-                                    <ClauseText section={section} />
+                                    <ClauseText section={section} titleLevel={1} />
                                 </div>
                             ))}
                     </div>
@@ -172,7 +172,6 @@ export default function Printout({ printout }: Props) {
                     </section>
                 </article>
             </main>
-
             <footer className="hidden print:fixed print:inset-x-0 print:bottom-0 print:block print:text-center print:font-mono print:text-xs print:text-ink-3">
                 {title} · version {version} · sha256 {fingerprint.hash}
             </footer>

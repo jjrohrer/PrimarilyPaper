@@ -49,7 +49,7 @@ export default function Profile({ profile, tokens, teams, mcp_url }: Props) {
                                 label: 'Email',
                                 value: (
                                     <span className="flex flex-wrap items-center gap-2">
-                                        {profile.email}
+                                        <span className="min-w-0 break-all">{profile.email}</span>
                                         <Badge tone={profile.email_verified ? 'info' : 'neutral'}>
                                             {profile.email_verified ? 'confirmed' : 'not confirmed'}
                                         </Badge>
@@ -149,7 +149,10 @@ export default function Profile({ profile, tokens, teams, mcp_url }: Props) {
                     team&apos;s agreements. In a terminal, run:
                 </p>
                 <div className="mb-2 max-w-2xl">
-                    <CopyBox text={`claude mcp add --transport http primarilypaper ${mcp_url}`} />
+                    <CopyBox
+                        text={`claude mcp add --transport http primarilypaper ${mcp_url}`}
+                        name="Claude Code command"
+                    />
                 </div>
                 <p className="mb-6 max-w-2xl text-sm text-ink-2">
                     The first time it&apos;s used, your browser opens here to approve it and pick a team. The connection
@@ -165,7 +168,7 @@ export default function Profile({ profile, tokens, teams, mcp_url }: Props) {
                     <div className="mb-4 rounded-lg border border-warning-line bg-warning-soft p-4 text-sm">
                         <p className="font-medium">Copy this now. It won&apos;t be shown again.</p>
                         <div className="mt-2">
-                            <CopyBox text={issued.connect_command} />
+                            <CopyBox text={issued.connect_command} name="Command for the new token" />
                         </div>
                     </div>
                 )}

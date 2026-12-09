@@ -23,11 +23,11 @@ export function AskAi({ title, task }: { title: string; task: 'review' | 'sugges
                         1. Connect your AI tool once; approval opens in your browser. For Claude Code, run in a
                         terminal:
                     </p>
-                    <CopyBox text={connect} />
+                    <CopyBox text={connect} name={`${title}: Claude Code command`} />
                     <p className="mt-2 mb-1 text-xs text-ink-3">
                         With another tool that takes MCP servers (Codex, Cursor, Claude Desktop…), add this address:
                     </p>
-                    <CopyBox text={endpoint} />
+                    <CopyBox text={endpoint} name={`${title}: MCP server address`} />
                 </li>
                 <li>
                     <p className="mb-1">2. Then ask it:</p>

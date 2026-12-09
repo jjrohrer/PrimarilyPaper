@@ -4,7 +4,18 @@ import { useState } from 'react';
  * (ai) Text meant to be copied and pasted (a command, a ready-made AI request): shown in a box with a copy icon at its
  * top right. Clicking copies it and shows "Copied" for a moment. Use it wherever the point is to paste something.
  */
-export function CopyBox({ text, wrap = false, label = 'Copy' }: { text: string; wrap?: boolean; label?: string }) {
+export function CopyBox({
+    text,
+    wrap = false,
+    label = 'Copy',
+    name = 'Text to copy',
+}: {
+    text: string;
+    wrap?: boolean;
+    label?: string;
+    /** (ai) What the box holds, for screen readers when it scrolls; make it unique on the page (A11Y-25). */
+    name?: string;
+}) {
     const [copied, setCopied] = useState(false);
     const copy = () =>
         void navigator.clipboard?.writeText(text).then(() => {
@@ -18,7 +29,7 @@ export function CopyBox({ text, wrap = false, label = 'Copy' }: { text: string; 
                 // (ai) A box that scrolls sideways must be reachable by keyboard to scroll it (A11Y-20).
                 tabIndex={wrap ? undefined : 0}
                 role={wrap ? undefined : 'region'}
-                aria-label={wrap ? undefined : 'Text to copy'}
+                aria-label={wrap ? undefined : name}
                 className={`rounded-md focus-visible:outline-2 focus-visible:outline-accent bg-surface py-2 pr-24 pl-3 font-mono text-xs ring-1 ring-line-soft ${wrap ? 'whitespace-pre-wrap' : 'overflow-x-auto'}`}
             >
                 {text}
