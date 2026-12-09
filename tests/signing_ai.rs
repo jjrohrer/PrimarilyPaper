@@ -779,9 +779,33 @@ async fn someone_who_signs_up_later_finds_the_request_and_the_sender_can_fix_the
 
     // (ai) The sender fixes Alex's address: the fresh link goes to the new address, never to the sender, and the
     // old link stops working.
-    let (request, [_, alex_id]) = ids(&app, &started).await;
+    let (request, [owner_id, alex_id]) = ids(&app, &started).await;
     let signatures = format!("/agreements/{}/signatures", started.id);
     let change = format!("{signatures}/{request}/signers/{alex_id}/emails");
+
+    // (ai) A teammate who didn't send it can't move anyone's link: once one moved the owner's own slot to
+    // themselves and signed as the owner.
+    let teammate = User::factory().create().await?;
+    teams::ops::invite(started.team, &started.user, &teammate.email, teams::TeamRole::Member).await?;
+    app.post(format!("{signatures}/{request}/signers/{owner_id}/emails"))
+        .acting_as(&teammate)
+        .from(&signatures)
+        .form([("email", teammate.email.as_str())])
+        .await
+        .assert_session_has(
+            "status",
+            format!(
+                "Only {}, who sent this request, can change where a signer's link goes.",
+                started.user.name
+            )
+            .as_str(),
+        );
+    assert_eq!(
+        mail.queued::<SignatureRequestEmail>().len(),
+        2,
+        "nothing went to the teammate"
+    );
+
     let response = app
         .post(&change)
         .acting_as(&started.user)
@@ -796,6 +820,16 @@ async fn someone_who_signs_up_later_finds_the_request_and_the_sender_can_fix_the
     let sent = mail.queued::<SignatureRequestEmail>();
     assert_eq!(sent.len(), 3);
     assert_eq!(sent[2].to()[0].email(), "alex.kim@globex.test");
+    // (ai) The old address is told its link moved, by email and in its inbox.
+    let moved = mail.queued::<signing::mail::SignerMovedEmail>();
+    assert_eq!(moved.len(), 1);
+    assert_eq!(moved[0].to()[0].email(), "alex@globex.test");
+    assert!(
+        inbox::status::recent(&alex, 10)
+            .await?
+            .iter()
+            .any(|note| note.title == "Your signing link for Acme NDA was moved")
+    );
     app.get(format!("/sign/{emailed}")).await.assert_not_found();
     let fresh = token_of(&sent[2].mailable().url);
     app.get(format!("/sign/{fresh}"))

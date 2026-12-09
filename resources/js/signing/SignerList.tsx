@@ -35,8 +35,11 @@ export function SignerList({
     remindAt,
     viewerEmail,
     closed,
+    canMove = false,
 }: {
     signers: Signer[];
+    /** (ai) The viewer sent the request, so may change where a signer's link goes. */
+    canMove?: boolean;
     /** (ai) Why the request is closed, if it is: then nobody still to sign is "waiting". */
     closed?: 'withdrawn' | 'declined';
     remindAt?: (signer: string) => string;
@@ -66,6 +69,7 @@ export function SignerList({
                                 signer={signer}
                                 action={remindAt(signer.id)}
                                 mine={!!viewerEmail && signer.email?.toLowerCase() === viewerEmail.toLowerCase()}
+                                canMove={canMove}
                             />
                         )}
                     </span>
@@ -96,13 +100,23 @@ function SignerStatus({ signer, closed }: { signer: Signer; closed?: 'withdrawn'
     return <span className="text-stone-500">Waiting</span>;
 }
 
-function Reminder({ signer, action, mine }: { signer: Signer; action: string; mine: boolean }) {
+function Reminder({
+    signer,
+    action,
+    mine,
+    canMove,
+}: {
+    signer: Signer;
+    action: string;
+    mine: boolean;
+    canMove: boolean;
+}) {
     if (signer.state === 'signed' || signer.state === 'declined') return null;
 
     return (
         <span className="block text-xs text-stone-500">
             {signer.reminded_at && <>Reminded {when(signer.reminded_at)}</>}
-            {!mine && <ChangeEmail signer={signer} action={action.replace(/\/reminders$/, '/emails')} />}
+            {!mine && canMove && <ChangeEmail signer={signer} action={action.replace(/\/reminders$/, '/emails')} />}
             {signer.can_remind && (
                 <Form action={action} method="post" options={{ preserveScroll: true }} className="inline">
                     {({ processing }) => (

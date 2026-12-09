@@ -28,6 +28,7 @@ export default function TeamShow({
 }) {
     const isOwner = team.role === 'owner';
     const [inviting, setInviting] = useState(false);
+    const [removing, setRemoving] = useState<Member | null>(null);
     const current = usePage<SharedProps>().props.current_team?.id === team.id;
     // (ai) From an inbox note ("… added you to …") straight to the team's agreements.
     const open = () => router.put(`/teams/${team.id}/current`, {}, { onSuccess: () => router.visit('/agreements') });
@@ -59,14 +60,13 @@ export default function TeamShow({
                                 </td>
                                 <td className="px-3 py-2 text-right">
                                     {isOwner && member.role !== 'owner' && (
-                                        <Link
-                                            href={`/teams/${team.id}/members/${member.user_id}`}
-                                            method="delete"
-                                            as="button"
-                                            className="text-red-700 underline"
+                                        <button
+                                            type="button"
+                                            onClick={() => setRemoving(member)}
+                                            className="cursor-pointer text-red-700 underline"
                                         >
                                             Remove
-                                        </Link>
+                                        </button>
                                     )}
                                 </td>
                             </tr>
@@ -97,6 +97,31 @@ export default function TeamShow({
                     )}
                 </div>
             </div>
+            <Modal open={removing !== null} onClose={() => setRemoving(null)} title="Remove from the team?">
+                {removing && (
+                    <div className="space-y-4 text-sm text-stone-700">
+                        <p>
+                            <span className="font-medium text-stone-900">{removing.name}</span> ({removing.email}) will
+                            lose access to {team.name}&apos;s agreements. Requests they were sent to sign or review as a
+                            person stay theirs; signing requests they sent stay open until you withdraw them.
+                        </p>
+                        <div className="flex justify-end gap-2">
+                            <Button variant="secondary" onClick={() => setRemoving(null)}>
+                                Cancel
+                            </Button>
+                            <Button
+                                onClick={() =>
+                                    router.delete(`/teams/${team.id}/members/${removing.user_id}`, {
+                                        onSuccess: () => setRemoving(null),
+                                    })
+                                }
+                            >
+                                Remove
+                            </Button>
+                        </div>
+                    </div>
+                )}
+            </Modal>
             <Modal open={inviting} onClose={() => setInviting(false)} title={`Invite someone to ${team.name}`}>
                 <Form
                     action={`/teams/${team.id}/members`}
@@ -127,8 +152,9 @@ export default function TeamShow({
                                 </select>
                             </label>
                             <p className="text-xs text-stone-500">
-                                People with an account join right away and get an email and an inbox note; anyone else
-                                gets an email and joins when they sign up with it.
+                                A member can read, edit, publish and send the team&apos;s agreements. An owner can also
+                                invite and remove people. People with an account join right away and get an email and an
+                                inbox note; anyone else gets an email and joins when they sign up with it.
                             </p>
                             <ModalButtons processing={processing} onCancel={() => setInviting(false)} label="Invite" />
                         </>

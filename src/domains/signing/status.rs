@@ -93,6 +93,7 @@ pub async fn page(viewer: &User, team_id: Uuid, document_id: Uuid) -> laravel::R
             version: request.version,
             content_hash: request.content_hash,
             sent_by,
+            sent_by_me: request.sent_by == viewer.id,
             sent_at: request.created_at,
             state,
             completed_at: request.completed_at,

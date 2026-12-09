@@ -120,6 +120,8 @@ pub struct SignatureRequestDto {
     pub version: String,
     pub content_hash: String,
     pub sent_by: String,
+    /// (ai) The viewer sent it: only they may change where a signer's link goes.
+    pub sent_by_me: bool,
     pub sent_at: Timestamp,
     pub state: RequestState,
     pub completed_at: Option<Timestamp>,
@@ -282,6 +284,8 @@ pub enum ChangeEmailRefusal {
     Done(String),
     #[error("Another signer on this request already has that email address.")]
     Taken,
+    #[error("Only {0}, who sent this request, can change where a signer's link goes.")]
+    NotSender(String),
 }
 
 #[derive(Debug, PartialEq, thiserror::Error)]

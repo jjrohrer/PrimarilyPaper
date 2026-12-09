@@ -367,12 +367,21 @@ pub async fn change_email(
     else {
         return Ok(None);
     };
+    // (ai) Moving a signer's link decides who can sign in their place, so only the person who sent the request may:
+    // a teammate once moved the owner's own slot to themselves and signed as the owner.
+    if request.sent_by != sender.id {
+        let who = User::find(request.sent_by)
+            .await?
+            .map_or_else(|| "the sender".to_string(), |user| user.name);
+        return Ok(Some(Err(ChangeEmailRefusal::NotSender(who))));
+    }
     if request.state() != RequestState::Open {
         return Ok(Some(Err(ChangeEmailRefusal::Closed)));
     }
     if !signer.pending() {
         return Ok(Some(Err(ChangeEmailRefusal::Done(signer.name))));
     }
+    let previous = signer.email.clone();
     let email = email.trim().to_lowercase();
     if signers_of(request.id)
         .await?
@@ -395,6 +404,34 @@ pub async fn change_email(
     let signer = Signer::find(signer.id)
         .await?
         .ok_or_else(|| laravel::Error::msg("(ai) the signer was just updated"))?;
+    // (ai) The old address hears that its link moved, by email and in its inbox; its "Please sign" is done.
+    if previous != email {
+        mail::to(previous.as_str())
+            .queue(super::mail::SignerMovedEmail {
+                changed_by: sender.name.clone(),
+                title: request.title.clone(),
+                version: request.version.clone(),
+                party: signer.party.clone(),
+                new_email: email.clone(),
+            })
+            .await?;
+        if let Some(account) = User::first_where(User::email.eq(previous.as_str())).await? {
+            inbox::ops::settle_leading_to(account.id, &format!("/signatures/{}", signer.id)).await?;
+            inbox::ops::deliver(
+                account.id,
+                NewInboxItemDto {
+                    tone: InboxTone::Warning,
+                    title: format!("Your signing link for {} was moved", request.title),
+                    body: Some(format!(
+                        "{} sent it to {email} instead. If you didn't expect that, tell them now.",
+                        sender.name
+                    )),
+                    link: None,
+                },
+            )
+            .await?;
+        }
+    }
     if let Some(account) = User::first_where(User::email.eq(email.as_str())).await? {
         please_sign(&account, &signer, &request, sender).await?;
     }

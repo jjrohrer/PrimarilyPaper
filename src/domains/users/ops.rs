@@ -11,7 +11,10 @@ pub async fn register(name: &str, email: &str, password: &Password) -> laravel::
     db::transaction(async |_| {
         let mut user = create!(User { name, email, password }).await?;
         teams::ops::create_team(&mut user, &format!("{name}'s team"), true).await?;
-        teams::ops::claim_invitations(&user).await?;
+        // (ai) Someone who signed up because they were invited lands in that team, not their own empty one.
+        if let Some(joined) = teams::ops::claim_invitations(&user).await?.first() {
+            teams::ops::switch_to(&mut user, *joined).await?;
+        }
         signing::ops::claim_waiting(&user).await?;
         counterparty::ops::claim_waiting(&user).await?;
 

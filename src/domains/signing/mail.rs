@@ -15,6 +15,18 @@ pub struct SignatureRequestEmail {
     pub url: String,
 }
 
+/// (ai) To the address a signing link used to go to, when the sender moves it to another: so a redirected signature
+/// can't happen unnoticed.
+#[derive(Mailable, Serialize)]
+#[mail(subject = "Your signing link for {title} was moved", view = "mail.signer-moved")]
+pub struct SignerMovedEmail {
+    pub changed_by: String,
+    pub title: String,
+    pub version: String,
+    pub party: String,
+    pub new_email: String,
+}
+
 /// (ai) To a signer who hasn't signed yet: the same request again, with a fresh link that replaces the earlier one
 /// (only a hash of each link is kept, so the old one can't be re-sent).
 #[derive(Mailable, Serialize)]

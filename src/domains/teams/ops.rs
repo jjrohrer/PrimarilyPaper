@@ -94,12 +94,13 @@ pub async fn invite(team_id: Uuid, inviter: &User, email: &str, role: TeamRole) 
 }
 
 /// (ai) Turns every invitation waiting for this user's email into a membership.
-pub async fn claim_invitations(user: &User) -> laravel::Result<usize> {
+/// Returns the teams joined, oldest invitation first.
+pub async fn claim_invitations(user: &User) -> laravel::Result<Vec<Uuid>> {
     let invitations = TeamInvitation::query()
         .filter(TeamInvitation::email.eq(user.email.to_lowercase()))
         .get()
         .await?;
-    let claimed = invitations.len();
+    let claimed: Vec<Uuid> = invitations.iter().map(|invitation| invitation.team_id).collect();
 
     for invitation in invitations {
         if status::role_in(user, invitation.team_id).await?.is_none() {

@@ -10,6 +10,8 @@ interface SignatureRequest {
     version: string;
     content_hash: string;
     sent_by: string;
+    /** (ai) The viewer sent it: only they may change where a signer's link goes. */
+    sent_by_me: boolean;
     sent_at: string;
     state: RequestState;
     completed_at: string | null;
@@ -387,6 +389,7 @@ function RequestCard({ agreement, request, me }: { agreement: string; request: S
             <SignerList
                 signers={request.signers}
                 viewerEmail={me.email}
+                canMove={request.sent_by_me}
                 closed={
                     request.state === 'cancelled' ? 'withdrawn' : request.state === 'declined' ? 'declined' : undefined
                 }
