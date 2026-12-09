@@ -277,8 +277,45 @@ fn split_long(word: &str, face: Face) -> Vec<String> {
     pieces
 }
 
-/// (ai) The PDF bytes for a printout.
+/// (ai) The PDF bytes for a printout. The About page states the file's own size in bytes, which anyone can check;
+/// the number is part of the file, so render until the stated size is the real one (compression and font subsetting
+/// can shift the size by a few bytes when the digits change, so this usually settles within a few rounds).
 pub fn render(printout: &PrintoutDto) -> laravel::Result<Vec<u8>> {
+    let mut stated = 0;
+    for _ in 0..4 {
+        let bytes = render_stating(printout, stated)?;
+        if bytes.len() == stated {
+            return Ok(bytes);
+        }
+        stated = bytes.len();
+    }
+    // (ai) Some texts flip between two sizes as the digits change. Then state a size a little above and pad up to it
+    // with newlines after %%EOF, which readers ignore; still the same bytes every time for the same printout.
+    let mut stated = stated + 32;
+    loop {
+        let mut bytes = render_stating(printout, stated)?;
+        if bytes.len() <= stated {
+            bytes.resize(stated, b'\n');
+            return Ok(bytes);
+        }
+        stated = bytes.len() + 32;
+    }
+}
+
+/// (ai) Thousands separated, as Finder and Windows show a size in bytes.
+pub fn grouped(number: usize) -> String {
+    let digits = number.to_string();
+    let mut out = String::new();
+    for (index, digit) in digits.chars().enumerate() {
+        if index > 0 && (digits.len() - index).is_multiple_of(3) {
+            out.push(',');
+        }
+        out.push(digit);
+    }
+    out
+}
+
+fn render_stating(printout: &PrintoutDto, file_bytes: usize) -> laravel::Result<Vec<u8>> {
     let mut pager = Pager::new();
     // (ai) The agreement on its own: no badges, just the text. The footer on every page says what it is.
     for section in &printout.sections {
@@ -287,7 +324,7 @@ pub fn render(printout: &PrintoutDto) -> laravel::Result<Vec<u8>> {
     if let Some(signed) = &printout.signed {
         signature_page(&mut pager, printout, signed);
     }
-    about_page(&mut pager, printout);
+    about_page(&mut pager, printout, file_bytes);
 
     let mut document = Document::new();
     document.set_metadata(metadata(printout));
@@ -442,7 +479,7 @@ fn signature_page(pager: &mut Pager, printout: &PrintoutDto, signed: &SignedPrin
 
 /// (ai) The last page, independent of everything above it: what was signed (the text fingerprint), who signed it (the
 /// signature record and its fingerprint), and how anyone can check both without trusting this page.
-fn about_page(pager: &mut Pager, printout: &PrintoutDto) {
+fn about_page(pager: &mut Pager, printout: &PrintoutDto, file_bytes: usize) {
     const WHAT: Colour = (55, 48, 163);
     const WHO: Colour = (4, 120, 87);
     const CHECK: Colour = (87, 83, 78);
@@ -590,6 +627,10 @@ fn about_page(pager: &mut Pager, printout: &PrintoutDto) {
         "Scan the code or visit {}, and drop this PDF on that page. Without uploading the file, it checks the plain-text copy inside against the fingerprint, and that this exact file is one we issued, which vouches for what these pages look like.",
         printout.verify_url
     )];
+    steps.push(format!(
+        "A quick check anyone can do: this PDF file is exactly {} bytes. Your computer shows the size in bytes (on a Mac, Get Info; on Windows, Properties). A different number means it isn't the file we made: it was re-saved, printed again or edited. The same number is a good sign, not proof; the page above is the proof.",
+        grouped(file_bytes)
+    ));
     steps.push(if printout.signed.is_some() {
         format!(
             "The same page names version {} and lists this signing, with the signed fingerprint above.",

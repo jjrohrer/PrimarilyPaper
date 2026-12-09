@@ -476,6 +476,67 @@ pub fn standard_terms(canonical_text: &str) -> Option<String> {
     Some(format!("{}\n", block.trim_end()))
 }
 
+/// (ai) A signed text cut into the parts a reader thinks in, by fixed rules anyone can repeat (the same as
+/// `standard_terms`): the title line ("# …"), the Cover Page (everything after the title up to the Changes or the
+/// first clause), the Changes (from "Changes. Where they conflict" up to the first clause), the Standard Terms ("1. "
+/// up to "Based on the …") and the credit. Each part keeps its lines exactly; empty when the text has no such part.
+#[derive(Clone, Debug, Default, PartialEq)]
+pub struct TextParts {
+    pub title: String,
+    pub cover: String,
+    pub changes: String,
+    pub terms: String,
+    pub credit: String,
+}
+
+impl TextParts {
+    /// (ai) SHA-256 of one part, its trailing blank lines trimmed and one newline added; "" for an empty part.
+    pub fn hash(part: &str) -> String {
+        let trimmed = part.trim_end();
+        if trimmed.is_empty() {
+            String::new()
+        } else {
+            hashing::sha256(&format!("{trimmed}\n"))
+        }
+    }
+}
+
+pub fn parts(canonical_text: &str) -> TextParts {
+    let lines: Vec<&str> = canonical_text.lines().collect();
+    let body_start = usize::from(lines.first().is_some_and(|line| line.starts_with("# ")));
+    let title = if body_start == 1 {
+        lines[0][2..].to_string()
+    } else {
+        String::new()
+    };
+    let terms_start = lines.iter().position(|line| line.starts_with("1. "));
+    let credit_start = terms_start.and_then(|start| {
+        lines[start..]
+            .iter()
+            .position(|line| line.starts_with("Based on the "))
+            .map(|at| start + at)
+    });
+    let changes_start = lines[body_start..terms_start.unwrap_or(lines.len())]
+        .iter()
+        .position(|line| line.starts_with("Changes. Where they conflict"))
+        .map(|at| at + body_start);
+    let join = |from: usize, to: usize| lines[from.min(to)..to].join("\n").trim().to_string();
+    let cover_end = changes_start.or(terms_start).unwrap_or(lines.len());
+    TextParts {
+        title,
+        cover: join(body_start, cover_end),
+        changes: changes_start
+            .map(|start| join(start, terms_start.unwrap_or(lines.len())))
+            .unwrap_or_default(),
+        terms: match (terms_start, credit_start) {
+            (Some(start), Some(end)) => join(start, end),
+            (Some(start), None) => join(start, lines.len()),
+            _ => String::new(),
+        },
+        credit: credit_start.map(|start| join(start, lines.len())).unwrap_or_default(),
+    }
+}
+
 /// (ai) SHA-256 of the Standard Terms block (`standard_terms`): the same for every agreement on the same, unchanged
 /// standard, whatever its Cover Page and Changes say.
 pub fn standard_terms_fingerprint(canonical_text: &str) -> Option<String> {

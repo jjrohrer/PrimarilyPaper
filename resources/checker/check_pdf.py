@@ -199,7 +199,7 @@ def upstream_comparison(standard, block):
     name, repo, path, commit, file_sha = standard
     url = "https://raw.githubusercontent.com/%s/%s/%s" % (repo, commit, path)
     try:
-        raw = urllib.request.urlopen(url, timeout=30).read()
+        raw = fetch(url)
     except Exception as error:  # noqa: BLE001
         return False, ["Couldn't download %s: %s" % (url, error)]
     out = ["Downloaded %s" % url]
@@ -355,6 +355,68 @@ def printed_differences(pdf, every, text):
     return differences
 
 
+# (ai) Some hosts refuse Python's default "Python-urllib" client; say what we are instead.
+USER_AGENT = "check_pdf.py (agreement verifier; https://github.com/jjrohrer/PrimarilyPaper)"
+
+
+def fetch(url):
+    import urllib.request
+
+    request = urllib.request.Request(url, headers={"User-Agent": USER_AGENT, "Accept": "application/json"})
+    return urllib.request.urlopen(request, timeout=30).read()
+
+
+def text_parts(text):
+    """The parts of a signed text, by the same rules as the app: title line ("# ..."), Cover Page, Changes (from
+    "Changes. Where they conflict"), Standard Terms ("1. " up to "Based on the ...") and credit."""
+    lines = text.replace("\r\n", "\n").split("\n")
+    if lines and lines[-1] == "":
+        lines.pop()
+    body = 1 if lines and lines[0].startswith("# ") else 0
+    title = lines[0][2:] if body else ""
+
+    def find(start, end, test):
+        return next((at for at in range(start, end) if test(lines[at])), None)
+
+    terms = find(0, len(lines), lambda line: line.startswith("1. "))
+    credit = None if terms is None else find(terms, len(lines), lambda line: line.startswith("Based on the "))
+    changes = find(body, len(lines) if terms is None else terms, lambda line: line.startswith("Changes. Where they conflict"))
+
+    def join(start, end):
+        return "\n".join(lines[min(start, end):end]).strip()
+
+    end = len(lines)
+    cover_end = changes if changes is not None else (terms if terms is not None else end)
+    return {
+        "title": title,
+        "cover": join(body, cover_end),
+        "changes": "" if changes is None else join(changes, end if terms is None else terms),
+        "terms": "" if terms is None else join(terms, end if credit is None else credit),
+        "credit": "" if credit is None else join(credit, end),
+    }
+
+
+PART_NAMES = {"cover": "the Cover Page", "changes": "the Changes", "terms": "the Standard Terms", "credit": "the credit line"}
+
+
+def diagnosis(base, text):
+    """Asks the app which published version this text is and which parts differ, sending only the title and the
+    SHA-256 of each part. Returns the app's answer (a dict)."""
+    import json
+    import urllib.parse
+
+    parts = text_parts(text)
+
+    def part_hash(part):
+        part = part.rstrip()
+        return hashlib.sha256((part + "\n").encode("utf-8")).hexdigest() if part else ""
+
+    query = {"title": parts["title"], "full": hashlib.sha256(text.encode("utf-8")).hexdigest()}
+    for name in PART_NAMES:
+        query[name] = part_hash(parts[name])
+    return json.loads(fetch("%s/verify/diagnose?%s" % (base, urllib.parse.urlencode(query))).decode("utf-8"))
+
+
 def main(argv):
     if len(argv) < 2 or "-h" in argv or "--help" in argv:
         print(__doc__.strip())
@@ -442,27 +504,55 @@ def main(argv):
         print()
     file_sha = hashlib.sha256(pdf).hexdigest()
     print("This PDF file's own SHA-256: %s" % file_sha)
+    print("Its size: %s bytes (a PDF we made states its own size on its About page; a different number there" % format(len(pdf), ","))
+    print("  means the file was re-saved or edited)")
     bases = sorted({link.rsplit("/verify/", 1)[0] for link in links if "/verify/" in link})
     if bases:
         lookup = "%s/verify/pdf/%s" % (bases[0], file_sha)
         if "--issued" in argv:
             import json
-            import urllib.request
 
+            text_hash = next(iter(sorted(stated)), "")
+            agreement = next((data for _, data in files if data.startswith(b"# ")), None)
             try:
-                answer = json.loads(urllib.request.urlopen(lookup, timeout=30).read().decode("utf-8"))
+                answer = json.loads(fetch("%s?text=%s" % (lookup, text_hash)).decode("utf-8"))
+                found = diagnosis(bases[0], agreement.decode("utf-8", "replace")) if agreement else None
             except Exception as error:  # noqa: BLE001
-                answer = None
-                print("Couldn't ask %s: %s" % (lookup, error))
-            if answer and answer.get("issued"):
-                kind = "the signed copy" if answer.get("signed") else "the published version"
-                print("This exact file is byte for byte one the app issued (%s, version %s)," % (kind, answer.get("version")))
-                print("  so its pages are exactly as the app made them.")
-            elif answer is not None:
+                # (ai) Asked for the strong check and it didn't run: that's a failure, never a pass.
+                print("COULDN'T ASK THE APP (%s): %s" % (lookup, error))
+                print("  The exact-file check did not run, so this result can't vouch for what the pages show.")
+                return 1
+            print()
+            if found and found.get("verdict") == "altered":
                 ok = False
-                print("The app has no record of issuing this exact file. That's expected for a PDF downloaded before")
-                print("  9 December 2026, or one re-saved or printed again, so it isn't proof of tampering; but its")
-                print("  pages can't be vouched for. Rely on the attached text, or download a fresh copy.")
+                print("VERDICT: ALTERED. Compared with version %s, this copy differs in %s." % (
+                    found.get("matched_version"), ", ".join(PART_NAMES[part] for part in found.get("differs", []))))
+                if found.get("terms_known_as"):
+                    print("  Its Standard Terms are word for word %s: a different standard was swapped in." % found["terms_known_as"])
+                print("  Don't rely on it; ask the other side where the change came from. A party to the agreement")
+                print("  can sign in on the verify page to see the words that differ.")
+            elif found and found.get("verdict") == "genuine_other_version":
+                ok = False
+                print("VERDICT: GENUINE VERSION %s, BUT THE SIGNED VERSION IS %s." % (found.get("matched_version"), found.get("signed_version")))
+                print("  Nothing was tampered with, but it isn't what everyone signed. Rely on the signed version.")
+            elif not found or found.get("verdict") == "unknown":
+                ok = False
+                print("VERDICT: NOT A VERSION THE APP CAN FIND. It was never published there, or its title or most")
+                print("  of its text was changed.")
+            elif answer.get("issued"):
+                kind = "the signed copy" if answer.get("signed") else "the published version"
+                print("VERDICT: GENUINE. This exact file is byte for byte one the app issued (%s, version %s)," % (kind, answer.get("version")))
+                print("  so its text, signatures and what its pages show are exactly as the app made them.")
+            elif answer.get("same_text_issued_at"):
+                ok = False
+                print("VERDICT: ODD. The words are genuine (version %s), but this isn't the file the app issued for" % found.get("matched_version"))
+                print("  them (it issued one on %s). Re-saving or printing a PDF again does that, innocently;" % answer["same_text_issued_at"][:10])
+                print("  so does redrawing its pages (a \"5\" drawn as an \"8\"), which no text check can see.")
+                print("  Rely on the attached text, or compare the pages with a fresh copy.")
+            else:
+                ok = False
+                print("VERDICT: WORDS GENUINE (version %s); PAGES NOT VOUCHED FOR. The app has no record of this" % found.get("matched_version"))
+                print("  file or of any other file of these words: it predates the register, or was re-saved.")
         else:
             print("To check this exact file is one the app issued (which vouches for what the pages look like):")
             print("  %s   (or run again with --issued)" % lookup)

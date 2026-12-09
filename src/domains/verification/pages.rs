@@ -1,5 +1,6 @@
 //! (ai) The public verify page (`/verify/{hash}`, and `/verify` to type one in). No account needed.
 
+use laravel::auth::Auth;
 use laravel::inertia::{self, Page, props};
 use laravel::prelude::*;
 
@@ -36,6 +37,52 @@ pub async fn checker() -> laravel::http::Download {
 }
 
 /// (ai) `GET /verify/pdf/{sha256}`: is this exact PDF file one we issued? JSON for the verify page and check_pdf.py.
-pub async fn issued(Params(sha256): Params<String>) -> laravel::Result<Json<super::IssuedPdfDto>> {
-    Ok(Json(status::issued(&sha256).await?))
+/// `?text=<fingerprint>` also says whether we issued a different file for that same text since we started keeping
+/// the register: then this one was re-saved, printed again, or redrawn.
+pub async fn issued(
+    Params(sha256): Params<String>,
+    Query(query): Query<IssuedQuery>,
+) -> laravel::Result<Json<super::IssuedPdfDto>> {
+    Ok(Json(status::issued(&sha256, query.text.as_deref()).await?))
+}
+
+#[laravel::query]
+pub struct IssuedQuery {
+    text: Option<String>,
+}
+
+/// (ai) A copy's title and the fingerprints of its parts (never its text), to diagnose.
+#[laravel::query]
+pub struct CopyFingerprints {
+    title: Option<String>,
+    full: Option<String>,
+    cover: Option<String>,
+    changes: Option<String>,
+    terms: Option<String>,
+    credit: Option<String>,
+}
+
+/// (ai) `GET /verify/diagnose`: where a copy differs from the published versions of the agreement it names, and how
+/// worried to be. Anyone gets the verdict; a signed-in party also gets the matching text to see the words.
+pub async fn diagnose(
+    auth: Auth<User>,
+    Query(copy): Query<CopyFingerprints>,
+) -> laravel::Result<Json<super::DiagnosisDto>> {
+    let viewer: Option<User> = auth.user().await?;
+    let clip =
+        |value: &Option<String>, most: usize| value.as_deref().unwrap_or("").chars().take(most).collect::<String>();
+    let (title, full) = (clip(&copy.title, 300), clip(&copy.full, 64));
+    let diagnosis = status::diagnose(
+        status::CopyParts {
+            title: &title,
+            full: &full,
+            cover: copy.cover.as_deref().unwrap_or(""),
+            changes: copy.changes.as_deref().unwrap_or(""),
+            terms: copy.terms.as_deref().unwrap_or(""),
+            credit: copy.credit.as_deref().unwrap_or(""),
+        },
+        viewer.as_ref(),
+    )
+    .await?;
+    Ok(Json(diagnosis))
 }

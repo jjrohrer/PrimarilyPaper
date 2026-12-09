@@ -25,6 +25,37 @@ use crate::domains::hashing::FingerprintDto;
 use crate::domains::signing::{CompletedDto, SealDto, SignerDto};
 use crate::domains::templates::StandardCheckDto;
 
+/// (ai) What a copy's text is, compared part by part with the published versions of the agreement it names.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "snake_case")]
+pub enum Verdict {
+    /// (ai) Word for word a published version, and the signed one (or nothing is signed).
+    Genuine,
+    /// (ai) Word for word a published version, but not the one everyone signed.
+    GenuineOtherVersion,
+    /// (ai) Close to a published version, with some parts changed.
+    Altered,
+    /// (ai) Not a version we can find.
+    Unknown,
+}
+
+/// (ai) The diagnosis of a copy. Anyone gets the verdict and which parts differ; only a party to the agreement (its
+/// team, or someone asked to sign it) also gets the matching version's text, to see the words, and where to go.
+#[derive(Clone, Debug, PartialEq, Serialize)]
+pub struct DiagnosisDto {
+    pub verdict: Verdict,
+    pub matched_version: Option<String>,
+    /// (ai) The newest version everyone signed, of the agreement this copy matches.
+    pub signed_version: Option<String>,
+    /// (ai) The parts that differ from the matched version: "cover", "changes", "terms", "credit".
+    pub differs: Vec<String>,
+    /// (ai) When the Standard Terms differ but are word for word another published standard.
+    pub terms_known_as: Option<String>,
+    pub party: bool,
+    pub compare_text: Option<String>,
+    pub agreement_url: Option<String>,
+}
+
 /// (ai) A PDF file the app issued, found by the SHA-256 of its bytes: which version, and whether it is a signed copy.
 #[derive(Clone, Debug, PartialEq, Serialize)]
 pub struct IssuedPdfDto {
@@ -34,6 +65,9 @@ pub struct IssuedPdfDto {
     pub signed: bool,
     pub record_number: Option<i32>,
     pub issued_at: Option<Timestamp>,
+    /// (ai) Asked with the file's text fingerprint, and this file isn't ours: whether we did issue a PDF of that
+    /// same text (so this copy is a re-save, a re-print, or a redrawing of one), and when we first did.
+    pub same_text_issued_at: Option<Timestamp>,
 }
 
 /// (ai) One published version a hash belongs to, and its completed signatures.

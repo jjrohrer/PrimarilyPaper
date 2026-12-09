@@ -2,17 +2,153 @@ use laravel::str::Uuid;
 use laravel::url;
 
 use super::models::IssuedPdf;
-use super::{IssuedPdfDto, MatchDto, PrintoutDto, SignedPrintDto, VerifyDto};
-use crate::domains::documents::{self, DocumentViewDto};
+use super::{DiagnosisDto, IssuedPdfDto, MatchDto, PrintoutDto, SignedPrintDto, Verdict, VerifyDto};
+use crate::domains::documents::{self, DocumentViewDto, blocks};
 use crate::domains::signing::{SignedFile, SignerKey};
 use crate::domains::versioning::VersionStatus;
 use crate::domains::{hashing, signing, teams, templates};
 use crate::models::User;
 
+/// (ai) The fingerprints of a copy's parts, as the browser or check_pdf.py computed them from its text
+/// (`blocks::TextParts::hash`), with its title and the whole text's fingerprint.
+pub struct CopyParts<'a> {
+    pub title: &'a str,
+    pub full: &'a str,
+    pub cover: &'a str,
+    pub changes: &'a str,
+    pub terms: &'a str,
+    pub credit: &'a str,
+}
+
+/// (ai) Finds the published version a copy is closest to (by title, then by how many parts match) and says what it is.
+/// The text itself never comes to us: only the title and the fingerprints.
+struct Candidate {
+    score: usize,
+    exact: bool,
+    document_id: Uuid,
+    number: String,
+    version_id: Uuid,
+    text: String,
+    differs: Vec<String>,
+}
+
+pub async fn diagnose(copy: CopyParts<'_>, viewer: Option<&User>) -> laravel::Result<DiagnosisDto> {
+    let mut best: Option<Candidate> = None;
+    for (document_id, number, version_id, text) in documents::status::published_titled(copy.title).await? {
+        let parts = blocks::parts(&text);
+        let exact = hashing::sha256(&text) == copy.full;
+        let mut differs = Vec::new();
+        let mut score = 0;
+        for (name, theirs, ours) in [
+            ("cover", &parts.cover, copy.cover),
+            ("changes", &parts.changes, copy.changes),
+            ("terms", &parts.terms, copy.terms),
+            ("credit", &parts.credit, copy.credit),
+        ] {
+            if blocks::TextParts::hash(theirs) == ours {
+                score += 1;
+            } else {
+                differs.push(name.to_string());
+            }
+        }
+        if best
+            .as_ref()
+            .is_none_or(|best| (exact, score) > (best.exact, best.score))
+        {
+            best = Some(Candidate {
+                score,
+                exact,
+                document_id,
+                number,
+                version_id,
+                text,
+                differs,
+            });
+        }
+    }
+    let Some(Candidate {
+        exact,
+        document_id,
+        number,
+        version_id,
+        text,
+        differs,
+        ..
+    }) = best.filter(|best| best.exact || best.score > 0)
+    else {
+        return Ok(DiagnosisDto {
+            verdict: Verdict::Unknown,
+            matched_version: None,
+            signed_version: None,
+            differs: Vec::new(),
+            terms_known_as: None,
+            party: false,
+            compare_text: None,
+            agreement_url: None,
+        });
+    };
+    let signed_version = signing::status::signed_version(document_id).await?;
+    let verdict = if !exact {
+        Verdict::Altered
+    } else if signed_version.as_ref().is_some_and(|signed| *signed != number) {
+        Verdict::GenuineOtherVersion
+    } else {
+        Verdict::Genuine
+    };
+    let terms_known_as = if differs.iter().any(|part| part == "terms") {
+        templates::status::all()?
+            .into_iter()
+            .find(|template| template.standard_sha256 == copy.terms)
+            .map(|template| format!("{} {}", template.publisher, template.title))
+    } else {
+        None
+    };
+    let (party, agreement_url) = match viewer {
+        Some(viewer) => {
+            let member = match documents::status::team_of_document(document_id).await? {
+                Some(team) => teams::status::role_in(viewer, team).await?.is_some(),
+                None => false,
+            };
+            if member {
+                (true, Some(format!("/agreements/{document_id}/signatures")))
+            } else if signing::status::asked_to_sign(version_id, &viewer.email).await?
+                || signing::status::signer_on_document(document_id, &viewer.email)
+                    .await?
+                    .is_some()
+            {
+                (true, Some("/agreements".to_string()))
+            } else {
+                (false, None)
+            }
+        }
+        None => (false, None),
+    };
+
+    Ok(DiagnosisDto {
+        verdict,
+        matched_version: Some(number),
+        signed_version,
+        differs: if exact { Vec::new() } else { differs },
+        terms_known_as,
+        compare_text: party.then_some(text),
+        party,
+        agreement_url,
+    })
+}
+
 /// (ai) Whether a PDF file is byte for byte one the app issued. It says only which version and whether signed, never
 /// the agreement's name: the person asking already holds the file.
-pub async fn issued(sha256: &str) -> laravel::Result<IssuedPdfDto> {
+pub async fn issued(sha256: &str, text: Option<&str>) -> laravel::Result<IssuedPdfDto> {
     let found = IssuedPdf::first_where(IssuedPdf::sha256.eq(sha256.trim().to_lowercase())).await?;
+    let same_text_issued_at = match (&found, text) {
+        (None, Some(text)) => IssuedPdf::query()
+            .filter(IssuedPdf::content_hash.eq(text.trim().to_lowercase()))
+            .order_by(IssuedPdf::created_at.asc())
+            .first()
+            .await?
+            .map(|pdf| pdf.created_at),
+        _ => None,
+    };
     Ok(match found {
         Some(pdf) => IssuedPdfDto {
             issued: true,
@@ -21,6 +157,7 @@ pub async fn issued(sha256: &str) -> laravel::Result<IssuedPdfDto> {
             signed: pdf.signed,
             record_number: pdf.record_number,
             issued_at: Some(pdf.created_at),
+            same_text_issued_at: None,
         },
         None => IssuedPdfDto {
             issued: false,
@@ -29,6 +166,7 @@ pub async fn issued(sha256: &str) -> laravel::Result<IssuedPdfDto> {
             signed: false,
             record_number: None,
             issued_at: None,
+            same_text_issued_at,
         },
     })
 }

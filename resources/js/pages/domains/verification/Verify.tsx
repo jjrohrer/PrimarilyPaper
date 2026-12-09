@@ -1,5 +1,5 @@
 import { router } from '@inertiajs/react';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 
 import { Badge, Button, Card, FileDrop, HashFingerprint, Page, TextArea, TextField } from '../../../ui';
 import type { Fingerprint } from '../../../ui';
@@ -7,6 +7,8 @@ import { when } from '../../../signing/SignerList';
 import { checkPdf, type PdfCheck } from '../../../verification/checkPdf';
 import { StandardBadge } from '../../../verification/StandardBadge';
 import { sha256 } from '../../../verification/checkText';
+import { type Diagnosis, diagnose } from '../../../verification/diagnose';
+import { type Issued, Verdict } from '../../../verification/Verdict';
 
 interface Completed {
     completed_at: string;
@@ -189,7 +191,17 @@ function Result({ verify, dropped }: { verify: NonNullable<Props['verify']>; dro
 function CheckCopy({ expected }: { expected: string | null }) {
     const [text, setText] = useState('');
     const [result, setResult] = useState<string | null>(null);
+    const [diagnosis, setDiagnosis] = useState<{ text: string; found: Diagnosis | null } | null>(null);
     const check = async (value: string) => setResult(value.trim() ? await sha256(value) : null);
+    // (ai) Diagnose once typing pauses: only the title and part fingerprints go to the server.
+    useEffect(() => {
+        if (!text.trim()) {
+            setDiagnosis(null);
+            return;
+        }
+        const timer = window.setTimeout(async () => setDiagnosis({ text, found: await diagnose(text) }), 500);
+        return () => window.clearTimeout(timer);
+    }, [text]);
 
     return (
         <Card title="Check your copy of the text">
@@ -219,6 +231,9 @@ function CheckCopy({ expected }: { expected: string | null }) {
                         void check(event.target.value);
                     }}
                 />
+                {diagnosis && diagnosis.text === text && (
+                    <Verdict diagnosis={diagnosis.found} check={null} issued={null} text={text} />
+                )}
                 {result && (
                     <div className="space-y-1">
                         <p className="font-mono text-xs break-all text-stone-600">Your copy: sha256 {result}</p>
@@ -250,13 +265,6 @@ function CheckCopy({ expected }: { expected: string | null }) {
  * (ai) Checks one of our PDFs in the browser: the exact text is attached inside it, so hash that and compare it with
  * the fingerprint the PDF states about itself, and with the fingerprint this page is about (when there is one).
  */
-interface Issued {
-    sha: string;
-    issued: boolean;
-    version: string | null;
-    signed: boolean;
-}
-
 function CheckPdf({
     expected,
     onSigned,
@@ -272,21 +280,27 @@ function CheckPdf({
     // (ai) Whether this exact file (every byte) is one the app issued: the only check that vouches for what the pages
     // look like, since a PDF can draw different shapes for the text it encodes.
     const [issued, setIssued] = useState<Issued | null>(null);
+    const [diagnosis, setDiagnosis] = useState<Diagnosis | null>(null);
 
     const read = async (file: File) => {
         setName(file.name);
         setCheck(null);
         setProblem(null);
         setIssued(null);
+        setDiagnosis(null);
         try {
             const bytes = await file.arrayBuffer();
             const result = await checkPdf(bytes);
             setCheck(result);
             const digest = await crypto.subtle.digest('SHA-256', bytes);
             const sha = Array.from(new Uint8Array(digest), (byte) => byte.toString(16).padStart(2, '0')).join('');
+            if (result.text) setDiagnosis(await diagnose(result.text));
+            const textHash = result.stated[0] ?? '';
             try {
-                const response = await fetch(`/verify/pdf/${sha}`, { headers: { Accept: 'application/json' } });
-                if (response.ok) setIssued({ sha, ...(await response.json()) });
+                const response = await fetch(`/verify/pdf/${sha}?text=${textHash}`, {
+                    headers: { Accept: 'application/json' },
+                });
+                if (response.ok) setIssued({ sha, size: bytes.byteLength, ...(await response.json()) });
             } catch {
                 // (ai) Offline or blocked: the other checks still stand; the file check just doesn't show.
             }
@@ -306,6 +320,7 @@ function CheckPdf({
                     </span>
                 </FileDrop>
                 {problem && <p className="text-red-700">{problem}</p>}
+                {check?.text && <Verdict diagnosis={diagnosis} check={check} issued={issued} text={check.text} />}
                 {check && check.attachments.length === 0 && (
                     <p className="text-stone-600">
                         &ldquo;{name}&rdquo; has no attached text, so it can&apos;t be checked this way. PDFs made here
@@ -313,125 +328,145 @@ function CheckPdf({
                         fingerprint instead.
                     </p>
                 )}
-                {check && check.printed && check.printed !== 'same' && (
-                    <div className="space-y-1 rounded-md bg-red-50 p-3 text-red-900 ring-1 ring-red-300">
-                        <p className="font-semibold">
-                            The printed pages don&apos;t say what was signed. Trust the attached text, not the pages.
-                        </p>
-                        <p>Where they part ways (spaces removed):</p>
-                        <p className="font-mono text-xs break-all">signed: …{check.printed.signed}…</p>
-                        <p className="font-mono text-xs break-all">printed: …{check.printed.printed}…</p>
-                    </div>
-                )}
-                {check?.standard &&
-                    (() => {
-                        const standard = standards.find((each) => each.standard_sha256 === check.standard);
-                        return standard ? (
-                            <StandardBadge
-                                check={{
-                                    name: `${standard.publisher} ${standard.title}`,
-                                    expected: standard.standard_sha256,
-                                    actual: check.standard,
-                                    matches: true,
-                                    source_url: standard.source_url,
-                                    source_file: standard.source_file,
-                                    source_commit: standard.source_commit,
-                                }}
-                            />
-                        ) : (
-                            <p className="rounded-md bg-amber-50 px-4 py-3 text-amber-900 ring-1 ring-amber-300">
-                                Its Standard Terms (sha256 {check.standard}) aren&apos;t a published standard we know.
-                                Read them in full, not only the Cover Page and Changes.
-                            </p>
-                        );
-                    })()}
-                {issued?.issued && (
-                    <p className="rounded-md bg-emerald-50 px-4 py-3 text-emerald-950 ring-1 ring-emerald-200">
-                        ✓ This exact file is byte for byte a PDF we issued (
-                        {issued.signed ? 'the signed copy' : 'the published version'}, version {issued.version}), so its
-                        pages look exactly as we made them.
-                    </p>
-                )}
-                {issued && !issued.issued && (
-                    <p className="rounded-md bg-amber-50 px-4 py-3 text-amber-950 ring-1 ring-amber-300">
-                        We have no record of issuing this exact file. That&apos;s expected for a PDF downloaded before 9
-                        December 2026, or one re-saved or printed again, so it isn&apos;t proof of tampering. But its
-                        pages can&apos;t be vouched for: a PDF can draw different shapes for the same text. Rely on the
-                        attached text, or download a fresh copy.
-                    </p>
-                )}
-                {check?.printed === 'same' && (
-                    <p>
-                        <Badge tone="info">✓ The text behind the pages matches the signed words</Badge>
-                        {check.older && (
-                            <span className="ml-2 text-stone-500">
-                                (an older PDF: its pages leave out the sentence that introduces the Changes)
-                            </span>
-                        )}
-                    </p>
-                )}
-                {check?.attachments.map((attachment) => {
-                    const isText = check.stated.includes(attachment.hash);
-                    const isRecord = check.records.includes(attachment.hash);
-                    const signsThis = attachment.names.length > 0;
-                    return (
-                        <div key={attachment.name + attachment.hash} className="space-y-2 rounded-md bg-stone-50 p-3">
-                            <p>
-                                {isRecord ? 'Signature record' : 'Attached text'}:{' '}
-                                <span className="font-medium">{attachment.name}</span>{' '}
-                                <span className="text-stone-500">({attachment.bytes.toLocaleString()} bytes)</span>
-                            </p>
-                            <p className="font-mono text-xs break-all text-stone-600">sha256 {attachment.hash}</p>
-                            {isRecord && attachment.signed && (
-                                <p className="font-mono text-xs break-all text-emerald-800">
-                                    signed fingerprint {attachment.signed}
+                {check && check.attachments.length > 0 && (
+                    <details className="space-y-2">
+                        <summary className="cursor-pointer text-stone-600">Details of each check</summary>
+                        <div className="mt-2 space-y-3">
+                            {check && check.printed && check.printed !== 'same' && (
+                                <div className="space-y-1 rounded-md bg-red-50 p-3 text-red-900 ring-1 ring-red-300">
+                                    <p className="font-semibold">
+                                        The printed pages don&apos;t say what was signed. Trust the attached text, not
+                                        the pages.
+                                    </p>
+                                    <p>Where they part ways (spaces removed):</p>
+                                    <p className="font-mono text-xs break-all">signed: …{check.printed.signed}…</p>
+                                    <p className="font-mono text-xs break-all">printed: …{check.printed.printed}…</p>
+                                </div>
+                            )}
+                            {check?.standard &&
+                                (() => {
+                                    const standard = standards.find((each) => each.standard_sha256 === check.standard);
+                                    return standard ? (
+                                        <StandardBadge
+                                            check={{
+                                                name: `${standard.publisher} ${standard.title}`,
+                                                expected: standard.standard_sha256,
+                                                actual: check.standard,
+                                                matches: true,
+                                                source_url: standard.source_url,
+                                                source_file: standard.source_file,
+                                                source_commit: standard.source_commit,
+                                            }}
+                                        />
+                                    ) : (
+                                        <p className="rounded-md bg-amber-50 px-4 py-3 text-amber-900 ring-1 ring-amber-300">
+                                            Its Standard Terms (sha256 {check.standard}) aren&apos;t a published
+                                            standard we know. Read them in full, not only the Cover Page and Changes.
+                                        </p>
+                                    );
+                                })()}
+                            {issued && (
+                                <p className="text-stone-600">
+                                    {issued.issued
+                                        ? `✓ This exact file is byte for byte a PDF we issued (${issued.signed ? 'the signed copy' : 'the published version'}, version ${issued.version}).`
+                                        : 'We have no record of issuing this exact file.'}{' '}
+                                    This file is {issued.size.toLocaleString('en-US')} bytes; the About page of a PDF we
+                                    made states its own size.{' '}
+                                    <span className="font-mono text-xs break-all">File sha256 {issued.sha}</span>
                                 </p>
                             )}
-                            <div className="flex flex-wrap gap-2">
-                                {isText && (
-                                    <Badge tone="info">✓ Matches the text fingerprint written into the PDF</Badge>
-                                )}
-                                {isRecord && (
-                                    <Badge tone="info">✓ Matches the record fingerprint written into the PDF</Badge>
-                                )}
-                                {isRecord &&
-                                    (signsThis ? (
-                                        <Badge tone="info">✓ Names this text: the signatures are on it</Badge>
-                                    ) : (
-                                        <Badge tone="blocker">Doesn’t name this PDF’s text</Badge>
-                                    ))}
-                                {isRecord &&
-                                    attachment.signed &&
-                                    (check.signed.includes(attachment.signed) ? (
-                                        <Badge tone="info">✓ Its seals give the signed fingerprint</Badge>
-                                    ) : (
-                                        <Badge tone="blocker">Its seals don’t give the signed fingerprint</Badge>
-                                    ))}
-                                {!isText && !isRecord && (
-                                    <Badge tone="blocker">
-                                        {check.stated.length > 0
-                                            ? 'Doesn’t match the fingerprints written into the PDF: it was changed'
-                                            : 'The PDF doesn’t state a fingerprint'}
-                                    </Badge>
-                                )}
-                                {expected &&
-                                    !isRecord &&
-                                    (attachment.hash === expected ? (
-                                        <Badge tone="info">✓ Word for word the version above</Badge>
-                                    ) : (
-                                        <Badge tone="blocker">A different text from the version above</Badge>
-                                    ))}
-                            </div>
-                            {!isRecord && attachment.hash !== expected && (
-                                <a href={`/verify/${attachment.hash}`} className="underline">
-                                    {isText
-                                        ? 'See which version this is, and whether it was signed'
-                                        : 'Look up the fingerprint of the text it carries now'}
-                                </a>
+                            {check?.printed === 'same' && (
+                                <p>
+                                    <Badge tone="info">✓ The text behind the pages matches the signed words</Badge>
+                                    {check.older && (
+                                        <span className="ml-2 text-stone-500">
+                                            (an older PDF: its pages leave out the sentence that introduces the Changes)
+                                        </span>
+                                    )}
+                                </p>
                             )}
+                            {check?.attachments.map((attachment) => {
+                                const isText = check.stated.includes(attachment.hash);
+                                const isRecord = check.records.includes(attachment.hash);
+                                const signsThis = attachment.names.length > 0;
+                                return (
+                                    <div
+                                        key={attachment.name + attachment.hash}
+                                        className="space-y-2 rounded-md bg-stone-50 p-3"
+                                    >
+                                        <p>
+                                            {isRecord ? 'Signature record' : 'Attached text'}:{' '}
+                                            <span className="font-medium">{attachment.name}</span>{' '}
+                                            <span className="text-stone-500">
+                                                ({attachment.bytes.toLocaleString()} bytes)
+                                            </span>
+                                        </p>
+                                        <p className="font-mono text-xs break-all text-stone-600">
+                                            sha256 {attachment.hash}
+                                        </p>
+                                        {isRecord && attachment.signed && (
+                                            <p className="font-mono text-xs break-all text-emerald-800">
+                                                signed fingerprint {attachment.signed}
+                                            </p>
+                                        )}
+                                        <div className="flex flex-wrap gap-2">
+                                            {isText && (
+                                                <Badge tone="info">
+                                                    ✓ Matches the text fingerprint written into the PDF
+                                                </Badge>
+                                            )}
+                                            {isRecord && (
+                                                <Badge tone="info">
+                                                    ✓ Matches the record fingerprint written into the PDF
+                                                </Badge>
+                                            )}
+                                            {isRecord &&
+                                                (signsThis ? (
+                                                    <Badge tone="info">
+                                                        ✓ Names this text: the signatures are on it
+                                                    </Badge>
+                                                ) : (
+                                                    <Badge tone="blocker">Doesn’t name this PDF’s text</Badge>
+                                                ))}
+                                            {isRecord &&
+                                                attachment.signed &&
+                                                (check.signed.includes(attachment.signed) ? (
+                                                    <Badge tone="info">✓ Its seals give the signed fingerprint</Badge>
+                                                ) : (
+                                                    <Badge tone="blocker">
+                                                        Its seals don’t give the signed fingerprint
+                                                    </Badge>
+                                                ))}
+                                            {!isText && !isRecord && (
+                                                <Badge tone="blocker">
+                                                    {check.stated.length > 0
+                                                        ? 'Doesn’t match the fingerprints written into the PDF: it was changed'
+                                                        : 'The PDF doesn’t state a fingerprint'}
+                                                </Badge>
+                                            )}
+                                            {expected &&
+                                                !isRecord &&
+                                                (attachment.hash === expected ? (
+                                                    <Badge tone="info">✓ Word for word the version above</Badge>
+                                                ) : (
+                                                    <Badge tone="blocker">
+                                                        A different text from the version above
+                                                    </Badge>
+                                                ))}
+                                        </div>
+                                        {!isRecord && attachment.hash !== expected && (
+                                            <a href={`/verify/${attachment.hash}`} className="underline">
+                                                {isText
+                                                    ? 'See which version this is, and whether it was signed'
+                                                    : 'Look up the fingerprint of the text it carries now'}
+                                            </a>
+                                        )}
+                                    </div>
+                                );
+                            })}
                         </div>
-                    );
-                })}
+                    </details>
+                )}
                 <p className="text-stone-500">
                     Or check it without us:{' '}
                     <a href="/verify/check_pdf.py" className="underline">

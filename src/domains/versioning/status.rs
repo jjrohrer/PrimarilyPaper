@@ -46,6 +46,22 @@ pub async fn published_with_hash(alias: &str, hash: &str) -> laravel::Result<Vec
         .collect())
 }
 
+/// (ai) Published versions whose text begins with this title line ("# Acme NDA\n"), newest first: the candidates a
+/// copy with that title could be a version of.
+pub async fn published_titled(alias: &str, title: &str) -> laravel::Result<Vec<(Uuid, VersionDto)>> {
+    Ok(Version::query()
+        .filter(Version::versionable_type.eq(alias))
+        .filter(Version::status.eq(VersionStatus::Published))
+        .filter(Version::canonical_text.starts_with(format!("# {title}\n")))
+        .order_by(Version::created_at.desc())
+        .limit(200)
+        .get()
+        .await?
+        .into_iter()
+        .map(|version| (version.versionable_id, version.into_dto()))
+        .collect())
+}
+
 /// (ai) Every published version, newest first, each with the one before it and the drafts it collapses.
 pub async fn published_history(versionable: VersionableDto) -> laravel::Result<Vec<PublishedDto>> {
     let published = of(versionable)

@@ -424,6 +424,26 @@ pub async fn signed_version(document_id: Uuid) -> laravel::Result<Option<String>
         .map(|request| request.version))
 }
 
+/// (ai) The signer row for this email on any request for this agreement, newest first, if any.
+pub async fn signer_on_document(document_id: Uuid, email: &str) -> laravel::Result<Option<Uuid>> {
+    let email = email.to_lowercase();
+    for request in SignatureRequest::query()
+        .filter(SignatureRequest::document_id.eq(document_id))
+        .order_by(SignatureRequest::created_at.desc())
+        .get()
+        .await?
+    {
+        if let Some(signer) = ops::signers_of(request.id)
+            .await?
+            .into_iter()
+            .find(|signer| signer.email == email)
+        {
+            return Ok(Some(signer.id));
+        }
+    }
+    Ok(None)
+}
+
 /// (ai) Whether this email was asked to sign this exact version (on any of its requests).
 pub async fn asked_to_sign(version_id: Uuid, email: &str) -> laravel::Result<bool> {
     let email = email.to_lowercase();

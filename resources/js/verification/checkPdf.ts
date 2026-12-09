@@ -36,6 +36,8 @@ export interface PdfCheck {
     older: boolean;
     /** (ai) SHA-256 of the attached text's Standard Terms block (`standardTerms`), when it has one. */
     standard: string | null;
+    /** (ai) The attached agreement text itself (the attachment that starts with its "# " title line), if any. */
+    text: string | null;
 }
 
 /**
@@ -202,7 +204,19 @@ export async function checkPdf(file: ArrayBuffer): Promise<PdfCheck> {
         }
     }
 
-    return { attachments, stated: [...stated], records: [...records], signed: [...signed], printed, older, standard };
+    const agreement = found
+        .map((each) => new TextDecoder().decode(each.data))
+        .find((decoded) => decoded.startsWith('# '));
+    return {
+        attachments,
+        stated: [...stated],
+        records: [...records],
+        signed: [...signed],
+        printed,
+        older,
+        standard,
+        text: agreement ?? null,
+    };
 }
 
 const CHANGES_INTRO = 'Changes. Where they conflict, these Changes control over the Cover Page and the Standard Terms.';

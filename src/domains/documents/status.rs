@@ -379,6 +379,16 @@ pub fn standard_to_lock(first_summary: &str, first: &[Block], latest: &[Block]) 
 /// (ai) Every published version of an agreement whose canonical text hashes to `hash`: (agreement id, title,
 /// version number, version id, when it was published). Anyone holding the text can compute the hash, so this
 /// confirms what they hold; it never returns the text itself.
+/// (ai) Published versions of any agreement whose title line is this one, newest first, as (document id, version
+/// number, version id, canonical text).
+pub async fn published_titled(title: &str) -> laravel::Result<Vec<(Uuid, String, Uuid, String)>> {
+    Ok(versioning::status::published_titled(super::VERSIONABLE_ALIAS, title)
+        .await?
+        .into_iter()
+        .map(|(id, version)| (id, short(&version.number), version.id, version.canonical_text))
+        .collect())
+}
+
 pub async fn published_with_hash(
     hash: &str,
 ) -> laravel::Result<Vec<(Uuid, String, String, Uuid, laravel::time::Timestamp)>> {
