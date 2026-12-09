@@ -5,7 +5,7 @@ on `/admin/ui`. This page holds the rules behind them. When a rule changes, upda
 
 ## Principles
 
-1. **The contract is the hero.** Screens are quiet: stone greys, white cards and one dark primary colour. Nothing
+1. **The contract is the hero.** Screens are quiet: cool greys, white cards and one primary colour (Jutly navy). Nothing
    decorative competes with the clause text, the hash or a reviewer's comment.
 2. **Trust the printout, not us.** Anything a person might need to verify shows its evidence. On screen a hash appears
    as a `HashFingerprint`: a `VerifiedBadge`, which rehashes the text in the viewer's browser every time it is shown
@@ -30,18 +30,21 @@ on `/admin/ui`. This page holds the rules behind them. When a rule changes, upda
 
 ## Colour and type
 
-| Use | Colour |
-|---|---|
-| Text | `stone-900`, secondary `stone-600`, hints `stone-500` |
-| Surfaces | page `stone-50`, cards `white` with a `stone-300` border, muted cards `stone-100` |
-| Primary action | `stone-900` (hover `stone-700`) |
-| Danger | `red-700` on white |
-| Success / status | `emerald` (the `StatusBanner`) |
-| Hash swatches | the hash's own colours only; never reuse them for meaning |
+Colours, radii, shadows and the type scale are design tokens, defined once in `resources/design/tokens.json` and
+shown with their reasons in the design-system document (https://claude.ai/artifact/VcS5pVqm4Bc18maNmWnsPw, approved by
+JJ on 2026-12-09). `npm run tokens` turns the JSON into `resources/css/tokens.css`; Tailwind's own palette is switched
+off, so screens can only use token names (`text-ink-2`, `bg-surface`, `border-line`, `text-warning-ink`…).
 
-- One font family (the app's sans). Monospace only for hashes, commands, tokens and code.
-- Sizes: page titles `text-3xl`, card titles `text-sm font-semibold`, body `text-sm` or `text-base`. No ALL CAPS
-  labels, because ALL CAPS is reserved for conspicuous contract provisions.
+- Primary actions are `action` (Jutly navy); links, references, defined terms and focus rings are `accent`.
+- Four status tones only: `success`, `warning`, `danger`, `info`, each with `-soft`, `-ink` and `-line`.
+- Type scale: 12, 14, 16, 18 and 30px (`text-xs`, `-sm`, `-base`, `-lg`, `-3xl`). One sans family; monospace only for
+  hashes, commands, tokens and code; the serif only for signatures and the printout. No ALL CAPS labels, because ALL
+  CAPS is reserved for conspicuous contract provisions.
+- Hash swatches use the hash's own colours only; never reuse them for meaning.
+- `tests/design_rules_ai.rs` fails the gate if a screen outside `resources/js/ui` uses a raw palette colour, an
+  arbitrary colour or size, a hex colour, a raw `<button>`/`<input>`/`<textarea>`/`<select>` (hidden inputs are fine),
+  an off-scale radius or text size, if a kit component is missing from `/admin/ui`, if `tokens.css` is out of step,
+  or if an email uses a colour that isn't a token.
 
 ## Contract text on screen
 
@@ -50,8 +53,8 @@ on `/admin/ui`. This page holds the rules behind them. When a rule changes, upda
 - **References** to other sections render as `SectionRef` links (semibold, blue, solid underline), never as chips or
   buttons. They show the current number and follow the block when it moves. While editing they look the same and
   move as one unit.
-- **Defined terms** are Initial Caps. On screen every use is a `DefinedTerm`: medium weight, a soft blue
-  (`indigo-600`) and a dotted underline. Dotted means "click to expand here"; a solid underline would suggest leaving
+- **Defined terms** are Initial Caps. On screen every use is a `DefinedTerm`: medium weight, the `accent` blue
+  and a dotted underline. Dotted means "click to expand here"; a solid underline would suggest leaving
   the page. Clicking it opens the definition in place, names where
   it is defined as a `SectionRef`, and briefly flashes that definition. In the printout and PDF they are plain text.
 - **Going to a section** (a `SectionRef`, the "defined in" link, or opening a defined term) uses `jumpTo`. It
@@ -145,8 +148,9 @@ Everything in the editor works from the keyboard:
 
 ## Emails
 
-- Every email uses one frame (`resources/views/vendor/laravel/mail/`): a warm grey page, a white card, the
-  wordmark above and a footer saying why the email came. Colours are the app's stone palette as hex.
+- Every email uses one frame (`resources/views/vendor/laravel/mail/`): a `paper` page, a white card, the
+  wordmark above and a footer saying why the email came. Colours are token values as hex (a test checks them); the
+  framework's components (button, panel) are copied into the same folder so the button is Jutly navy.
 - Written like the app, in the style of Jutly's emails: a short heading, "Hi there!", one or two plain sentences,
   **one** button, how long the link works, what to do if it wasn't you, and a sign-off from the team. The raw link
   goes in the fine print for when the button doesn't work.

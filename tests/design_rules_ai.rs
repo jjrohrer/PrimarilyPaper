@@ -8,9 +8,8 @@
 //   4. a text size outside the scale (`text-xs`, `-sm`, `-base`, `-lg`, `-3xl`).
 // Every component exported from the kit must also appear on the `/admin/ui` showcase.
 //
-// While the migration runs, `tests/design_rules_baseline.txt` lists what is not migrated yet: a file path, or
-// `showcase:<Component>`. The list may only shrink: an unlisted file that breaks a rule fails, and so does a listed
-// one that no longer does (take it off). Set DESIGN_RULES_REPORT=1 to print every finding.
+// The migration finished on 2026-12-09 and its baseline of unmigrated files was deleted, so the rules hold with no
+// exceptions. Tailwind's own palette is also switched off in tokens.css. Set DESIGN_RULES_REPORT=1 to print findings.
 
 use std::collections::BTreeMap;
 use std::fs;
@@ -21,7 +20,6 @@ use regex::Regex;
 const SCREENS: &str = "resources/js";
 const KIT: &str = "resources/js/ui";
 const SHOWCASE: &str = "resources/js/pages/domains/design-language/Showcase.tsx";
-const BASELINE: &str = "tests/design_rules_baseline.txt";
 
 const PALETTE: &str = "slate|gray|zinc|neutral|stone|red|orange|amber|yellow|lime|green|emerald|teal|cyan|sky|blue|indigo|violet|purple|fuchsia|pink|rose";
 const RADII: [&str; 5] = ["rounded-sm", "rounded-md", "rounded-lg", "rounded-full", "rounded-none"];
@@ -143,20 +141,9 @@ fn violations() -> BTreeMap<String, Vec<String>> {
     out
 }
 
-fn baseline() -> Vec<String> {
-    fs::read_to_string(BASELINE)
-        .unwrap_or_default()
-        .lines()
-        .map(str::trim)
-        .filter(|l| !l.is_empty() && !l.starts_with('#'))
-        .map(String::from)
-        .collect()
-}
-
 #[test]
 fn screens_use_the_kit_and_the_tokens() {
     let found = violations();
-    let listed = baseline();
 
     if std::env::var("DESIGN_RULES_REPORT").is_ok() {
         let total: usize = found.values().map(Vec::len).sum();
@@ -169,21 +156,16 @@ fn screens_use_the_kit_and_the_tokens() {
         }
     }
 
-    let mut problems = Vec::new();
-    for (key, list) in &found {
-        if !listed.contains(key) {
-            problems.push(format!(
+    let problems: Vec<String> = found
+        .iter()
+        .map(|(key, list)| {
+            format!(
                 "{key} breaks the design rules ({} findings), first: {}",
                 list.len(),
                 list[0]
-            ));
-        }
-    }
-    for key in &listed {
-        if !found.contains_key(key) {
-            problems.push(format!("{key} now follows the design rules: take it off {BASELINE}"));
-        }
-    }
+            )
+        })
+        .collect();
     assert!(problems.is_empty(), "\n{}\n", problems.join("\n"));
 }
 
@@ -248,5 +230,35 @@ fn tokens_css_is_generated_from_tokens_json() {
         missing.is_empty(),
         "tokens.css is out of step with tokens.json; run `npm run tokens`. Missing:\n{}",
         missing.join("\n")
+    );
+}
+
+#[test]
+fn emails_use_only_token_colours() {
+    let json: serde_json::Value =
+        serde_json::from_str(&fs::read_to_string("resources/design/tokens.json").unwrap()).unwrap();
+    let tokens: Vec<String> = json["color"]["tokens"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|t| t["value"]["light"].as_str().unwrap().to_lowercase())
+        .collect();
+    let hex = Regex::new(r"#[0-9a-fA-F]{6}\b").unwrap();
+    let mut stray = Vec::new();
+    for dir in ["resources/views/mail", "resources/views/vendor/laravel/mail"] {
+        for entry in fs::read_dir(dir).unwrap() {
+            let path = entry.unwrap().path();
+            let source = fs::read_to_string(&path).unwrap();
+            for m in hex.find_iter(&source) {
+                if !tokens.contains(&m.as_str().to_lowercase()) {
+                    stray.push(format!("{}: {}", path.display(), m.as_str()));
+                }
+            }
+        }
+    }
+    assert!(
+        stray.is_empty(),
+        "email colours must be token values from tokens.json:\n{}",
+        stray.join("\n")
     );
 }

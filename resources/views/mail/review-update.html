@@ -5,7 +5,7 @@
 {% block content %}
     <h1>{{ sender }} answered your review</h1>
     <p>Here's what {{ sender }} decided about the changes you proposed to <strong>{{ title }}</strong>.</p>
-    {% if note %}<p style="border-left: 3px solid #d6d3d1; padding-left: 12px; color: #44403c;">{{ note }}</p>{% endif %}
+    {% if note %}<p style="border-left: 3px solid #d5d9e0; padding-left: 12px; color: #4b5263;">{{ note }}</p>{% endif %}
 
     {% if accepted %}<p><strong>Accepted</strong></p><ul>{% for item in accepted %}<li>{{ item }}</li>{% endfor %}</ul>{% endif %}
     {% if declined %}<p><strong>Not accepted</strong></p><ul>{% for item in declined %}<li>{{ item }}</li>{% endfor %}</ul>{% endif %}

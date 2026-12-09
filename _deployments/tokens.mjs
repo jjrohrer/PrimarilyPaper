@@ -6,7 +6,8 @@
 import { readFileSync, writeFileSync } from 'node:fs';
 
 const tokens = JSON.parse(readFileSync('resources/design/tokens.json', 'utf8'));
-const light = [];
+// (ai) Tailwind's own palette is switched off, so `text-stone-600` no longer exists and can't creep back.
+const light = ['    --color-*: initial;'];
 const dark = [];
 
 for (const { name, value } of tokens.color.tokens) {
