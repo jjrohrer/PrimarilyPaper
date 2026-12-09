@@ -1,7 +1,7 @@
 import { Form, Link } from '@inertiajs/react';
 import { useState } from 'react';
 
-import { Badge, Button, Card, Page, TextArea, TextField } from '../../../ui';
+import { Badge, Button, Card, Page, TextArea, TextButton, TextField } from '../../../ui';
 import { Decisions, type Decision } from '../../../counterparty/Decisions';
 import { when } from '../../../signing/SignerList';
 
@@ -46,7 +46,7 @@ export default function Index({ review }: Props) {
 
     return (
         <Page eyebrow="Counterparty review" title={title}>
-            <p className="mb-6 max-w-2xl text-sm text-stone-600">
+            <p className="mb-6 max-w-2xl text-sm text-ink-2">
                 The counterparty can propose changes without creating an account. Proposals appear under{' '}
                 <Link href={`/agreements/${id}/suggestions`} className="underline">
                     Suggestions
@@ -57,7 +57,7 @@ export default function Index({ review }: Props) {
             <div className="space-y-6">
                 {sendable && sendable === signed_version ? (
                     <Card title={`Version ${sendable} is signed by all parties`}>
-                        <p className="text-sm text-stone-600">
+                        <p className="text-sm text-ink-2">
                             To request a review, publish a new version first.{' '}
                             <Link href={`/agreements/${id}/edit`} className="underline">
                                 Editor
@@ -115,7 +115,7 @@ export default function Index({ review }: Props) {
                     </Card>
                 ) : (
                     <Card title="No published version">
-                        <p className="text-sm text-stone-600">
+                        <p className="text-sm text-ink-2">
                             Only a published version can be sent for review.{' '}
                             <Link href={`/agreements/${id}/versions`} className="underline">
                                 Publish a version
@@ -126,7 +126,7 @@ export default function Index({ review }: Props) {
 
                 {invitations.length > 0 && (
                     <Card title="Sent for review">
-                        <ul className="divide-y divide-stone-200">
+                        <ul className="divide-y divide-line-soft">
                             {invitations.map((invitation) => (
                                 <InvitationRow
                                     key={invitation.id}
@@ -160,10 +160,10 @@ function InvitationRow({
                     {invitation.name}
                     {invitation.organization && ` (${invitation.organization})`}
                 </span>
-                <span className="text-stone-500">{invitation.email}</span>
+                <span className="text-ink-3">{invitation.email}</span>
                 {closed ? <Badge>Closed: signed</Badge> : <Status invitation={invitation} />}
             </div>
-            <p className="text-stone-500">
+            <p className="text-ink-3">
                 Requested by {invitation.invited_by} {when(invitation.sent_at)} · reviewing version {invitation.version}
                 {invitation.viewed_at && ` · opened ${when(invitation.viewed_at)}`}
                 {invitation.responded_at && ` · answered ${when(invitation.responded_at)}`}
@@ -172,9 +172,7 @@ function InvitationRow({
                     ` · reminded ${when(invitation.reminded_at)}${invitation.reminders > 1 ? ` (${invitation.reminders} reminders)` : ''}`}
                 {invitation.withdrawn_at && ` · withdrawn ${when(invitation.withdrawn_at)}`}
             </p>
-            {invitation.response && (
-                <p className="border-l-2 border-stone-300 pl-3 text-stone-700">{invitation.response}</p>
-            )}
+            {invitation.response && <p className="border-l-2 border-line pl-3 text-ink-2">{invitation.response}</p>}
             {invitation.decisions.length > 0 && (
                 <div className="space-y-2 pt-1">
                     <Decisions decisions={invitation.decisions} />
@@ -220,11 +218,11 @@ function Update({ agreement, invitation }: { agreement: string; invitation: Invi
             method="post"
             resetOnSuccess
             options={{ preserveScroll: true }}
-            className="mt-2 space-y-2 rounded-md bg-stone-50 p-3"
+            className="mt-2 space-y-2 rounded-md bg-surface-muted p-3"
         >
             {({ errors, processing }) => (
                 <>
-                    <p className="text-stone-600">
+                    <p className="text-ink-2">
                         {invitation.newer_version
                             ? `Tell ${invitation.name} what you decided, and send them version ${invitation.newer_version} to review.`
                             : `Tell ${invitation.name} what you decided.`}
@@ -258,11 +256,11 @@ function Actions({ agreement, invitation }: { agreement: string; invitation: Inv
                 method="post"
                 options={{ preserveScroll: true }}
                 onSuccess={() => setWithdrawing(false)}
-                className="mt-2 space-y-2 rounded-md bg-red-50 p-3 ring-1 ring-red-200"
+                className="mt-2 space-y-2 rounded-md bg-danger-soft p-3 ring-1 ring-danger-line"
             >
                 {({ errors, processing }) => (
                     <>
-                        <p className="text-stone-700">
+                        <p className="text-ink-2">
                             Withdraw this request? {invitation.name}&apos;s link will stop opening the agreement, and
                             they&apos;ll get an email saying so. Anything they already proposed stays on Suggestions.
                         </p>
@@ -282,28 +280,21 @@ function Actions({ agreement, invitation }: { agreement: string; invitation: Inv
     }
 
     return (
-        <div className="flex flex-wrap gap-3 pt-1 text-xs text-stone-500">
+        <div className="flex flex-wrap gap-3 pt-1 text-xs text-ink-3">
             {invitation.can_remind && (
                 <Form action={`${base}/reminders`} method="post" options={{ preserveScroll: true }}>
                     {({ processing }) => (
-                        <button
+                        <TextButton
                             type="submit"
                             disabled={processing}
                             title="Email them a fresh link (it replaces the earlier one)"
-                            className="cursor-pointer underline hover:text-stone-900"
                         >
                             {invitation.reminded_at ? 'Remind again' : 'Send a reminder'}
-                        </button>
+                        </TextButton>
                     )}
                 </Form>
             )}
-            <button
-                type="button"
-                onClick={() => setWithdrawing(true)}
-                className="cursor-pointer underline hover:text-red-700"
-            >
-                Withdraw
-            </button>
+            <TextButton onClick={() => setWithdrawing(true)}>Withdraw</TextButton>
         </div>
     );
 }

@@ -1,7 +1,7 @@
 import { Link, router } from '@inertiajs/react';
 import { useEffect, useState } from 'react';
 
-import { Button, Card, ClauseText, HashFingerprint, Page, TextArea, TextField } from '../../../ui';
+import { Button, Card, ClauseText, HashFingerprint, Page, Radio, TextArea, TextButton, TextField } from '../../../ui';
 import type { Fingerprint, Section } from '../../../ui';
 import { Decisions, type Decision } from '../../../counterparty/Decisions';
 import { NetChanges, type NetChange } from '../../../versions/NetChanges';
@@ -63,7 +63,7 @@ function Withdrawn({ review }: Props) {
     return (
         <Page eyebrow={`${review.sent_by} asked you to review · version ${review.version}`} title={review.title}>
             <Card title="This request was withdrawn">
-                <p className="text-sm text-stone-600">
+                <p className="text-sm text-ink-2">
                     {review.sent_by} withdrew the request for review on {when(review.withdrawn_at!)}, so there&apos;s
                     nothing more you need to do. If you think this is a mistake, contact {review.sent_by} directly.
                 </p>
@@ -147,12 +147,12 @@ function Reviewing({ review }: Props) {
     return (
         <Page eyebrow={`${sent_by} asks you to review · version ${version}`} title={title}>
             {message && (
-                <p className="mb-4 max-w-2xl border-l-2 border-stone-300 pl-3 text-sm text-stone-700">
+                <p className="mb-4 max-w-2xl border-l-2 border-line pl-3 text-sm text-ink-2">
                     <span className="font-medium">{sent_by}:</span> {message}
                 </p>
             )}
             {responded && (
-                <p className="mb-4 rounded-md bg-emerald-50 px-4 py-3 text-sm text-emerald-900 ring-1 ring-emerald-200">
+                <p className="mb-4 rounded-md bg-success-soft px-4 py-3 text-sm text-success-ink ring-1 ring-success-line">
                     You answered on {when(responded.responded_at)}:{' '}
                     {responded.proposals > 0
                         ? `${responded.proposals} proposed change${responded.proposals === 1 ? '' : 's'}`
@@ -172,30 +172,30 @@ function Reviewing({ review }: Props) {
                     <Card title={`What ${sent_by} decided about your proposals`}>
                         <Decisions decisions={decisions} />
                         {review.notes.length > 0 && (
-                            <ul className="mt-3 space-y-2 border-t border-stone-200 pt-3 text-sm">
+                            <ul className="mt-3 space-y-2 border-t border-line-soft pt-3 text-sm">
                                 {review.notes.map((note, index) => (
-                                    <li key={index} className="border-l-2 border-stone-300 pl-3">
+                                    <li key={index} className="border-l-2 border-line pl-3">
                                         <span className="font-medium">{note.author}:</span> {note.body}{' '}
-                                        <span className="text-stone-500">· {when(note.created_at)}</span>
+                                        <span className="text-ink-3">· {when(note.created_at)}</span>
                                     </li>
                                 ))}
                             </ul>
                         )}
-                        <p className="mt-3 text-sm text-stone-500">
+                        <p className="mt-3 text-sm text-ink-3">
                             To reply, propose again below or add a note with your answer.
                         </p>
                     </Card>
                 </div>
             )}
             {review.signed ? (
-                <p className="mb-6 max-w-2xl rounded-md bg-stone-100 px-4 py-3 text-sm text-stone-700 ring-1 ring-stone-200">
+                <p className="mb-6 max-w-2xl rounded-md bg-surface-muted px-4 py-3 text-sm text-ink-2 ring-1 ring-line-soft">
                     Version {version} is signed by all parties. This review is closed. No response is needed.{' '}
                     <Link href={`${action}/printout`} className="underline">
                         Printout and PDF
                     </Link>
                 </p>
             ) : (
-                <p className="mb-6 max-w-2xl text-sm text-stone-600">
+                <p className="mb-6 max-w-2xl text-sm text-ink-2">
                     Use <span className="font-medium">Propose a change</span> beside a section to propose new wording.
                     {standard && ` The ${standard} standard terms are amended through Changes, not edited.`}{' '}
                     <Link href={`${action}/printout`} className="underline">
@@ -209,7 +209,7 @@ function Reviewing({ review }: Props) {
                     <StandardBadge check={review.standard_check} />
                 </div>
             )}
-            <article className="space-y-3 rounded-lg border border-stone-200 bg-white p-6 leading-relaxed sm:p-8">
+            <article className="space-y-3 rounded-lg border border-line-soft bg-surface p-6 leading-relaxed sm:p-8">
                 {sections.map((section) => (
                     <div
                         key={section.id}
@@ -235,13 +235,12 @@ function Reviewing({ review }: Props) {
                                     }}
                                 />
                             ) : (
-                                <button
-                                    type="button"
+                                <TextButton
                                     onClick={() => setDrafting(section.id)}
-                                    className="cursor-pointer text-xs text-stone-500 underline opacity-60 group-hover:opacity-100 hover:text-stone-900"
+                                    className="text-xs text-ink-3 opacity-60 group-hover:opacity-100"
                                 >
                                     Propose a change
-                                </button>
+                                </TextButton>
                             ))}
                     </div>
                 ))}
@@ -253,8 +252,8 @@ function Reviewing({ review }: Props) {
             <div className="mt-8 space-y-6">
                 {proposals.length > 0 && (
                     <Card title={`Your proposals (${proposals.length})`}>
-                        <p className="mb-2 text-xs text-stone-500">Not sent yet. Saved on this device.</p>
-                        <ul className="divide-y divide-stone-200 text-sm">
+                        <p className="mb-2 text-xs text-ink-3">Not sent yet. Saved on this device.</p>
+                        <ul className="divide-y divide-line-soft text-sm">
                             {proposals.map((proposal) => {
                                 const section = byId.get(proposal.section_id);
                                 return (
@@ -265,20 +264,19 @@ function Reviewing({ review }: Props) {
                                                 {proposal.effect &&
                                                     ` · ${effects.find((each) => each.value === proposal.effect)?.label.toLowerCase()}`}
                                             </span>
-                                            <button
-                                                type="button"
+                                            <TextButton
                                                 onClick={() =>
                                                     setProposals((current) =>
                                                         current.filter((each) => each !== proposal),
                                                     )
                                                 }
-                                                className="cursor-pointer text-xs text-stone-500 underline hover:text-red-700"
+                                                className="text-xs text-ink-3"
                                             >
                                                 Remove
-                                            </button>
+                                            </TextButton>
                                         </div>
                                         {proposal.text && <p className="whitespace-pre-wrap">{proposal.text}</p>}
-                                        {proposal.reason && <p className="text-stone-600">Why: {proposal.reason}</p>}
+                                        {proposal.reason && <p className="text-ink-2">Why: {proposal.reason}</p>}
                                     </li>
                                 );
                             })}
@@ -288,13 +286,13 @@ function Reviewing({ review }: Props) {
 
                 {review.signed ? (
                     <Card title={`Version ${version} is signed by all parties`}>
-                        <p className="text-sm text-stone-600">This review is closed. No response is needed.</p>
+                        <p className="text-sm text-ink-2">This review is closed. No response is needed.</p>
                     </Card>
                 ) : (
                     <Card title="Your answer">
                         <div className="space-y-3">
                             <fieldset className="grid gap-3 sm:grid-cols-3">
-                                <legend className="mb-2 text-sm font-medium text-stone-700">
+                                <legend className="mb-2 text-sm font-medium text-ink-2">
                                     Who will sign for your side
                                 </legend>
                                 <TextField
@@ -324,7 +322,7 @@ function Reviewing({ review }: Props) {
                                 value={note}
                                 onChange={(event) => setNote(event.target.value)}
                             />
-                            {error && <p className="text-sm text-red-700">{error}</p>}
+                            {error && <p className="text-sm text-danger-ink">{error}</p>}
                             <div className="flex flex-wrap justify-end gap-2">
                                 {proposals.length > 0 ? (
                                     <Button type="button" disabled={sending} onClick={() => send(false)}>
@@ -384,20 +382,18 @@ function ProposalForm({
           : 'New wording';
 
     return (
-        <div className="mt-2 space-y-3 rounded-md border border-stone-200 bg-stone-50 p-3 text-sm">
+        <div className="mt-2 space-y-3 rounded-md border border-line-soft bg-surface-muted p-3 text-sm">
             {takesChange && (
                 <fieldset className="flex flex-wrap gap-4">
                     <legend className="sr-only">What the change does</legend>
                     {effects.map((each) => (
-                        <label key={each.value} className="flex items-center gap-1">
-                            <input
-                                type="radio"
-                                name={`effect-${section.id}`}
-                                checked={effect === each.value}
-                                onChange={() => setEffect(each.value)}
-                            />
-                            {each.label}
-                        </label>
+                        <Radio
+                            key={each.value}
+                            name={`effect-${section.id}`}
+                            checked={effect === each.value}
+                            onChange={() => setEffect(each.value)}
+                            label={each.label}
+                        />
                     ))}
                 </fieldset>
             )}

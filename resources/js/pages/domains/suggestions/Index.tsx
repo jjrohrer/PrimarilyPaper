@@ -1,7 +1,7 @@
 import { Form, Link, router } from '@inertiajs/react';
 import { useState } from 'react';
 
-import { AskAi, Badge, Button, Card, FoldedFingerprint, Page, TextArea, WordDiff } from '../../../ui';
+import { AskAi, Badge, Button, Card, FoldedFingerprint, Page, TextArea, TextButton, WordDiff } from '../../../ui';
 import type { Fingerprint, WordChange } from '../../../ui';
 
 type Status = 'open' | 'accepted' | 'rejected' | 'superseded';
@@ -65,7 +65,7 @@ export default function Index({ agreement, clusters, fingerprint, signed_version
             title={agreement.title}
             aside={<FoldedFingerprint fingerprint={fingerprint} />}
         >
-            <p className="mb-6 text-sm text-stone-600">
+            <p className="mb-6 text-sm text-ink-2">
                 Proposed changes from AI tools and{' '}
                 <Link href={`${base}/review-invitations`} className="underline">
                     counterparty review
@@ -78,7 +78,7 @@ export default function Index({ agreement, clusters, fingerprint, signed_version
 
             {/* (ai) Accepting saves a draft (1.0.1); the next step is publishing it, which happens on Versions. */}
             {!agreement.version.endsWith('.0') && (
-                <p className="mb-6 flex flex-wrap items-center gap-3 rounded-md bg-sky-50 px-3 py-2 text-sm text-sky-950 ring-1 ring-sky-200">
+                <p className="mb-6 flex flex-wrap items-center gap-3 rounded-md bg-info-soft px-3 py-2 text-sm text-info-ink ring-1 ring-info-line">
                     <span>Accepted changes are saved in a draft.</span>
                     <Link href={`${base}/versions`} className="font-medium underline">
                         Publish a new version
@@ -86,7 +86,7 @@ export default function Index({ agreement, clusters, fingerprint, signed_version
                 </p>
             )}
             {signed_version && (
-                <p className="mb-6 rounded-md bg-amber-50 px-3 py-2 text-sm text-amber-950 ring-1 ring-amber-300">
+                <p className="mb-6 rounded-md bg-warning-soft px-3 py-2 text-sm text-warning-ink ring-1 ring-warning-line">
                     Version {signed_version} is signed and remains in effect until a new version is signed.
                 </p>
             )}
@@ -94,7 +94,7 @@ export default function Index({ agreement, clusters, fingerprint, signed_version
             {clusters.length === 0 && (
                 <div className="mb-6 space-y-4">
                     <Card title="No suggestions yet" muted>
-                        <p className="text-sm text-stone-600">
+                        <p className="text-sm text-ink-2">
                             Proposed changes from AI tools and counterparty review appear here.
                         </p>
                     </Card>
@@ -109,7 +109,7 @@ export default function Index({ agreement, clusters, fingerprint, signed_version
                         title={
                             <span className="flex flex-wrap items-center gap-2">
                                 {cluster.reviewer}
-                                <span className="font-normal text-stone-500">
+                                <span className="font-normal text-ink-3">
                                     via {cluster.client} · written for version {short(cluster.base_version)}
                                 </span>
                                 <Badge>{cluster.open_count} open</Badge>
@@ -120,7 +120,7 @@ export default function Index({ agreement, clusters, fingerprint, signed_version
 
                         {cluster.open_count > 0 && <Decide action={`${base}/clusters/${cluster.id}`} all />}
 
-                        <ol className="mt-4 divide-y divide-stone-200 border-t border-stone-200">
+                        <ol className="mt-4 divide-y divide-line-soft border-t border-line-soft">
                             {cluster.suggestions.map((suggestion) => (
                                 <SuggestionRow
                                     key={suggestion.id}
@@ -145,7 +145,7 @@ function SuggestionRow({ suggestion, action, editUrl }: { suggestion: Suggestion
     return (
         <li className={`space-y-2 py-4 ${open ? '' : 'opacity-70'}`}>
             <div className="flex flex-wrap items-center gap-2 text-sm">
-                <span className="text-stone-500">{kindLabel[suggestion.kind]}:</span>
+                <span className="text-ink-3">{kindLabel[suggestion.kind]}:</span>
                 <span className="font-medium">{suggestion.section ?? suggestion.section_id}</span>
                 {!open && (
                     <Badge tone={suggestion.status === 'accepted' ? 'info' : 'neutral'}>
@@ -168,10 +168,10 @@ function SuggestionRow({ suggestion, action, editUrl }: { suggestion: Suggestion
                 <p className="text-sm">Removes {suggestion.removes.join(', ')}.</p>
             )}
 
-            <p className="text-sm text-stone-600">{suggestion.rationale}</p>
+            <p className="text-sm text-ink-2">{suggestion.rationale}</p>
 
             {open && suggestion.conflict && (
-                <p className="rounded-md bg-amber-50 px-3 py-2 text-sm text-amber-900 ring-1 ring-amber-300">
+                <p className="rounded-md bg-warning-soft px-3 py-2 text-sm text-warning-ink ring-1 ring-warning-line">
                     {suggestion.conflict}
                 </p>
             )}
@@ -265,13 +265,9 @@ function Reopen({ action }: { action: string }) {
             {({ processing }) => (
                 <>
                     <input type="hidden" name="decision" value="reopen" />
-                    <button
-                        type="submit"
-                        disabled={processing}
-                        className="text-sm text-stone-600 underline hover:text-stone-900"
-                    >
+                    <TextButton type="submit" disabled={processing} className="text-sm text-ink-2">
                         Undo rejection
-                    </button>
+                    </TextButton>
                 </>
             )}
         </Form>
@@ -280,13 +276,13 @@ function Reopen({ action }: { action: string }) {
 
 function Comments({ cluster, action }: { cluster: Cluster; action: string }) {
     return (
-        <div className="mt-4 border-t border-stone-200 pt-4">
+        <div className="mt-4 border-t border-line-soft pt-4">
             {cluster.comments.length > 0 && (
                 <ul className="mb-4 space-y-3">
                     {cluster.comments.map((comment) => (
                         <li key={comment.id} className="text-sm">
                             <span className="font-medium">{comment.author}</span>
-                            <p className="whitespace-pre-line text-stone-700">{comment.body}</p>
+                            <p className="whitespace-pre-line text-ink-2">{comment.body}</p>
                         </li>
                     ))}
                 </ul>

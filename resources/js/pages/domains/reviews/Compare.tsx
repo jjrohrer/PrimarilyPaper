@@ -51,13 +51,13 @@ export default function Compare({ agreement, reviews, fingerprint }: Props) {
             <div className="mb-8 grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
                 {reviews.length === 0 && (
                     <Card title="No reviews yet" muted>
-                        <p className="text-sm text-stone-600">Reviews from connected AI tools appear here.</p>
+                        <p className="text-sm text-ink-2">Reviews from connected AI tools appear here.</p>
                     </Card>
                 )}
                 {reviews.map((review) => (
                     <Card key={review.id} title={review.reviewer}>
                         <p className="text-sm">{review.summary}</p>
-                        <p className="mt-2 text-xs text-stone-500">
+                        <p className="mt-2 text-xs text-ink-3">
                             {review.findings.length} findings · via {review.client}
                         </p>
                     </Card>
@@ -74,7 +74,7 @@ export default function Compare({ agreement, reviews, fingerprint }: Props) {
                     return (
                         <div
                             key={section.id}
-                            className="grid gap-3 border-b border-stone-200 py-3 md:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]"
+                            className="grid gap-3 border-b border-line-soft py-3 md:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]"
                             style={{ paddingLeft: `${(section.depth - 1) * 1.5}rem` }}
                         >
                             <ClauseText section={section} />

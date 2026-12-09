@@ -24,7 +24,7 @@ const badge: Record<Decision['outcome'], { tone: 'neutral' | 'info' | 'concern';
 /** (ai) The counterparty's proposals with what was decided on each; shown to the sender and to the counterparty. */
 export function Decisions({ decisions }: { decisions: Decision[] }) {
     return (
-        <ul className="divide-y divide-stone-200 rounded-md border border-stone-200 text-sm">
+        <ul className="divide-y divide-line-soft rounded-md border border-line-soft text-sm">
             {decisions.map((decision, index) => (
                 <li key={index} className="space-y-1 px-3 py-2">
                     <div className="flex flex-wrap items-center gap-2">
@@ -33,17 +33,17 @@ export function Decisions({ decisions }: { decisions: Decision[] }) {
                     </div>
                     {decision.text && (
                         <p className="whitespace-pre-wrap">
-                            {decision.published_text && <span className="text-stone-500">Proposed: </span>}
+                            {decision.published_text && <span className="text-ink-3">Proposed: </span>}
                             {decision.text}
                         </p>
                     )}
                     {decision.published_text && (
                         <p className="whitespace-pre-wrap">
-                            <span className="text-stone-500">Published text: </span>
+                            <span className="text-ink-3">Published text: </span>
                             {decision.published_text}
                         </p>
                     )}
-                    {decision.reason && <p className="text-stone-600">Reason: {decision.reason}</p>}
+                    {decision.reason && <p className="text-ink-2">Reason: {decision.reason}</p>}
                 </li>
             ))}
         </ul>
