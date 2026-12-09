@@ -35,6 +35,7 @@ interface ToSign {
     party: string;
     sent_by: string;
     sent_by_organization: string | null;
+    sent_by_me: boolean;
 }
 
 interface ToReview {
@@ -135,9 +136,11 @@ export default function AgreementsIndex({
                                     <span>
                                         <span className="font-medium">{each.title}</span>{' '}
                                         <span className="text-stone-500">
-                                            · from {each.sent_by}
-                                            {each.sent_by_organization ? ` at ${each.sent_by_organization}` : ''} ·
-                                            version {each.version}
+                                            ·{' '}
+                                            {each.sent_by_me
+                                                ? 'you sent this'
+                                                : `from ${each.sent_by}${each.sent_by_organization ? ` at ${each.sent_by_organization}` : ''}`}{' '}
+                                            · version {each.version}
                                             {each.party ? ` · you sign for ${each.party}` : ''}
                                         </span>
                                     </span>

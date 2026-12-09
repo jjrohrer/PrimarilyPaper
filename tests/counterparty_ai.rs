@@ -967,6 +967,15 @@ async fn a_rejection_can_say_why_and_be_undone(app: Application) -> laravel::Res
         .form([("decision", "reopen")])
         .await
         .assert_session_has("status", "Reopened 1 suggestion.");
+    let notes = counterparty::status::for_reviewer(counterparty::ReviewerKey::Token(&token))
+        .await?
+        .unwrap()
+        .notes;
+    assert!(
+        notes
+            .iter()
+            .any(|note| note.body == "Rejection withdrawn; reconsidering.")
+    );
     let (_, clusters) = suggestions::status::for_document(started.team, started.id)
         .await?
         .unwrap();
@@ -1010,10 +1019,27 @@ async fn a_cold_signer_can_review_first_and_still_sign(app: Application) -> lara
     .component("domains/counterparty/Review");
     assert_eq!(inbox::status::unread_count(&started.user).await?, 1);
 
+    // (ai) The sender publishes 1.1 after the review: the 1.0 request says so, and signing 1.0 takes a deliberate
+    // confirmation (a lawyer nearly signed 1.0 believing the accepted change was in it).
+    publish_field(&app, &started, "cover-governing-law", "Texas").await?;
+    app.get(format!("/sign/{sign}"))
+        .await
+        .assert_inertia()
+        .equals("signing.superseded_by", "1.1");
     app.post(format!("/sign/{sign}"))
         .form([("name", "Pat Lee"), ("consent", "1")])
         .await
-        .assert_redirect();
+        .assert_session_has(
+            "status",
+            "Version 1.1 has been published since this request for version 1.0 was sent. Confirm that you are signing version 1.0 to continue.",
+        );
+    app.post(format!("/sign/{sign}"))
+        .form([("name", "Pat Lee"), ("consent", "1"), ("older", "1")])
+        .await
+        .assert_session_has(
+            "status",
+            "Signed. All parties have signed; the signed copy has been emailed to you.",
+        );
     Ok(())
 }
 

@@ -119,6 +119,7 @@ pub async fn sign(
     typed_name: &str,
     ip: &str,
     user_agent: Option<&str>,
+    older_confirmed: bool,
 ) -> laravel::Result<Option<Result<bool, SignRefusal>>> {
     let Some((signer, request)) = find(key).await? else {
         return Ok(None);
@@ -135,6 +136,11 @@ pub async fn sign(
     );
     if !intact {
         return Ok(Some(Err(SignRefusal::Changed)));
+    }
+    if let Some(newer) = super::status::newer_version(&request).await?
+        && !older_confirmed
+    {
+        return Ok(Some(Err(SignRefusal::Superseded(newer, request.version.clone()))));
     }
 
     Signer::query()

@@ -16,6 +16,9 @@ pub struct Signature {
     #[validate(accepted)]
     #[allow(dead_code)]
     consent: bool,
+    /// (ai) Signing a version that a newer published one has replaced, knowingly.
+    #[serde(default)]
+    pub(super) older: bool,
 }
 
 pub async fn show(Params(token): Params<String>) -> laravel::Result<Page> {
@@ -32,6 +35,7 @@ pub async fn store(Params(token): Params<String>, input: ValidRequest<Signature>
         &form.name,
         &request.ip().to_string(),
         request.header("user-agent"),
+        form.older,
     )
     .await?
     .or_abort(404)?;

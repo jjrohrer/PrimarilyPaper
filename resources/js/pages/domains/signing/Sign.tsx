@@ -11,6 +11,8 @@ import { when, type Signer } from '../../../signing/SignerList';
 
 interface Props {
     signing: {
+        /** (ai) A newer published version than this request's: the page says so and signing asks first. */
+        superseded_by: string | null;
         /** (ai) Where Sign and Decline post: the emailed link's address, or the signer's page in the app. */
         action: string;
         title: string;
@@ -90,6 +92,13 @@ export default function Sign({ signing }: Props) {
                     </a>
                 </p>
             )}
+            {signing.superseded_by && signing.state === 'open' && (
+                <p className="mb-4 rounded-md bg-amber-50 px-4 py-3 text-sm text-amber-950 ring-1 ring-amber-300">
+                    <span className="font-semibold">Version {signing.superseded_by} has been published.</span> This
+                    request is for version {version}, shown below, which does not include changes made since. Ask{' '}
+                    {sent_by} to send version {signing.superseded_by} if that is the one you mean to sign.
+                </p>
+            )}
             <article className="space-y-3 rounded-lg border border-stone-200 bg-white p-6 leading-relaxed [overflow-wrap:anywhere] sm:p-8">
                 {sections.map((section) => (
                     <div key={section.id} style={{ marginLeft: `${Math.max(0, section.depth - 1) * 1.5}rem` }}>
@@ -113,7 +122,7 @@ export default function Sign({ signing }: Props) {
 
             {canSign && (
                 <div id="sign-here" className="scroll-mt-4">
-                    <SignatureForm action={action} me={me} version={version} />
+                    <SignatureForm action={action} me={me} version={version} newer={signing.superseded_by} />
                 </div>
             )}
             {canSign && <ReadingBar />}
@@ -144,7 +153,17 @@ function Outcome({ state, me }: { state: Props['signing']['state']; me: Signer }
     );
 }
 
-function SignatureForm({ action, me, version }: { action: string; me: Signer; version: string }) {
+function SignatureForm({
+    action,
+    me,
+    version,
+    newer,
+}: {
+    action: string;
+    me: Signer;
+    version: string;
+    newer: string | null;
+}) {
     const [declining, setDeclining] = useState(false);
 
     return (
@@ -190,6 +209,14 @@ function SignatureForm({ action, me, version }: { action: string; me: Signer; ve
                                     </span>
                                 </label>
                                 {errors.consent && <p className="text-sm text-red-700">{errors.consent}</p>}
+                                {newer && (
+                                    <label className="flex items-start gap-2 rounded-md bg-amber-50 px-3 py-2 text-sm text-amber-950 ring-1 ring-amber-300">
+                                        <input type="checkbox" name="older" value="1" className="mt-1" required />
+                                        <span>
+                                            I am signing version {version}, not version {newer}.
+                                        </span>
+                                    </label>
+                                )}
                                 <div className="flex flex-wrap items-center justify-between gap-3">
                                     <span className="flex flex-wrap gap-4 text-sm">
                                         <button

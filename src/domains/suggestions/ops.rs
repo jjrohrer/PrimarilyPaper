@@ -196,14 +196,19 @@ pub async fn reject_because(
     Ok(Ok(count))
 }
 
-/// (ai) Undoes rejections: each rejected suggestion named by `ids` is open again. Returns how many.
-pub async fn reopen(team_id: Uuid, document_id: Uuid, ids: &[Uuid]) -> Outcome<usize> {
+/// (ai) Undoes rejections: each rejected suggestion named by `ids` is open again, and its cluster gets a note saying
+/// so, so the reviewer isn't left reading an earlier "Not accepted" (a lawyer found it standing). Returns how many.
+pub async fn reopen(team_id: Uuid, document_id: Uuid, ids: &[Uuid], author: &str) -> Outcome<usize> {
     if documents::status::team_of_document(document_id).await? != Some(team_id) {
         return Ok(Err(SuggestionRefusal::NotFound));
     }
     let mut count = 0;
+    let mut clusters = Vec::new();
     for (_, mut suggestion) in flat(document_id).await? {
         if ids.contains(&suggestion.id) && suggestion.status == SuggestionStatus::Rejected {
+            if !clusters.contains(&suggestion.suggestion_cluster_id) {
+                clusters.push(suggestion.suggestion_cluster_id);
+            }
             update!(suggestion {
                 status: SuggestionStatus::Open
             })
@@ -213,6 +218,19 @@ pub async fn reopen(team_id: Uuid, document_id: Uuid, ids: &[Uuid]) -> Outcome<u
     }
     if count == 0 {
         return Ok(Err(SuggestionRefusal::NotFound));
+    }
+    for cluster in clusters {
+        if let Err(refusal) = comment(
+            team_id,
+            document_id,
+            cluster,
+            author,
+            "Rejection withdrawn; reconsidering.",
+        )
+        .await?
+        {
+            return Ok(Err(refusal));
+        }
     }
     Ok(Ok(count))
 }

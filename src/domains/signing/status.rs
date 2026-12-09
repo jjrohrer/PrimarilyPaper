@@ -209,6 +209,7 @@ pub async fn for_signer(key: SignerKey<'_>) -> laravel::Result<Option<SignerView
 
     let files = files(&request, &action);
     Ok(Some(SignerViewDto {
+        superseded_by: newer_version(&request).await?,
         files,
         completed_at: request.completed_at,
         record_number: request.record_number,
@@ -251,6 +252,20 @@ pub(super) async fn open_request(document_id: Uuid) -> laravel::Result<Option<Uu
 }
 
 /// (ai) Published versions read as "1.0", "1.1"; the store keeps all three parts.
+/// (ai) A version published since this open request went out, if any: signing the older one is then a deliberate
+/// choice (a lawyer nearly signed 1.0 believing a change accepted into 1.1 was in it).
+pub(super) async fn newer_version(request: &SignatureRequest) -> laravel::Result<Option<String>> {
+    if request.state() != RequestState::Open {
+        return Ok(None);
+    }
+    Ok(
+        documents::status::published_in_team(request.team_id, request.document_id)
+            .await?
+            .map(|view| short(&view.version))
+            .filter(|latest| *latest != request.version),
+    )
+}
+
 pub(super) fn short(number: &str) -> String {
     number.strip_suffix(".0").unwrap_or(number).to_string()
 }
@@ -335,6 +350,7 @@ pub async fn waiting_for(user: &User) -> laravel::Result<Vec<WaitingDto>> {
             None => None,
         };
         waiting.push(WaitingDto {
+            sent_by_me: request.sent_by == user.id,
             signer_id: signer.id,
             document_id: request.document_id,
             title: request.title,

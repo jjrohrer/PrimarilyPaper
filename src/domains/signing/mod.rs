@@ -240,6 +240,8 @@ pub struct SignedCopyDto {
 /// (ai) What a signer sees behind their link: the exact version, its hash and fingerprint, and who else signs.
 #[derive(Clone, Debug, Serialize)]
 pub struct SignerViewDto {
+    /// (ai) A newer published version than the one this request is for: the page says so, and signing asks first.
+    pub superseded_by: Option<String>,
     /// (ai) Where the Sign and Decline forms post: `/sign/{token}` or `/signatures/{signer}`.
     pub action: String,
     pub title: String,
@@ -279,6 +281,8 @@ pub struct WaitingDto {
     /// (ai) Who sent it, and the side they're on ("Maya Chen", "Lumen Labs"), so the card says who it's from.
     pub sent_by: String,
     pub sent_by_organization: Option<String>,
+    /// (ai) The viewer sent it themselves: the card says "you sent this" rather than "from <you>".
+    pub sent_by_me: bool,
 }
 
 #[derive(Debug, PartialEq, thiserror::Error)]
@@ -323,6 +327,10 @@ pub enum SignRefusal {
         "The agreement no longer matches the version that was sent, so it can't be signed. Ask the sender to send it again."
     )]
     Changed,
+    #[error(
+        "Version {0} has been published since this request for version {1} was sent. Confirm that you are signing version {1} to continue."
+    )]
+    Superseded(String, String),
 }
 
 /// (ai) Whether a Cover Page description says this side is a person rather than a company.

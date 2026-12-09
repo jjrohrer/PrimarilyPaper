@@ -74,7 +74,7 @@ pub(super) async fn decide(
             Err(SuggestionRefusal::NotFound) => return Err(laravel::abort(404)),
             Err(refusal) => refusal.to_string(),
         },
-        Decision::Reopen => match ops::reopen(team, agreement, ids).await? {
+        Decision::Reopen => match ops::reopen(team, agreement, ids, &user.name).await? {
             Ok(count) => format!("Reopened {}.", plural(count)),
             Err(SuggestionRefusal::NotFound) => return Err(laravel::abort(404)),
             Err(refusal) => refusal.to_string(),
