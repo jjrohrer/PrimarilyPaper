@@ -8,19 +8,23 @@ use app::domains::{hashing, teams, verification};
 use app::models::User;
 use laravel::testing::prelude::*;
 
+fn encode(value: &str) -> String {
+    value
+        .bytes()
+        .map(|byte| match byte {
+            b'A'..=b'Z' | b'a'..=b'z' | b'0'..=b'9' | b'-' | b'.' | b'_' => (byte as char).to_string(),
+            _ => format!("%{byte:02X}"),
+        })
+        .collect()
+}
+
 fn query(text: &str) -> String {
     let parts = blocks::parts(text);
-    let encode = |value: &str| {
-        value
-            .replace('%', "%25")
-            .replace(' ', "%20")
-            .replace('&', "%26")
-            .replace('#', "%23")
-    };
     format!(
-        "/verify/diagnose?title={}&full={}&cover={}&changes={}&terms={}&credit={}",
+        "/verify/diagnose?title={}&full={}&words={}&cover={}&changes={}&terms={}&credit={}",
         encode(&parts.title),
         hashing::sha256(text),
+        hashing::sha256(&verification::status::collapse(text)),
         TextParts::hash(&parts.cover),
         TextParts::hash(&parts.changes),
         TextParts::hash(&parts.terms),
@@ -94,6 +98,77 @@ async fn a_copy_is_genuine_altered_in_one_part_or_unknown(app: Application) -> l
     app.get(query(&retitled)).await.assert_json_path("verdict", "unknown");
 
     Ok(())
+}
+
+async fn published_text(
+    owner: &mut User,
+    blocks: Vec<app::domains::documents::blocks::Block>,
+) -> laravel::Result<String> {
+    let team = teams::ops::create_team(owner, "Team", true).await?;
+    let draft = documents::ops::create(owner, team.id, DocumentKind::Agreement, "Acme NDA", blocks).await?;
+    let published = documents::ops::publish(team.id, draft.id, PublishBump::Minor, owner)
+        .await?
+        .unwrap()
+        .unwrap();
+    Ok(verification::status::printout(team.id, draft.id, published.version_id)
+        .await?
+        .unwrap()
+        .canonical_text)
+}
+
+#[laravel::test]
+async fn a_look_alike_agreement_never_passes_for_yours(app: Application) -> laravel::Result<()> {
+    // (ai) The tester's attack: publish an agreement with the same title and nearly the same words ("8 years" for
+    // "5 years"), and have friends sign it. Its exact text is genuinely THAT agreement, so anyone is told look-alikes
+    // exist; the real party is compared with their own agreement and told it isn't theirs.
+    let mut owner = User::factory().create().await?;
+    let genuine = published_text(&mut owner, app::seeders::sample_blocks()).await?;
+    let mut attacker = User::factory().create().await?;
+    let mut forged_blocks = app::seeders::sample_blocks();
+    forged_blocks[1].content = vec![app::domains::documents::blocks::Span::Text {
+        text: "This Rider replaces the Cover Page and the Standard Terms between the parties.".into(),
+    }];
+    let forged = published_text(&mut attacker, forged_blocks).await?;
+    assert_ne!(genuine, forged);
+
+    app.get(query(&forged))
+        .await
+        .assert_json_path("verdict", "genuine")
+        .assert_json_path("agreements_with_title", 2)
+        .assert_json_path("lookalike", false);
+    app.get(query(&forged))
+        .acting_as(&owner)
+        .await
+        .assert_json_path("verdict", "altered")
+        .assert_json_path("lookalike", true)
+        .assert_json_path("party", true)
+        .assert_json_path("differs", serde_json::json!(["cover"]))
+        .assert_json_path("compare_text", genuine.as_str());
+
+    // (ai) The same words with the last newline dropped, or copied out of a PDF viewer as one line, are genuine.
+    app.get(query(genuine.trim_end()))
+        .acting_as(&owner)
+        .await
+        .assert_json_path("verdict", "genuine");
+    let flat = verification::status::collapse(&genuine);
+    app.get(format!(
+        "/verify/diagnose?title=&head={}&words={}&full={}",
+        encode(&flat.chars().take(200).collect::<String>()),
+        hashing::sha256(&flat),
+        hashing::sha256(&flat),
+    ))
+    .await
+    .assert_json_path("verdict", "genuine");
+
+    Ok(())
+}
+
+#[test]
+fn signers_are_shown_by_first_letter_and_domain() {
+    assert_eq!(
+        app::domains::signing::masked("sam@jutly.com"),
+        "s\u{2022}\u{2022}\u{2022}@jutly.com"
+    );
 }
 
 #[test]

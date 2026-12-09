@@ -465,6 +465,22 @@ pub async fn asked_to_sign(version_id: Uuid, email: &str) -> laravel::Result<boo
 
 /// (ai) Every completed signature request for one exact version: when everyone had signed, how many signed, and its
 /// place in the agreement's signing log. For checking a copy of that version.
+/// (ai) Who signed this version (its latest completed signing), masked as "s•••@jutly.com", in signing order.
+pub async fn signers_of_version(version_id: Uuid) -> laravel::Result<Vec<String>> {
+    let Some(request) = SignatureRequest::query()
+        .filter(SignatureRequest::version_id.eq(version_id))
+        .filter(SignatureRequest::completed_at.is_not_null())
+        .order_by(SignatureRequest::completed_at.desc())
+        .first()
+        .await?
+    else {
+        return Ok(Vec::new());
+    };
+    let mut rows = ops::signers_of(request.id).await?;
+    rows.sort_by_key(|row| (row.signed_at, row.position));
+    Ok(rows.iter().map(|row| super::masked(&row.email)).collect())
+}
+
 pub async fn completed_for_version(version_id: Uuid) -> laravel::Result<Vec<super::CompletedDto>> {
     let mut completed = Vec::new();
     for request in SignatureRequest::query()

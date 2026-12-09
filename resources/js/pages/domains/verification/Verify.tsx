@@ -254,7 +254,8 @@ function CheckCopy({ expected }: { expected: string | null }) {
                 )}
                 <p className="text-stone-500">
                     Or check it without us: <code className="rounded bg-stone-100 px-1">shasum -a 256 copy.txt</code>{' '}
-                    prints the same fingerprint for the file.
+                    prints the same fingerprint for a file with plain (LF) line endings. A Windows (CRLF) copy hashes
+                    differently there; this page reads it either way.
                 </p>
             </div>
         </Card>

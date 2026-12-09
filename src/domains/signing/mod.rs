@@ -331,3 +331,15 @@ pub fn short_name(description: &str) -> String {
     }
     name.trim().trim_end_matches(',').trim().to_string()
 }
+
+/// (ai) An email masked for public pages: its first letter and its domain ("s•••@jutly.com"). The domain is what
+/// tells a reader whether the signers are the organisations they expect.
+pub fn masked(email: &str) -> String {
+    match email.split_once('@') {
+        Some((local, domain)) => format!(
+            "{}\u{2022}\u{2022}\u{2022}@{domain}",
+            local.chars().next().unwrap_or('?')
+        ),
+        None => "\u{2022}\u{2022}\u{2022}".to_string(),
+    }
+}

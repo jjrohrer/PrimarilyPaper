@@ -411,7 +411,12 @@ def diagnosis(base, text):
         part = part.rstrip()
         return hashlib.sha256((part + "\n").encode("utf-8")).hexdigest() if part else ""
 
-    query = {"title": parts["title"], "full": hashlib.sha256(text.encode("utf-8")).hexdigest()}
+    words = " ".join(text.split())
+    query = {
+        "title": parts["title"],
+        "full": hashlib.sha256(text.encode("utf-8")).hexdigest(),
+        "words": hashlib.sha256(words.encode("utf-8")).hexdigest(),
+    }
     for name in PART_NAMES:
         query[name] = part_hash(parts[name])
     return json.loads(fetch("%s/verify/diagnose?%s" % (base, urllib.parse.urlencode(query))).decode("utf-8"))
@@ -436,6 +441,8 @@ def main(argv):
         return 1
 
     ok = True
+    # (ai) What the PDF's own checks found, so the verdict can put the worst first, as the verify page does.
+    problems = {"text": False, "record": False, "pages": False}
     for name, data in files:
         digest = hashlib.sha256(data).hexdigest()
         print("Attached file: %s (%d bytes)" % (name, len(data)))
@@ -445,6 +452,7 @@ def main(argv):
             differences = printed_differences(pdf, every, data.decode("utf-8", "replace"))
             if differences:
                 ok = False
+                problems["pages"] = True
                 print("BUT THE PRINTED PAGES DON'T SAY THE SAME THING. The fingerprint covers the attached text,")
                 print("not the pages; trust the attached text. Where they differ (spaces removed):")
                 for signed_part, printed_part in differences[:10]:
@@ -486,12 +494,15 @@ def main(argv):
                     print("Redoing the seals from it gives the signed fingerprint written into this PDF: %s" % chain[-1][3])
                 elif signed:
                     ok = False
+                    problems["record"] = True
                     print("BUT redoing the seals from it doesn't give the signed fingerprint written into this PDF.")
             else:
                 ok = False
+                problems["record"] = True
                 print("BUT it doesn't name the text fingerprint of this PDF, so it isn't a record of signing this text.")
         elif stated or records:
             ok = False
+            problems["text" if data.startswith(b"# ") else "record"] = True
             print("DOES NOT MATCH any fingerprint written into this PDF: it was changed.")
         else:
             ok = False
@@ -523,7 +534,20 @@ def main(argv):
                 print("  The exact-file check did not run, so this result can't vouch for what the pages show.")
                 return 1
             print()
-            if found and found.get("verdict") == "altered":
+            signers = (found or {}).get("signed_by") or []
+            lookalikes = (found or {}).get("agreements_with_title", 0) > 1
+            if problems["text"]:
+                print("VERDICT: ALTERED. The text inside this PDF isn't the text it states a fingerprint for: it was")
+                print("  changed after the PDF was made. Don't rely on it; ask the person who sent it where it came from.")
+            elif problems["record"]:
+                print("VERDICT: ALTERED. The signature record doesn't fit this text (it names another text, or a")
+                print("  signer, email or time was changed). Don't treat this copy as signed; ask for the signed copy.")
+            elif problems["pages"]:
+                print("VERDICT: ALTERED PAGES. The attached text is genuine, but the words on the pages differ from it.")
+                print("  The app never makes such a PDF. Don't rely on the pages; read the attached text or a fresh copy.")
+            elif found and found.get("verdict") == "altered" and found.get("differs") == ["credit"]:
+                print("VERDICT: ONLY THE CREDIT LINE DIFFERS from version %s; every term is as published." % found.get("matched_version"))
+            elif found and found.get("verdict") == "altered":
                 ok = False
                 print("VERDICT: ALTERED. Compared with version %s, this copy differs in %s." % (
                     found.get("matched_version"), ", ".join(PART_NAMES[part] for part in found.get("differs", []))))
@@ -543,6 +567,8 @@ def main(argv):
                 kind = "the signed copy" if answer.get("signed") else "the published version"
                 print("VERDICT: GENUINE. This exact file is byte for byte one the app issued (%s, version %s)," % (kind, answer.get("version")))
                 print("  so its text, signatures and what its pages show are exactly as the app made them.")
+                if lookalikes:
+                    ok = False
             elif answer.get("same_text_issued_at"):
                 ok = False
                 print("VERDICT: ODD. The words are genuine (version %s), but this isn't the file the app issued for" % found.get("matched_version"))
@@ -553,6 +579,11 @@ def main(argv):
                 ok = False
                 print("VERDICT: WORDS GENUINE (version %s); PAGES NOT VOUCHED FOR. The app has no record of this" % found.get("matched_version"))
                 print("  file or of any other file of these words: it predates the register, or was re-saved.")
+            if signers:
+                print("  Signed by (email shortened to first letter and domain): %s" % ", ".join(signers))
+            if lookalikes:
+                print("  %d different agreements in the app have this title. Check the signers are the people you" % found["agreements_with_title"])
+                print("  expect: anyone can publish a look-alike and have friends sign it.")
         else:
             print("To check this exact file is one the app issued (which vouches for what the pages look like):")
             print("  %s   (or run again with --issued)" % lookup)

@@ -56,6 +56,8 @@ pub struct IssuedQuery {
 pub struct CopyFingerprints {
     title: Option<String>,
     full: Option<String>,
+    words: Option<String>,
+    head: Option<String>,
     cover: Option<String>,
     changes: Option<String>,
     terms: Option<String>,
@@ -71,11 +73,14 @@ pub async fn diagnose(
     let viewer: Option<User> = auth.user().await?;
     let clip =
         |value: &Option<String>, most: usize| value.as_deref().unwrap_or("").chars().take(most).collect::<String>();
-    let (title, full) = (clip(&copy.title, 300), clip(&copy.full, 64));
+    let (title, full, words) = (clip(&copy.title, 300), clip(&copy.full, 64), clip(&copy.words, 64));
+    let head = clip(&copy.head, 200);
     let diagnosis = status::diagnose(
         status::CopyParts {
             title: &title,
             full: &full,
+            words: &words,
+            head: &head,
             cover: copy.cover.as_deref().unwrap_or(""),
             changes: copy.changes.as_deref().unwrap_or(""),
             terms: copy.terms.as_deref().unwrap_or(""),

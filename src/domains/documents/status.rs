@@ -382,7 +382,12 @@ pub fn standard_to_lock(first_summary: &str, first: &[Block], latest: &[Block]) 
 /// (ai) Published versions of any agreement whose title line is this one, newest first, as (document id, version
 /// number, version id, canonical text).
 pub async fn published_titled(title: &str) -> laravel::Result<Vec<(Uuid, String, Uuid, String)>> {
-    Ok(versioning::status::published_titled(super::VERSIONABLE_ALIAS, title)
+    published_starting(&format!("# {title}\n")).await
+}
+
+/// (ai) Published versions of any agreement whose text starts with `start`, newest first, as in `published_titled`.
+pub async fn published_starting(start: &str) -> laravel::Result<Vec<(Uuid, String, Uuid, String)>> {
+    Ok(versioning::status::published_starting(super::VERSIONABLE_ALIAS, start)
         .await?
         .into_iter()
         .map(|(id, version)| (id, short(&version.number), version.id, version.canonical_text))

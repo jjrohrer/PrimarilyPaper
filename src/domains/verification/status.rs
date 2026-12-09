@@ -14,6 +14,10 @@ use crate::models::User;
 pub struct CopyParts<'a> {
     pub title: &'a str,
     pub full: &'a str,
+    /// (ai) SHA-256 of the whole text with its whitespace collapsed (`collapse`), or "".
+    pub words: &'a str,
+    /// (ai) When there's no title line: the collapsed text's opening (up to 200 characters), to find candidates.
+    pub head: &'a str,
     pub cover: &'a str,
     pub changes: &'a str,
     pub terms: &'a str,
@@ -25,6 +29,7 @@ pub struct CopyParts<'a> {
 struct Candidate {
     score: usize,
     exact: bool,
+    signed: bool,
     document_id: Uuid,
     number: String,
     version_id: Uuid,
@@ -32,70 +37,114 @@ struct Candidate {
     differs: Vec<String>,
 }
 
+impl Candidate {
+    /// (ai) The closer copy wins: an exact match, then more matching parts, then the signed version (a copy is usually
+    /// made from what was signed), then the newest (candidates come newest first, so a tie keeps the earlier one).
+    fn beats(&self, other: &Candidate) -> bool {
+        (self.exact, self.score, self.signed) > (other.exact, other.score, other.signed)
+    }
+}
+
+/// (ai) Whether this person is a party to the agreement: on its team, or asked to sign any version of it.
+async fn party_to(viewer: &User, document_id: Uuid) -> laravel::Result<bool> {
+    if let Some(team) = documents::status::team_of_document(document_id).await?
+        && teams::status::role_in(viewer, team).await?.is_some()
+    {
+        return Ok(true);
+    }
+    Ok(signing::status::signer_on_document(document_id, &viewer.email)
+        .await?
+        .is_some())
+}
+
+/// (ai) Finds the published version a copy is closest to and says what it is. The text itself never comes to us: only
+/// the title and the fingerprints. Look-alikes are the danger (anyone can publish an agreement with the same title
+/// and nearly the same words, and have friends sign it), so a party is compared with THEIR agreement, and an exact
+/// match says who signed it and how many agreements share the title.
 pub async fn diagnose(copy: CopyParts<'_>, viewer: Option<&User>) -> laravel::Result<DiagnosisDto> {
-    let mut best: Option<Candidate> = None;
-    for (document_id, number, version_id, text) in documents::status::published_titled(copy.title).await? {
+    let mut candidates = Vec::new();
+    let mut signed_versions = std::collections::HashMap::new();
+    // (ai) Text copied out of a PDF viewer has lost its line breaks, so its title can't be cut off; then the opening
+    // words find the candidates, and the whole text with its spacing collapsed (`words`) must match one exactly.
+    let found = if copy.title.is_empty() && copy.head.split_whitespace().count() >= 3 {
+        let first: Vec<&str> = copy.head.split_whitespace().take(2).collect();
+        documents::status::published_starting(&format!("{} {}", first[0], first[1]))
+            .await?
+            .into_iter()
+            .filter(|(.., text)| collapse(text).starts_with(copy.head))
+            .collect()
+    } else {
+        documents::status::published_titled(copy.title).await?
+    };
+    for (document_id, number, version_id, text) in found {
+        if let std::collections::hash_map::Entry::Vacant(slot) = signed_versions.entry(document_id) {
+            slot.insert(signing::status::signed_version(document_id).await?);
+        }
         let parts = blocks::parts(&text);
-        let exact = hashing::sha256(&text) == copy.full;
+        let exact = hashing::sha256(&text) == copy.full
+            || (!copy.words.is_empty() && hashing::sha256(&collapse(&text)) == copy.words);
         let mut differs = Vec::new();
-        let mut score = 0;
         for (name, theirs, ours) in [
             ("cover", &parts.cover, copy.cover),
             ("changes", &parts.changes, copy.changes),
             ("terms", &parts.terms, copy.terms),
             ("credit", &parts.credit, copy.credit),
         ] {
-            if blocks::TextParts::hash(theirs) == ours {
-                score += 1;
-            } else {
+            if blocks::TextParts::hash(theirs) != ours {
                 differs.push(name.to_string());
             }
         }
-        if best
-            .as_ref()
-            .is_none_or(|best| (exact, score) > (best.exact, best.score))
-        {
-            best = Some(Candidate {
-                score,
-                exact,
-                document_id,
-                number,
-                version_id,
-                text,
-                differs,
-            });
+        // (ai) Every part word for word, and only the blank lines around them differ (a pasted copy without its last
+        // newline): the same words, so the same agreement.
+        let exact = exact || differs.is_empty();
+        candidates.push(Candidate {
+            score: 4 - differs.len(),
+            exact,
+            signed: signed_versions[&document_id].as_deref() == Some(number.as_str()),
+            document_id,
+            number,
+            version_id,
+            text,
+            differs,
+        });
+    }
+    let agreements = signed_versions.len();
+
+    let mut own = Vec::new();
+    if let Some(viewer) = viewer {
+        for document_id in signed_versions.keys() {
+            if party_to(viewer, *document_id).await? {
+                own.push(*document_id);
+            }
         }
     }
-    let Some(Candidate {
-        exact,
-        document_id,
-        number,
-        version_id,
-        text,
-        differs,
-        ..
-    }) = best.filter(|best| best.exact || best.score > 0)
-    else {
-        return Ok(DiagnosisDto {
-            verdict: Verdict::Unknown,
-            matched_version: None,
-            signed_version: None,
-            differs: Vec::new(),
-            terms_known_as: None,
-            party: false,
-            compare_text: None,
-            agreement_url: None,
-        });
+    // (ai) A party is compared with their own agreement; an exact copy of somebody else's is a look-alike.
+    let reference = if own.is_empty() {
+        best_of(candidates.iter())
+    } else {
+        best_of(candidates.iter().filter(|each| own.contains(&each.document_id)))
     };
-    let signed_version = signing::status::signed_version(document_id).await?;
-    let verdict = if !exact {
+    let lookalike = !own.is_empty()
+        && !reference.is_some_and(|reference| reference.exact)
+        && candidates
+            .iter()
+            .any(|each| each.exact && !own.contains(&each.document_id));
+
+    let Some(reference) = reference.filter(|best| best.exact || best.score > 0) else {
+        return Ok(DiagnosisDto::unknown(agreements));
+    };
+    let signed_version = signed_versions[&reference.document_id].clone();
+    let verdict = if !reference.exact {
         Verdict::Altered
-    } else if signed_version.as_ref().is_some_and(|signed| *signed != number) {
+    } else if signed_version
+        .as_ref()
+        .is_some_and(|signed| *signed != reference.number)
+    {
         Verdict::GenuineOtherVersion
     } else {
         Verdict::Genuine
     };
-    let terms_known_as = if differs.iter().any(|part| part == "terms") {
+    let terms_known_as = if reference.differs.iter().any(|part| part == "terms") {
         templates::status::all()?
             .into_iter()
             .find(|template| template.standard_sha256 == copy.terms)
@@ -103,37 +152,44 @@ pub async fn diagnose(copy: CopyParts<'_>, viewer: Option<&User>) -> laravel::Re
     } else {
         None
     };
-    let (party, agreement_url) = match viewer {
-        Some(viewer) => {
-            let member = match documents::status::team_of_document(document_id).await? {
-                Some(team) => teams::status::role_in(viewer, team).await?.is_some(),
-                None => false,
-            };
-            if member {
-                (true, Some(format!("/agreements/{document_id}/signatures")))
-            } else if signing::status::asked_to_sign(version_id, &viewer.email).await?
-                || signing::status::signer_on_document(document_id, &viewer.email)
-                    .await?
-                    .is_some()
-            {
-                (true, Some("/agreements".to_string()))
-            } else {
-                (false, None)
-            }
-        }
-        None => (false, None),
+    let party = own.contains(&reference.document_id);
+    // (ai) Who signed, masked: enough to tell "these are the people I expect" from throwaway accounts. Only for an
+    // exact copy, whose holder already has the names in it.
+    let signed_by = if reference.exact {
+        signing::status::signers_of_version(reference.version_id).await?
+    } else {
+        Vec::new()
     };
 
     Ok(DiagnosisDto {
         verdict,
-        matched_version: Some(number),
+        matched_version: Some(reference.number.clone()),
         signed_version,
-        differs: if exact { Vec::new() } else { differs },
+        differs: if reference.exact {
+            Vec::new()
+        } else {
+            reference.differs.clone()
+        },
         terms_known_as,
-        compare_text: party.then_some(text),
+        compare_text: party.then(|| reference.text.clone()),
+        agreement_url: party.then(|| format!("/agreements/{}/signatures", reference.document_id)),
         party,
-        agreement_url,
+        signed_by,
+        agreements_with_title: agreements,
+        lookalike,
     })
+}
+
+fn best_of<'a>(pool: impl Iterator<Item = &'a Candidate>) -> Option<&'a Candidate> {
+    pool.fold(None, |best, each| match best {
+        Some(best) if !each.beats(best) => Some(best),
+        _ => Some(each),
+    })
+}
+
+/// (ai) A text with every run of whitespace made one space, as when it's copied out of a PDF viewer.
+pub fn collapse(text: &str) -> String {
+    text.split_whitespace().collect::<Vec<_>>().join(" ")
 }
 
 /// (ai) Whether a PDF file is byte for byte one the app issued. It says only which version and whether signed, never

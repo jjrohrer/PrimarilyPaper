@@ -30,6 +30,14 @@ export interface Diagnosis {
     party: boolean;
     compare_text: string | null;
     agreement_url: string | null;
+    /** (ai) For an exact copy: who signed it, masked ("s•••@jutly.com"), in signing order. */
+    signed_by: string[];
+    /** (ai) How many different agreements here share this title. */
+    agreements_with_title: number;
+    /** (ai) For a party: word for word a DIFFERENT agreement with the same title, not theirs. */
+    lookalike: boolean;
+    /** (ai) Set here, not by the server: the text had no title line to look it up by. */
+    no_title?: boolean;
 }
 
 export function textParts(text: string): TextParts {
@@ -64,11 +72,31 @@ export async function sha256Hex(text: string): Promise<string> {
 
 const partHash = async (part: string) => (part.trimEnd() === '' ? '' : sha256Hex(`${part.trimEnd()}\n`));
 
+const collapse = (text: string) => text.split(/\s+/).filter(Boolean).join(' ');
+
 export async function diagnose(text: string): Promise<Diagnosis | null> {
     const parts = textParts(text);
-    if (!parts.title) return null;
+    // (ai) Text copied out of a PDF viewer is one long line: no title line to cut off. Send its opening instead.
+    const flattened = text.trim().split('\n').length < 3;
+    const untitled: Diagnosis = {
+        verdict: 'unknown',
+        matched_version: null,
+        signed_version: null,
+        differs: [],
+        terms_known_as: null,
+        party: false,
+        compare_text: null,
+        agreement_url: null,
+        signed_by: [],
+        agreements_with_title: 0,
+        lookalike: false,
+        no_title: true,
+    };
+    if (!parts.title && !flattened) return untitled;
     const query = new URLSearchParams({
-        title: parts.title,
+        title: flattened ? '' : parts.title,
+        head: flattened ? collapse(text).slice(0, 200) : '',
+        words: await sha256Hex(collapse(text)),
         full: await sha256Hex(text),
         cover: await partHash(parts.cover),
         changes: await partHash(parts.changes),
@@ -77,7 +105,9 @@ export async function diagnose(text: string): Promise<Diagnosis | null> {
     });
     try {
         const response = await fetch(`/verify/diagnose?${query}`, { headers: { Accept: 'application/json' } });
-        return response.ok ? ((await response.json()) as Diagnosis) : null;
+        if (!response.ok) return null;
+        const found = (await response.json()) as Diagnosis;
+        return flattened && found.verdict === 'unknown' ? untitled : found;
     } catch {
         return null;
     }

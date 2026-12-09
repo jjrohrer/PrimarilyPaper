@@ -33,7 +33,7 @@ const STYLE: Record<Level, string> = {
 
 const SEVERITY: Record<Level, string> = {
     genuine: 'Genuine',
-    caution: 'Genuine, but check which version',
+    caution: 'Genuine words, but check one thing',
     odd: 'Odd: probably innocent, but don’t rely on the pages',
     altered: 'Altered: don’t rely on this copy',
     unknown: 'Not one we can vouch for',
@@ -47,28 +47,41 @@ const list = (parts: PartName[]) => {
 const day = (iso: string) =>
     new Date(iso).toLocaleDateString(undefined, { day: 'numeric', month: 'long', year: 'numeric' });
 
+/** (ai) "version 1.0, the signed version" or "version 1.1 (the signed version is 1.0)" or "version 1.0". */
+const versionPhrase = (diagnosis: Diagnosis) => {
+    const matched = `version ${diagnosis.matched_version}`;
+    if (!diagnosis.signed_version) return matched;
+    return diagnosis.signed_version === diagnosis.matched_version
+        ? `${matched}, the signed version`
+        : `${matched} (the signed version is ${diagnosis.signed_version})`;
+};
+
 /**
  * (ai) One verdict for a copy, with how worried to be and what to do next: built from the diagnosis (which published
- * version it is, and which parts differ), the PDF's own checks (stated fingerprints, signature record, the text behind
- * the pages) and whether we issued this exact file. A copy with no PDF (pasted text) has only the diagnosis.
+ * version it is, which parts differ, who signed it), the PDF's own checks (stated fingerprints, signature record, the
+ * text behind the pages) and whether we issued this exact file. Pasted text has only the diagnosis.
  */
 export function findingFor(diagnosis: Diagnosis | null, check: PdfCheck | null, issued: Issued | null): Finding {
-    const partyNext: ReactNode[] = diagnosis?.agreement_url
-        ? [
-              <a key="open" href={diagnosis.agreement_url} className="font-medium underline">
-                  Open the agreement and download the signed copy
-              </a>,
-          ]
-        : [
-              <span key="sign-in">
-                  If you&apos;re a party to this agreement,{' '}
-                  <a href="/login" className="font-medium underline">
-                      sign in
-                  </a>{' '}
-                  and check it again here: you&apos;ll see exactly which words differ, with a link to the signed copy.
-              </span>,
-          ];
+    const party = Boolean(diagnosis?.agreement_url);
+    const openAgreement = diagnosis?.agreement_url ? (
+        <a key="open" href={diagnosis.agreement_url} className="font-medium underline">
+            Open your agreement and download the signed copy
+        </a>
+    ) : null;
+    const signIn = (why: string) => (
+        <span key="sign-in">
+            If you&apos;re a party to this agreement,{' '}
+            <a href="/login" className="font-medium underline">
+                sign in
+            </a>{' '}
+            and check it again here: {why}
+        </span>
+    );
+    const toParty = (why: string) => (openAgreement ? [openAgreement] : [signIn(why)]);
+    const seeWords = 'you’ll see exactly which words differ, with a link to the signed copy.';
+    const getSigned = 'you’ll get a link to download the signed copy.';
 
+    // (ai) 1. The PDF contradicts itself: its text or its signature record isn't what it states.
     const textAttachment = check?.attachments.find((each) => check.stated.includes(each.hash));
     if (check && check.stated.length > 0 && !textAttachment && check.text) {
         return {
@@ -83,10 +96,12 @@ export function findingFor(diagnosis: Diagnosis | null, check: PdfCheck | null, 
                     Our app never makes a PDF like this.
                 </>
             ),
-            next: ['Don’t sign or rely on this copy. Ask the person who sent it where it came from.', ...partyNext],
+            next: [
+                'Don’t sign or rely on this copy. Ask the person who sent it where it came from.',
+                ...toParty(seeWords),
+            ],
         };
     }
-
     const records = check?.attachments.filter((each) => check.records.includes(each.hash)) ?? [];
     const badRecord = records.find(
         (record) => record.names.length === 0 || (record.signed !== null && !check?.signed.includes(record.signed)),
@@ -102,33 +117,62 @@ export function findingFor(diagnosis: Diagnosis | null, check: PdfCheck | null, 
                 : 'The PDF states a signature record, but the record inside isn’t it: it was edited.',
             next: [
                 'Don’t treat this copy as signed. Ask the other side for the signed copy from the app.',
-                ...partyNext,
+                ...toParty(getSigned),
             ],
         };
     }
 
+    // (ai) 2. Which agreement it is.
+    if (diagnosis?.lookalike) {
+        return {
+            level: 'altered',
+            headline: 'This isn’t your agreement: it’s a different agreement with the same title.',
+            explain: (
+                <>
+                    Compared with your agreement ({versionPhrase(diagnosis)}), this copy differs in{' '}
+                    {list(diagnosis.differs)}. It is word for word another agreement published here under the same
+                    title, by someone else, and signed by other people. Anyone can publish an agreement that looks like
+                    yours.
+                </>
+            ),
+            next: [
+                'Don’t rely on this copy. Your agreement is the one in your account; ask whoever sent this where it came from.',
+                ...toParty(seeWords),
+            ],
+        };
+    }
     if (!diagnosis || diagnosis.verdict === 'unknown') {
         return {
             level: 'unknown',
             headline: 'This isn’t a version of any agreement we can find.',
-            explain:
-                'Either it was never published here, or its title or most of its text was changed. We can’t say what it differs from.',
-            next: [
-                'Ask the person who sent it for the agreement’s verify link, or check the fingerprint printed at the foot of its pages.',
-            ],
+            explain: diagnosis?.no_title
+                ? 'This text doesn’t start with the agreement’s title line (“# …”). Text copied out of a PDF viewer picks up page headers and loses line breaks, so it can’t be matched.'
+                : 'Either it was never published here, or its title or most of its text was changed. We can’t say what it differs from.',
+            next: diagnosis?.no_title
+                ? ['Drop the PDF itself on this page, or use the plain-text copy attached inside it.']
+                : [
+                      'Ask the person who sent it for the agreement’s verify link, or check the fingerprint printed at the foot of its pages.',
+                  ],
         };
     }
-
     if (diagnosis.verdict === 'altered') {
+        if (diagnosis.differs.length === 1 && diagnosis.differs[0] === 'credit') {
+            return {
+                level: 'caution',
+                headline: `Only the credit line differs from ${versionPhrase(diagnosis)}.`,
+                explain:
+                    'Every term is word for word as published; the line that credits the standard’s publisher was changed or left out. That doesn’t change what was agreed, but it isn’t an exact copy.',
+                next: toParty(seeWords),
+            };
+        }
         const swapped = diagnosis.differs.includes('terms') && diagnosis.terms_known_as;
         return {
             level: 'altered',
-            headline: `Altered: this copy differs from version ${diagnosis.matched_version} in ${list(diagnosis.differs)}.`,
+            headline: `Altered: this copy differs from ${versionPhrase(diagnosis)} in ${list(diagnosis.differs)}.`,
             explain: (
                 <>
-                    Every other part is word for word version {diagnosis.matched_version}
-                    {diagnosis.signed_version ? ` (the signed version is ${diagnosis.signed_version})` : ''}, so this
-                    looks like a published copy that someone edited.
+                    Every other part is word for word as published, so this looks like a published copy that someone
+                    edited.
                     {swapped &&
                         ` Its Standard Terms are word for word ${diagnosis.terms_known_as}: a different standard was swapped in.`}
                     {check &&
@@ -137,11 +181,10 @@ export function findingFor(diagnosis: Diagnosis | null, check: PdfCheck | null, 
             ),
             next: [
                 'Don’t sign or rely on this copy. Talk to the other side: ask where the change came from, and agree on the published text.',
-                ...partyNext,
+                ...toParty(seeWords),
             ],
         };
     }
-
     if (diagnosis.verdict === 'genuine_other_version') {
         return {
             level: 'caution',
@@ -149,45 +192,48 @@ export function findingFor(diagnosis: Diagnosis | null, check: PdfCheck | null, 
             explain: `Every word is version ${diagnosis.matched_version} as published, so nothing was tampered with. But it isn’t what everyone signed: even a “minor” version can change what you agreed to.`,
             next: [
                 `Rely on version ${diagnosis.signed_version}. Ask the other side why they sent ${diagnosis.matched_version}.`,
-                ...partyNext,
+                ...toParty(getSigned),
             ],
         };
     }
 
-    // (ai) The words are genuine. What's left is whether the pages show them.
-    const signedNote = diagnosis.signed_version ? `, the signed version` : '';
+    // (ai) 3. The words are genuine. Is it the agreement the reader thinks, and do the pages show those words?
+    const lookalikesExist = !party && diagnosis.agreements_with_title > 1;
+    const whoSigned = lookalikesExist
+        ? [
+              `${diagnosis.agreements_with_title} different agreements here have this title. Check the signers listed below are the people you expect: anyone can publish a look-alike and have friends sign it.`,
+          ]
+        : [];
     if (check?.printed && check.printed !== 'same') {
         return {
-            level: 'odd',
-            headline: 'The text inside is genuine, but the pages are written with different words.',
+            level: 'altered',
+            headline: 'The pages say different words from the signed text.',
             explain: (
                 <>
-                    The text attached inside is word for word version {diagnosis.matched_version}
-                    {signedNote}, but the text behind the pages says something else. Our app never makes a PDF like
-                    this, so the pages were edited, or the file was rebuilt by another program. Either way, what the
-                    pages show isn&apos;t what was signed.
+                    The text attached inside is word for word {versionPhrase(diagnosis)}, but the words on the pages are
+                    different. Our app never makes a PDF like this: the pages were edited after we made it.
                 </>
             ),
-            next: ['Read the attached text, or a fresh copy, rather than these pages.', ...partyNext],
+            next: ['Don’t rely on these pages. Read the attached text, or a fresh copy.', ...toParty(getSigned)],
         };
     }
     if (!check) {
         return {
-            level: diagnosis.signed_version ? 'genuine' : 'caution',
-            headline: `Word for word version ${diagnosis.matched_version}${signedNote}.`,
+            level: lookalikesExist || !diagnosis.signed_version ? 'caution' : 'genuine',
+            headline: `Word for word ${versionPhrase(diagnosis)}.`,
             explain: diagnosis.signed_version
                 ? 'Every part of this text is exactly what was published and signed.'
                 : 'Every part of this text is exactly what was published. Nobody has signed it yet.',
-            next: [],
+            next: whoSigned,
         };
     }
     if (issued?.issued) {
         return {
-            level: 'genuine',
-            headline: `Genuine: this is the exact file we issued for version ${diagnosis.matched_version}${signedNote}.`,
+            level: lookalikesExist ? 'caution' : 'genuine',
+            headline: `Genuine: this is the exact file we issued for ${versionPhrase(diagnosis)}.`,
             explain:
                 'Every byte matches a PDF we handed out, so its text, its signatures and what its pages show are exactly as we made them.',
-            next: [],
+            next: whoSigned,
         };
     }
     if (issued?.same_text_issued_at) {
@@ -196,24 +242,25 @@ export function findingFor(diagnosis: Diagnosis | null, check: PdfCheck | null, 
             headline: 'The words are genuine, but this isn’t the file we issued for them.',
             explain: (
                 <>
-                    We issued a PDF of version {diagnosis.matched_version}
-                    {signedNote} on {day(issued.same_text_issued_at)}, and this file is different from it. Re-saving or
-                    printing a PDF again does that, innocently. So does redrawing its pages (making a “5” look like an
-                    “8”), which no text check can see. We can vouch for its words, not for what its pages show.
+                    We issued a PDF of {versionPhrase(diagnosis)} on {day(issued.same_text_issued_at)}, and this file is
+                    different from it. Re-saving or printing a PDF again does that, innocently. So does redrawing its
+                    pages (making a “5” look like an “8”), which no text check can see. We can vouch for its words, not
+                    for what its pages show.
                 </>
             ),
             next: [
                 'Rely on the attached text, or compare the pages with a fresh copy, before you act on them.',
-                ...partyNext,
+                ...whoSigned,
+                ...toParty(getSigned),
             ],
         };
     }
     return {
         level: 'caution',
-        headline: `The words are genuine: version ${diagnosis.matched_version}${signedNote}.`,
+        headline: `The words are genuine: ${versionPhrase(diagnosis)}.`,
         explain:
             'This PDF file predates our register of issued files (or is a re-saved copy of one), so we can vouch for its words but not for what its pages show.',
-        next: ['If the pages matter, compare them with a fresh copy.', ...partyNext],
+        next: ['If the pages matter, compare them with a fresh copy.', ...whoSigned, ...toParty(getSigned)],
     };
 }
 
@@ -236,13 +283,27 @@ export function Verdict({
             <p className="text-xs font-semibold tracking-wide uppercase">{SEVERITY[finding.level]}</p>
             <p className="font-semibold">{finding.headline}</p>
             <p>{finding.explain}</p>
+            {diagnosis && diagnosis.signed_by.length > 0 && (
+                <div>
+                    <p className="font-medium">Signed by</p>
+                    <ul className="list-disc pl-5 font-mono text-xs">
+                        {diagnosis.signed_by.map((signer, index) => (
+                            <li key={index}>{signer}</li>
+                        ))}
+                    </ul>
+                    <p className="text-xs opacity-80">
+                        Email addresses are shortened to their first letter and domain. The full ones are in the signed
+                        copy.
+                    </p>
+                </div>
+            )}
             {published &&
                 diagnosis?.differs.map((part) => {
                     const difference = wordDifference(published[part], copy[part]);
                     return (
                         difference && (
                             <div key={part} className="space-y-1 rounded bg-white/70 p-2 text-xs">
-                                <p className="font-semibold capitalize">In {PART_LABELS[part]}:</p>
+                                <p className="font-semibold">In {PART_LABELS[part]}:</p>
                                 <p>
                                     <span className="text-stone-500">Published: </span>…{difference.before}{' '}
                                     <del className="bg-red-100">{difference.published || '(nothing)'}</del>{' '}

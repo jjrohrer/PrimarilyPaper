@@ -46,13 +46,13 @@ pub async fn published_with_hash(alias: &str, hash: &str) -> laravel::Result<Vec
         .collect())
 }
 
-/// (ai) Published versions whose text begins with this title line ("# Acme NDA\n"), newest first: the candidates a
-/// copy with that title could be a version of.
-pub async fn published_titled(alias: &str, title: &str) -> laravel::Result<Vec<(Uuid, VersionDto)>> {
+/// (ai) Published versions whose text begins with `start` (a title line, "# Acme NDA\n"), newest first: the
+/// candidates a copy could be a version of.
+pub async fn published_starting(alias: &str, start: &str) -> laravel::Result<Vec<(Uuid, VersionDto)>> {
     Ok(Version::query()
         .filter(Version::versionable_type.eq(alias))
         .filter(Version::status.eq(VersionStatus::Published))
-        .filter(Version::canonical_text.starts_with(format!("# {title}\n")))
+        .filter(Version::canonical_text.starts_with(start))
         .order_by(Version::created_at.desc())
         .limit(200)
         .get()

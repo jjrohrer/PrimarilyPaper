@@ -54,6 +54,30 @@ pub struct DiagnosisDto {
     pub party: bool,
     pub compare_text: Option<String>,
     pub agreement_url: Option<String>,
+    /// (ai) For an exact copy: who signed it, masked ("s•••@jutly.com"), in signing order.
+    pub signed_by: Vec<String>,
+    /// (ai) How many different agreements here have this title: more than one means look-alikes exist.
+    pub agreements_with_title: usize,
+    /// (ai) For a party: this copy is word for word a DIFFERENT agreement with the same title, not theirs.
+    pub lookalike: bool,
+}
+
+impl DiagnosisDto {
+    pub fn unknown(agreements_with_title: usize) -> Self {
+        Self {
+            verdict: Verdict::Unknown,
+            matched_version: None,
+            signed_version: None,
+            differs: Vec::new(),
+            terms_known_as: None,
+            party: false,
+            compare_text: None,
+            agreement_url: None,
+            signed_by: Vec::new(),
+            agreements_with_title,
+            lookalike: false,
+        }
+    }
 }
 
 /// (ai) A PDF file the app issued, found by the SHA-256 of its bytes: which version, and whether it is a signed copy.
