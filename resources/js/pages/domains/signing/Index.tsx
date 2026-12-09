@@ -40,8 +40,10 @@ interface Props {
         sendable: {
             version: string;
             content_hash: string;
-            parties: { party: string; organization: string | null; person: boolean }[];
+            parties: { party: string; organization: string | null; person: boolean; notice_address: string | null }[];
             unfilled: string[];
+            /** (ai) Who a reviewer said will sign for their side: their row starts from it. */
+            named_signer: { name: string; email: string; title: string | null; organization: string | null } | null;
         } | null;
         unpublished_drafts: boolean;
         requests: SignatureRequest[];
@@ -184,6 +186,12 @@ function SendForm({
     /** (ai) A withdrawn or declined request to start from: same people, titles and notice addresses. */
     from?: SignatureRequest;
 }) {
+    // (ai) The reviewer's side: the party whose organization matches theirs, else the other party than the sender's.
+    const namedOrg = sendable.named_signer?.organization?.toLowerCase();
+    const matched = sendable.parties.findIndex(
+        (party, index) => index > 0 && !!namedOrg && !!party.organization?.toLowerCase().includes(namedOrg),
+    );
+    const namedRow = sendable.named_signer ? (matched > 0 ? matched : 1) : -1;
     const [rows, setRows] = useState<Row[]>(() =>
         from && from.signers.length > 0
             ? from.signers.map((signer, index) => ({
@@ -199,14 +207,15 @@ function SendForm({
                   // (ai) A Cover Page party can be a person ("Sam Ortiz"), not a company: then it's their name, and
                   // there's no company to sign for.
                   const person = party.person && party.organization !== null;
+                  const named = index === namedRow ? sendable.named_signer : null;
                   return {
                       key: index,
                       party: party.party,
                       organization: person ? '' : (party.organization ?? ''),
-                      name: index === 0 ? me.name : person ? (party.organization ?? '') : '',
-                      email: index === 0 ? me.email : '',
-                      title: '',
-                      notice_address: '',
+                      name: index === 0 ? me.name : (named?.name ?? (person ? (party.organization ?? '') : '')),
+                      email: index === 0 ? me.email : (named?.email ?? ''),
+                      title: named?.title ?? '',
+                      notice_address: party.notice_address ?? '',
                   };
               }),
     );

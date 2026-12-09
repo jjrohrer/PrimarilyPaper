@@ -174,6 +174,8 @@ pub struct ReviewerViewDto {
     pub changes_since: Option<ChangesSinceDto>,
     /// (ai) Whether its Standard Terms are word for word the published standard it names.
     pub standard_check: Option<crate::domains::templates::StandardCheckDto>,
+    /// (ai) The signer they named last time, or themselves, to start the "Who will sign" fields from.
+    pub signatory: SignatoryDto,
 }
 
 /// (ai) A comment from the sender's side on the other side's proposals.
@@ -189,6 +191,14 @@ pub struct NoteDto {
 pub struct ChangesSinceDto {
     pub since: String,
     pub changes: Vec<NetChangeDto>,
+}
+
+/// (ai) Who the reviewer says will sign for their side.
+#[derive(Clone, Debug, Default, PartialEq, Serialize)]
+pub struct SignatoryDto {
+    pub name: String,
+    pub email: String,
+    pub title: Option<String>,
 }
 
 /// (ai) One change the other side proposes to a section, as they typed it. On standard terms `effect` says whether

@@ -1,7 +1,7 @@
 import { Link, router } from '@inertiajs/react';
 import { useEffect, useState } from 'react';
 
-import { Button, Card, ClauseText, HashFingerprint, Page, TextArea } from '../../../ui';
+import { Button, Card, ClauseText, HashFingerprint, Page, TextArea, TextField } from '../../../ui';
 import type { Fingerprint, Section } from '../../../ui';
 import { Decisions, type Decision } from '../../../counterparty/Decisions';
 import { NetChanges, type NetChange } from '../../../versions/NetChanges';
@@ -35,6 +35,8 @@ interface Props {
         notes: { author: string; body: string; created_at: string }[];
         changes_since: { since: string; changes: NetChange[] } | null;
         standard_check: StandardCheck | null;
+        /** (ai) Who will sign for the reviewer's side: as they named it before, or the reviewer themselves. */
+        signatory: { name: string; email: string; title: string | null };
     };
 }
 
@@ -79,6 +81,11 @@ function Reviewing({ review }: Props) {
     const [note, setNote] = useState(saved?.note ?? '');
     const [error, setError] = useState<string | null>(null);
     const [sending, setSending] = useState(false);
+    const [signer, setSigner] = useState({
+        name: review.signatory.name,
+        email: review.signatory.email,
+        title: review.signatory.title ?? '',
+    });
     const byId = new Map(sections.map((section) => [section.id, section]));
     const takesChange = (section: Section) =>
         standard !== null && (section.kind === 'clause' || section.kind === 'paragraph');
@@ -115,6 +122,9 @@ function Reviewing({ review }: Props) {
                 ),
                 response: note,
                 ready,
+                signatory_name: signer.name,
+                signatory_email: signer.email,
+                signatory_title: signer.title,
             },
             {
                 preserveScroll: true,
@@ -123,7 +133,10 @@ function Reviewing({ review }: Props) {
                     setNote('');
                     writeDraft(draftKey, null);
                 },
-                onError: (errors) => setError(errors.proposals ?? Object.values(errors)[0] ?? 'Please try again.'),
+                onError: (errors) =>
+                    setError(
+                        errors.proposals ?? errors.signatory_email ?? Object.values(errors)[0] ?? 'Please try again.',
+                    ),
                 onFinish: () => setSending(false),
             },
         );
@@ -263,6 +276,30 @@ function Reviewing({ review }: Props) {
 
                 <Card title="Your answer">
                     <div className="space-y-3">
+                        <fieldset className="grid gap-3 sm:grid-cols-3">
+                            <legend className="mb-2 text-sm font-medium text-stone-700">
+                                Who will sign for your side
+                            </legend>
+                            <TextField
+                                label="Name"
+                                name="signatory_name"
+                                value={signer.name}
+                                onChange={(event) => setSigner({ ...signer, name: event.target.value })}
+                            />
+                            <TextField
+                                label="Email"
+                                name="signatory_email"
+                                type="email"
+                                value={signer.email}
+                                onChange={(event) => setSigner({ ...signer, email: event.target.value })}
+                            />
+                            <TextField
+                                label="Title (optional)"
+                                name="signatory_title"
+                                value={signer.title}
+                                onChange={(event) => setSigner({ ...signer, title: event.target.value })}
+                            />
+                        </fieldset>
                         <TextArea
                             label={`A note for ${sent_by} (optional)`}
                             name="response"

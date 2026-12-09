@@ -3,7 +3,7 @@ use laravel::str::Uuid;
 use super::models::ReviewInvitation;
 use super::{
     ChangesSinceDto, DecisionDto, InvitationDto, NoteDto, Outcome, ResponseDto, ReviewPageDto, ReviewWaitingDto,
-    ReviewerKey, ReviewerViewDto, SinceReviewDto,
+    ReviewerKey, ReviewerViewDto, SignatoryDto, SinceReviewDto,
 };
 use crate::domains::documents::diff::Change;
 use crate::domains::suggestions::SuggestionStatus;
@@ -237,6 +237,7 @@ pub async fn for_reviewer(key: ReviewerKey<'_>) -> laravel::Result<Option<Review
             notes: Vec::new(),
             changes_since: None,
             standard_check: None,
+            signatory: SignatoryDto::default(),
         }));
     }
     let Some(view) = documents::status::view_at(invitation.document_id, invitation.version_id).await? else {
@@ -262,7 +263,20 @@ pub async fn for_reviewer(key: ReviewerKey<'_>) -> laravel::Result<Option<Review
     };
 
     let standard_check = templates::status::check_standard(view.standard.as_deref(), &view.canonical_text)?;
+    let signatory = match (&invitation.signatory_name, &invitation.signatory_email) {
+        (Some(name), Some(email)) => SignatoryDto {
+            name: name.clone(),
+            email: email.clone(),
+            title: invitation.signatory_title.clone(),
+        },
+        _ => SignatoryDto {
+            name: invitation.name.clone(),
+            email: invitation.email.clone(),
+            title: None,
+        },
+    };
     Ok(Some(ReviewerViewDto {
+        signatory,
         decisions,
         notes,
         changes_since,
@@ -424,4 +438,26 @@ fn words(text: &str) -> Vec<&str> {
 
 pub(super) fn short(number: &str) -> String {
     number.strip_suffix(".0").unwrap_or(number).to_string()
+}
+
+/// (ai) The signer a reviewer of this agreement named most recently, with their organization, for the sender's
+/// signer form. None when no reviewer named one.
+pub async fn named_signatory(document_id: Uuid) -> laravel::Result<Option<(SignatoryDto, Option<String>)>> {
+    Ok(ReviewInvitation::query()
+        .filter(ReviewInvitation::document_id.eq(document_id))
+        .filter(ReviewInvitation::withdrawn_at.is_null())
+        .filter(ReviewInvitation::signatory_email.is_not_null())
+        .order_by(ReviewInvitation::responded_at.desc())
+        .first()
+        .await?
+        .and_then(|invitation| {
+            Some((
+                SignatoryDto {
+                    name: invitation.signatory_name?,
+                    email: invitation.signatory_email?,
+                    title: invitation.signatory_title,
+                },
+                invitation.organization,
+            ))
+        }))
 }

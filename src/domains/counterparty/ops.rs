@@ -121,6 +121,7 @@ pub async fn respond(
     proposals: Vec<ProposalDto>,
     response: Option<&str>,
     ready_to_sign: bool,
+    signatory: Option<super::SignatoryDto>,
 ) -> laravel::Result<Option<Result<usize, RespondRefusal>>> {
     let Some(invitation) = status::find(key).await? else {
         return Ok(None);
@@ -192,6 +193,23 @@ pub async fn respond(
         .cluster_id(cluster_id.or(invitation.cluster_id))
         .reviewed_version_id(Some(invitation.version_id))
         .reviewed_version(Some(invitation.version.clone()))
+        // (ai) A later answer that names no signer keeps the one named before.
+        .signatory_name(
+            signatory
+                .as_ref()
+                .map(|each| each.name.clone())
+                .or(invitation.signatory_name.clone()),
+        )
+        .signatory_email(
+            signatory
+                .as_ref()
+                .map(|each| each.email.clone())
+                .or(invitation.signatory_email.clone()),
+        )
+        .signatory_title(match &signatory {
+            Some(each) => each.title.clone(),
+            None => invitation.signatory_title.clone(),
+        })
         .await?;
     if let Some(account) = User::first_where(User::email.eq(invitation.email.as_str())).await? {
         inbox::ops::settle_leading_to(account.id, &format!("/review-requests/{}", invitation.id)).await?;

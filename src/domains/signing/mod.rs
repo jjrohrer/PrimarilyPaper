@@ -143,6 +143,8 @@ pub struct PartyDto {
     /// (ai) The Cover Page describes this side as a person ("Sam Ortiz (Employee)", "an individual"), so the name is
     /// theirs and there's no company to sign for.
     pub person: bool,
+    /// (ai) The Cover Page's "<Party> Notice Address", where it has one: the signer form starts from it.
+    pub notice_address: Option<String>,
 }
 
 /// (ai) What would be sent for signature right now: the newest published version.
@@ -153,6 +155,16 @@ pub struct SendableDto {
     pub parties: Vec<PartyDto>,
     /// (ai) Cover Page fields left blank in that version, worth filling in (and publishing) before anyone signs.
     pub unfilled: Vec<String>,
+    /// (ai) Who a reviewer said will sign for their side, and that side's organization: the form starts from it.
+    pub named_signer: Option<NamedSignerDto>,
+}
+
+#[derive(Clone, Debug, PartialEq, Serialize)]
+pub struct NamedSignerDto {
+    pub name: String,
+    pub email: String,
+    pub title: Option<String>,
+    pub organization: Option<String>,
 }
 
 /// (ai) An agreement's signing page: what can be sent, and every request so far, newest first.

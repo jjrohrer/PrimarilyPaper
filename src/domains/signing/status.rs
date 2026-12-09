@@ -18,6 +18,14 @@ pub async fn page(viewer: &User, team_id: Uuid, document_id: Uuid) -> laravel::R
     let unpublished_drafts = documents::status::publications(team_id, document_id, None)
         .await?
         .is_some_and(|publications| publications.pending.is_some());
+    let named_signer = crate::domains::counterparty::status::named_signatory(document_id)
+        .await?
+        .map(|(signer, organization)| super::NamedSignerDto {
+            name: signer.name,
+            email: signer.email,
+            title: signer.title,
+            organization,
+        });
 
     let sendable = published.as_ref().map(|view| {
         let fields: Vec<_> = view
@@ -29,10 +37,19 @@ pub async fn page(viewer: &User, team_id: Uuid, document_id: Uuid) -> laravel::R
         let parties = if fields.len() >= 2 {
             fields[..2]
                 .iter()
-                .map(|field| PartyDto {
-                    party: field.heading.clone().unwrap_or_default(),
-                    organization: Some(super::short_name(&field.text)).filter(|text| !text.is_empty()),
-                    person: super::describes_a_person(&field.text),
+                .map(|field| {
+                    let party = field.heading.clone().unwrap_or_default();
+                    let address = format!("{party} Notice Address");
+                    PartyDto {
+                        notice_address: fields
+                            .iter()
+                            .find(|other| other.heading.as_deref() == Some(address.as_str()))
+                            .map(|other| other.text.trim().to_string())
+                            .filter(|text| !text.is_empty()),
+                        organization: Some(super::short_name(&field.text)).filter(|text| !text.is_empty()),
+                        person: super::describes_a_person(&field.text),
+                        party,
+                    }
                 })
                 .collect()
         } else {
@@ -42,6 +59,7 @@ pub async fn page(viewer: &User, team_id: Uuid, document_id: Uuid) -> laravel::R
                     party: party.to_string(),
                     organization: None,
                     person: false,
+                    notice_address: None,
                 })
                 .collect()
         };
@@ -54,6 +72,7 @@ pub async fn page(viewer: &User, team_id: Uuid, document_id: Uuid) -> laravel::R
                 .filter(|field| field.text.trim().is_empty())
                 .filter_map(|field| field.heading.clone())
                 .collect(),
+            named_signer,
         }
     });
     let latest = sendable.as_ref().map(|sendable| sendable.version.clone());

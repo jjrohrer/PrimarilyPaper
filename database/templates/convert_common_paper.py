@@ -24,6 +24,9 @@ SOURCES = [
         "cover": [
             ("Party 1", ""),
             ("Party 2", ""),
+            # (ai) Section 11 sends notices to "the email or postal addresses on the Cover Page".
+            ("Party 1 Notice Address", ""),
+            ("Party 2 Notice Address", ""),
             ("Purpose", "Evaluating whether to enter into a business relationship with the other party."),
             ("Effective Date", "The date of the last signature on this agreement"),
             ("MNDA Term", "Expires 1 year from the Effective Date."),

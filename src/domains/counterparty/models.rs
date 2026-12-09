@@ -30,6 +30,9 @@ pub(super) struct ReviewInvitation {
     pub withdrawn_at: Option<Timestamp>,
     pub reviewed_version_id: Option<Uuid>,
     pub reviewed_version: Option<String>,
+    pub signatory_name: Option<String>,
+    pub signatory_email: Option<String>,
+    pub signatory_title: Option<String>,
     pub created_at: Timestamp,
     pub updated_at: Timestamp,
 }

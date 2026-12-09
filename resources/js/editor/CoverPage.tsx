@@ -40,6 +40,7 @@ interface Props {
  * "Governing Law" meant nothing to a founder hiring their first employee.
  */
 const HINTS: [RegExp, string][] = [
+    [/notice address/i, 'Email or postal address where this party receives notices under the agreement.'],
     [
         /^party \d|^provider$|^customer$|^company$|^employee$/i,
         'The full legal name of the person or company, e.g. “Lumen Labs, Inc.” or “Sam Ortiz”.',

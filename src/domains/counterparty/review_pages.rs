@@ -5,7 +5,7 @@ use laravel::inertia::{self, Page, props};
 use laravel::prelude::*;
 use laravel::validation::invalid;
 
-use super::{ProposalDto, RespondRefusal, ReviewerKey, ops, status};
+use super::{ProposalDto, RespondRefusal, ReviewerKey, SignatoryDto, ops, status};
 
 /// (ai) Their answer. Proposals arrive as a JSON string (a list of `ProposalDto`), like the editor's block tree.
 #[laravel::input]
@@ -17,6 +17,12 @@ pub struct Response {
     response: Option<String>,
     #[serde(default)]
     ready: bool,
+    #[validate(max_length(200))]
+    signatory_name: Option<String>,
+    #[validate(max_length(200))]
+    signatory_email: Option<String>,
+    #[validate(max_length(200))]
+    signatory_title: Option<String>,
 }
 
 pub async fn show(Params(token): Params<String>) -> laravel::Result<Page> {
@@ -44,18 +50,32 @@ pub(super) async fn answer(key: ReviewerKey<'_>, form: Response) -> laravel::Res
         invalid!(proposals => "Please send at most 50 proposals at a time.");
     }
 
-    let outcome = ops::respond(key, proposals, form.response.as_deref(), form.ready)
+    let field = |value: &Option<String>| {
+        value
+            .as_deref()
+            .map(str::trim)
+            .filter(|text| !text.is_empty())
+            .map(str::to_string)
+    };
+    let signatory = match (field(&form.signatory_name), field(&form.signatory_email)) {
+        (Some(name), Some(email)) if email.contains('@') => Some(SignatoryDto {
+            name,
+            email: email.to_lowercase(),
+            title: field(&form.signatory_title),
+        }),
+        (None, None) => None,
+        _ => invalid!(signatory_email => "Enter the signer's name and a full email address, or leave both blank."),
+    };
+
+    let outcome = ops::respond(key, proposals, form.response.as_deref(), form.ready, signatory)
         .await?
         .or_abort(404)?;
 
     Ok(match outcome {
-        Ok(0) => Redirect::back().with("status", "Thanks. We've told them you're ready to sign."),
+        Ok(0) => Redirect::back().with("status", "Sent: ready to sign."),
         Ok(count) => Redirect::back().with(
             "status",
-            format!(
-                "Thanks. Your {count} proposed change{} went to them to accept or reject.",
-                if count == 1 { "" } else { "s" }
-            ),
+            format!("Sent: {count} proposed change{}.", if count == 1 { "" } else { "s" }),
         ),
         Err(refusal @ RespondRefusal::Empty) => invalid!(proposals => refusal.to_string()),
         Err(refusal) => invalid!(proposals => refusal.to_string()),

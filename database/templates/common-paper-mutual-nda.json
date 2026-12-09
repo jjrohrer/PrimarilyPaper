@@ -35,6 +35,18 @@
             "content": []
         },
         {
+            "id": "cover-party-1-notice-address",
+            "kind": "field",
+            "heading": "Party 1 Notice Address",
+            "content": []
+        },
+        {
+            "id": "cover-party-2-notice-address",
+            "kind": "field",
+            "heading": "Party 2 Notice Address",
+            "content": []
+        },
+        {
             "id": "cover-purpose",
             "kind": "field",
             "heading": "Purpose",

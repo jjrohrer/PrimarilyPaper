@@ -273,7 +273,7 @@ async fn the_other_side_can_say_it_is_ready_to_sign_and_strangers_see_nothing(ap
     app.post(format!("/review/{token}"))
         .json(json!({ "ready": true, "response": "Looks good." }))
         .await
-        .assert_session_has("status", "Thanks. We've told them you're ready to sign.");
+        .assert_session_has("status", "Sent: ready to sign.");
 
     app.get(format!("/review/{token}"))
         .await
@@ -523,7 +523,7 @@ async fn someone_invited_who_has_an_account_reviews_from_their_inbox(app: Applic
         .acting_as(&alex)
         .json(json!({ "ready": true, "response": "Fine by us." }))
         .await
-        .assert_session_has("status", "Thanks. We've told them you're ready to sign.");
+        .assert_session_has("status", "Sent: ready to sign.");
     assert!(
         inbox::status::recent(&alex, 10).await?.is_empty(),
         "answered, so filed away"
@@ -866,5 +866,45 @@ async fn counsel_who_reviewed_gets_the_executed_copy(app: Application) -> larave
             "status",
             "Version 1.0 is already signed by all parties. Publish a new version to request a review.",
         );
+    Ok(())
+}
+
+// (ai) Lawyer review 9 and 11: counsel names who signs for their side, and the sender's signer form starts from it;
+// the MNDA's Cover Page has notice addresses (its Section 11 sends notices to them), which the form starts from too.
+#[laravel::test]
+async fn counsel_names_the_signer_and_notice_addresses_come_from_the_cover_page(
+    app: Application,
+) -> laravel::Result<()> {
+    let mail = mail::fake();
+    let started = start_nda(&app).await?;
+    publish(&app, &started).await?;
+    publish_field(&app, &started, "cover-party-2-notice-address", "legal@globex.test").await?;
+    invite(&app, &started).await.assert_redirect();
+    let token = token_of(&mail.queued::<ReviewInvitationEmail>()[0].mailable().url);
+
+    // (ai) The fields start with the reviewer themselves.
+    app.get(format!("/review/{token}"))
+        .await
+        .assert_inertia()
+        .equals("review.signatory.email", "alex@globex.test");
+    app.post(format!("/review/{token}"))
+        .json(json!({
+            "ready": true,
+            "signatory_name": "Pat Lee",
+            "signatory_email": "Pat@Globex.test",
+            "signatory_title": "CEO",
+        }))
+        .await
+        .assert_session_has("status", "Sent: ready to sign.");
+
+    app.get(format!("/agreements/{}/signatures", started.id))
+        .acting_as(&started.user)
+        .await
+        .assert_inertia()
+        .equals("signing.sendable.named_signer.name", "Pat Lee")
+        .equals("signing.sendable.named_signer.email", "pat@globex.test")
+        .equals("signing.sendable.named_signer.title", "CEO")
+        .equals("signing.sendable.named_signer.organization", "Globex")
+        .equals("signing.sendable.parties.1.notice_address", "legal@globex.test");
     Ok(())
 }
