@@ -77,6 +77,15 @@ export default function Index({ agreement, clusters, fingerprint, signed_version
                 .
             </p>
 
+            {/* (ai) Accepting saves a draft (1.0.1); the next step is publishing it, which happens on Versions. */}
+            {!agreement.version.endsWith('.0') && (
+                <p className="mb-6 flex flex-wrap items-center gap-3 rounded-md bg-sky-50 px-3 py-2 text-sm text-sky-950 ring-1 ring-sky-200">
+                    <span>What you accepted is saved as a draft. Publish it as a new version to send it.</span>
+                    <Link href={`${base}/versions`} className="font-medium underline">
+                        Review and publish →
+                    </Link>
+                </p>
+            )}
             {signed_version && (
                 <p className="mb-6 rounded-md bg-amber-50 px-3 py-2 text-sm text-amber-950 ring-1 ring-amber-300">
                     Version {signed_version} is signed by everyone. Accepting a suggestion saves a new draft; it only

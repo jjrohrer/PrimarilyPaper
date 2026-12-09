@@ -3,7 +3,7 @@ use laravel::str::Uuid;
 use super::models::ReviewInvitation;
 use super::{
     ChangesSinceDto, DecisionDto, InvitationDto, NoteDto, ResponseDto, ReviewPageDto, ReviewWaitingDto, ReviewerKey,
-    ReviewerViewDto,
+    ReviewerViewDto, SinceReviewDto,
 };
 use crate::domains::documents::diff::Change;
 use crate::domains::{documents, hashing, suggestions, templates};
@@ -83,6 +83,45 @@ pub async fn existing(team_id: Uuid, document_id: Uuid, email: &str) -> laravel:
         .map(|invitation| invitation.id))
 }
 
+/// (ai) What someone asked to sign `version_id` should know from their review of this agreement: None when they never
+/// answered a review of it, or nothing changed and nothing was decided since.
+pub async fn since_review(document_id: Uuid, email: &str, version_id: Uuid) -> laravel::Result<Option<SinceReviewDto>> {
+    let Some(invitation) = ReviewInvitation::query()
+        .filter(ReviewInvitation::document_id.eq(document_id))
+        .filter(ReviewInvitation::email.eq(email.trim().to_lowercase()))
+        .filter(ReviewInvitation::reviewed_version_id.is_not_null())
+        .order_by(ReviewInvitation::created_at.desc())
+        .first()
+        .await?
+    else {
+        return Ok(None);
+    };
+    let (Some(reviewed), Some(since)) = (invitation.reviewed_version_id, invitation.reviewed_version.clone()) else {
+        return Ok(None);
+    };
+    let changes = if reviewed == version_id {
+        Vec::new()
+    } else {
+        match (
+            documents::status::blocks_at(reviewed).await?,
+            documents::status::blocks_at(version_id).await?,
+        ) {
+            (Some(older), Some(newer)) => documents::changes::between(&older, &newer),
+            _ => Vec::new(),
+        }
+    };
+    let decisions = decisions(invitation.team_id, invitation.document_id, invitation.cluster_id).await?;
+    if changes.is_empty() && decisions.is_empty() {
+        return Ok(None);
+    }
+    Ok(Some(SinceReviewDto {
+        since,
+        changes,
+        decisions,
+        review_url: format!("/review-requests/{}", invitation.id),
+    }))
+}
+
 /// (ai) Every review request sent to this person's email, newest first, with where it stands.
 pub async fn shared_with(user: &User) -> laravel::Result<Vec<super::SharedDto>> {
     let mut shared = Vec::new();
@@ -139,6 +178,7 @@ pub async fn waiting_for(user: &User) -> laravel::Result<Vec<ReviewWaitingDto>> 
             .unwrap_or_default();
         waiting.push(ReviewWaitingDto {
             invitation_id: invitation.id,
+            document_id: invitation.document_id,
             title: invitation.title,
             version: invitation.version,
             sent_by,

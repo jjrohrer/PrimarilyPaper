@@ -199,6 +199,12 @@ pub async fn for_signer(key: SignerKey<'_>) -> laravel::Result<Option<SignerView
             view.standard.as_deref(),
             &view.canonical_text,
         )?,
+        since_review: if sent_by_me {
+            None
+        } else {
+            crate::domains::counterparty::status::since_review(request.document_id, &signer.email, request.version_id)
+                .await?
+        },
         document_id: request.document_id,
         version_id: request.version_id,
         action,
@@ -310,6 +316,7 @@ pub async fn waiting_for(user: &User) -> laravel::Result<Vec<WaitingDto>> {
         };
         waiting.push(WaitingDto {
             signer_id: signer.id,
+            document_id: request.document_id,
             title: request.title,
             version: request.version,
             party: signer

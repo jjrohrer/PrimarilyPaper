@@ -17,6 +17,7 @@ type SigningState = 'open' | 'completed' | 'declined';
 
 interface ToSign {
     signer_id: string;
+    document_id: string;
     title: string;
     version: string;
     party: string;
@@ -26,6 +27,7 @@ interface ToSign {
 
 interface ToReview {
     invitation_id: string;
+    document_id: string;
     title: string;
     version: string;
     sent_by: string;
@@ -68,8 +70,13 @@ export default function AgreementsIndex({
     const [archiving, setArchiving] = useState<Agreement | null>(null);
     const [showArchived, setShowArchived] = useState(false);
     // (ai) Something already listed as waiting for your signature isn't listed again under "Shared with you".
-    const waiting = new Set(to_sign.map((each) => `/signatures/${each.signer_id}`));
+    const waiting = new Set([
+        ...to_sign.map((each) => `/signatures/${each.signer_id}`),
+        ...to_review.map((each) => `/review-requests/${each.invitation_id}`),
+    ]);
     const sharedOnly = shared.filter((each) => !waiting.has(each.link));
+    // (ai) A review whose agreement has since been sent for signature: signing is what's asked now.
+    const nowToSign = new Set(to_sign.map((each) => each.document_id));
     // (ai) Someone who came only to sign or review gets a one-line offer, not the first-agreement pitch.
     const actions = (agreement: Agreement) => (
         <>
@@ -141,8 +148,17 @@ export default function AgreementsIndex({
                                         <span className="text-stone-500">
                                             · version {each.version} · from {each.sent_by}
                                         </span>
+                                        {nowToSign.has(each.document_id) && (
+                                            <span className="block text-amber-900">
+                                                Now sent for signature too (above). Sign it if you&apos;re happy; answer
+                                                this review only if something&apos;s still wrong.
+                                            </span>
+                                        )}
                                     </span>
-                                    <LinkButton href={`/review-requests/${each.invitation_id}`}>
+                                    <LinkButton
+                                        href={`/review-requests/${each.invitation_id}`}
+                                        variant={nowToSign.has(each.document_id) ? 'secondary' : undefined}
+                                    >
                                         Read and respond
                                     </LinkButton>
                                 </li>

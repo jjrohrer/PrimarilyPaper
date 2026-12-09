@@ -71,6 +71,16 @@ pub struct InvitationDto {
     pub withdrawn_at: Option<Timestamp>,
 }
 
+/// (ai) For someone asked to sign a version after they reviewed an earlier one: what changed since the version they
+/// answered on, what became of their proposals, and their review page.
+#[derive(Clone, Debug, PartialEq, Serialize)]
+pub struct SinceReviewDto {
+    pub since: String,
+    pub changes: Vec<NetChangeDto>,
+    pub decisions: Vec<DecisionDto>,
+    pub review_url: String,
+}
+
 /// (ai) One of the other side's proposals and what became of it.
 #[derive(Clone, Debug, PartialEq, Serialize)]
 pub struct DecisionDto {
@@ -99,6 +109,7 @@ pub struct SharedDto {
 #[derive(Clone, Debug, PartialEq, Serialize)]
 pub struct ReviewWaitingDto {
     pub invitation_id: Uuid,
+    pub document_id: Uuid,
     pub title: String,
     pub version: String,
     pub sent_by: String,

@@ -2,7 +2,9 @@ import { Form, Link } from '@inertiajs/react';
 import { useEffect, useState } from 'react';
 
 import { Button, Card, ClauseText, Page, TextArea, TextField } from '../../../ui';
+import { Decisions, type Decision } from '../../../counterparty/Decisions';
 import { StandardBadge, type StandardCheck } from '../../../verification/StandardBadge';
+import { NetChanges, type NetChange } from '../../../versions/NetChanges';
 import type { Fingerprint, Section } from '../../../ui';
 import { SignatureBlock, type SignedFiles } from '../../../signing/SignatureBlock';
 import { when, type Signer } from '../../../signing/SignerList';
@@ -16,6 +18,8 @@ interface Props {
         sent_by: string;
         sent_by_me: boolean;
         standard_check: StandardCheck | null;
+        /** (ai) They reviewed an earlier version: what changed since, and what became of their proposals. */
+        since_review: { since: string; changes: NetChange[]; decisions: Decision[]; review_url: string } | null;
         state: 'open' | 'completed' | 'declined' | 'cancelled';
         me: Signer;
         signers: Signer[];
@@ -50,6 +54,34 @@ export default function Sign({ signing }: Props) {
                 </div>
             )}
 
+            {signing.since_review && (
+                <div className="mb-6">
+                    <Card title={`Since you reviewed version ${signing.since_review.since}`}>
+                        <div className="space-y-4 text-sm">
+                            {signing.since_review.changes.length > 0 && (
+                                <div>
+                                    <p className="mb-2 font-medium">What changed in version {version}</p>
+                                    <NetChanges changes={signing.since_review.changes} />
+                                </div>
+                            )}
+                            {signing.since_review.decisions.length > 0 && (
+                                <div>
+                                    <p className="mb-2 font-medium">What {sent_by} decided about your proposals</p>
+                                    <Decisions decisions={signing.since_review.decisions} />
+                                </div>
+                            )}
+                            <p className="text-stone-600">
+                                Signing means agreeing to version {version} as it stands below. If something&apos;s
+                                still wrong, don&apos;t sign: say so from{' '}
+                                <a href={signing.since_review.review_url} className="underline">
+                                    your review
+                                </a>{' '}
+                                instead.
+                            </p>
+                        </div>
+                    </Card>
+                </div>
+            )}
             {canSign && (
                 <p className="mb-3 text-sm text-stone-600">
                     Read the agreement below; you sign at the end.{' '}

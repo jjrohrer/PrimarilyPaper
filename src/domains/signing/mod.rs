@@ -248,6 +248,8 @@ pub struct SignerViewDto {
     pub seals: Vec<SealDto>,
     /// (ai) Whether its Standard Terms are word for word the published standard it names.
     pub standard_check: Option<crate::domains::templates::StandardCheckDto>,
+    /// (ai) They reviewed an earlier version: what changed since, and what became of their proposals.
+    pub since_review: Option<crate::domains::counterparty::SinceReviewDto>,
     #[serde(skip)]
     pub document_id: Uuid,
     #[serde(skip)]
@@ -258,6 +260,7 @@ pub struct SignerViewDto {
 #[derive(Clone, Debug, PartialEq, Serialize)]
 pub struct WaitingDto {
     pub signer_id: Uuid,
+    pub document_id: Uuid,
     pub title: String,
     pub version: String,
     pub party: String,

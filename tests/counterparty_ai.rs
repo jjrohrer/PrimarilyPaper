@@ -658,6 +658,24 @@ async fn a_second_review_shows_the_senders_comments_and_what_changed_since(app: 
         .equals("review.changes_since.since", "1.0")
         .has_count("review.changes_since.changes", 1);
 
+    // (ai) Sent the new version to sign, the reviewer's sign page says what changed since their review and what
+    // became of their proposal, so going straight from the email to signing doesn't skip it.
+    app.post(format!("/agreements/{}/signatures", started.id))
+        .acting_as(&started.user)
+        .form([
+            ("signers[0][party]", "Party 2"),
+            ("signers[0][name]", "Alex Kim"),
+            ("signers[0][email]", "alex@globex.test"),
+        ])
+        .await
+        .assert_redirect();
+    let sent = mail.queued::<app::domains::signing::mail::SignatureRequestEmail>();
+    let sign = app.get(format!("/sign/{}", token_of(&sent[0].mailable().url))).await;
+    sign.assert_inertia()
+        .equals("signing.since_review.since", "1.0")
+        .has_count("signing.since_review.changes", 1)
+        .has_count("signing.since_review.decisions", 1);
+
     Ok(())
 }
 
