@@ -1,7 +1,7 @@
-import type { ReactNode } from 'react';
+import { type ReactNode, useEffect, useState } from 'react';
 
 import type { PdfCheck } from './checkPdf';
-import { type Diagnosis, PART_LABELS, type PartName, textParts, wordDifference } from './diagnose';
+import { type Diagnosis, PART_LABELS, type PartName, sha256Hex, textParts, wordDifference } from './diagnose';
 
 /** (ai) What `/verify/pdf/{sha}` says about the exact file. */
 export interface Issued {
@@ -201,7 +201,7 @@ export function findingFor(diagnosis: Diagnosis | null, check: PdfCheck | null, 
     const lookalikesExist = !party && diagnosis.agreements_with_title > 1;
     const whoSigned = lookalikesExist
         ? [
-              `${diagnosis.agreements_with_title} different agreements here have this title. Check the signers listed below are the people you expect: anyone can publish a look-alike and have friends sign it.`,
+              `${diagnosis.agreements_with_title} different agreements here have this title, and anyone can publish a look-alike and have friends sign it. Check that it was signed by the people you expect: type an email address you know into the box above.`,
           ]
         : [];
     if (check?.printed && check.printed !== 'same') {
@@ -220,7 +220,9 @@ export function findingFor(diagnosis: Diagnosis | null, check: PdfCheck | null, 
     if (!check) {
         return {
             level: lookalikesExist || !diagnosis.signed_version ? 'caution' : 'genuine',
-            headline: `Word for word ${versionPhrase(diagnosis)}.`,
+            headline: lookalikesExist
+                ? `Word for word ${versionPhrase(diagnosis)} of one of ${diagnosis.agreements_with_title} agreements with this title. Make sure it’s the one you mean.`
+                : `Word for word ${versionPhrase(diagnosis)}.`,
             explain: diagnosis.signed_version
                 ? 'Every part of this text is exactly what was published and signed.'
                 : 'Every part of this text is exactly what was published. Nobody has signed it yet.',
@@ -230,9 +232,12 @@ export function findingFor(diagnosis: Diagnosis | null, check: PdfCheck | null, 
     if (issued?.issued) {
         return {
             level: lookalikesExist ? 'caution' : 'genuine',
-            headline: `Genuine: this is the exact file we issued for ${versionPhrase(diagnosis)}.`,
-            explain:
-                'Every byte matches a PDF we handed out, so its text, its signatures and what its pages show are exactly as we made them.',
+            headline: lookalikesExist
+                ? `An unaltered file we issued, for one of ${diagnosis.agreements_with_title} agreements with this title. Make sure it’s the one you mean.`
+                : `Genuine: this is the exact file we issued for ${versionPhrase(diagnosis)}.`,
+            explain: lookalikesExist
+                ? 'Every byte matches a PDF we handed out, so nobody changed it after we made it. That doesn’t tell you it’s the agreement you expect: only who signed it does.'
+                : 'Every byte matches a PDF we handed out, so its text, its signatures and what its pages show are exactly as we made them.',
             next: whoSigned,
         };
     }
@@ -284,18 +289,7 @@ export function Verdict({
             <p className="font-semibold">{finding.headline}</p>
             <p>{finding.explain}</p>
             {diagnosis && diagnosis.signed_by.length > 0 && (
-                <div>
-                    <p className="font-medium">Signed by</p>
-                    <ul className="list-disc pl-5 font-mono text-xs">
-                        {diagnosis.signed_by.map((signer, index) => (
-                            <li key={index}>{signer}</li>
-                        ))}
-                    </ul>
-                    <p className="text-xs opacity-80">
-                        Email addresses are shortened to their first letter and domain. The full ones are in the signed
-                        copy.
-                    </p>
-                </div>
+                <WhoSigned signers={diagnosis.signed_by} inPdf={check?.signers ?? []} />
             )}
             {published &&
                 diagnosis?.differs.map((part) => {
@@ -328,6 +322,97 @@ export function Verdict({
                     </ul>
                 </div>
             )}
+        </div>
+    );
+}
+
+/**
+ * (ai) Who signed an exact copy, in a way a third party can rely on. Masked emails alone can't tell a look-alike's
+ * throwaway signers from the real ones, so: the full addresses from the PDF's own signature record (the visitor
+ * already holds them), each matched with the app's record by its key; and a box to check an address you expect,
+ * hashed here and compared with the signers' keys, so the app never reveals an address you didn't already know.
+ */
+function WhoSigned({ signers, inPdf }: { signers: Diagnosis['signed_by']; inPdf: { email: string; at: string }[] }) {
+    const [fromPdf, setFromPdf] = useState<{ email: string; matches: boolean }[]>([]);
+    const [expected, setExpected] = useState('');
+    const [answer, setAnswer] = useState<{ email: string; signedAt: string | null | undefined } | null>(null);
+    const keyOf = (email: string) => sha256Hex(email.trim().toLowerCase());
+
+    useEffect(() => {
+        let current = true;
+        void Promise.all(
+            inPdf.map(async ({ email }) => {
+                const key = await keyOf(email);
+                return { email, matches: signers.some((signer) => signer.key === key) };
+            }),
+        ).then((rows) => {
+            if (current) setFromPdf(rows);
+        });
+        return () => {
+            current = false;
+        };
+    }, [inPdf, signers]);
+
+    useEffect(() => {
+        const email = expected.trim();
+        if (!email.includes('@')) {
+            setAnswer(null);
+            return;
+        }
+        let current = true;
+        void keyOf(email).then((key) => {
+            if (current) setAnswer({ email, signedAt: signers.find((signer) => signer.key === key)?.signed_at });
+        });
+        return () => {
+            current = false;
+        };
+    }, [expected, signers]);
+
+    return (
+        <div className="space-y-2 rounded bg-white/70 p-2">
+            <p className="font-medium">Who signed it</p>
+            {fromPdf.length > 0 ? (
+                <ul className="list-disc pl-5 text-xs">
+                    {fromPdf.map((row) => (
+                        <li key={row.email}>
+                            <span className="font-mono">{row.email}</span>{' '}
+                            {row.matches ? '✓ matches our signing record' : '✗ not in our signing record'}
+                        </li>
+                    ))}
+                </ul>
+            ) : (
+                <ul className="list-disc pl-5 font-mono text-xs">
+                    {signers.map((signer) => (
+                        <li key={signer.key}>{signer.shown}</li>
+                    ))}
+                </ul>
+            )}
+            <label className="block text-xs">
+                <span className="font-medium">Check an email address you expect to have signed</span>
+                <input
+                    type="email"
+                    value={expected}
+                    onChange={(event) => setExpected(event.target.value)}
+                    placeholder="name@company.com"
+                    className="mt-1 block w-full max-w-sm rounded border border-stone-300 bg-white px-2 py-1 text-sm"
+                />
+            </label>
+            {answer &&
+                (answer.signedAt !== undefined ? (
+                    <p className="text-xs text-emerald-800">
+                        ✓ {answer.email} signed this copy
+                        {answer.signedAt ? ` on ${new Date(answer.signedAt).toLocaleString()}` : ''}.
+                    </p>
+                ) : (
+                    <p className="text-xs text-red-800">
+                        ✗ Nobody with the address {answer.email} signed this copy. If you expected them to, it may be a
+                        look-alike: ask them directly.
+                    </p>
+                ))}
+            <p className="text-xs opacity-80">
+                The address you type is checked in this browser against the signers&apos; keys (a SHA-256 of each
+                email); it isn&apos;t sent to us.
+            </p>
         </div>
     );
 }

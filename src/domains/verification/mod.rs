@@ -54,8 +54,8 @@ pub struct DiagnosisDto {
     pub party: bool,
     pub compare_text: Option<String>,
     pub agreement_url: Option<String>,
-    /// (ai) For an exact copy: who signed it, masked ("s•••@jutly.com"), in signing order.
-    pub signed_by: Vec<String>,
+    /// (ai) For an exact copy: who signed it (masked email, key, when), in signing order.
+    pub signed_by: Vec<crate::domains::signing::PublicSignerDto>,
     /// (ai) How many different agreements here have this title: more than one means look-alikes exist.
     pub agreements_with_title: usize,
     /// (ai) For a party: this copy is word for word a DIFFERENT agreement with the same title, not theirs.

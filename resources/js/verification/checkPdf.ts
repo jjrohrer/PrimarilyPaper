@@ -38,6 +38,8 @@ export interface PdfCheck {
     standard: string | null;
     /** (ai) The attached agreement text itself (the attachment that starts with its "# " title line), if any. */
     text: string | null;
+    /** (ai) The signers the signature record inside lists (full email, ISO time), in signing order. */
+    signers: { email: string; at: string }[];
 }
 
 /**
@@ -216,6 +218,10 @@ export async function checkPdf(file: ArrayBuffer): Promise<PdfCheck> {
         older,
         standard,
         text: agreement ?? null,
+        signers: (() => {
+            const record = found.find((each) => records.has(attachments.find((a) => a.name === each.name)?.hash ?? ''));
+            return record ? recordSigners(new TextDecoder().decode(record.data)) : [];
+        })(),
     };
 }
 
@@ -340,9 +346,8 @@ function compare(attached: string, words: string[]): { difference: PrintedDiffer
  * sha256(previous + "\n" + key + "\n" + time + "\n"), starting from the text fingerprint, in the order they signed.
  * Returns the last seal (the signed fingerprint), or null when the record lists no signers.
  */
-async function seal(textFingerprint: string, record: string): Promise<string | null> {
-    const hex = async (text: string) => sha256(new TextEncoder().encode(text));
-    const signers = record
+export function recordSigners(record: string): { email: string; at: string }[] {
+    return record
         .split(/\n(?=\d+\. )/)
         .map((block) => ({
             at: /Signed at:\s+(\d{4}-\d{2}-\d{2}) (\d{2}:\d{2}:\d{2}) UTC/.exec(block),
@@ -351,6 +356,11 @@ async function seal(textFingerprint: string, record: string): Promise<string | n
         .filter((each) => each.at && each.email)
         .map((each) => ({ at: `${each.at![1]}T${each.at![2]}Z`, email: each.email![1].toLowerCase() }))
         .sort((a, b) => (a.at < b.at ? -1 : a.at > b.at ? 1 : 0));
+}
+
+async function seal(textFingerprint: string, record: string): Promise<string | null> {
+    const hex = async (text: string) => sha256(new TextEncoder().encode(text));
+    const signers = recordSigners(record);
     if (signers.length === 0) return null;
     let previous = textFingerprint;
     for (const { at, email } of signers) {

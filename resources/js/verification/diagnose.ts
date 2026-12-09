@@ -31,7 +31,7 @@ export interface Diagnosis {
     compare_text: string | null;
     agreement_url: string | null;
     /** (ai) For an exact copy: who signed it, masked ("s•••@jutly.com"), in signing order. */
-    signed_by: string[];
+    signed_by: { shown: string; key: string; signed_at: string | null }[];
     /** (ai) How many different agreements here share this title. */
     agreements_with_title: number;
     /** (ai) For a party: word for word a DIFFERENT agreement with the same title, not theirs. */

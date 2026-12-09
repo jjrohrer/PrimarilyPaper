@@ -14,7 +14,13 @@ which published version the text is and which signings are recorded for it.
     python3 check_pdf.py agreement.pdf --upstream # also compare the Standard Terms, word for word,
                                                   # with the publisher's own file on GitHub (downloads it)
     python3 check_pdf.py agreement.pdf --issued   # also ask the app whether this exact file is one it
-                                                  # issued (sends only the file's SHA-256)
+                                                  # issued, and which version it is (sends only hashes
+                                                  # and the title)
+    python3 check_pdf.py agreement.pdf --issued --signer=sam@acme.com
+                                                  # also check that this person signed it
+
+Exit status: 0 genuine; 1 a problem; 2 usage; 3 genuine, but several agreements share its title, so check
+who signed it (--signer=EMAIL does).
 
 What the checks can and can't prove: the fingerprints prove the ATTACHED text. Comparing the pages with it reads
 the text the PDF encodes, not the shapes it draws (a PDF can draw an "8" for a "5"). Only --issued, which matches
@@ -443,6 +449,8 @@ def main(argv):
     ok = True
     # (ai) What the PDF's own checks found, so the verdict can put the worst first, as the verify page does.
     problems = {"text": False, "record": False, "pages": False}
+    record_emails = []
+    check_signers = False
     for name, data in files:
         digest = hashlib.sha256(data).hexdigest()
         print("Attached file: %s (%d bytes)" % (name, len(data)))
@@ -488,6 +496,7 @@ def main(argv):
             if named:
                 print("It names the text fingerprint, so these signatures are on exactly that text.")
                 chain = seal_chain(named[0], data.decode("utf-8", "replace"))
+                record_emails = [email for email, _, _, _ in chain]
                 for email, at, key, seal in chain:
                     print("  seal for the signer who signed at %s: %s" % (at, seal))
                 if chain and chain[-1][3] in signed:
@@ -567,8 +576,7 @@ def main(argv):
                 kind = "the signed copy" if answer.get("signed") else "the published version"
                 print("VERDICT: GENUINE. This exact file is byte for byte one the app issued (%s, version %s)," % (kind, answer.get("version")))
                 print("  so its text, signatures and what its pages show are exactly as the app made them.")
-                if lookalikes:
-                    ok = False
+                check_signers = lookalikes
             elif answer.get("same_text_issued_at"):
                 ok = False
                 print("VERDICT: ODD. The words are genuine (version %s), but this isn't the file the app issued for" % found.get("matched_version"))
@@ -579,17 +587,36 @@ def main(argv):
                 ok = False
                 print("VERDICT: WORDS GENUINE (version %s); PAGES NOT VOUCHED FOR. The app has no record of this" % found.get("matched_version"))
                 print("  file or of any other file of these words: it predates the register, or was re-saved.")
-            if signers:
-                print("  Signed by (email shortened to first letter and domain): %s" % ", ".join(signers))
+            keys = {signer.get("key"): signer for signer in signers}
+            if record_emails:
+                print("  Who signed, from the signature record inside this PDF:")
+                for email in record_emails:
+                    key = hashlib.sha256(email.strip().lower().encode("utf-8")).hexdigest()
+                    print("    %s  %s" % (email, "matches the app's signing record" if key in keys else "NOT in the app's signing record"))
+            elif signers:
+                print("  Signed by (email shortened to first letter and domain): %s" % ", ".join(s.get("shown", "") for s in signers))
+            for arg in argv:
+                if arg.startswith("--signer="):
+                    email = arg.split("=", 1)[1]
+                    key = hashlib.sha256(email.strip().lower().encode("utf-8")).hexdigest()
+                    if key in keys:
+                        print("  %s signed this copy (at %s)." % (email, keys[key].get("signed_at")))
+                    else:
+                        ok = False
+                        print("  NOBODY WITH THE ADDRESS %s SIGNED THIS COPY. If you expected them to, it may be a" % email)
+                        print("  look-alike: ask them directly.")
+                    check_signers = False
             if lookalikes:
-                print("  %d different agreements in the app have this title. Check the signers are the people you" % found["agreements_with_title"])
-                print("  expect: anyone can publish a look-alike and have friends sign it.")
+                print("  %d different agreements in the app have this title, and anyone can publish a look-alike and" % found["agreements_with_title"])
+                print("  have friends sign it. Check the signers are the people you expect (--signer=EMAIL checks one).")
         else:
             print("To check this exact file is one the app issued (which vouches for what the pages look like):")
             print("  %s   (or run again with --issued)" % lookup)
     for link in sorted(links):
         print("See what it is, and whether it was signed: %s" % link)
     print("Also compare the text fingerprint with the one printed at the foot of every page.")
+    if ok and check_signers:
+        return 3
     return 0 if ok else 1
 
 

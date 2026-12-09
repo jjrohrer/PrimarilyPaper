@@ -343,3 +343,12 @@ pub fn masked(email: &str) -> String {
         None => "\u{2022}\u{2022}\u{2022}".to_string(),
     }
 }
+
+/// (ai) A signer as the public verify page shows them: masked email, their key (sha256 of the email, as printed in
+/// signed PDFs, so a visitor can check an address they expect without us revealing it) and when they signed.
+#[derive(Clone, Debug, PartialEq, Serialize)]
+pub struct PublicSignerDto {
+    pub shown: String,
+    pub key: String,
+    pub signed_at: Option<Timestamp>,
+}
