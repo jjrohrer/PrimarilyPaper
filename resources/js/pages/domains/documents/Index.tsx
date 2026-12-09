@@ -71,6 +71,29 @@ export default function AgreementsIndex({
     const waiting = new Set(to_sign.map((each) => `/signatures/${each.signer_id}`));
     const sharedOnly = shared.filter((each) => !waiting.has(each.link));
     // (ai) Someone who came only to sign or review gets a one-line offer, not the first-agreement pitch.
+    const actions = (agreement: Agreement) => (
+        <>
+            <Link href={`/agreements/${agreement.id}/edit`} className="font-medium underline">
+                Edit
+            </Link>
+            <Link href={`/agreements/${agreement.id}/versions`} className="underline">
+                Versions
+            </Link>
+            <Link href={`/agreements/${agreement.id}/signatures`} className="underline">
+                Signatures
+            </Link>
+            <MoreMenu>
+                <Link href={`/agreements/${agreement.id}/suggestions`}>Suggestions</Link>
+                <Link href={`/agreements/${agreement.id}/reviews`}>AI reviews</Link>
+                <button type="button" onClick={() => setRenaming(agreement)}>
+                    Rename
+                </button>
+                <button type="button" onClick={() => setArchiving(agreement)}>
+                    Archive
+                </button>
+            </MoreMenu>
+        </>
+    );
     const visitor = archived.length === 0 && to_sign.length + to_review.length + shared.length > 0;
 
     return (
@@ -198,6 +221,10 @@ export default function AgreementsIndex({
                                         )}
                                     </span>
                                 )}
+                                {/* (ai) On a phone the actions sit under the title: a column beside it didn't fit. */}
+                                <span className="mt-2 flex flex-wrap gap-x-4 gap-y-1 text-sm font-normal sm:hidden">
+                                    {actions(agreement)}
+                                </span>
                             </td>
                             <td className="px-3 py-2 tabular-nums">
                                 {agreement.published ?? '—'}
@@ -208,26 +235,8 @@ export default function AgreementsIndex({
                                     <span className="block text-xs text-stone-500">draft only</span>
                                 )}
                             </td>
-                            <td className="space-x-4 px-3 py-2 text-right whitespace-nowrap">
-                                <Link href={`/agreements/${agreement.id}/edit`} className="font-medium underline">
-                                    Edit
-                                </Link>
-                                <Link href={`/agreements/${agreement.id}/versions`} className="underline">
-                                    Versions
-                                </Link>
-                                <Link href={`/agreements/${agreement.id}/signatures`} className="underline">
-                                    Signatures
-                                </Link>
-                                <MoreMenu>
-                                    <Link href={`/agreements/${agreement.id}/suggestions`}>Suggestions</Link>
-                                    <Link href={`/agreements/${agreement.id}/reviews`}>AI reviews</Link>
-                                    <button type="button" onClick={() => setRenaming(agreement)}>
-                                        Rename
-                                    </button>
-                                    <button type="button" onClick={() => setArchiving(agreement)}>
-                                        Archive
-                                    </button>
-                                </MoreMenu>
+                            <td className="hidden space-x-4 px-3 py-2 text-right whitespace-nowrap sm:table-cell">
+                                {actions(agreement)}
                             </td>
                         </tr>
                     ))}

@@ -1,5 +1,5 @@
 import { Form, Link } from '@inertiajs/react';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 
 import { Button, Card, ClauseText, Page, TextArea, TextField } from '../../../ui';
 import { StandardBadge, type StandardCheck } from '../../../verification/StandardBadge';
@@ -50,7 +50,15 @@ export default function Sign({ signing }: Props) {
                 </div>
             )}
 
-            <article className="space-y-3 rounded-lg border border-stone-200 bg-white p-6 leading-relaxed sm:p-8">
+            {canSign && (
+                <p className="mb-3 text-sm text-stone-600">
+                    Read the agreement below; you sign at the end.{' '}
+                    <a href="#sign-here" className="underline">
+                        Go to signing ↓
+                    </a>
+                </p>
+            )}
+            <article className="space-y-3 rounded-lg border border-stone-200 bg-white p-6 leading-relaxed [overflow-wrap:anywhere] sm:p-8">
                 {sections.map((section) => (
                     <div key={section.id} style={{ marginLeft: `${Math.max(0, section.depth - 1) * 1.5}rem` }}>
                         <ClauseText section={section} />
@@ -74,7 +82,13 @@ export default function Sign({ signing }: Props) {
                 </p>
             )}
 
-            {canSign && <SignatureForm action={action} me={me} version={version} />}
+            {canSign && (
+                <div id="sign-here" className="scroll-mt-4">
+                    <SignatureForm action={action} me={me} version={version} />
+                </div>
+            )}
+            {canSign && <ReadingBar />}
+            {canSign && <div aria-hidden className="h-14" />}
         </Page>
     );
 }
@@ -165,6 +179,51 @@ function SignatureForm({ action, me, version }: { action: string; me: Signer; ve
                     </Form>
                 )}
             </Card>
+        </div>
+    );
+}
+
+/**
+ * (ai) A long agreement on a phone is many screens tall, with the Sign button at the very end: this bar along the
+ * bottom shows how far through you are and goes straight to signing. It hides once the signing form is in view.
+ */
+function ReadingBar() {
+    const [read, setRead] = useState(0);
+    const [atForm, setAtForm] = useState(false);
+    useEffect(() => {
+        const update = () => {
+            const form = document.getElementById('sign-here');
+            const end = form ? form.offsetTop - window.innerHeight : document.body.scrollHeight - window.innerHeight;
+            setRead(end > 0 ? Math.min(1, window.scrollY / end) : 1);
+            setAtForm(form ? form.getBoundingClientRect().top < window.innerHeight : false);
+        };
+        update();
+        window.addEventListener('scroll', update, { passive: true });
+        window.addEventListener('resize', update);
+        return () => {
+            window.removeEventListener('scroll', update);
+            window.removeEventListener('resize', update);
+        };
+    }, []);
+    if (atForm) return null;
+    return (
+        <div className="fixed inset-x-0 bottom-0 z-30 border-t border-stone-200 bg-white/95 px-4 py-2 shadow-lg backdrop-blur">
+            <div className="mx-auto flex max-w-5xl items-center gap-3 text-sm">
+                <div
+                    className="h-1.5 flex-1 overflow-hidden rounded-full bg-stone-200"
+                    role="progressbar"
+                    aria-label="How much of the agreement you've scrolled through"
+                    aria-valuenow={Math.round(read * 100)}
+                    aria-valuemin={0}
+                    aria-valuemax={100}
+                >
+                    <div className="h-full bg-stone-700" style={{ width: `${Math.round(read * 100)}%` }} />
+                </div>
+                <span className="text-stone-600 tabular-nums">{Math.round(read * 100)}% read</span>
+                <a href="#sign-here" className="font-medium underline">
+                    Go to signing ↓
+                </a>
+            </div>
         </div>
     );
 }

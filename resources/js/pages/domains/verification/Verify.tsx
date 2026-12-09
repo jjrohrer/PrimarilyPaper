@@ -1,8 +1,8 @@
-import { router } from '@inertiajs/react';
+import { router, usePage } from '@inertiajs/react';
 import { useEffect, useState } from 'react';
 
-import { Badge, Button, Card, FileDrop, HashFingerprint, Page, TextArea, TextField } from '../../../ui';
-import type { Fingerprint } from '../../../ui';
+import { Badge, Button, Card, FileDrop, HashFingerprint, Page, TextArea, TextField, Wordmark } from '../../../ui';
+import type { Fingerprint, SharedProps } from '../../../ui';
 import { when } from '../../../signing/SignerList';
 import { checkPdf, type PdfCheck } from '../../../verification/checkPdf';
 import { StandardBadge } from '../../../verification/StandardBadge';
@@ -48,17 +48,47 @@ export default function Verify({ verify, standards }: Props) {
     const [dropped, setDropped] = useState<string | null>(null);
     const known = verify?.well_formed ? verify : null;
 
+    const { viewer } = usePage<SharedProps>().props;
+
     return (
         <Page
             eyebrow="Check a copy"
-            title={known ? 'Is this the agreement?' : 'Check an agreement’s fingerprint'}
+            title={known ? 'Is this the agreement?' : 'Check a copy of an agreement'}
             aside={known?.fingerprint ? <HashFingerprint fingerprint={known.fingerprint} /> : undefined}
         >
-            <p className="mb-6 max-w-2xl text-sm text-stone-600">
-                Every published agreement has a SHA-256 fingerprint of its exact text, printed on every copy. This page
-                says which version a fingerprint belongs to, and checks your copy of the text right here in your
-                browser: drop the PDF you were sent, or paste the text. Nothing you paste or drop is sent anywhere.
+            {/* (ai) Someone arriving from a QR code or a link should see whose checker this is. */}
+            {!viewer && (
+                <div className="mb-4">
+                    <Wordmark size="large" />
+                </div>
+            )}
+            <p className="mb-3 max-w-2xl text-sm text-stone-600">
+                Were you sent an agreement made here? Check that it&apos;s genuine and signed: choose the PDF, or paste
+                its text. It&apos;s checked right here in your browser; the file isn&apos;t uploaded.
             </p>
+            {!known && (
+                <div className="mb-6 max-w-2xl text-sm text-stone-600">
+                    <p>You&apos;ll get one of these answers, with what to do next:</p>
+                    <ul className="mt-1 list-disc pl-5">
+                        <li>
+                            <span className="font-medium text-emerald-800">Genuine</span>: exactly what was published
+                            and signed, and who signed it.
+                        </li>
+                        <li>
+                            <span className="font-medium text-amber-800">Genuine, but check one thing</span>: for
+                            example, it isn&apos;t the version everyone signed.
+                        </li>
+                        <li>
+                            <span className="font-medium text-red-800">Altered</span>: it was changed after it was made,
+                            and where.
+                        </li>
+                        <li>
+                            <span className="font-medium">Not one we can vouch for</span>: it wasn&apos;t published
+                            here.
+                        </li>
+                    </ul>
+                </div>
+            )}
 
             <div className="space-y-6">
                 {verify && !verify.well_formed && (
@@ -70,10 +100,19 @@ export default function Verify({ verify, standards }: Props) {
 
                 {known && <Result verify={known} dropped={dropped} />}
 
+                <CheckPdf expected={known?.hash ?? null} onSigned={setDropped} standards={standards} />
+                <CheckCopy expected={known?.hash ?? null} />
+
                 {!known && (
-                    <Card title="Look up a fingerprint">
+                    <details className="rounded-lg border border-stone-200 bg-white p-4 text-sm">
+                        <summary className="cursor-pointer font-medium text-stone-800">
+                            Have a fingerprint instead? Look it up
+                        </summary>
+                        <p className="mt-2 text-stone-600">
+                            The fingerprint (SHA-256) is the 64-character code printed at the foot of every page.
+                        </p>
                         <form
-                            className="flex flex-wrap items-end gap-3"
+                            className="mt-3 flex flex-wrap items-end gap-3"
                             onSubmit={(event) => {
                                 event.preventDefault();
                                 router.get(`/verify/${typed.trim().toLowerCase()}`);
@@ -91,11 +130,8 @@ export default function Verify({ verify, standards }: Props) {
                             </div>
                             <Button type="submit">Look it up</Button>
                         </form>
-                    </Card>
+                    </details>
                 )}
-
-                <CheckPdf expected={known?.hash ?? null} onSigned={setDropped} standards={standards} />
-                <CheckCopy expected={known?.hash ?? null} />
             </div>
         </Page>
     );
@@ -206,21 +242,17 @@ function CheckCopy({ expected }: { expected: string | null }) {
     return (
         <Card title="Check your copy of the text">
             <div className="space-y-3 text-sm">
-                <label className="block">
-                    <span className="font-medium text-stone-700">The .txt file you were given</span>
-                    <input
-                        type="file"
-                        accept=".txt,text/plain"
-                        className="mt-1 block text-sm"
-                        onChange={async (event) => {
-                            const file = event.target.files?.[0];
-                            if (!file) return;
-                            const content = await file.text();
-                            setText(content);
-                            await check(content);
-                        }}
-                    />
-                </label>
+                <FileDrop
+                    accept=".txt,text/plain"
+                    onFile={async (file) => {
+                        const content = await file.text();
+                        setText(content);
+                        await check(content);
+                    }}
+                >
+                    <span className="font-medium text-stone-800">Choose the .txt file you were given</span>
+                    <span className="text-stone-500">or drop it here.</span>
+                </FileDrop>
                 <TextArea
                     label="Or paste the text"
                     name="text"
@@ -252,11 +284,15 @@ function CheckCopy({ expected }: { expected: string | null }) {
                         )}
                     </div>
                 )}
-                <p className="text-stone-500">
-                    Or check it without us: <code className="rounded bg-stone-100 px-1">shasum -a 256 copy.txt</code>{' '}
-                    prints the same fingerprint for a file with plain (LF) line endings. A Windows (CRLF) copy hashes
-                    differently there; this page reads it either way.
-                </p>
+                <details className="text-stone-500">
+                    <summary className="cursor-pointer">Check it without us (for technical people)</summary>
+                    <p className="mt-2">
+                        Or check it without us:{' '}
+                        <code className="rounded bg-stone-100 px-1">shasum -a 256 copy.txt</code> prints the same
+                        fingerprint for a file with plain (LF) line endings. A Windows (CRLF) copy hashes differently
+                        there; this page reads it either way.
+                    </p>
+                </details>
             </div>
         </Card>
     );
@@ -315,9 +351,9 @@ function CheckPdf({
         <Card title="Check a PDF">
             <div className="space-y-3 text-sm">
                 <FileDrop accept=".pdf,application/pdf" onFile={read}>
-                    <span className="font-medium text-stone-800">Drop the PDF you were sent here</span>
+                    <span className="font-medium text-stone-800">Choose the PDF you were sent</span>
                     <span className="text-stone-500">
-                        or click to choose it. It&apos;s read in this browser, not uploaded.
+                        or drop it here. It&apos;s read in this browser, not uploaded.
                     </span>
                 </FileDrop>
                 {problem && <p className="text-red-700">{problem}</p>}
@@ -468,20 +504,23 @@ function CheckPdf({
                         </div>
                     </details>
                 )}
-                <p className="text-stone-500">
-                    Or check it without us:{' '}
-                    <a href="/verify/check_pdf.py" className="underline">
-                        check_pdf.py
-                    </a>{' '}
-                    is a short open-source script that does the same on your own computer (source on{' '}
-                    <a
-                        href="https://github.com/jjrohrer/PrimarilyPaper/blob/main/resources/checker/check_pdf.py"
-                        className="underline"
-                    >
-                        GitHub
-                    </a>
-                    ; run <code className="rounded bg-stone-100 px-1">python3 check_pdf.py agreement.pdf</code>).
-                </p>
+                <details className="text-stone-500">
+                    <summary className="cursor-pointer">Check it without us (for technical people)</summary>
+                    <p className="mt-2">
+                        Or check it without us:{' '}
+                        <a href="/verify/check_pdf.py" className="underline">
+                            check_pdf.py
+                        </a>{' '}
+                        is a short open-source script that does the same on your own computer (source on{' '}
+                        <a
+                            href="https://github.com/jjrohrer/PrimarilyPaper/blob/main/resources/checker/check_pdf.py"
+                            className="underline"
+                        >
+                            GitHub
+                        </a>
+                        ; run <code className="rounded bg-stone-100 px-1">python3 check_pdf.py agreement.pdf</code>).
+                    </p>
+                </details>
             </div>
         </Card>
     );
