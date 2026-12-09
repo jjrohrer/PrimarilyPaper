@@ -1,12 +1,37 @@
 use laravel::str::Uuid;
 use laravel::url;
 
-use super::{MatchDto, PrintoutDto, SignedPrintDto, VerifyDto};
+use super::models::IssuedPdf;
+use super::{IssuedPdfDto, MatchDto, PrintoutDto, SignedPrintDto, VerifyDto};
 use crate::domains::documents::{self, DocumentViewDto};
 use crate::domains::signing::{SignedFile, SignerKey};
 use crate::domains::versioning::VersionStatus;
 use crate::domains::{hashing, signing, teams, templates};
 use crate::models::User;
+
+/// (ai) Whether a PDF file is byte for byte one the app issued. It says only which version and whether signed, never
+/// the agreement's name: the person asking already holds the file.
+pub async fn issued(sha256: &str) -> laravel::Result<IssuedPdfDto> {
+    let found = IssuedPdf::first_where(IssuedPdf::sha256.eq(sha256.trim().to_lowercase())).await?;
+    Ok(match found {
+        Some(pdf) => IssuedPdfDto {
+            issued: true,
+            version: Some(pdf.version),
+            content_hash: Some(pdf.content_hash),
+            signed: pdf.signed,
+            record_number: pdf.record_number,
+            issued_at: Some(pdf.created_at),
+        },
+        None => IssuedPdfDto {
+            issued: false,
+            version: None,
+            content_hash: None,
+            signed: false,
+            record_number: None,
+            issued_at: None,
+        },
+    })
+}
 
 /// (ai) What the public verify page says about a hash: which published versions it is, and their signatures.
 pub async fn verify(hash: &str, viewer: Option<&User>) -> laravel::Result<VerifyDto> {

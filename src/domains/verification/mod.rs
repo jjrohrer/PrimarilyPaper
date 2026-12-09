@@ -6,6 +6,8 @@
 //! also downloads as a PDF made on the server (`pdf.rs`) with the exact text attached inside and the fingerprint in its
 //! metadata, which `check_pdf.py` (served at `/verify/check_pdf.py`) checks on the reader's own computer.
 
+mod models;
+pub mod ops;
 pub mod pages;
 pub mod pdf;
 pub mod printout_pages;
@@ -22,6 +24,17 @@ use crate::domains::documents::blocks::SectionDto;
 use crate::domains::hashing::FingerprintDto;
 use crate::domains::signing::{CompletedDto, SealDto, SignerDto};
 use crate::domains::templates::StandardCheckDto;
+
+/// (ai) A PDF file the app issued, found by the SHA-256 of its bytes: which version, and whether it is a signed copy.
+#[derive(Clone, Debug, PartialEq, Serialize)]
+pub struct IssuedPdfDto {
+    pub issued: bool,
+    pub version: Option<String>,
+    pub content_hash: Option<String>,
+    pub signed: bool,
+    pub record_number: Option<i32>,
+    pub issued_at: Option<Timestamp>,
+}
 
 /// (ai) One published version a hash belongs to, and its completed signatures.
 #[derive(Clone, Debug, PartialEq, Serialize)]

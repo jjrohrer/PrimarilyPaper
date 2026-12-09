@@ -32,6 +32,11 @@ pub fn sha256(canonical_text: &str) -> String {
     hex::encode(Sha256::digest(canonical_text.as_bytes()))
 }
 
+/// (ai) SHA-256 of raw bytes (a PDF file), as lowercase hex.
+pub fn sha256_bytes(bytes: &[u8]) -> String {
+    hex::encode(Sha256::digest(bytes))
+}
+
 /// (ai) A QR code for a link, as an SVG, for printouts: scanning it opens the page that checks the printed hash.
 pub fn qr_svg(link: &str) -> String {
     match qrcode::QrCode::new(link.as_bytes()) {

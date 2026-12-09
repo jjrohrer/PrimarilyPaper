@@ -45,6 +45,9 @@ pub fn routes(route: &mut Router) {
         .middleware(Throttle::per_minute(30).bucket("verify"));
     route.get("/verify/check_pdf.py", verification::pages::checker);
     route
+        .get("/verify/pdf/{sha256}", verification::pages::issued)
+        .middleware(Throttle::per_minute(30).bucket("verify"));
+    route
         .get("/verify/{hash}", verification::pages::show)
         .middleware(Throttle::per_minute(30).bucket("verify"));
 

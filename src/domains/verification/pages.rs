@@ -34,3 +34,8 @@ pub async fn checker() -> laravel::http::Download {
     laravel::http::Download::new("check_pdf.py", include_str!("../../../resources/checker/check_pdf.py"))
         .content_type("text/x-python; charset=utf-8")
 }
+
+/// (ai) `GET /verify/pdf/{sha256}`: is this exact PDF file one we issued? JSON for the verify page and check_pdf.py.
+pub async fn issued(Params(sha256): Params<String>) -> laravel::Result<Json<super::IssuedPdfDto>> {
+    Ok(Json(status::issued(&sha256).await?))
+}

@@ -13,9 +13,15 @@ which published version the text is and which signings are recorded for it.
     python3 check_pdf.py agreement.pdf --save     # also save the attached text
     python3 check_pdf.py agreement.pdf --upstream # also compare the Standard Terms, word for word,
                                                   # with the publisher's own file on GitHub (downloads it)
+    python3 check_pdf.py agreement.pdf --issued   # also ask the app whether this exact file is one it
+                                                  # issued (sends only the file's SHA-256)
+
+What the checks can and can't prove: the fingerprints prove the ATTACHED text. Comparing the pages with it reads
+the text the PDF encodes, not the shapes it draws (a PDF can draw an "8" for a "5"). Only --issued, which matches
+the whole file byte for byte against the files the app handed out, vouches for what the pages look like.
 
 Standard library only (Python 3.8+). It reads the PDF; it sends nothing anywhere, unless you add --upstream, which
-downloads the publisher's file from GitHub (and sends nothing else).
+downloads the publisher's file from GitHub, or --issued, which sends the file's SHA-256 to the app's verify page.
 Open source: MIT licence. Read it before you run it; it's short. Source:
 https://github.com/jjrohrer/PrimarilyPaper/blob/main/resources/checker/check_pdf.py
 """
@@ -383,7 +389,8 @@ def main(argv):
                     print("  signed:  ...%s..." % signed_part)
                     print("  printed: ...%s..." % printed_part)
             else:
-                print("The printed pages say exactly the same words.")
+                print("The text this PDF encodes on its pages says the same words. That's the text behind the")
+                print("shapes; a PDF can draw different shapes for it, which only --issued can rule out.")
             block = standard_terms(data.decode("utf-8", "replace"))
             if block is not None:
                 standard_sha = hashlib.sha256(block.encode("utf-8")).hexdigest()
@@ -433,6 +440,32 @@ def main(argv):
                 out.write(data)
             print("Saved to %s" % safe)
         print()
+    file_sha = hashlib.sha256(pdf).hexdigest()
+    print("This PDF file's own SHA-256: %s" % file_sha)
+    bases = sorted({link.rsplit("/verify/", 1)[0] for link in links if "/verify/" in link})
+    if bases:
+        lookup = "%s/verify/pdf/%s" % (bases[0], file_sha)
+        if "--issued" in argv:
+            import json
+            import urllib.request
+
+            try:
+                answer = json.loads(urllib.request.urlopen(lookup, timeout=30).read().decode("utf-8"))
+            except Exception as error:  # noqa: BLE001
+                answer = None
+                print("Couldn't ask %s: %s" % (lookup, error))
+            if answer and answer.get("issued"):
+                kind = "the signed copy" if answer.get("signed") else "the published version"
+                print("This exact file is byte for byte one the app issued (%s, version %s)," % (kind, answer.get("version")))
+                print("  so its pages are exactly as the app made them.")
+            elif answer is not None:
+                ok = False
+                print("The app has no record of issuing this exact file. That's expected for a PDF downloaded before")
+                print("  9 December 2026, or one re-saved or printed again, so it isn't proof of tampering; but its")
+                print("  pages can't be vouched for. Rely on the attached text, or download a fresh copy.")
+        else:
+            print("To check this exact file is one the app issued (which vouches for what the pages look like):")
+            print("  %s   (or run again with --issued)" % lookup)
     for link in sorted(links):
         print("See what it is, and whether it was signed: %s" % link)
     print("Also compare the text fingerprint with the one printed at the foot of every page.")

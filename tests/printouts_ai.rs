@@ -132,3 +132,49 @@ fn every_view_of_the_text_uses_the_same_changes_introduction() {
     let web = include_str!("../resources/js/ui/ClauseText.tsx");
     assert!(web.contains(&format!("'{}'", app::domains::documents::blocks::CHANGES_INTRO)));
 }
+
+#[laravel::test]
+async fn the_verify_page_knows_every_pdf_file_the_app_issued(app: Application) -> laravel::Result<()> {
+    // (ai) A PDF can draw an "8" where its text says "5"; only the file's own bytes vouch for what the pages look
+    // like. Every PDF the app hands out is recorded by its SHA-256, and the same printout always renders the same
+    // bytes.
+    let mut owner = User::factory().create().await?;
+    let team = teams::ops::create_team(&mut owner, "Team", true).await?;
+    let draft = documents::ops::create(
+        &owner,
+        team.id,
+        DocumentKind::Agreement,
+        "Acme NDA",
+        app::seeders::sample_blocks(),
+    )
+    .await?;
+    let published = documents::ops::publish(team.id, draft.id, PublishBump::Minor, &owner)
+        .await?
+        .unwrap()
+        .unwrap();
+    let printout = app::domains::verification::status::printout(team.id, draft.id, published.version_id)
+        .await?
+        .unwrap();
+    let file_sha = hashing::sha256_bytes(&app::domains::verification::pdf::render(&printout)?);
+    let lookup = format!("/verify/pdf/{file_sha}");
+
+    app.get(&lookup).await.assert_ok().assert_json_path("issued", false);
+    app.get(format!(
+        "/agreements/{}/versions/{}/pdf",
+        draft.id, published.version_id
+    ))
+    .acting_as(&owner)
+    .await
+    .assert_ok();
+    app.get(&lookup)
+        .await
+        .assert_ok()
+        .assert_json_path("issued", true)
+        .assert_json_path("version", "1.0")
+        .assert_json_path("signed", false);
+    app.get(format!("/verify/pdf/{}", "0".repeat(64)))
+        .await
+        .assert_json_path("issued", false);
+
+    Ok(())
+}

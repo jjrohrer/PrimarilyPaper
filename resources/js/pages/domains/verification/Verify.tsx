@@ -250,6 +250,13 @@ function CheckCopy({ expected }: { expected: string | null }) {
  * (ai) Checks one of our PDFs in the browser: the exact text is attached inside it, so hash that and compare it with
  * the fingerprint the PDF states about itself, and with the fingerprint this page is about (when there is one).
  */
+interface Issued {
+    sha: string;
+    issued: boolean;
+    version: string | null;
+    signed: boolean;
+}
+
 function CheckPdf({
     expected,
     onSigned,
@@ -262,14 +269,27 @@ function CheckPdf({
     const [name, setName] = useState<string | null>(null);
     const [check, setCheck] = useState<PdfCheck | null>(null);
     const [problem, setProblem] = useState<string | null>(null);
+    // (ai) Whether this exact file (every byte) is one the app issued: the only check that vouches for what the pages
+    // look like, since a PDF can draw different shapes for the text it encodes.
+    const [issued, setIssued] = useState<Issued | null>(null);
 
     const read = async (file: File) => {
         setName(file.name);
         setCheck(null);
         setProblem(null);
+        setIssued(null);
         try {
-            const result = await checkPdf(await file.arrayBuffer());
+            const bytes = await file.arrayBuffer();
+            const result = await checkPdf(bytes);
             setCheck(result);
+            const digest = await crypto.subtle.digest('SHA-256', bytes);
+            const sha = Array.from(new Uint8Array(digest), (byte) => byte.toString(16).padStart(2, '0')).join('');
+            try {
+                const response = await fetch(`/verify/pdf/${sha}`, { headers: { Accept: 'application/json' } });
+                if (response.ok) setIssued({ sha, ...(await response.json()) });
+            } catch {
+                // (ai) Offline or blocked: the other checks still stand; the file check just doesn't show.
+            }
             onSigned(result.attachments.find((attachment) => attachment.signed)?.signed ?? null);
         } catch {
             setProblem('That file couldn’t be read as a PDF.');
@@ -325,9 +345,24 @@ function CheckPdf({
                             </p>
                         );
                     })()}
+                {issued?.issued && (
+                    <p className="rounded-md bg-emerald-50 px-4 py-3 text-emerald-950 ring-1 ring-emerald-200">
+                        ✓ This exact file is byte for byte a PDF we issued (
+                        {issued.signed ? 'the signed copy' : 'the published version'}, version {issued.version}), so its
+                        pages look exactly as we made them.
+                    </p>
+                )}
+                {issued && !issued.issued && (
+                    <p className="rounded-md bg-amber-50 px-4 py-3 text-amber-950 ring-1 ring-amber-300">
+                        We have no record of issuing this exact file. That&apos;s expected for a PDF downloaded before 9
+                        December 2026, or one re-saved or printed again, so it isn&apos;t proof of tampering. But its
+                        pages can&apos;t be vouched for: a PDF can draw different shapes for the same text. Rely on the
+                        attached text, or download a fresh copy.
+                    </p>
+                )}
                 {check?.printed === 'same' && (
                     <p>
-                        <Badge tone="info">✓ The printed pages say exactly the signed words</Badge>
+                        <Badge tone="info">✓ The text behind the pages matches the signed words</Badge>
                         {check.older && (
                             <span className="ml-2 text-stone-500">
                                 (an older PDF: its pages leave out the sentence that introduces the Changes)

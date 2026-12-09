@@ -56,7 +56,7 @@ pub async fn show_pdf(
     Params((agreement, version)): Params<(Uuid, Uuid)>,
 ) -> laravel::Result<Download> {
     let team = member_team(&user, agreement).await?;
-    as_pdf(status::printout(team, agreement, version).await?.or_abort(404)?)
+    as_pdf(status::printout(team, agreement, version).await?.or_abort(404)?).await
 }
 
 pub async fn signed_pdf(
@@ -64,11 +64,11 @@ pub async fn signed_pdf(
     Params((agreement, request)): Params<(Uuid, Uuid)>,
 ) -> laravel::Result<Download> {
     let team = member_team(&user, agreement).await?;
-    as_pdf(status::signed_printout(team, agreement, request).await?.or_abort(404)?)
+    as_pdf(status::signed_printout(team, agreement, request).await?.or_abort(404)?).await
 }
 
 pub async fn link_pdf(Params(token): Params<String>) -> laravel::Result<Download> {
-    as_pdf(status::signer_printout(SignerKey::Token(&token)).await?.or_abort(404)?)
+    as_pdf(status::signer_printout(SignerKey::Token(&token)).await?.or_abort(404)?).await
 }
 
 pub async fn signer_pdf(
@@ -80,10 +80,13 @@ pub async fn signer_pdf(
             .await?
             .or_abort(404)?,
     )
+    .await
 }
 
-fn as_pdf(printout: PrintoutDto) -> laravel::Result<Download> {
+async fn as_pdf(printout: PrintoutDto) -> laravel::Result<Download> {
     let bytes = pdf::render(&printout)?;
+    // (ai) Remember this exact file, so anyone holding it can check it wasn't changed (see `/verify/pdf/{sha256}`).
+    super::ops::record_issued(&printout, &bytes).await?;
     let name = printout
         .text_name
         .strip_suffix(".txt")

@@ -587,7 +587,7 @@ fn about_page(pager: &mut Pager, printout: &PrintoutDto) {
         .rsplit_once("/verify/")
         .map_or(String::new(), |(base, _)| format!("{base}/verify/check_pdf.py"));
     let mut steps = vec![format!(
-        "Scan the code or visit {}, and drop this PDF on that page. In your browser, without uploading anything, it checks the plain-text copy inside against the fingerprint, and these pages against the plain-text copy.",
+        "Scan the code or visit {}, and drop this PDF on that page. Without uploading the file, it checks the plain-text copy inside against the fingerprint, and that this exact file is one we issued, which vouches for what these pages look like.",
         printout.verify_url
     )];
     steps.push(if printout.signed.is_some() {
