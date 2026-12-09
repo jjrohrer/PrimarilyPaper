@@ -23,9 +23,12 @@ pub async fn send(
     sender: &User,
     signers: Vec<NewSignerDto>,
 ) -> laravel::Result<Option<Result<Uuid, SendRefusal>>> {
-    let Some(current) = documents::status::current_in_team(team_id, document_id).await? else {
+    if documents::status::current_in_team(team_id, document_id)
+        .await?
+        .is_none()
+    {
         return Ok(None);
-    };
+    }
     let Some(published) = documents::status::published_in_team(team_id, document_id).await? else {
         return Ok(Some(Err(SendRefusal::NotPublished)));
     };
@@ -49,7 +52,7 @@ pub async fn send(
         version_id: published.version_id,
         version: version.as_str(),
         content_hash: published.content_hash.as_str(),
-        title: current.title.as_str(),
+        title: published.title.as_str(),
         sent_by: sender.id,
     })
     .await?;
@@ -81,7 +84,7 @@ pub async fn send(
         mail::to(email.as_str())
             .queue(SignatureRequestEmail {
                 sender: sender.name.clone(),
-                title: current.title.clone(),
+                title: published.title.clone(),
                 version: version.clone(),
                 party: signer.party.trim().to_string(),
                 hash: published.content_hash.clone(),

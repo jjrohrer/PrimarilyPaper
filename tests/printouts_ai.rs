@@ -39,7 +39,8 @@ async fn a_published_version_prints_with_its_fingerprint_and_anyone_can_check_it
     let page = page.assert_inertia();
     let page = page
         .component("domains/verification/Printout")
-        .equals("printout.title", "Acme NDA")
+        // (ai) A version is titled by its own text's title line, not the agreement's current name.
+        .equals("printout.title", "Sample Mutual NDA Rider")
         .equals("printout.version", "1.0")
         .equals("printout.fingerprint.hash", hash.as_str());
     assert!(
@@ -67,7 +68,7 @@ async fn a_published_version_prints_with_its_fingerprint_and_anyone_can_check_it
     let pdf = app.get(&pdf_url).acting_as(&owner).await;
     pdf.assert_ok()
         .assert_header("content-type", "application/pdf")
-        .assert_download("Acme NDA, version 1.0.pdf");
+        .assert_download("Sample Mutual NDA Rider, version 1.0.pdf");
     let pdf = pdf.text();
     assert!(pdf.starts_with("%PDF-"));
     assert!(pdf.contains("/EmbeddedFile"));
@@ -106,7 +107,7 @@ async fn a_published_version_prints_with_its_fingerprint_and_anyone_can_check_it
         .acting_as(&owner)
         .await
         .assert_inertia()
-        .equals("verify.matches.0.title", "Acme NDA");
+        .equals("verify.matches.0.title", "Sample Mutual NDA Rider");
     let everything = verify.prop("verify").unwrap().to_string();
     assert!(
         !everything.contains("machine learning model"),

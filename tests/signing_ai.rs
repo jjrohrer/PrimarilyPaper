@@ -953,3 +953,33 @@ async fn archiving_an_agreement_withdraws_its_open_signing_and_tells_the_signers
 
     Ok(())
 }
+
+#[laravel::test]
+async fn an_unpublished_rename_doesnt_relabel_what_is_sent_for_signature(app: Application) -> laravel::Result<()> {
+    // (ai) The tester renamed an agreement, didn't publish, and sent version 1.0 again: the signature then agreed to
+    // the new name while the signed text carried the old one. A version is titled by its own text.
+    let _mail = mail::fake();
+    let started = start_nda(&app, true).await?;
+    documents::ops::rename(
+        started.team,
+        started.id,
+        &started.user,
+        "Acme Confidentiality Agreement",
+    )
+    .await?
+    .unwrap();
+    let alex = User::factory().create().await?;
+    app.post(format!("/agreements/{}/signatures", started.id))
+        .acting_as(&started.user)
+        .form([
+            ("signers[0][party]", "Party 1"),
+            ("signers[0][name]", alex.name.as_str()),
+            ("signers[0][email]", alex.email.as_str()),
+        ])
+        .await
+        .assert_redirect();
+    let note = &inbox::status::recent(&alex, 10).await?[0];
+    assert_eq!(note.title, "Please sign Acme NDA");
+
+    Ok(())
+}

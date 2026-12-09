@@ -89,11 +89,18 @@ pub(super) fn view(document: Document, version: VersionDto) -> laravel::Result<D
         ));
     }
 
+    // (ai) A version is titled by its own text's title line: an unpublished rename mustn't relabel a published or
+    // signed version (it once put the new name into a signature on text with the old one).
+    let own_title = blocks::parts(&compiled.canonical_text).title;
     Ok(DocumentViewDto {
         id: document.id,
         team_id: document.team_id,
         kind: document.kind,
-        title: document.title,
+        title: if own_title.is_empty() {
+            document.title
+        } else {
+            own_title
+        },
         version_id: version.id,
         version: version.number,
         status: version.status,
@@ -400,9 +407,11 @@ pub async fn published_with_hash(
     let mut found = Vec::new();
     for (id, version) in versioning::status::published_with_hash(super::VERSIONABLE_ALIAS, hash).await? {
         if let Some(document) = Document::find(id).await? {
+            // (ai) Titled as that version's own text is, like every view of a version.
+            let own = blocks::parts(&version.canonical_text).title;
             found.push((
                 id,
-                document.title,
+                if own.is_empty() { document.title } else { own },
                 short(&version.number),
                 version.id,
                 version.created_at,
