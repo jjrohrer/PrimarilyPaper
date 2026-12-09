@@ -454,7 +454,7 @@ async fn a_signer_with_an_account_signs_inside_the_app(app: Application) -> lara
     let list = app.get("/agreements").acting_as(&started.user).await.assert_inertia();
     list.equals(format!("signatures.{}", started.id).as_str(), "open")
         .equals("to_sign.0.title", "Acme NDA")
-        .equals("to_sign.0.party", "Party 1");
+        .equals("to_sign.0.party", "");
     let signer = list
         .prop("to_sign.0.signer_id")
         .and_then(|id| id.as_str())
@@ -766,13 +766,7 @@ async fn someone_who_signs_up_later_finds_the_request_and_the_sender_can_hand_th
     let note = notes.iter().find(|note| note.title == "Please sign Acme NDA").unwrap();
     assert_eq!(
         note.body.as_deref(),
-        Some(
-            format!(
-                "{} asks you to sign version 1.0 as Party 2 (Globex).",
-                started.user.name
-            )
-            .as_str()
-        )
+        Some(format!("{} asks you to sign version 1.0 for Globex.", started.user.name).as_str())
     );
 
     // (ai) The sender copies a fresh link to pass on themselves: shown once, and the emailed one stops working.

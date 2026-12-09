@@ -23,7 +23,7 @@ export function StartDialog({
                             label="Name"
                             name="name"
                             defaultValue={slug === 'blank' ? '' : title}
-                            placeholder="Acme – Mutual NDA"
+                            placeholder="Other party – NDA (e.g. Globex – NDA)"
                             required
                             error={errors.name}
                         />

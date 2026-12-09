@@ -41,9 +41,9 @@ export default function TemplatesIndex({ templates, preview }: { templates: Temp
     return (
         <Page eyebrow="New agreement" title="Start from a template">
             <p className="mb-6 max-w-2xl text-sm text-stone-600">
-                Open-source standard agreements, written by lawyers and free to use and change, with credit to the
-                publisher. Starting one makes your own copy in your current team; edit it, review it with AI, and
-                publish when it&apos;s ready.
+                Open-source standard agreements written by lawyers, free to use with credit to the publisher. Starting
+                one makes your own copy: you fill in its Cover Page and add any Changes, while the standard wording
+                stays as published. Then publish it and send it for signature.
             </p>
 
             <ExplainerCarousel />

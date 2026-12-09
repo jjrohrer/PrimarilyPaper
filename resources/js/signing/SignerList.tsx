@@ -1,4 +1,4 @@
-import { Form } from '@inertiajs/react';
+import { Form, router } from '@inertiajs/react';
 
 /** (ai) Who signs an agreement and where each of them is: waiting, opened, signed (with the typed name), declined. */
 
@@ -25,7 +25,16 @@ export const when = (at: string) => new Date(at).toLocaleString(undefined, { dat
  * (ai) `remindAt`: where to post a reminder for a signer, given their id; only the sender's team gets this, on an open
  * request.
  */
-export function SignerList({ signers, remindAt }: { signers: Signer[]; remindAt?: (signer: string) => string }) {
+export function SignerList({
+    signers,
+    remindAt,
+    viewerEmail,
+}: {
+    signers: Signer[];
+    remindAt?: (signer: string) => string;
+    /** (ai) The viewer's own row gets no "Get a new link": they sign from the app. */
+    viewerEmail?: string;
+}) {
     // (ai) `remindAt` gives …/signers/{id}/reminders; the fresh-link action sits beside it at …/links.
     return (
         <ul className="divide-y divide-stone-200">
@@ -44,7 +53,13 @@ export function SignerList({ signers, remindAt }: { signers: Signer[]; remindAt?
                     </span>
                     <span className="text-right">
                         <SignerStatus signer={signer} />
-                        {remindAt && <Reminder signer={signer} action={remindAt(signer.id)} />}
+                        {remindAt && (
+                            <Reminder
+                                signer={signer}
+                                action={remindAt(signer.id)}
+                                mine={!!viewerEmail && signer.email?.toLowerCase() === viewerEmail.toLowerCase()}
+                            />
+                        )}
                     </span>
                 </li>
             ))}
@@ -67,29 +82,29 @@ function SignerStatus({ signer }: { signer: Signer }) {
     return <span className="text-stone-500">Waiting</span>;
 }
 
-function Reminder({ signer, action }: { signer: Signer; action: string }) {
+function Reminder({ signer, action, mine }: { signer: Signer; action: string; mine: boolean }) {
     if (signer.state === 'signed' || signer.state === 'declined') return null;
 
     return (
         <span className="block text-xs text-stone-500">
             {signer.reminded_at && <>Reminded {when(signer.reminded_at)}</>}
-            <Form
-                action={action.replace(/\/reminders$/, '/links')}
-                method="post"
-                options={{ preserveScroll: true }}
-                className="inline"
-            >
-                {({ processing }) => (
-                    <button
-                        type="submit"
-                        disabled={processing}
-                        title="Get a new link to send them yourself, by chat or text (the old link stops working)"
-                        className="ml-2 cursor-pointer underline hover:text-stone-900"
-                    >
-                        Copy a fresh link
-                    </button>
-                )}
-            </Form>
+            {!mine && (
+                <button
+                    type="button"
+                    title="A new link to send them yourself, by chat or text. It replaces the link in our emails."
+                    onClick={() => {
+                        if (
+                            window.confirm(
+                                `Get a new signing link for ${signer.name}? The link we emailed them stops working; you send them the new one yourself.`,
+                            )
+                        )
+                            router.post(action.replace(/\/reminders$/, '/links'), {}, { preserveScroll: true });
+                    }}
+                    className="ml-2 cursor-pointer underline hover:text-stone-900"
+                >
+                    Get a new link
+                </button>
+            )}
             {signer.can_remind && (
                 <Form action={action} method="post" options={{ preserveScroll: true }} className="inline">
                     {({ processing }) => (

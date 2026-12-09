@@ -30,11 +30,13 @@ function store(key: string, value: string) {
  */
 export function ExplainerCarousel({ collapsible = true }: { collapsible?: boolean }) {
     const [key, setKey] = useState(CONCEPTS[0].key);
-    const [open, setOpen] = useState(true);
+    // (ai) Folded by default: it fills a screen, and a usability test found it in the way on every page. It opens
+    // when someone asks, and stays open for them (this browser) if they leave it open.
+    const [open, setOpen] = useState(!collapsible);
     useEffect(() => {
         const remembered = stored(REMEMBER);
         if (remembered && CONCEPTS.some((concept) => concept.key === remembered)) setKey(remembered);
-        if (collapsible && stored(COLLAPSED) === '1') setOpen(false);
+        if (collapsible && stored(COLLAPSED) === '0') setOpen(true);
     }, [collapsible]);
 
     const index = CONCEPTS.findIndex((concept) => concept.key === key);
@@ -58,6 +60,7 @@ export function ExplainerCarousel({ collapsible = true }: { collapsible?: boolea
             >
                 <span aria-hidden>▸</span>
                 <span className="font-medium">How agreements on standard terms work</span>
+                <span className="text-indigo-700/70">(optional, 1 minute)</span>
                 <span className="text-indigo-700/70">· {CONCEPTS.length} ways to picture it</span>
             </button>
         );

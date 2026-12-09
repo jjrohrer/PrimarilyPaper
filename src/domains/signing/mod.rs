@@ -275,3 +275,15 @@ pub enum SignRefusal {
     )]
     Changed,
 }
+
+/// (ai) A party's short name from its Cover Page description: "Lumen Labs, Inc., a Delaware corporation (the
+/// Company)" reads as "Lumen Labs, Inc.", and "Sam Ortiz (Employee)" as "Sam Ortiz".
+pub fn short_name(description: &str) -> String {
+    let mut name = description.trim();
+    for cut in [", a ", ", an ", " (", ", which ", ", whose "] {
+        if let Some(at) = name.find(cut) {
+            name = &name[..at];
+        }
+    }
+    name.trim().trim_end_matches(',').trim().to_string()
+}

@@ -31,3 +31,18 @@ fn the_seal_chain_matches_shasum() {
         "54cd5866010dde84399cc4b9b7b15b5687aae770cf0e9463ab5f491b495d143a"
     );
 }
+
+#[test]
+fn a_cover_page_party_reads_as_a_short_name() {
+    use app::domains::signing::short_name;
+    assert_eq!(
+        short_name("Lumen Labs, Inc., a Delaware corporation (the Company)"),
+        "Lumen Labs, Inc."
+    );
+    assert_eq!(short_name("Sam Ortiz (Employee)"), "Sam Ortiz");
+    assert_eq!(short_name("Globex"), "Globex");
+    assert_eq!(
+        short_name("  Acme LLC, an Oregon limited liability company "),
+        "Acme LLC"
+    );
+}

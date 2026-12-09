@@ -77,7 +77,8 @@ export default function AgreementsIndex({
                                         <span className="text-stone-500">
                                             · from {each.sent_by}
                                             {each.sent_by_organization ? ` at ${each.sent_by_organization}` : ''} ·
-                                            version {each.version} · you sign as {each.party}
+                                            version {each.version}
+                                            {each.party ? ` · you sign for ${each.party}` : ''}
                                         </span>
                                     </span>
                                     <LinkButton href={`/signatures/${each.signer_id}`}>Read and sign</LinkButton>
@@ -116,11 +117,12 @@ export default function AgreementsIndex({
                     <ExplainerCarousel />
                     <Card title="Start your first agreement">
                         <p className="mb-4 max-w-xl text-sm text-stone-600">
-                            Pick an open-source standard agreement (a mutual NDA, a cloud service agreement, an AI
-                            addendum…) and make it yours: edit it in place, have an AI review it, and publish versions
-                            when they&apos;re ready. Or start from a blank page.
+                            Start from an open-source standard agreement written by lawyers (a mutual NDA, a cloud
+                            service agreement, an AI addendum…). You fill in its Cover Page (names, dates, the details)
+                            and add any Changes you need; the standard wording itself stays as published. Then publish
+                            and send it for signature. Or start from a blank page and write your own.
                         </p>
-                        <LinkButton href="/templates">Browse templates</LinkButton>
+                        <LinkButton href="/templates">Choose a template, or start blank</LinkButton>
                     </Card>
                 </>
             ) : (

@@ -34,11 +34,12 @@ export default function Welcome({ sample_clause, fingerprint }: Props) {
             <main className="mx-auto max-w-5xl px-4 pb-16 sm:px-6">
                 <section className="py-12 sm:py-16">
                     <h1 className="max-w-2xl text-4xl font-semibold tracking-tight sm:text-5xl">
-                        Contracts you can check yourself.
+                        An NDA signed in five minutes, and you can prove what was signed.
                     </h1>
                     <p className="mt-4 max-w-2xl text-lg text-stone-600">
-                        Open standard terms, adopted word for word. A hash on every version that your own computer can
-                        verify. Reviews from your own AI, on your own subscription.
+                        Start from a lawyer-written standard agreement, fill in the names and details, and send it for
+                        signature. Everyone gets the same signed copy, and anyone can check later that it hasn&apos;t
+                        been changed.
                     </p>
                     {!viewer && (
                         <div className="mt-8 flex flex-wrap gap-3">
@@ -53,26 +54,26 @@ export default function Welcome({ sample_clause, fingerprint }: Props) {
                 <section className="grid gap-4 md:grid-cols-3">
                     <Card title="Standard terms, unchanged">
                         <p className="text-sm text-stone-600">
-                            The standard part of every agreement is an open-licensed standard, used exactly as
-                            published. Your deal terms sit on a short cover page, so it is easy to see what differs.
+                            The main wording is an open standard agreement, used exactly as published. Your deal sits on
+                            a short Cover Page, so it&apos;s easy to see what&apos;s different about yours.
                         </p>
                     </Card>
-                    <Card title="Trust the printout, not us">
+                    <Card title="Proof you can check">
                         <p className="text-sm text-stone-600">
-                            Every version gets a SHA-256 hash, drawn as a colour strip and a stamp you can compare at a
-                            glance. Recompute it with tools already on your computer.
+                            Every version gets a fingerprint printed on every page. Anyone can check a copy against it,
+                            on our site or with tools already on their own computer, without trusting us.
                         </p>
                     </Card>
-                    <Card title="Your AI reviews it">
+                    <Card title="Your AI can review it">
                         <p className="text-sm text-stone-600">
-                            Claude Code, Codex and other tools connect over MCP to read an agreement and post a review,
-                            clause by clause. Ask several and compare.
+                            Connect the AI assistant you already use (Claude, Codex and others) to read an agreement and
+                            suggest changes, clause by clause. Nothing changes until you accept.
                         </p>
                     </Card>
                 </section>
 
                 <section className="mt-12">
-                    <Card title="Try it: this clause has a fingerprint">
+                    <Card title="For the curious: this clause has a fingerprint">
                         <blockquote className="border-l-2 border-stone-300 pl-3 text-stone-800">
                             {sample_clause}
                         </blockquote>
@@ -90,7 +91,7 @@ export default function Welcome({ sample_clause, fingerprint }: Props) {
             <footer className="border-t border-stone-200 py-6 text-center text-xs text-stone-500">
                 Early prototype ·{' '}
                 <a href="https://github.com/jjrohrer/PrimarilyPaper" className="underline">
-                    Open source on GitHub
+                    Open source on GitHub (code name PrimarilyPaper)
                 </a>{' '}
                 ·{' '}
                 <a href="/verify" className="underline">

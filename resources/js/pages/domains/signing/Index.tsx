@@ -64,6 +64,10 @@ export default function Index({ signing, me }: Props) {
     const { id, title, sendable, unpublished_drafts, requests, log } = signing;
     const open = requests.find((request) => request.state === 'open');
     const fresh = usePage<SharedProps>().props.fresh_link?.split('\n');
+    // (ai) Once this version has gone out, the send form folds away under the status: a usability test found a
+    // founder about to send a signed agreement again. A newer published version opens it again.
+    const freshVersion = !requests.some((request) => request.version === sendable?.version);
+    const [sendingAgain, setSendingAgain] = useState(false);
 
     return (
         <Page eyebrow="Signatures" title={title}>
@@ -98,9 +102,9 @@ export default function Index({ signing, me }: Props) {
             </p>
 
             <div className="space-y-6">
-                {open && <RequestCard agreement={id} request={open} />}
+                {open && <RequestCard agreement={id} request={open} me={me} />}
 
-                {!sendable ? (
+                {!sendable && (
                     <Card title="Nothing to sign yet">
                         <p className="text-sm text-stone-600">
                             Only a published version can be signed, so that everyone signs the same fixed text.{' '}
@@ -110,16 +114,26 @@ export default function Index({ signing, me }: Props) {
                             first.
                         </p>
                     </Card>
-                ) : (
-                    !open && (
-                        <SendForm agreement={id} sendable={sendable} unpublishedDrafts={unpublished_drafts} me={me} />
-                    )
+                )}
+                {sendable && !open && freshVersion && (
+                    <SendForm agreement={id} sendable={sendable} unpublishedDrafts={unpublished_drafts} me={me} />
                 )}
 
                 {requests
                     .filter((request) => request !== open)
                     .map((request) => (
-                        <RequestCard key={request.id} agreement={id} request={request} />
+                        <RequestCard key={request.id} agreement={id} request={request} me={me} />
+                    ))}
+
+                {sendable &&
+                    !open &&
+                    !freshVersion &&
+                    (sendingAgain ? (
+                        <SendForm agreement={id} sendable={sendable} unpublishedDrafts={unpublished_drafts} me={me} />
+                    ) : (
+                        <Button type="button" variant="secondary" onClick={() => setSendingAgain(true)}>
+                            Send version {sendable.version} to someone else…
+                        </Button>
                     ))}
 
                 {log.entries.length > 0 && <SigningLog agreement={id} log={log} />}
@@ -148,13 +162,18 @@ function SendForm({
     me: Props['me'];
 }) {
     const [rows, setRows] = useState<Row[]>(() =>
-        sendable.parties.map((party, index) => ({
-            key: index,
-            party: party.party,
-            organization: party.organization ?? '',
-            name: index === 0 ? me.name : '',
-            email: index === 0 ? me.email : '',
-        })),
+        sendable.parties.map((party, index) => {
+            // (ai) A Cover Page party can be a person ("Sam Ortiz"), not a company: then it's their name, and
+            // there's no company to sign for.
+            const person = party.organization !== null && !looksLikeCompany(party.organization);
+            return {
+                key: index,
+                party: party.party,
+                organization: person ? '' : (party.organization ?? ''),
+                name: index === 0 ? me.name : person ? (party.organization ?? '') : '',
+                email: index === 0 ? me.email : '',
+            };
+        }),
     );
     const change = (key: number, patch: Partial<Row>) =>
         setRows((current) => current.map((row) => (row.key === key ? { ...row, ...patch } : row)));
@@ -198,7 +217,7 @@ function SendForm({
                                     )}
                                 </legend>
                                 <TextField
-                                    label="Signs for (party)"
+                                    label="Their side (as named in the agreement)"
                                     name={`signers[${index}][party]`}
                                     value={row.party}
                                     onChange={(event) => change(row.key, { party: event.target.value })}
@@ -206,7 +225,7 @@ function SendForm({
                                     required
                                 />
                                 <TextField
-                                    label="Organization (optional)"
+                                    label="Company they sign for (empty for an individual)"
                                     name={`signers[${index}][organization]`}
                                     value={row.organization}
                                     onChange={(event) => change(row.key, { organization: event.target.value })}
@@ -266,7 +285,7 @@ function SendForm({
     );
 }
 
-function RequestCard({ agreement, request }: { agreement: string; request: SignatureRequest }) {
+function RequestCard({ agreement, request, me }: { agreement: string; request: SignatureRequest; me: Props['me'] }) {
     const badge = requestBadge[request.state];
     const signed = request.signers.filter((signer) => signer.state === 'signed').length;
 
@@ -309,6 +328,7 @@ function RequestCard({ agreement, request }: { agreement: string; request: Signa
             )}
             <SignerList
                 signers={request.signers}
+                viewerEmail={me.email}
                 remindAt={
                     request.state === 'open'
                         ? (signer) => `/agreements/${agreement}/signatures/${request.id}/signers/${signer}/reminders`
@@ -377,5 +397,12 @@ function SigningLog({ agreement, log }: { agreement: string; log: Props['signing
                 ))}
             </ol>
         </Card>
+    );
+}
+
+/** (ai) Whether a Cover Page name reads as a company ("Lumen Labs, Inc.", "Globex LLC") rather than a person. */
+function looksLikeCompany(name: string): boolean {
+    return /\b(inc|llc|l\.l\.c|ltd|limited|corp|corporation|co|gmbh|plc|llp|lp|labs|company|group|partners|holdings|technologies|ventures|studio|studios|bank|university|foundation)\b\.?/i.test(
+        name,
     );
 }

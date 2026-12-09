@@ -27,6 +27,39 @@ interface Props {
  * `field` block, so it is versioned, hashed, reviewed and suggested like any clause. Values save when you leave the
  * box; a name can be added for terms a blank agreement needs.
  */
+/**
+ * (ai) What to write in the common Cover Page fields, with an example: a usability test found "Party 1" and
+ * "Governing Law" meant nothing to a founder hiring their first employee.
+ */
+const HINTS: [RegExp, string][] = [
+    [
+        /^party \d|^provider$|^customer$|^company$|^employee$/i,
+        'The full legal name of the person or company, e.g. “Lumen Labs, Inc.” or “Sam Ortiz”.',
+    ],
+    [/purpose/i, 'Why you’re sharing confidential information, e.g. “Sam Ortiz’s employment with Lumen Labs”.'],
+    [/effective date/i, 'When the agreement starts, e.g. “January 5, 2027”, or “the date of the last signature”.'],
+    [/governing law/i, 'The state or country whose law applies, e.g. “California”.'],
+    [/jurisdiction/i, 'Where disputes are heard, e.g. “the courts of San Francisco County, California”.'],
+    [/term of confidentiality/i, 'How long information must stay secret after the agreement ends.'],
+    [/term$/i, 'How long the agreement lasts, e.g. “1 year from the Effective Date”.'],
+];
+
+function hint(heading: string | null | undefined): string | null {
+    return HINTS.find(([pattern]) => pattern.test(heading ?? ''))?.[1] ?? null;
+}
+
+/** (ai) "2027-01-05" from a date picker as "January 5, 2027", the way agreements write dates. */
+function longDate(iso: string): string {
+    const [year, month, day] = iso.split('-').map(Number);
+    if (!year || !month || !day) return '';
+    return new Date(Date.UTC(year, month - 1, day)).toLocaleDateString('en-US', {
+        year: 'numeric',
+        month: 'long',
+        day: 'numeric',
+        timeZone: 'UTC',
+    });
+}
+
 export function CoverPage({ fields, locked = false, bare = false, onChange }: Props) {
     const [adding, setAdding] = useState(false);
     const filled = fields.filter((field) => fieldValue(field).trim() !== '').length;
@@ -55,11 +88,19 @@ export function CoverPage({ fields, locked = false, bare = false, onChange }: Pr
         );
     };
 
-    const remove = (field: Block) =>
+    const remove = (field: Block) => {
+        // (ai) The ✕ looked like "clear this box"; removing a field the terms refer to deserves a second thought.
+        if (
+            !window.confirm(
+                `Remove the “${field.heading}” field from the Cover Page? The terms refer to it by name. To empty it instead, just delete its text.`,
+            )
+        )
+            return;
         onChange(
             fields.filter((each) => each.id !== field.id),
             `Cover Page: removed ${field.heading}`,
         );
+    };
 
     return (
         <section
@@ -97,18 +138,44 @@ export function CoverPage({ fields, locked = false, bare = false, onChange }: Pr
                                 </p>
                             ) : (
                                 <>
-                                    <textarea
-                                        id={`field-${field.id}`}
-                                        rows={1}
-                                        defaultValue={fieldValue(field)}
-                                        placeholder="Not filled in yet"
-                                        onBlur={(event) => set(field.id, event.target.value.trim())}
-                                        className="block min-h-10 w-full resize-y rounded-md [field-sizing:content] border border-stone-300 px-3 py-2 text-base placeholder:text-amber-700/70 focus:border-stone-500 focus:ring-2 focus:ring-stone-200 focus:outline-none"
-                                    />
+                                    <div className="min-w-0 flex-1">
+                                        <textarea
+                                            id={`field-${field.id}`}
+                                            rows={1}
+                                            defaultValue={fieldValue(field)}
+                                            placeholder="Not filled in yet"
+                                            aria-describedby={hint(field.heading) ? `hint-${field.id}` : undefined}
+                                            onBlur={(event) => set(field.id, event.target.value.trim())}
+                                            className="block min-h-10 w-full resize-y rounded-md [field-sizing:content] border border-stone-300 px-3 py-2 text-base placeholder:text-amber-700/70 focus:border-stone-500 focus:ring-2 focus:ring-stone-200 focus:outline-none"
+                                        />
+                                        {hint(field.heading) && (
+                                            <p id={`hint-${field.id}`} className="mt-1 text-xs text-stone-500">
+                                                {hint(field.heading)}
+                                            </p>
+                                        )}
+                                        {/date/i.test(field.heading ?? '') && (
+                                            <label className="mt-1 inline-flex items-center gap-2 text-xs text-stone-600">
+                                                Pick a date:
+                                                <input
+                                                    type="date"
+                                                    className="rounded border border-stone-300 px-1 py-0.5"
+                                                    onChange={(event) => {
+                                                        const value = longDate(event.target.value);
+                                                        if (!value) return;
+                                                        const box = document.getElementById(
+                                                            `field-${field.id}`,
+                                                        ) as HTMLTextAreaElement | null;
+                                                        if (box) box.value = value;
+                                                        set(field.id, value);
+                                                    }}
+                                                />
+                                            </label>
+                                        )}
+                                    </div>
                                     <button
                                         type="button"
-                                        aria-label={`Remove ${field.heading}`}
-                                        title={`Remove ${field.heading}`}
+                                        aria-label={`Remove the ${field.heading} field`}
+                                        title={`Remove the ${field.heading} field (asks first)`}
                                         onClick={() => remove(field)}
                                         className="px-1 pt-2 text-stone-400 hover:text-red-700"
                                     >

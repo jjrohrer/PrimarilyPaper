@@ -31,7 +31,7 @@ pub async fn page(viewer: &User, team_id: Uuid, document_id: Uuid) -> laravel::R
                 .iter()
                 .map(|field| PartyDto {
                     party: field.heading.clone().unwrap_or_default(),
-                    organization: Some(field.text.trim().to_string()).filter(|text| !text.is_empty()),
+                    organization: Some(super::short_name(&field.text)).filter(|text| !text.is_empty()),
                 })
                 .collect()
         } else {
@@ -252,14 +252,20 @@ pub async fn waiting_for(user: &User) -> laravel::Result<Vec<WaitingDto>> {
                 .await?
                 .into_iter()
                 .find(|each| each.email == sender.email.to_lowercase())
-                .and_then(|each| each.organization),
+                .and_then(|each| each.organization)
+                .map(|organization| super::short_name(&organization)),
             None => None,
         };
         waiting.push(WaitingDto {
             signer_id: signer.id,
             title: request.title,
             version: request.version,
-            party: signer.party,
+            party: signer
+                .organization
+                .as_deref()
+                .map(super::short_name)
+                .filter(|organization| !organization.is_empty() && *organization != signer.name)
+                .unwrap_or_default(),
             sent_by: sender.map(|sender| sender.name).unwrap_or_default(),
             sent_by_organization,
         });

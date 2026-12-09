@@ -383,22 +383,23 @@ async fn please_sign(
     request: &SignatureRequest,
     sender: &User,
 ) -> laravel::Result<()> {
-    let side = match &signer.organization {
-        Some(organization) => format!("{} ({organization})", signer.party),
-        None => signer.party.clone(),
-    };
+    // (ai) "for Lumen Labs, Inc." when they sign for a company; nothing when they sign as themselves.
+    let side = signer
+        .organization
+        .as_deref()
+        .map(super::short_name)
+        .filter(|organization| !organization.is_empty() && *organization != signer.name)
+        .map(|organization| format!(" for {organization}"))
+        .unwrap_or_default();
     let (title, body) = if account.id == sender.id {
         (
             format!("Sign your copy of {}", request.title),
-            format!("You sent version {} for signature. Sign it as {side}.", request.version),
+            format!("You sent version {} for signature. Sign it{side}.", request.version),
         )
     } else {
         (
             format!("Please sign {}", request.title),
-            format!(
-                "{} asks you to sign version {} as {side}.",
-                sender.name, request.version
-            ),
+            format!("{} asks you to sign version {}{side}.", sender.name, request.version),
         )
     };
     inbox::ops::deliver(

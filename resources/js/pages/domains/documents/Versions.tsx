@@ -68,12 +68,6 @@ export default function Versions({ publications }: Props) {
                             <LinkButton href={`/agreements/${id}/review-invitations`} variant="secondary">
                                 Ask the other side to review first
                             </LinkButton>
-                            <a
-                                href={`/agreements/${id}/versions/${published[0].version_id}/printout`}
-                                className="text-sm text-stone-600 underline hover:text-stone-900"
-                            >
-                                Printout and PDF
-                            </a>
                         </div>
                     </Card>
                 </div>
@@ -127,7 +121,7 @@ export default function Versions({ publications }: Props) {
                         )}
                     </Form>
                 </Card>
-            ) : (
+            ) : published.length > 0 ? null : (
                 <Card title="Nothing to publish" muted>
                     <p className="text-sm text-stone-600">
                         {published.length === 0
