@@ -191,21 +191,36 @@ def upstream_comparison(standard, block):
     theirs = plain_words(raw.decode("utf-8"), markdown=True)
     ours = plain_words(block)
     matcher = difflib.SequenceMatcher(None, theirs, ours, autojunk=False)
-    missing = [
-        (" ".join(theirs[a0:a1]), " ".join(ours[b0:b1]))
-        for tag, a0, a1, b0, b1 in matcher.get_opcodes()
-        if tag != "equal"
-    ]
-    # (ai) Their file also holds a title and headings our block puts elsewhere; only words in OUR block that the
-    # publisher's file doesn't have count as differences.
-    extra = [(theirs_part, ours_part) for theirs_part, ours_part in missing if ours_part]
-    if not extra:
-        out.append("Every word of these Standard Terms is in %s's own file, in the same order." % name)
+    blocks = [b for b in matcher.get_matching_blocks() if b.size]
+    if not blocks:
+        return False, out + ["None of these Standard Terms' words are in the publisher's file."]
+    # (ai) The publisher's file also has a title and a "Standard Terms" heading before clause 1, and may have text
+    # after the last clause; only that text OUTSIDE the stretch our block lines up with is ignored. Inside it, every
+    # difference counts both ways: a word added, and a word deleted (a dropped "not" reverses an obligation).
+    first, last = blocks[0], blocks[-1]
+    span_theirs = (first.a, last.a + last.size)
+    differences = []
+    for tag, a0, a1, b0, b1 in matcher.get_opcodes():
+        if tag == "equal":
+            continue
+        touches_ours = b0 != b1
+        deleted_inside = a0 >= span_theirs[0] and a1 <= span_theirs[1]
+        if touches_ours or deleted_inside:
+            differences.append((" ".join(theirs[a0:a1]), " ".join(ours[b0:b1])))
+    unmatched_start = ours[: first.b]
+    unmatched_end = ours[last.b + last.size :]
+    if unmatched_start or unmatched_end:
+        differences.append(("", " ".join(unmatched_start + unmatched_end)))
+    if not differences:
+        out.append(
+            "These Standard Terms are word for word %s's own file: no word added, removed or changed "
+            "(formatting and clause numbers aside)." % name
+        )
         return True, out
-    out.append("Words in these Standard Terms that differ from the publisher's file:")
-    for theirs_part, ours_part in extra[:10]:
+    out.append("These Standard Terms DIFFER from the publisher's file:")
+    for theirs_part, ours_part in differences[:10]:
         out.append("  publisher: %s" % (theirs_part or "(nothing)"))
-        out.append("  this PDF:  %s" % ours_part)
+        out.append("  this PDF:  %s" % (ours_part or "(nothing: deleted)"))
     return False, out
 
 
@@ -322,10 +337,14 @@ def printed_differences(pdf, every, text):
 
 
 def main(argv):
-    if len(argv) < 2 or argv[1] in ("-h", "--help"):
+    if len(argv) < 2 or "-h" in argv or "--help" in argv:
         print(__doc__.strip())
         return 2
-    path = argv[1]
+    paths = [arg for arg in argv[1:] if not arg.startswith("--")]
+    if not paths:
+        print(__doc__.strip())
+        return 2
+    path = paths[0]
     with open(path, "rb") as handle:
         pdf = handle.read()
     every = objects(pdf)
@@ -357,8 +376,11 @@ def main(argv):
                 standard_sha = hashlib.sha256(block.encode("utf-8")).hexdigest()
                 standard = KNOWN_STANDARDS.get(standard_sha)
                 if standard:
-                    print("Its Standard Terms are word for word %s (sha256 %s)," % (standard[0], standard_sha))
+                    print("Its Standard Terms match %s (sha256 %s)," % (standard[0], standard_sha))
                     print("  as converted from github.com/%s/blob/%s/%s." % (standard[1], standard[3], standard[2]))
+                    if "--upstream" not in argv:
+                        print("  (That fingerprint comes from the table in this script. To check against the")
+                        print("  publisher's own file without trusting us, run again with --upstream.)")
                     if "--upstream" in argv:
                         upstream_ok, lines = upstream_comparison(standard, block)
                         ok = ok and upstream_ok
