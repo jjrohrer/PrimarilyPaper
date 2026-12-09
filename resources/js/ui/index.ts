@@ -7,6 +7,7 @@ export { DefinedTerm } from './DefinedTerm';
 export { DetailList } from './DetailList';
 export { FileDrop } from './FileDrop';
 export { ClauseText } from './ClauseText';
+export { CheckCopyLink } from './CheckCopyLink';
 export { CopyBox } from './CopyBox';
 export { FoldedFingerprint, HashFingerprint } from './HashFingerprint';
 export { jumpTo, SECTION_GO } from './jumpTo';

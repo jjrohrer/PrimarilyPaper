@@ -1,6 +1,6 @@
 import { Link, usePage } from '@inertiajs/react';
 
-import { Card, CopyBox, HashFingerprint, LinkButton, Wordmark } from '../ui';
+import { Card, CheckCopyLink, CopyBox, HashFingerprint, LinkButton, Wordmark } from '../ui';
 import type { Fingerprint, SharedProps } from '../ui';
 
 interface Props {
@@ -49,6 +49,9 @@ export default function Welcome({ sample_clause, fingerprint }: Props) {
                             </LinkButton>
                         </div>
                     )}
+                    <div className="mt-6">
+                        <CheckCopyLink />
+                    </div>
                 </section>
 
                 <section className="grid gap-4 md:grid-cols-3">

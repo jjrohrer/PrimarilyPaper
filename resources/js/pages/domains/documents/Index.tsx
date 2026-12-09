@@ -1,7 +1,19 @@
 import { Form, Link, router, usePage } from '@inertiajs/react';
 import { useState } from 'react';
 
-import { Badge, MoreMenu, Button, Card, LinkButton, Modal, ModalButtons, Page, Table, TextField } from '../../../ui';
+import {
+    Badge,
+    Button,
+    Card,
+    CheckCopyLink,
+    LinkButton,
+    Modal,
+    ModalButtons,
+    MoreMenu,
+    Page,
+    Table,
+    TextField,
+} from '../../../ui';
 import type { SharedProps } from '../../../ui';
 import { ExplainerCarousel } from '../../../explainers/ExplainerCarousel';
 
@@ -192,6 +204,9 @@ export default function AgreementsIndex({
                     </Card>
                 </div>
             )}
+            <div className="mb-6">
+                <CheckCopyLink />
+            </div>
             {agreements.length === 0 && archived.length > 0 ? (
                 <p className="text-sm text-stone-600">
                     Nothing active: your agreements are archived below. Start a new one with New agreement, or restore

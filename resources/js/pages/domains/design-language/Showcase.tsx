@@ -5,6 +5,7 @@ import {
     Badge,
     Button,
     Card,
+    CheckCopyLink,
     ClauseText,
     HashFingerprint,
     Page,
@@ -236,6 +237,12 @@ export default function Showcase({ fingerprint }: { fingerprint: Fingerprint }) 
                         <span className="text-stone-500">or click to choose one</span>
                     </FileDrop>
                 </div>
+            </Entry>
+            <Entry
+                name="CheckCopyLink"
+                use="The one pointer to the public checker (/verify): on the home page, Agreements and the Inbox."
+            >
+                <CheckCopyLink />
             </Entry>
             <Entry
                 name="FoldedFingerprint"

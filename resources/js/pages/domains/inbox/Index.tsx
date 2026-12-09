@@ -1,6 +1,6 @@
 import { Link, router } from '@inertiajs/react';
 
-import { Button, Card, Page, SegmentedControl } from '../../../ui';
+import { Button, Card, CheckCopyLink, Page, SegmentedControl } from '../../../ui';
 
 interface Item {
     id: string;
@@ -124,6 +124,9 @@ export default function Index({ items, view }: { items: Item[]; view: View }) {
                     </ul>
                 </Card>
             )}
+            <div className="mt-6">
+                <CheckCopyLink />
+            </div>
         </Page>
     );
 }
