@@ -20,6 +20,7 @@ import {
     LinkButton,
     TextArea,
     FileDrop,
+    MoreMenu,
     WordDiff,
     Wordmark,
 } from '../../../ui';
@@ -234,6 +235,19 @@ export default function Showcase({ fingerprint }: { fingerprint: Fingerprint }) 
                         <span className="text-stone-500">or click to choose one</span>
                     </FileDrop>
                 </div>
+            </Entry>
+            <Entry
+                name="MoreMenu"
+                use="A row's less-used actions folded behind “More ▾”, so the row shows only what a newcomer needs."
+            >
+                <p className="space-x-4">
+                    <span className="font-medium underline">Edit</span>
+                    <span className="underline">Versions</span>
+                    <MoreMenu>
+                        <button type="button">Rename</button>
+                        <button type="button">Archive</button>
+                    </MoreMenu>
+                </p>
             </Entry>
             <Entry name="TextArea" use="A labelled multi-line input, for comments.">
                 <div className="max-w-md">

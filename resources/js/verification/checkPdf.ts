@@ -313,7 +313,8 @@ async function pageWords(pdf: Uint8Array, text: string, every: Map<number, PdfOb
             let word = '';
             for (let i = 0; i + 1 < bytes.length; i += 2) word += mapping.get((bytes[i] << 8) | bytes[i + 1]) ?? '';
             if (Number(place[2]) >= FOOTER_BAND) continue;
-            if (Number(font[2]) === PAGE_HEADING_SIZE && (word === 'Signatures' || word === 'About')) return words;
+            if (Number(font[2]) === PAGE_HEADING_SIZE && (word === 'Signatures' || word.startsWith('About')))
+                return words;
             words.push(word);
         }
     }

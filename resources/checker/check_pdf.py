@@ -334,7 +334,9 @@ def page_words(pdf, every):
             text = "".join(mapping.get(int.from_bytes(raw[i : i + 2], "big"), "") for i in range(0, len(raw) - 1, 2))
             if y >= FOOTER_BAND:
                 continue
-            if size == PAGE_HEADING_SIZE and text in ("Signatures", "About"):
+            # (ai) The agreement ends at the signature page or the "About this copy" page (an unsigned copy has no
+            # signature page).
+            if size == PAGE_HEADING_SIZE and (text == "Signatures" or text.startswith("About")):
                 return words
             words.append(text)
     return words

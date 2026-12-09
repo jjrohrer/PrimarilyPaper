@@ -40,12 +40,18 @@ export function SignatureBlock({
                 </span>{' '}
                 as of its Effective Date.
             </p>
-            <p className="mt-1 text-sm text-stone-600">
-                The signatures sit outside the signed text, which has this fingerprint:
-            </p>
-            <div className="mt-3">
-                <HashFingerprint fingerprint={fingerprint} />
-            </div>
+            {/* (ai) The fingerprint is for checking a copy later; at the moment of signing it's noise to most people,
+                so it folds away. The signed PDF and the verify page carry it too. */}
+            <details className="mt-2 text-sm text-stone-600">
+                <summary className="cursor-pointer">The text&apos;s fingerprint, for checking a copy later</summary>
+                <p className="mt-2">
+                    The signatures sit outside the signed text, so they don&apos;t change it. The text&apos;s SHA-256
+                    fingerprint:
+                </p>
+                <div className="mt-3">
+                    <HashFingerprint fingerprint={fingerprint} />
+                </div>
+            </details>
 
             <div className="mt-6 grid gap-8 sm:grid-cols-2">
                 {signers.map((signer) => (
@@ -63,7 +69,9 @@ export function SignatureBlock({
                                   ? 'Declined'
                                   : ''}
                         </p>
+                        <p className="mt-0.5 text-[11px] tracking-wide text-stone-400 uppercase">Signature</p>
                         <p className="mt-1 text-sm">
+                            <span className="text-stone-500">Name: </span>
                             {signer.name}
                             {signer.title && `, ${signer.title}`}
                             {signer.email && <span className="text-stone-500"> · {signer.email}</span>}
@@ -88,7 +96,7 @@ export function SignatureBlock({
                 <div className="mt-8 border-t border-stone-200 pt-4">
                     <p className="text-sm text-stone-600">
                         Keep both files. Running <code className="font-mono text-xs">shasum -a 256</code> on the signed
-                        text prints the hash above.
+                        text prints the fingerprint above (under “The text’s fingerprint”).
                     </p>
                     <div className="mt-3 flex flex-wrap gap-2">
                         <a

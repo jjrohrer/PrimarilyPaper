@@ -57,7 +57,19 @@ export default function Versions({ publications, signed_version }: Props) {
                 </Link>
             </p>
 
-            {published.length > 0 && !pending && (
+            {published.length > 0 && !pending && signed_version === published[0].number && (
+                <div className="mb-6">
+                    <Card title={`Version ${signed_version} is signed by everyone`}>
+                        <p className="mb-3 text-sm text-stone-600">
+                            Nothing more to do. To change the agreement, edit it and publish a new version; the signed
+                            version stays in force until everyone signs the new one.
+                        </p>
+                        <LinkButton href={`/agreements/${id}/signatures`}>See the signatures and download →</LinkButton>
+                    </Card>
+                </div>
+            )}
+
+            {published.length > 0 && !pending && signed_version !== published[0].number && (
                 <div className="mb-6">
                     <Card title={`Version ${published[0].number} is published. What next?`}>
                         {signed_version && signed_version !== published[0].number && (
@@ -229,6 +241,9 @@ export default function Versions({ publications, signed_version }: Props) {
                                         {publication.collapsed_count > 0 &&
                                             ` · from ${publication.collapsed_count} saved draft${publication.collapsed_count === 1 ? '' : 's'}`}
                                     </span>
+                                    {publication.number === signed_version && (
+                                        <Badge tone="info">✓ Signed by everyone</Badge>
+                                    )}
                                     {publication === current && <Badge>Current text</Badge>}
                                 </span>
                             }

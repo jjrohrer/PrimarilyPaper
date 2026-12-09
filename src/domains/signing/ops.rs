@@ -148,9 +148,13 @@ pub async fn sign(
     let everyone = signers_of(request.id).await?;
     let signed = everyone.iter().filter(|each| each.signed_at.is_some()).count();
     let everyone_signed = signed == everyone.len();
+    // (ai) The sender signing their own request doesn't need a note saying so.
+    let sender_signed = User::find(request.sent_by)
+        .await?
+        .is_some_and(|sender| sender.email.eq_ignore_ascii_case(&signer.email));
     if everyone_signed {
         complete(&request, &everyone).await?;
-    } else {
+    } else if !sender_signed {
         tell_sender(
             &request,
             InboxTone::Info,
@@ -642,10 +646,10 @@ pub(super) async fn signed_files(request: &SignatureRequest) -> laravel::Result<
     ]))
 }
 
-/// (ai) Once someone has signed or declined, their "Please sign" note has been dealt with.
+/// (ai) Once someone has signed or declined, their "Please sign" note has been dealt with: file it away.
 async fn settle_please_sign(signer: &Signer) -> laravel::Result<()> {
     if let Some(account) = User::first_where(User::email.eq(signer.email.as_str())).await? {
-        inbox::ops::mark_read_leading_to(account.id, &format!("/signatures/{}", signer.id)).await?;
+        inbox::ops::settle_leading_to(account.id, &format!("/signatures/{}", signer.id)).await?;
     }
 
     Ok(())

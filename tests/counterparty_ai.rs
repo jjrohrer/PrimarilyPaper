@@ -524,7 +524,14 @@ async fn someone_invited_who_has_an_account_reviews_from_their_inbox(app: Applic
         .json(json!({ "ready": true, "response": "Fine by us." }))
         .await
         .assert_session_has("status", "Thanks. We've told them you're ready to sign.");
-    assert!(inbox::status::recent(&alex, 10).await?[0].read, "answered, so settled");
+    assert!(
+        inbox::status::recent(&alex, 10).await?.is_empty(),
+        "answered, so filed away"
+    );
+    assert!(
+        inbox::status::archived(&alex, 10).await?[0].read,
+        "and kept under Archived"
+    );
     app.get("/agreements")
         .acting_as(&alex)
         .await
@@ -558,7 +565,6 @@ async fn someone_invited_who_has_an_account_reviews_from_their_inbox(app: Applic
         vec![
             format!("{sender} withdrew the request to review Acme NDA"),
             format!("{sender} answered your review of Acme NDA"),
-            "Please review Acme NDA".to_string(),
         ]
     );
     app.get(&link)

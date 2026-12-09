@@ -11,6 +11,7 @@ export { CopyBox } from './CopyBox';
 export { HashFingerprint } from './HashFingerprint';
 export { jumpTo, SECTION_GO } from './jumpTo';
 export { Modal, ModalButtons } from './Modal';
+export { MoreMenu } from './MoreMenu';
 export { Page } from './Page';
 export { SectionRef } from './SectionRef';
 export { SegmentedControl } from './SegmentedControl';

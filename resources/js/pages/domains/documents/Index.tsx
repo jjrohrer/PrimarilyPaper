@@ -1,7 +1,7 @@
 import { Form, Link, router, usePage } from '@inertiajs/react';
 import { useState } from 'react';
 
-import { Badge, Button, Card, LinkButton, Modal, ModalButtons, Page, Table, TextField } from '../../../ui';
+import { Badge, MoreMenu, Button, Card, LinkButton, Modal, ModalButtons, Page, Table, TextField } from '../../../ui';
 import type { SharedProps } from '../../../ui';
 import { ExplainerCarousel } from '../../../explainers/ExplainerCarousel';
 
@@ -67,6 +67,11 @@ export default function AgreementsIndex({
     const [renaming, setRenaming] = useState<Agreement | null>(null);
     const [archiving, setArchiving] = useState<Agreement | null>(null);
     const [showArchived, setShowArchived] = useState(false);
+    // (ai) Something already listed as waiting for your signature isn't listed again under "Shared with you".
+    const waiting = new Set(to_sign.map((each) => `/signatures/${each.signer_id}`));
+    const sharedOnly = shared.filter((each) => !waiting.has(each.link));
+    // (ai) Someone who came only to sign or review gets a one-line offer, not the first-agreement pitch.
+    const visitor = to_sign.length + to_review.length + shared.length > 0;
 
     return (
         <Page
@@ -123,11 +128,11 @@ export default function AgreementsIndex({
                     </Card>
                 </div>
             )}
-            {shared.length > 0 && (
+            {sharedOnly.length > 0 && (
                 <div className="mb-6">
                     <Card title="Shared with you">
                         <ul className="divide-y divide-stone-200">
-                            {shared.map((each, index) => (
+                            {sharedOnly.map((each, index) => (
                                 <li
                                     key={`${each.link}-${index}`}
                                     className="flex flex-wrap items-center justify-between gap-3 py-2 text-sm"
@@ -148,7 +153,15 @@ export default function AgreementsIndex({
                     </Card>
                 </div>
             )}
-            {agreements.length === 0 ? (
+            {agreements.length === 0 && visitor ? (
+                <p className="text-sm text-stone-600">
+                    Want to write an agreement of your own?{' '}
+                    <Link href="/templates" className="underline">
+                        Choose a template, or start blank
+                    </Link>
+                    .
+                </p>
+            ) : agreements.length === 0 ? (
                 <>
                     <ExplainerCarousel />
                     <Card title="Start your first agreement">
@@ -195,26 +208,16 @@ export default function AgreementsIndex({
                                 <Link href={`/agreements/${agreement.id}/signatures`} className="underline">
                                     Signatures
                                 </Link>
-                                <Link href={`/agreements/${agreement.id}/suggestions`} className="underline">
-                                    Suggestions
-                                </Link>
-                                <Link href={`/agreements/${agreement.id}/reviews`} className="underline">
-                                    AI reviews
-                                </Link>
-                                <button
-                                    type="button"
-                                    onClick={() => setRenaming(agreement)}
-                                    className="text-stone-500 underline hover:text-stone-900"
-                                >
-                                    Rename
-                                </button>
-                                <button
-                                    type="button"
-                                    onClick={() => setArchiving(agreement)}
-                                    className="text-stone-500 underline hover:text-stone-900"
-                                >
-                                    Archive
-                                </button>
+                                <MoreMenu>
+                                    <Link href={`/agreements/${agreement.id}/suggestions`}>Suggestions</Link>
+                                    <Link href={`/agreements/${agreement.id}/reviews`}>AI reviews</Link>
+                                    <button type="button" onClick={() => setRenaming(agreement)}>
+                                        Rename
+                                    </button>
+                                    <button type="button" onClick={() => setArchiving(agreement)}>
+                                        Archive
+                                    </button>
+                                </MoreMenu>
                             </td>
                         </tr>
                     ))}

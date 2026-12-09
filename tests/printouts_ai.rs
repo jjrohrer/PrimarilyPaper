@@ -178,3 +178,49 @@ async fn the_verify_page_knows_every_pdf_file_the_app_issued(app: Application) -
 
     Ok(())
 }
+
+#[laravel::test]
+async fn the_checker_reads_an_unsigned_pdf_as_genuine_and_it_states_its_size(_app: Application) -> laravel::Result<()> {
+    // (ai) An unsigned copy has no signature page, so the checker must stop at "About this copy": once it didn't, and
+    // reported the About page as words the pages add.
+    let mut owner = User::factory().create().await?;
+    let team = teams::ops::create_team(&mut owner, "Team", true).await?;
+    let draft = documents::ops::create(
+        &owner,
+        team.id,
+        DocumentKind::Agreement,
+        "Acme NDA",
+        app::seeders::sample_blocks(),
+    )
+    .await?;
+    let published = documents::ops::publish(team.id, draft.id, PublishBump::Minor, &owner)
+        .await?
+        .unwrap()
+        .unwrap();
+    let printout = app::domains::verification::status::printout(team.id, draft.id, published.version_id)
+        .await?
+        .unwrap();
+    let bytes = app::domains::verification::pdf::render(&printout)?;
+    let path = std::env::temp_dir().join(format!("unsigned-{}.pdf", draft.id));
+    std::fs::write(&path, &bytes).unwrap();
+
+    let run = std::process::Command::new("python3")
+        .arg("-I")
+        .arg("resources/checker/check_pdf.py")
+        .arg(&path)
+        .output()
+        .expect("(ai) python3 runs the checker");
+    let _ = std::fs::remove_file(&path);
+    let said = String::from_utf8_lossy(&run.stdout);
+    assert!(run.status.success(), "{said}");
+    assert!(said.contains("says the same words"), "{said}");
+    assert!(
+        said.contains(&format!(
+            "Its size: {} bytes",
+            app::domains::verification::pdf::grouped(bytes.len())
+        )),
+        "{said}"
+    );
+
+    Ok(())
+}

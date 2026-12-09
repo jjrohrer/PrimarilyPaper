@@ -74,7 +74,7 @@ export default function Sign({ signing }: Props) {
                 </p>
             )}
 
-            {canSign && <SignatureForm action={action} me={me} version={version} hash={fingerprint.hash} />}
+            {canSign && <SignatureForm action={action} me={me} version={version} />}
         </Page>
     );
 }
@@ -101,7 +101,7 @@ function Outcome({ state, me }: { state: Props['signing']['state']; me: Signer }
     );
 }
 
-function SignatureForm({ action, me, version, hash }: { action: string; me: Signer; version: string; hash: string }) {
+function SignatureForm({ action, me, version }: { action: string; me: Signer; version: string }) {
     const [declining, setDeclining] = useState(false);
 
     return (
@@ -144,8 +144,7 @@ function SignatureForm({ action, me, version, hash }: { action: string; me: Sign
                                     <input type="checkbox" name="consent" value="1" className="mt-1" required />
                                     <span>
                                         I agree to sign electronically, and that my typed name is my signature on
-                                        version {version} of this agreement, whose SHA-256 is{' '}
-                                        <span className="font-mono text-xs break-all">{hash}</span>.
+                                        version {version} of this agreement, exactly as shown above.
                                     </span>
                                 </label>
                                 {errors.consent && <p className="text-sm text-red-700">{errors.consent}</p>}

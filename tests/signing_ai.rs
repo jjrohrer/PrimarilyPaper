@@ -687,15 +687,19 @@ async fn signers_with_accounts_hear_about_it_in_the_app(app: Application) -> lar
     let jordan_link = please(&jordan).await[0].link.clone().unwrap();
     let alex_link = please(&alex).await[0].link.clone().unwrap();
 
-    // (ai) Signing settles that signer's "Please sign" note; the other signer's stays unread.
+    // (ai) Signing files away that signer's "Please sign" note (it's done, so it leaves the inbox for Archived); the
+    // other signer's stays.
     app.post(&jordan_link)
         .acting_as(&jordan)
         .form([("name", jordan.name.as_str()), ("consent", "1")])
         .await
         .assert_redirect();
-    let notes = please(&jordan).await;
-    assert_eq!(notes.len(), 1);
-    assert!(notes[0].read, "Please sign is read once they've signed");
+    assert!(
+        please(&jordan).await.is_empty(),
+        "Please sign is filed away once they've signed"
+    );
+    let filed = inbox::status::archived(&jordan, 10).await?;
+    assert!(filed.len() == 1 && filed[0].read);
     assert!(!please(&alex).await[0].read);
 
     app.post(&alex_link)
@@ -710,7 +714,11 @@ async fn signers_with_accounts_hear_about_it_in_the_app(app: Application) -> lar
         assert_eq!(notes[0].title, "Everyone signed Acme NDA");
         assert_eq!(notes[0].link.as_deref(), Some(link.as_str()));
         assert!(!notes[0].read);
-        assert!(notes[1].read);
+        assert_eq!(
+            notes.len(),
+            1,
+            "only the news is left; the done to-do is under Archived"
+        );
     }
     let sender_notes = please(&started.user).await;
     assert_eq!(

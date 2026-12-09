@@ -35,3 +35,6 @@ debug = "line-tables-only"
 
 [profile.dev.package."*"]
 debug = false
+# (ai) Dependencies optimised in dev and test builds: PDF writing (font subsetting, compression) is many times slower
+# unoptimised, enough to time out a request in tests. Our own code stays quick to compile.
+opt-level = 2

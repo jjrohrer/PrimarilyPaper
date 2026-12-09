@@ -187,7 +187,7 @@ pub async fn respond(
         .reviewed_version(Some(invitation.version.clone()))
         .await?;
     if let Some(account) = User::first_where(User::email.eq(invitation.email.as_str())).await? {
-        inbox::ops::mark_read_leading_to(account.id, &format!("/review-requests/{}", invitation.id)).await?;
+        inbox::ops::settle_leading_to(account.id, &format!("/review-requests/{}", invitation.id)).await?;
     }
 
     let (title, link) = if count > 0 {

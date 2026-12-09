@@ -91,11 +91,17 @@ export default function Index({ signing, me }: Props) {
                 ·{' '}
                 <Link href={`/agreements/${id}/versions`} className="underline">
                     Versions
-                </Link>{' '}
-                ·{' '}
-                <Link href={`/agreements/${id}/review-invitations`} className="underline">
-                    Ask the other side to review first
                 </Link>
+                {/* (ai) Once the newest version is signed there's nothing left to review before signing. */}
+                {!(signedAll && !freshVersion) && (
+                    <>
+                        {' '}
+                        ·{' '}
+                        <Link href={`/agreements/${id}/review-invitations`} className="underline">
+                            Ask the other side to review first
+                        </Link>
+                    </>
+                )}
             </p>
 
             <div className="space-y-6">

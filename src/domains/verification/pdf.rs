@@ -278,27 +278,20 @@ fn split_long(word: &str, face: Face) -> Vec<String> {
 }
 
 /// (ai) The PDF bytes for a printout. The About page states the file's own size in bytes, which anyone can check;
-/// the number is part of the file, so render until the stated size is the real one (compression and font subsetting
-/// can shift the size by a few bytes when the digits change, so this usually settles within a few rounds).
+/// the number is part of the file, so the file is made to be exactly the size it states.
 pub fn render(printout: &PrintoutDto) -> laravel::Result<Vec<u8>> {
-    let mut stated = 0;
-    for _ in 0..4 {
-        let bytes = render_stating(printout, stated)?;
-        if bytes.len() == stated {
-            return Ok(bytes);
-        }
-        stated = bytes.len();
-    }
-    // (ai) Some texts flip between two sizes as the digits change. Then state a size a little above and pad up to it
-    // with newlines after %%EOF, which readers ignore; still the same bytes every time for the same printout.
-    let mut stated = stated + 32;
+    // (ai) First stating a size with every digit in it (so the embedded font already holds every digit), then that size
+    // plus a margin: the second file can't be larger than the first by more than compression noise, so it fits, and is
+    // padded up to the stated size with newlines after %%EOF, which readers ignore. Two renders, the same bytes every
+    // time for the same printout.
+    let mut stated = render_stating(printout, 1_234_567_890)?.len() + 64;
     loop {
         let mut bytes = render_stating(printout, stated)?;
         if bytes.len() <= stated {
             bytes.resize(stated, b'\n');
             return Ok(bytes);
         }
-        stated = bytes.len() + 32;
+        stated = bytes.len() + 64;
     }
 }
 

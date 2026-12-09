@@ -41,15 +41,18 @@ pub async fn open(user: &User, id: Uuid) -> laravel::Result<Option<Option<String
     Ok(Some(item.link))
 }
 
-/// (ai) Marks someone's unread notes that lead to `link` as read: the thing they were about has been done (a
-/// "Please sign" once they've signed, a "Please review" once they've answered).
-pub async fn mark_read_leading_to(user_id: i64, link: &str) -> laravel::Result<()> {
+/// (ai) Files away someone's notes that lead to `link`: the thing they asked for has been done (a "Please sign" once
+/// they've signed, a "Please review" once they've answered), so it no longer sits in the inbox as an open to-do. It
+/// stays under Archived. Call it before delivering any follow-up with the same link ("Everyone signed").
+pub async fn settle_leading_to(user_id: i64, link: &str) -> laravel::Result<()> {
+    let now = laravel::now();
     InboxItem::query()
         .filter(InboxItem::user_id.eq(user_id))
         .filter(InboxItem::link.eq(link))
-        .filter(InboxItem::read_at.is_null())
+        .filter(InboxItem::archived_at.is_null())
         .update()
-        .read_at(laravel::now())
+        .read_at(Some(now.clone()))
+        .archived_at(Some(now))
         .await?;
 
     Ok(())
