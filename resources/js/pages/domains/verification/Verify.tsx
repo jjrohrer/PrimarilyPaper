@@ -62,23 +62,23 @@ export default function Verify({ verify, standards }: Props) {
                     <Wordmark size="large" />
                 </div>
             )}
-            <p className="mb-3 max-w-2xl text-sm text-stone-600">
+            <p className="mb-3 max-w-2xl text-sm text-ink-2">
                 Upload a PDF or paste its text. Files are checked in your browser and not uploaded.
             </p>
             {!known && (
-                <div className="mb-6 max-w-2xl text-sm text-stone-600">
+                <div className="mb-6 max-w-2xl text-sm text-ink-2">
                     <p>Possible results:</p>
                     <ul className="mt-1 list-disc pl-5">
                         <li>
-                            <span className="font-medium text-emerald-800">Verified</span>: matches the published and
+                            <span className="font-medium text-success-ink">Verified</span>: matches the published and
                             signed text, with the signers.
                         </li>
                         <li>
-                            <span className="font-medium text-amber-800">Verified with warnings</span>: for example, not
-                            the signed version.
+                            <span className="font-medium text-warning-ink">Verified with warnings</span>: for example,
+                            not the signed version.
                         </li>
                         <li>
-                            <span className="font-medium text-red-800">Modified</span>: changed after issue, with the
+                            <span className="font-medium text-danger-ink">Modified</span>: changed after issue, with the
                             changed parts.
                         </li>
                         <li>
@@ -90,7 +90,7 @@ export default function Verify({ verify, standards }: Props) {
 
             <div className="space-y-6">
                 {verify && !verify.well_formed && (
-                    <p className="rounded-md bg-amber-50 px-4 py-3 text-sm text-amber-900 ring-1 ring-amber-300">
+                    <p className="rounded-md bg-warning-soft px-4 py-3 text-sm text-warning-ink ring-1 ring-warning-line">
                         &ldquo;{verify.hash}&rdquo; isn’t a SHA-256 fingerprint: those are 64 characters, 0&ndash;9 and
                         a&ndash;f.
                     </p>
@@ -102,9 +102,9 @@ export default function Verify({ verify, standards }: Props) {
                 <CheckCopy expected={known?.hash ?? null} />
 
                 {!known && (
-                    <details className="rounded-lg border border-stone-200 bg-white p-4 text-sm">
-                        <summary className="cursor-pointer font-medium text-stone-800">Look up a fingerprint</summary>
-                        <p className="mt-2 text-stone-600">
+                    <details className="rounded-lg border border-line-soft bg-surface p-4 text-sm">
+                        <summary className="cursor-pointer font-medium text-ink">Look up a fingerprint</summary>
+                        <p className="mt-2 text-ink-2">
                             The fingerprint (SHA-256) is the 64-character code printed at the foot of every page.
                         </p>
                         <form
@@ -137,7 +137,7 @@ function Result({ verify, dropped }: { verify: NonNullable<Props['verify']>; dro
     if (verify.matches.length === 0) {
         return (
             <Card title={<Badge tone="blocker">Not a published version we know</Badge>}>
-                <p className="text-sm text-stone-700">
+                <p className="text-sm text-ink-2">
                     No published agreement here has this fingerprint. If your copy says it came from us, it may have
                     been changed since it was printed, or the fingerprint was copied wrongly. Ask whoever sent it for
                     the original.
@@ -159,37 +159,37 @@ function Result({ verify, dropped }: { verify: NonNullable<Props['verify']>; dro
                 </span>
             }
         >
-            <p className="text-sm text-stone-700">
+            <p className="text-sm text-ink-2">
                 A copy whose text produces this fingerprint is identical to this version. The fingerprint identifies the
                 text, not the parties.
                 {several &&
                     ` ${verify.matches.length} published copies share this text. Each is listed with its signatures.`}
             </p>
             {verify.matches.some((match) => match.title === null) && (
-                <p className="mt-2 text-sm text-stone-500">
+                <p className="mt-2 text-sm text-ink-3">
                     Titles and publication dates are shown only to the parties when signed in. Signings show when and
                     how many signed, not who.
                 </p>
             )}
-            <ul className="mt-3 divide-y divide-stone-200 text-sm">
+            <ul className="mt-3 divide-y divide-line-soft text-sm">
                 {verify.matches.map((match, index) => (
                     <li
                         key={index}
                         className={`py-2 ${dropped && !match.signatures.some((signed) => signed.signed_fingerprint === dropped) ? 'opacity-40' : ''}`}
                     >
-                        <span className="text-stone-600">
+                        <span className="text-ink-2">
                             {match.published_at ? `Published ${when(match.published_at)}` : 'Published copy'}
                         </span>
                         {match.signatures.length === 0 ? (
-                            <span className="text-stone-500"> · not fully signed</span>
+                            <span className="text-ink-3"> · not fully signed</span>
                         ) : (
                             match.signatures.map((signed, at) => (
                                 <span
                                     key={at}
-                                    className={`block ${dropped && signed.signed_fingerprint === dropped ? 'rounded bg-emerald-50 p-2 ring-1 ring-emerald-300' : ''}`}
+                                    className={`block ${dropped && signed.signed_fingerprint === dropped ? 'rounded-sm bg-success-soft p-2 ring-1 ring-success-line' : ''}`}
                                 >
                                     {dropped && signed.signed_fingerprint === dropped && (
-                                        <span className="block font-medium text-emerald-800">
+                                        <span className="block font-medium text-success-ink">
                                             ← Your PDF is this signing
                                         </span>
                                     )}
@@ -200,12 +200,12 @@ function Result({ verify, dropped }: { verify: NonNullable<Props['verify']>; dro
                                     {when(signed.completed_at)}
                                     {signed.record_number && ` · record ${signed.record_number} in its signing log`}
                                     {signed.signed_fingerprint && (
-                                        <span className="block font-mono text-xs break-all text-emerald-800">
+                                        <span className="block font-mono text-xs break-all text-success-ink">
                                             signed fingerprint {signed.signed_fingerprint}
                                         </span>
                                     )}
                                     {signed.record_hash && (
-                                        <span className="block font-mono text-xs break-all text-stone-500">
+                                        <span className="block font-mono text-xs break-all text-ink-3">
                                             signature record sha256 {signed.record_hash}
                                         </span>
                                     )}
@@ -246,8 +246,8 @@ function CheckCopy({ expected }: { expected: string | null }) {
                         await check(content);
                     }}
                 >
-                    <span className="font-medium text-stone-800">Choose the .txt file you were given</span>
-                    <span className="text-stone-500">or drop it here.</span>
+                    <span className="font-medium text-ink">Choose the .txt file you were given</span>
+                    <span className="text-ink-3">or drop it here.</span>
                 </FileDrop>
                 <TextArea
                     label="Or paste the text"
@@ -264,7 +264,7 @@ function CheckCopy({ expected }: { expected: string | null }) {
                 )}
                 {result && (
                     <div className="space-y-1">
-                        <p className="font-mono text-xs break-all text-stone-600">Your copy: sha256 {result}</p>
+                        <p className="font-mono text-xs break-all text-ink-2">Your copy: sha256 {result}</p>
                         {expected ? (
                             result === expected ? (
                                 <Badge tone="info">✓ Matches: word for word the version above</Badge>
@@ -278,11 +278,11 @@ function CheckCopy({ expected }: { expected: string | null }) {
                         )}
                     </div>
                 )}
-                <details className="text-stone-500">
+                <details className="text-ink-3">
                     <summary className="cursor-pointer">Verify offline</summary>
                     <p className="mt-2">
                         Or check it without us:{' '}
-                        <code className="rounded bg-stone-100 px-1">shasum -a 256 copy.txt</code> prints the same
+                        <code className="rounded-sm bg-surface-muted px-1">shasum -a 256 copy.txt</code> prints the same
                         fingerprint for a file with plain (LF) line endings. A Windows (CRLF) copy hashes differently
                         there; this page reads it either way.
                     </p>
@@ -345,13 +345,13 @@ function CheckPdf({
         <Card title="Check a PDF">
             <div className="space-y-3 text-sm">
                 <FileDrop accept=".pdf,application/pdf" onFile={read}>
-                    <span className="font-medium text-stone-800">Choose the PDF you were sent</span>
-                    <span className="text-stone-500">or drop it here. It’s read in this browser, not uploaded.</span>
+                    <span className="font-medium text-ink">Choose the PDF you were sent</span>
+                    <span className="text-ink-3">or drop it here. It’s read in this browser, not uploaded.</span>
                 </FileDrop>
-                {problem && <p className="text-red-700">{problem}</p>}
+                {problem && <p className="text-danger-ink">{problem}</p>}
                 {check?.text && <Verdict diagnosis={diagnosis} check={check} issued={issued} text={check.text} />}
                 {check && check.attachments.length === 0 && (
-                    <p className="text-stone-600">
+                    <p className="text-ink-2">
                         &ldquo;{name}&rdquo; has no attached text, so it can’t be checked this way. PDFs made here carry
                         the exact text inside them; a PDF printed from a browser doesn’t. Check its printed fingerprint
                         instead.
@@ -359,10 +359,10 @@ function CheckPdf({
                 )}
                 {check && check.attachments.length > 0 && (
                     <details className="space-y-2">
-                        <summary className="cursor-pointer text-stone-600">Details of each check</summary>
+                        <summary className="cursor-pointer text-ink-2">Details of each check</summary>
                         <div className="mt-2 space-y-3">
                             {check && check.printed && check.printed !== 'same' && (
-                                <div className="space-y-1 rounded-md bg-red-50 p-3 text-red-900 ring-1 ring-red-300">
+                                <div className="space-y-1 rounded-md bg-danger-soft p-3 text-danger-ink ring-1 ring-danger-line">
                                     <p className="font-semibold">
                                         The printed pages don’t say what was signed. Trust the attached text, not the
                                         pages.
@@ -388,14 +388,14 @@ function CheckPdf({
                                             }}
                                         />
                                     ) : (
-                                        <p className="rounded-md bg-amber-50 px-4 py-3 text-amber-900 ring-1 ring-amber-300">
+                                        <p className="rounded-md bg-warning-soft px-4 py-3 text-warning-ink ring-1 ring-warning-line">
                                             Its Standard Terms (sha256 {check.standard}) aren’t a published standard we
                                             know. Read them in full, not only the Cover Page and Changes.
                                         </p>
                                     );
                                 })()}
                             {issued && (
-                                <p className="text-stone-600">
+                                <p className="text-ink-2">
                                     {issued.issued
                                         ? `✓ This exact file is byte for byte a PDF we issued (${issued.signed ? 'the signed copy' : 'the published version'}, version ${issued.version}).`
                                         : 'We have no record of issuing this exact file.'}{' '}
@@ -408,7 +408,7 @@ function CheckPdf({
                                 <p>
                                     <Badge tone="info">✓ The text behind the pages matches the signed words</Badge>
                                     {check.older && (
-                                        <span className="ml-2 text-stone-500">
+                                        <span className="ml-2 text-ink-3">
                                             (an older PDF: its pages leave out the sentence that introduces the Changes)
                                         </span>
                                     )}
@@ -421,20 +421,20 @@ function CheckPdf({
                                 return (
                                     <div
                                         key={attachment.name + attachment.hash}
-                                        className="space-y-2 rounded-md bg-stone-50 p-3"
+                                        className="space-y-2 rounded-md bg-surface-muted p-3"
                                     >
                                         <p>
                                             {isRecord ? 'Signature record' : 'Attached text'}:{' '}
                                             <span className="font-medium">{attachment.name}</span>{' '}
-                                            <span className="text-stone-500">
+                                            <span className="text-ink-3">
                                                 ({attachment.bytes.toLocaleString()} bytes)
                                             </span>
                                         </p>
-                                        <p className="font-mono text-xs break-all text-stone-600">
+                                        <p className="font-mono text-xs break-all text-ink-2">
                                             sha256 {attachment.hash}
                                         </p>
                                         {isRecord && attachment.signed && (
-                                            <p className="font-mono text-xs break-all text-emerald-800">
+                                            <p className="font-mono text-xs break-all text-success-ink">
                                                 signed fingerprint {attachment.signed}
                                             </p>
                                         )}
@@ -496,7 +496,7 @@ function CheckPdf({
                         </div>
                     </details>
                 )}
-                <details className="text-stone-500">
+                <details className="text-ink-3">
                     <summary className="cursor-pointer">Verify offline</summary>
                     <p className="mt-2">
                         Or check it without us:{' '}
@@ -510,7 +510,8 @@ function CheckPdf({
                         >
                             GitHub
                         </a>
-                        ; run <code className="rounded bg-stone-100 px-1">python3 check_pdf.py agreement.pdf</code>).
+                        ; run{' '}
+                        <code className="rounded-sm bg-surface-muted px-1">python3 check_pdf.py agreement.pdf</code>).
                     </p>
                 </details>
             </div>

@@ -14,6 +14,10 @@ for (const { name, value } of tokens.color.tokens) {
     dark.push(`    --color-${name}: ${value.dark};`);
 }
 for (const { name, value } of tokens.radius.tokens) light.push(`    --${name}: ${value};`);
+// (ai) Widths become Tailwind containers: `width-paper` is `max-w-paper`.
+for (const { name, value } of tokens.size.tokens) {
+    if (name.startsWith('width-')) light.push(`    --container-${name.slice(6)}: ${value};`);
+}
 for (const { name, value } of tokens.shadow.tokens) {
     light.push(`    --${name}: ${value.light};`);
     dark.push(`    --${name}: ${value.dark};`);

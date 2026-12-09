@@ -40,10 +40,6 @@ resources/js/pages/domains/users/Login.tsx
 resources/js/pages/domains/users/Profile.tsx
 resources/js/pages/domains/users/ResetPassword.tsx
 resources/js/pages/domains/users/VerifyEmail.tsx
-resources/js/pages/domains/verification/Printout.tsx
-resources/js/pages/domains/verification/Verify.tsx
 resources/js/signing/SignatureBlock.tsx
 resources/js/signing/SignerList.tsx
-resources/js/verification/StandardBadge.tsx
-resources/js/verification/Verdict.tsx
 resources/js/versions/NetChanges.tsx

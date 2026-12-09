@@ -1,6 +1,6 @@
 import { Link } from '@inertiajs/react';
 
-import { ClauseText, HashFingerprint } from '../../../ui';
+import { ClauseText, HashFingerprint, TextButton } from '../../../ui';
 import type { Fingerprint, Section } from '../../../ui';
 import { SignatureBlock } from '../../../signing/SignatureBlock';
 import { StandardBadge, type StandardCheck } from '../../../verification/StandardBadge';
@@ -46,43 +46,41 @@ export default function Printout({ printout }: Props) {
         printout;
 
     return (
-        <div className="min-h-screen bg-stone-100 py-8 print:bg-white print:py-0">
-            <div className="mx-auto mb-4 flex max-w-[210mm] flex-wrap items-center justify-between gap-3 px-4 text-sm print:hidden">
+        <div className="min-h-screen bg-surface-muted py-8 print:bg-surface print:py-0">
+            <div className="mx-auto mb-4 flex max-w-paper flex-wrap items-center justify-between gap-3 px-4 text-sm print:hidden">
                 <Link href={printout.back_url} className="underline">
                     ← {printout.back_label}
                 </Link>
                 <span className="flex flex-wrap items-center gap-3">
-                    {signed && <span className="text-stone-500">Signed copy</span>}
+                    {signed && <span className="text-ink-3">Signed copy</span>}
                     <a href={text_url} download={text_name} className="underline">
                         Download the text (.txt)
                     </a>
-                    <button type="button" onClick={() => window.print()} className="cursor-pointer underline">
-                        Print
-                    </button>
+                    <TextButton onClick={() => window.print()}>Print</TextButton>
                     <a
                         href={printout.pdf_url}
                         title="Made on the server, with the exact text attached inside so anyone can check it"
-                        className="rounded-md bg-stone-900 px-3 py-1.5 font-medium text-white hover:bg-stone-700"
+                        className="rounded-md bg-action px-3 py-1.5 font-medium text-on-action hover:bg-action-hover"
                     >
                         Download PDF
                     </a>
                 </span>
             </div>
 
-            <article className="mx-auto max-w-[210mm] bg-white p-12 leading-relaxed shadow-sm print:max-w-none print:p-0 print:shadow-none">
-                <header className="mb-8 flex items-start justify-between gap-6 border-b border-stone-300 pb-6">
+            <article className="mx-auto max-w-paper bg-surface p-12 leading-relaxed shadow-raised print:max-w-none print:p-0 print:shadow-none">
+                <header className="mb-8 flex items-start justify-between gap-6 border-b border-line pb-6">
                     <div className="min-w-0">
-                        <p className="text-sm text-stone-500">
+                        <p className="text-sm text-ink-3">
                             Version {version} · published {when(published_at)}
                         </p>
-                        <h1 className="mt-1 text-2xl font-semibold">{title}</h1>
+                        <h1 className="mt-1 text-3xl font-semibold">{title}</h1>
                         <div className="mt-4">
                             <HashFingerprint fingerprint={fingerprint} paper />
                         </div>
                     </div>
                     <figure className="w-32 shrink-0 text-center">
                         <div className="[&>svg]:h-auto [&>svg]:w-full" dangerouslySetInnerHTML={{ __html: qr }} />
-                        <figcaption className="mt-1 text-[10px] leading-tight text-stone-500">Scan to check</figcaption>
+                        <figcaption className="mt-1 text-xs leading-tight text-ink-3">Scan to check</figcaption>
                     </figure>
                 </header>
 
@@ -120,7 +118,7 @@ export default function Printout({ printout }: Props) {
                             agreement={title}
                             version={version}
                         />
-                        <p className="mt-3 text-xs text-stone-600">
+                        <p className="mt-3 text-xs text-ink-2">
                             Signed by all parties {when(signed.completed_at)}.
                             {signed.record_number && signed.record_hash && (
                                 <>
@@ -135,7 +133,7 @@ export default function Printout({ printout }: Props) {
                 )}
 
                 {!signed && printout.signatures.length > 0 && (
-                    <section className="mt-8 border-t border-stone-300 pt-4 text-sm break-inside-avoid">
+                    <section className="mt-8 border-t border-line pt-4 text-sm break-inside-avoid">
                         {printout.signatures.map((signed, index) => (
                             <p key={index}>
                                 Signed by all parties ({signed.signers} signer{signed.signers === 1 ? '' : 's'}){' '}
@@ -152,7 +150,7 @@ export default function Printout({ printout }: Props) {
                     </div>
                 )}
 
-                <section className="mt-8 rounded-md border border-stone-300 p-4 text-sm break-inside-avoid">
+                <section className="mt-8 rounded-md border border-line p-4 text-sm break-inside-avoid">
                     <h2 className="font-semibold">How to check this copy</h2>
                     <ol className="mt-2 list-decimal space-y-1 pl-5">
                         <li>
@@ -172,7 +170,7 @@ export default function Printout({ printout }: Props) {
                 </section>
             </article>
 
-            <footer className="hidden print:fixed print:inset-x-0 print:bottom-0 print:block print:text-center print:font-mono print:text-[8px] print:text-stone-500">
+            <footer className="hidden print:fixed print:inset-x-0 print:bottom-0 print:block print:text-center print:font-mono print:text-xs print:text-ink-3">
                 {title} · version {version} · sha256 {fingerprint.hash}
             </footer>
         </div>

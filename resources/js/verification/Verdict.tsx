@@ -1,5 +1,6 @@
 import { type ReactNode, useEffect, useState } from 'react';
 
+import { TextField } from '../ui';
 import type { PdfCheck } from './checkPdf';
 import { type Diagnosis, PART_LABELS, type PartName, sha256Hex, textParts, wordDifference } from './diagnose';
 
@@ -26,11 +27,11 @@ interface Finding {
 }
 
 const STYLE: Record<Level, string> = {
-    genuine: 'bg-emerald-50 text-emerald-950 ring-emerald-300',
-    caution: 'bg-amber-50 text-amber-950 ring-amber-300',
-    odd: 'bg-orange-50 text-orange-950 ring-orange-300',
-    altered: 'bg-red-50 text-red-950 ring-red-400',
-    unknown: 'bg-stone-50 text-stone-900 ring-stone-300',
+    genuine: 'bg-success-soft text-success-ink ring-success-line',
+    caution: 'bg-warning-soft text-warning-ink ring-warning-line',
+    odd: 'bg-warning-soft text-warning-ink ring-warning-line',
+    altered: 'bg-danger-soft text-danger-ink ring-danger-line',
+    unknown: 'bg-surface-muted text-ink ring-line',
 };
 
 const SEVERITY: Record<Level, string> = {
@@ -301,16 +302,16 @@ export function Verdict({
                     const difference = wordDifference(published[part], copy[part]);
                     return (
                         difference && (
-                            <div key={part} className="space-y-1 rounded bg-white/70 p-2 text-xs">
+                            <div key={part} className="space-y-1 rounded-sm bg-surface/70 p-2 text-xs">
                                 <p className="font-semibold">In {PART_LABELS[part]}:</p>
                                 <p>
-                                    <span className="text-stone-500">Published: </span>…{difference.before}{' '}
-                                    <del className="bg-red-100">{difference.published || '(nothing)'}</del>{' '}
+                                    <span className="text-ink-3">Published: </span>…{difference.before}{' '}
+                                    <del className="bg-danger-soft">{difference.published || '(nothing)'}</del>{' '}
                                     {difference.after}…
                                 </p>
                                 <p>
-                                    <span className="text-stone-500">This copy: </span>…{difference.before}{' '}
-                                    <ins className="bg-emerald-100 no-underline">{difference.copy || '(nothing)'}</ins>{' '}
+                                    <span className="text-ink-3">This copy: </span>…{difference.before}{' '}
+                                    <ins className="bg-success-soft no-underline">{difference.copy || '(nothing)'}</ins>{' '}
                                     {difference.after}…
                                 </p>
                             </div>
@@ -374,7 +375,7 @@ function WhoSigned({ signers, inPdf }: { signers: Diagnosis['signed_by']; inPdf:
     }, [expected, signers]);
 
     return (
-        <div className="space-y-2 rounded bg-white/70 p-2">
+        <div className="space-y-2 rounded-sm bg-surface/70 p-2">
             <p className="font-medium">Who signed it</p>
             {fromPdf.length > 0 ? (
                 <ul className="list-disc pl-5 text-xs">
@@ -392,24 +393,24 @@ function WhoSigned({ signers, inPdf }: { signers: Diagnosis['signed_by']; inPdf:
                     ))}
                 </ul>
             )}
-            <label className="block text-xs">
-                <span className="font-medium">Check an email address you expect to have signed</span>
-                <input
+            <div className="max-w-sm">
+                <TextField
+                    label="Check an email address you expect to have signed"
+                    name="expected_signer"
                     type="email"
                     value={expected}
                     onChange={(event) => setExpected(event.target.value)}
                     placeholder="name@company.com"
-                    className="mt-1 block w-full max-w-sm rounded border border-stone-300 bg-white px-2 py-1 text-sm"
                 />
-            </label>
+            </div>
             {answer &&
                 (answer.signedAt !== undefined ? (
-                    <p className="text-xs text-emerald-800">
+                    <p className="text-xs text-success-ink">
                         ✓ {answer.email} signed this copy
                         {answer.signedAt ? ` at ${answer.signedAt.slice(0, 19).replace('T', ' ')} UTC` : ''}.
                     </p>
                 ) : (
-                    <p className="text-xs text-red-800">
+                    <p className="text-xs text-danger-ink">
                         ✗ Nobody with the address {answer.email} signed this copy. They may have signed with another
                         address (a work or personal one, or an alias); if not, it may be a look-alike: ask them
                         directly.
