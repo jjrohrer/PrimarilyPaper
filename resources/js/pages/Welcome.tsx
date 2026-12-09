@@ -37,7 +37,7 @@ export default function Welcome({ sample_clause, fingerprint }: Props) {
 
             <main className="mx-auto max-w-5xl px-4 pb-16 sm:px-6">
                 <section className="py-12 sm:py-16">
-                    <h1 className="max-w-2xl text-3xl font-semibold tracking-tight sm:text-3xl">
+                    <h1 className="max-w-2xl text-3xl font-semibold tracking-tight sm:text-5xl">
                         Sign standard agreements. Prove what was signed.
                     </h1>
                     <p className="mt-4 max-w-2xl text-lg text-ink-2">

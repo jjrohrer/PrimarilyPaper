@@ -24,6 +24,8 @@ const SHOWCASE: &str = "resources/js/pages/domains/design-language/Showcase.tsx"
 const PALETTE: &str = "slate|gray|zinc|neutral|stone|red|orange|amber|yellow|lime|green|emerald|teal|cyan|sky|blue|indigo|violet|purple|fuchsia|pink|rose";
 const RADII: [&str; 5] = ["rounded-sm", "rounded-md", "rounded-lg", "rounded-full", "rounded-none"];
 const SIZES: [&str; 5] = ["text-xs", "text-sm", "text-base", "text-lg", "text-3xl"];
+/// (ai) The one size above the scale: the landing page headline (`display` in tokens.json; JJ, 2026-12-09).
+const DISPLAY: (&str, &str) = ("resources/js/pages/Welcome.tsx", "text-5xl");
 
 struct Rules {
     palette: Regex,
@@ -127,7 +129,11 @@ fn violations() -> BTreeMap<String, Vec<String>> {
     screen_files(Path::new(SCREENS), &mut files);
     let mut out = BTreeMap::new();
     for file in files {
-        let found = rules.findings(&fs::read_to_string(&file).unwrap());
+        let name = file.to_string_lossy().replace('\\', "/");
+        let mut found = rules.findings(&fs::read_to_string(&file).unwrap());
+        if name == DISPLAY.0 {
+            found.retain(|f| !f.ends_with(&format!("text size `{}`", DISPLAY.1)));
+        }
         if !found.is_empty() {
             out.insert(file.to_string_lossy().replace('\\', "/"), found);
         }
