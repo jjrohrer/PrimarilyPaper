@@ -1,6 +1,8 @@
 import { Form } from '@inertiajs/react';
 import { useState } from 'react';
 
+import { Button, TextButton, TextField } from '../ui';
+
 /** (ai) Who signs an agreement and where each of them is: waiting, opened, signed (with the typed name), declined. */
 
 export type SignerState = 'waiting' | 'viewed' | 'signed' | 'declined';
@@ -48,7 +50,7 @@ export function SignerList({
 }) {
     // (ai) `remindAt` gives …/signers/{id}/reminders; the fresh-link action sits beside it at …/links.
     return (
-        <ul className="divide-y divide-stone-200">
+        <ul className="divide-y divide-line-soft">
             {signers.map((signer) => (
                 <li
                     key={signer.id}
@@ -56,8 +58,8 @@ export function SignerList({
                 >
                     <span>
                         <span className="font-medium">{signer.name}</span>
-                        {signer.email && <span className="text-stone-500"> · {signer.email}</span>}
-                        <span className="block text-stone-600">
+                        {signer.email && <span className="text-ink-3"> · {signer.email}</span>}
+                        <span className="block text-ink-2">
                             {signer.organization ? `for ${signer.organization}` : 'as an individual'}
                             {signer.title && `, ${signer.title}`}
                         </span>
@@ -82,22 +84,24 @@ export function SignerList({
 function SignerStatus({ signer, closed }: { signer: Signer; closed?: 'withdrawn' | 'declined' }) {
     if (signer.state === 'signed' && signer.signed_at)
         return (
-            <span className="text-emerald-700">
+            <span className="text-success-ink">
                 ✓ Signed “{signer.signed_name}”, {when(signer.signed_at)}
             </span>
         );
     if (signer.state === 'declined')
         return (
-            <span className="text-red-700">Declined{signer.decline_reason ? `: “${signer.decline_reason}”` : ''}</span>
+            <span className="text-danger-ink">
+                Declined{signer.decline_reason ? `: “${signer.decline_reason}”` : ''}
+            </span>
         );
     if (closed)
         return (
-            <span className="text-stone-500">
+            <span className="text-ink-3">
                 Not needed: {closed === 'withdrawn' ? 'the request was withdrawn' : 'someone declined'}
             </span>
         );
-    if (signer.state === 'viewed') return <span className="text-stone-600">Opened, not signed yet</span>;
-    return <span className="text-stone-500">Waiting</span>;
+    if (signer.state === 'viewed') return <span className="text-ink-2">Opened, not signed yet</span>;
+    return <span className="text-ink-3">Waiting</span>;
 }
 
 function Reminder({
@@ -114,20 +118,20 @@ function Reminder({
     if (signer.state === 'signed' || signer.state === 'declined') return null;
 
     return (
-        <span className="block text-xs text-stone-500">
+        <span className="block text-xs text-ink-3">
             {signer.reminded_at && <>Reminded {when(signer.reminded_at)}</>}
             {!mine && canMove && <ChangeEmail signer={signer} action={action.replace(/\/reminders$/, '/emails')} />}
             {signer.can_remind && (
                 <Form action={action} method="post" options={{ preserveScroll: true }} className="inline">
                     {({ processing }) => (
-                        <button
+                        <TextButton
                             type="submit"
                             disabled={processing}
                             title="Email them a fresh link (it replaces the earlier one)"
-                            className="ml-2 cursor-pointer underline hover:text-stone-900"
+                            className="ml-2"
                         >
                             {signer.reminded_at ? 'Remind again' : 'Send a reminder'}
-                        </button>
+                        </TextButton>
                     )}
                 </Form>
             )}
@@ -143,13 +147,9 @@ function ChangeEmail({ signer, action }: { signer: Signer; action: string }) {
     const [open, setOpen] = useState(false);
     if (!open) {
         return (
-            <button
-                type="button"
-                onClick={() => setOpen(true)}
-                className="ml-2 cursor-pointer underline hover:text-stone-900"
-            >
+            <TextButton onClick={() => setOpen(true)} className="ml-2">
                 Change email
-            </button>
+            </TextButton>
         );
     }
 
@@ -163,25 +163,20 @@ function ChangeEmail({ signer, action }: { signer: Signer; action: string }) {
         >
             {({ errors, processing }) => (
                 <>
-                    <input
+                    <TextField
+                        label={`New email for ${signer.name}`}
+                        labelHidden
+                        className="w-56"
                         type="email"
                         name="email"
                         required
                         defaultValue={signer.email ?? ''}
-                        aria-label={`New email for ${signer.name}`}
-                        className="w-56 rounded border border-stone-300 px-2 py-1 text-sm"
                     />
-                    <button
-                        type="submit"
-                        disabled={processing}
-                        className="cursor-pointer rounded bg-stone-900 px-2 py-1 text-xs text-white"
-                    >
+                    <Button type="submit" processing={processing}>
                         Send to this address
-                    </button>
-                    <button type="button" onClick={() => setOpen(false)} className="cursor-pointer underline">
-                        Cancel
-                    </button>
-                    {errors.email && <span className="w-full text-right text-red-700">{errors.email}</span>}
+                    </Button>
+                    <TextButton onClick={() => setOpen(false)}>Cancel</TextButton>
+                    {errors.email && <span className="w-full text-right text-danger-ink">{errors.email}</span>}
                 </>
             )}
         </Form>

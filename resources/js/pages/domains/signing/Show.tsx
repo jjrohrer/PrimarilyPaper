@@ -40,7 +40,7 @@ export default function Show({ copy }: Props) {
             title={copy.title}
             aside={<HashFingerprint fingerprint={copy.fingerprint} />}
         >
-            <p className="mb-6 text-sm text-stone-600">
+            <p className="mb-6 text-sm text-ink-2">
                 Sent by {copy.sent_by}.{' '}
                 <Link href={`/agreements/${copy.document_id}/signatures`} className="underline">
                     All signature requests
@@ -55,7 +55,7 @@ export default function Show({ copy }: Props) {
                     </>
                 )}
             </p>
-            <article className="space-y-3 rounded-lg border border-stone-200 bg-white p-6 leading-relaxed sm:p-8">
+            <article className="space-y-3 rounded-lg border border-line-soft bg-surface p-6 leading-relaxed sm:p-8">
                 {copy.sections.map((section) => (
                     <div key={section.id} style={{ marginLeft: `${Math.max(0, section.depth - 1) * 1.5}rem` }}>
                         <ClauseText section={section} />
@@ -70,7 +70,7 @@ export default function Show({ copy }: Props) {
                 version={copy.version}
             />
             {copy.record_number && copy.record_hash && (
-                <p className="mt-3 text-xs text-stone-500">
+                <p className="mt-3 text-xs text-ink-3">
                     The signature record is record {copy.record_number} in this agreement&apos;s signing log. Its
                     SHA-256 is <span className="font-mono break-all">{copy.record_hash}</span>.
                 </p>

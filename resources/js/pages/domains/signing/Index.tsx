@@ -1,7 +1,7 @@
 import { Form, Link } from '@inertiajs/react';
 import { useState } from 'react';
 
-import { Badge, BlankFields, Button, Card, LinkButton, Page, TextField } from '../../../ui';
+import { Badge, BlankFields, Button, Card, LinkButton, Page, TextButton, TextField } from '../../../ui';
 import { SignerList, when, type Signer } from '../../../signing/SignerList';
 
 type RequestState = 'open' | 'completed' | 'declined' | 'cancelled';
@@ -86,7 +86,7 @@ export default function Index({ signing, me }: Props) {
 
     return (
         <Page eyebrow="Signatures" title={title}>
-            <p className="mb-6 max-w-2xl text-sm text-stone-600">
+            <p className="mb-6 max-w-2xl text-sm text-ink-2">
                 {signedAll ? (
                     <>
                         Version {signedAll.version} is signed by all parties. Signed copies were emailed to every
@@ -119,7 +119,7 @@ export default function Index({ signing, me }: Props) {
 
                 {!sendable && (
                     <Card title="No published version">
-                        <p className="text-sm text-stone-600">
+                        <p className="text-sm text-ink-2">
                             Only a published version can be sent for signature.{' '}
                             <Link href={`/agreements/${id}/versions`} className="underline">
                                 Publish a version
@@ -128,7 +128,7 @@ export default function Index({ signing, me }: Props) {
                     </Card>
                 )}
                 {sendable && !open && freshVersion && signedBefore && (
-                    <p className="rounded-md bg-amber-50 px-4 py-3 text-sm text-amber-950 ring-1 ring-amber-300">
+                    <p className="rounded-md bg-warning-soft px-4 py-3 text-sm text-warning-ink ring-1 ring-warning-line">
                         Version {signedBefore.version} is signed. It remains in effect until version {sendable.version}{' '}
                         is signed by all parties.
                     </p>
@@ -232,7 +232,7 @@ function SendForm({
     return (
         <Card title={`Send version ${sendable.version} for signature`}>
             {unpublishedDrafts && (
-                <p className="mb-3 rounded-md bg-amber-50 px-3 py-2 text-sm text-amber-900 ring-1 ring-amber-300">
+                <p className="mb-3 rounded-md bg-warning-soft px-3 py-2 text-sm text-warning-ink ring-1 ring-warning-line">
                     Drafts made after version {sendable.version} are not included.{' '}
                     <Link href={`/agreements/${agreement}/versions`} className="underline">
                         Publish a new version
@@ -245,18 +245,18 @@ function SendForm({
                         {rows.map((row, index) => (
                             <fieldset
                                 key={row.key}
-                                className="grid gap-3 rounded-md border border-stone-200 p-3 sm:grid-cols-2"
+                                className="grid gap-3 rounded-md border border-line-soft p-3 sm:grid-cols-2"
                             >
                                 <legend className="flex items-center gap-2 px-1 text-sm font-semibold">
                                     Signer {index + 1}
                                     {rows.length > 1 && (
-                                        <button
-                                            type="button"
+                                        <TextButton
+                                            tone="danger"
                                             onClick={() => setRows((current) => current.filter((each) => each !== row))}
-                                            className="text-xs font-normal text-stone-500 underline hover:text-red-700"
+                                            className="text-xs font-normal"
                                         >
                                             Remove
-                                        </button>
+                                        </TextButton>
                                     )}
                                 </legend>
                                 <TextField
@@ -295,12 +295,12 @@ function SendForm({
                                     (party) => party.party === row.party && party.notice_on_cover,
                                 ) ? (
                                     <div className="text-sm">
-                                        <span className="font-medium text-stone-700">Address for notices</span>
-                                        <p className="mt-1 text-stone-600">
+                                        <span className="font-medium text-ink-2">Address for notices</span>
+                                        <p className="mt-1 text-ink-2">
                                             {row.notice_address ? (
                                                 <>
                                                     {row.notice_address}{' '}
-                                                    <span className="text-stone-500">(from the Cover Page)</span>
+                                                    <span className="text-ink-3">(from the Cover Page)</span>
                                                 </>
                                             ) : (
                                                 'Blank on the Cover Page'
@@ -335,8 +335,7 @@ function SendForm({
                             </fieldset>
                         ))}
                         {rows.length < 6 && (
-                            <button
-                                type="button"
+                            <TextButton
                                 onClick={() =>
                                     setRows((current) => [
                                         ...current,
@@ -351,10 +350,10 @@ function SendForm({
                                         },
                                     ])
                                 }
-                                className="text-sm text-stone-600 underline hover:text-stone-900"
+                                className="text-sm"
                             >
                                 + Add a signer
-                            </button>
+                            </TextButton>
                         )}
                         {sendable.unfilled.length > 0 && (
                             <BlankFields
@@ -364,8 +363,8 @@ function SendForm({
                                 action="send"
                             />
                         )}
-                        <div className="flex flex-wrap items-center justify-between gap-3 border-t border-stone-200 pt-4">
-                            <p className="font-mono text-xs break-all text-stone-500">sha256 {sendable.content_hash}</p>
+                        <div className="flex flex-wrap items-center justify-between gap-3 border-t border-line-soft pt-4">
+                            <p className="font-mono text-xs break-all text-ink-3">sha256 {sendable.content_hash}</p>
                             <Button type="submit" disabled={processing || (sendable.unfilled.length > 0 && !blankOk)}>
                                 Send for signature
                             </Button>
@@ -388,7 +387,7 @@ function RequestCard({ agreement, request, me }: { agreement: string; request: S
                 <span className="flex flex-wrap items-center gap-2">
                     Version {request.version}
                     <Badge tone={badge.tone}>{badge.label}</Badge>
-                    <span className="font-normal text-stone-500">
+                    <span className="font-normal text-ink-3">
                         sent by {request.sent_by}, {when(request.sent_at)} · {signed} of {request.signers.length} signed
                     </span>
                 </span>
@@ -413,7 +412,7 @@ function RequestCard({ agreement, request, me }: { agreement: string; request: S
             }
         >
             {request.superseded_by && (
-                <p className="mb-3 rounded-md bg-amber-50 px-3 py-2 text-sm text-amber-900 ring-1 ring-amber-300">
+                <p className="mb-3 rounded-md bg-warning-soft px-3 py-2 text-sm text-warning-ink ring-1 ring-warning-line">
                     Version {request.superseded_by} has been published since. This request is still for version{' '}
                     {request.version}; withdraw it and send again to have {request.superseded_by} signed instead.
                 </p>
@@ -432,7 +431,7 @@ function RequestCard({ agreement, request, me }: { agreement: string; request: S
                 }
             />
             <div className="mt-3 flex flex-wrap items-center justify-between gap-3">
-                <p className="font-mono text-xs break-all text-stone-500">
+                <p className="font-mono text-xs break-all text-ink-3">
                     sha256 {request.content_hash}
                     {request.record_number && (
                         <span className="font-sans"> · record {request.record_number} in the signing log</span>
@@ -463,11 +462,11 @@ function SigningLog({ agreement, log }: { agreement: string; log: Props['signing
                 </span>
             }
         >
-            <p className="mb-3 text-sm text-stone-600">
+            <p className="mb-3 text-sm text-ink-2">
                 Each record includes the SHA-256 of the previous record, so a removed or altered record breaks the
                 chain.
             </p>
-            <ol className="divide-y divide-stone-200">
+            <ol className="divide-y divide-line-soft">
                 {log.entries.map((entry) => (
                     <li key={entry.request_id} className="py-2 text-sm">
                         <span className="flex flex-wrap items-baseline justify-between gap-x-4">
@@ -477,18 +476,16 @@ function SigningLog({ agreement, log }: { agreement: string; log: Props['signing
                             </span>
                             <a
                                 href={`/agreements/${agreement}/signatures/${entry.request_id}/files/record`}
-                                className="text-stone-600 underline hover:text-stone-900"
+                                className="text-ink-2 underline hover:text-ink"
                             >
                                 Download record
                             </a>
                         </span>
-                        <span className="block font-mono text-xs break-all text-stone-500">
-                            sha256 {entry.record_hash}
-                        </span>
-                        <span className="block font-mono text-xs break-all text-stone-400">
+                        <span className="block font-mono text-xs break-all text-ink-3">sha256 {entry.record_hash}</span>
+                        <span className="block font-mono text-xs break-all text-ink-faint">
                             {entry.previous_record_hash ? `previous ${entry.previous_record_hash}` : 'first record'}
                         </span>
-                        {entry.problem && <span className="block text-red-700">{entry.problem}</span>}
+                        {entry.problem && <span className="block text-danger-ink">{entry.problem}</span>}
                     </li>
                 ))}
             </ol>

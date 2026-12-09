@@ -5,15 +5,17 @@ interface Props extends InputHTMLAttributes<HTMLInputElement> {
     name: string;
     error?: string;
     hint?: ReactNode;
+    /** (ai) Keep the label for screen readers only, where the row already says what the box is for. */
+    labelHidden?: boolean;
 }
 
 /** (ai) A labelled input with an optional hint and its validation error underneath. 16px text so phones don't zoom. */
-export function TextField({ label, name, error, hint, ...props }: Props) {
+export function TextField({ label, name, error, hint, labelHidden = false, className = '', ...props }: Props) {
     const id = useId();
     const described = [hint && `${id}-hint`, error && `${id}-error`].filter(Boolean).join(' ') || undefined;
     return (
-        <label className="block">
-            <span className="text-sm font-medium text-ink-2">{label}</span>
+        <label className={`block ${className}`}>
+            <span className={labelHidden ? 'sr-only' : 'text-sm font-medium text-ink-2'}>{label}</span>
             <input
                 {...props}
                 name={name}

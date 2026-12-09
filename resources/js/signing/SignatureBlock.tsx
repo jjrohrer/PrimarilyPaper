@@ -1,4 +1,4 @@
-import { HashFingerprint } from '../ui';
+import { HashFingerprint, SignatureLine } from '../ui';
 import type { Fingerprint } from '../ui';
 import { when, type Signer } from './SignerList';
 
@@ -29,11 +29,11 @@ export function SignatureBlock({
     version: string;
 }) {
     return (
-        <section aria-labelledby="signatures" className="mt-8 rounded-lg border border-stone-300 bg-white p-6 sm:p-8">
+        <section aria-labelledby="signatures" className="mt-8 rounded-lg border border-line bg-surface p-6 sm:p-8">
             <h2 id="signatures" className="text-lg font-semibold">
                 Signatures
             </h2>
-            <p className="mt-1 text-stone-800">
+            <p className="mt-1 text-ink">
                 By signing below, each party agrees to enter into{' '}
                 <span className="font-semibold">
                     {agreement}, version {version},
@@ -48,32 +48,34 @@ export function SignatureBlock({
             <div className="mt-6 grid gap-8 sm:grid-cols-2">
                 {signers.map((signer) => (
                     <div key={signer.id}>
-                        <p className="text-xs font-semibold tracking-wide text-stone-500 uppercase">
+                        <p className="text-xs font-semibold tracking-wide text-ink-3 uppercase">
                             {signer.party}
                             {signer.organization ? ` · ${signer.organization}` : ''}
                         </p>
-                        <p
-                            className={`mt-3 min-h-10 border-b border-stone-400 pb-1 font-serif text-2xl italic ${signer.state === 'signed' ? 'text-indigo-950' : 'text-stone-300'}`}
-                        >
-                            {signer.state === 'signed'
-                                ? signer.signed_name
-                                : signer.state === 'declined'
-                                  ? 'Declined'
-                                  : ''}
-                        </p>
-                        <p className="mt-0.5 text-[11px] tracking-wide text-stone-400 uppercase">Signature</p>
+                        <div className="mt-3">
+                            <SignatureLine
+                                state={
+                                    signer.state === 'signed'
+                                        ? 'signed'
+                                        : signer.state === 'declined'
+                                          ? 'declined'
+                                          : 'pending'
+                                }
+                                name={signer.signed_name}
+                            />
+                        </div>
                         <p className="mt-1 text-sm">
-                            <span className="text-stone-500">Name: </span>
+                            <span className="text-ink-3">Name: </span>
                             {signer.name}
                             {signer.title && `, ${signer.title}`}
-                            {signer.email && <span className="text-stone-500"> · {signer.email}</span>}
+                            {signer.email && <span className="text-ink-3"> · {signer.email}</span>}
                         </p>
                         {signer.notice_address && (
-                            <p className="text-sm whitespace-pre-line text-stone-500">
+                            <p className="text-sm whitespace-pre-line text-ink-3">
                                 Notices to: {signer.notice_address}
                             </p>
                         )}
-                        <p className="text-sm text-stone-500">
+                        <p className="text-sm text-ink-3">
                             {signer.state === 'signed' && signer.signed_at
                                 ? `Signed ${when(signer.signed_at)}`
                                 : signer.state === 'declined'
@@ -85,20 +87,20 @@ export function SignatureBlock({
             </div>
 
             {files && (
-                <div className="mt-8 border-t border-stone-200 pt-4">
-                    <p className="text-sm text-stone-600">Download and keep both files.</p>
+                <div className="mt-8 border-t border-line-soft pt-4">
+                    <p className="text-sm text-ink-2">Download and keep both files.</p>
                     <div className="mt-3 flex flex-wrap gap-2">
                         <a
                             href={files.text_url}
                             download={files.text_name}
-                            className="inline-flex items-center rounded-md bg-stone-900 px-3 py-1.5 text-sm font-medium text-white hover:bg-stone-700"
+                            className="inline-flex items-center rounded-md bg-action px-3 py-1.5 text-sm font-medium text-on-action hover:bg-action-hover"
                         >
                             ↓ Download signed text
                         </a>
                         <a
                             href={files.record_url}
                             download={files.record_name}
-                            className="inline-flex items-center rounded-md bg-white px-3 py-1.5 text-sm font-medium text-stone-900 ring-1 ring-stone-300 hover:bg-stone-100"
+                            className="inline-flex items-center rounded-md bg-surface px-3 py-1.5 text-sm font-medium text-ink ring-1 ring-line hover:bg-surface-muted"
                         >
                             ↓ Download signature record
                         </a>

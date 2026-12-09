@@ -25,9 +25,6 @@ resources/js/pages/domains/documents/Index.tsx
 resources/js/pages/domains/documents/Versions.tsx
 resources/js/pages/domains/inbox/Index.tsx
 resources/js/pages/domains/reviews/Compare.tsx
-resources/js/pages/domains/signing/Index.tsx
-resources/js/pages/domains/signing/Show.tsx
-resources/js/pages/domains/signing/Sign.tsx
 resources/js/pages/domains/suggestions/Index.tsx
 resources/js/pages/domains/teams/Index.tsx
 resources/js/pages/domains/teams/Show.tsx
@@ -38,8 +35,5 @@ resources/js/pages/domains/templates/TemplatePreview.tsx
 resources/js/pages/domains/users/AdminIndex.tsx
 resources/js/pages/domains/users/Login.tsx
 resources/js/pages/domains/users/Profile.tsx
-resources/js/pages/domains/users/ResetPassword.tsx
 resources/js/pages/domains/users/VerifyEmail.tsx
-resources/js/signing/SignatureBlock.tsx
-resources/js/signing/SignerList.tsx
 resources/js/versions/NetChanges.tsx

@@ -1,7 +1,7 @@
 import { Form, Link, router } from '@inertiajs/react';
 import { useEffect, useState } from 'react';
 
-import { Button, Card, ClauseText, Page, TextArea, TextField } from '../../../ui';
+import { Button, Card, Checkbox, ClauseText, Page, TextArea, TextButton, TextField } from '../../../ui';
 import { Decisions, type Decision } from '../../../counterparty/Decisions';
 import { StandardBadge, type StandardCheck } from '../../../verification/StandardBadge';
 import { NetChanges, type NetChange } from '../../../versions/NetChanges';
@@ -57,7 +57,7 @@ export default function Sign({ signing }: Props) {
             )}
 
             {signing.superseded_by && signing.state === 'open' && (
-                <p className="mb-4 rounded-md bg-amber-50 px-4 py-3 text-sm text-amber-950 ring-1 ring-amber-300">
+                <p className="mb-4 rounded-md bg-warning-soft px-4 py-3 text-sm text-warning-ink ring-1 ring-warning-line">
                     <span className="font-semibold">Version {signing.superseded_by} has been published.</span> This
                     request is for version {version}, shown below, which does not include changes made since. Ask{' '}
                     {sent_by} to send version {signing.superseded_by} if that is the one you mean to sign.
@@ -79,7 +79,7 @@ export default function Sign({ signing }: Props) {
                                     <Decisions decisions={signing.since_review.decisions} />
                                 </div>
                             )}
-                            <p className="text-stone-600">
+                            <p className="text-ink-2">
                                 Signing means agreeing to version {version} as it stands below. If something&apos;s
                                 still wrong, don&apos;t sign: say so from{' '}
                                 <a href={signing.since_review.review_url} className="underline">
@@ -92,14 +92,14 @@ export default function Sign({ signing }: Props) {
                 </div>
             )}
             {canSign && (
-                <p className="mb-3 text-sm text-stone-600">
+                <p className="mb-3 text-sm text-ink-2">
                     Read the agreement below; you sign at the end.{' '}
                     <a href="#sign-here" className="underline">
                         Go to signing ↓
                     </a>
                 </p>
             )}
-            <article className="space-y-3 rounded-lg border border-stone-200 bg-white p-6 leading-relaxed [overflow-wrap:anywhere] sm:p-8">
+            <article className="space-y-3 rounded-lg border border-line-soft bg-surface p-6 leading-relaxed [overflow-wrap:anywhere] sm:p-8">
                 {sections.map((section) => (
                     <div key={section.id} style={{ marginLeft: `${Math.max(0, section.depth - 1) * 1.5}rem` }}>
                         <ClauseText section={section} />
@@ -146,7 +146,7 @@ function Outcome({ state, me }: { state: Props['signing']['state']; me: Signer }
 
     return (
         <p
-            className={`mb-6 rounded-md px-4 py-3 text-sm ring-1 ${good ? 'bg-emerald-50 text-emerald-900 ring-emerald-200' : 'bg-stone-100 text-stone-700 ring-stone-200'}`}
+            className={`mb-6 rounded-md px-4 py-3 text-sm ring-1 ${good ? 'bg-success-soft text-success-ink ring-success-line' : 'bg-surface-muted text-ink-2 ring-line-soft'}`}
         >
             {text}
         </p>
@@ -201,40 +201,31 @@ function SignatureForm({
                                     error={errors.name}
                                     required
                                 />
-                                <label className="flex items-start gap-2 text-sm text-stone-700">
-                                    <input type="checkbox" name="consent" value="1" className="mt-1" required />
-                                    <span>
-                                        I agree to sign electronically, and that my typed name is my signature on
-                                        version {version} of this agreement, exactly as shown above.
-                                    </span>
-                                </label>
-                                {errors.consent && <p className="text-sm text-red-700">{errors.consent}</p>}
+                                <Checkbox
+                                    name="consent"
+                                    value="1"
+                                    required
+                                    label={`I agree to sign electronically, and that my typed name is my signature on version ${version} of this agreement, exactly as shown above.`}
+                                />
+                                {errors.consent && <p className="text-sm text-danger-ink">{errors.consent}</p>}
                                 {newer && (
-                                    <label className="flex items-start gap-2 rounded-md bg-amber-50 px-3 py-2 text-sm text-amber-950 ring-1 ring-amber-300">
-                                        <input type="checkbox" name="older" value="1" className="mt-1" required />
-                                        <span>
-                                            I am signing version {version}, not version {newer}.
-                                        </span>
-                                    </label>
+                                    <div className="rounded-md bg-warning-soft px-3 py-2 ring-1 ring-warning-line">
+                                        <Checkbox
+                                            name="older"
+                                            value="1"
+                                            required
+                                            label={`I am signing version ${version}, not version ${newer}.`}
+                                        />
+                                    </div>
                                 )}
                                 <div className="flex flex-wrap items-center justify-between gap-3">
                                     <span className="flex flex-wrap gap-4 text-sm">
-                                        <button
-                                            type="button"
-                                            onClick={() => router.post(`${action}/review`)}
-                                            className="text-stone-500 underline hover:text-stone-900"
-                                        >
+                                        <TextButton onClick={() => router.post(`${action}/review`)}>
                                             Review and propose changes
-                                        </button>
-                                        <button
-                                            type="button"
-                                            onClick={() => setDeclining(true)}
-                                            className="text-stone-500 underline hover:text-stone-900"
-                                        >
-                                            Decline to sign
-                                        </button>
+                                        </TextButton>
+                                        <TextButton onClick={() => setDeclining(true)}>Decline to sign</TextButton>
                                     </span>
-                                    <Button type="submit" disabled={processing}>
+                                    <Button type="submit" processing={processing}>
                                         Sign
                                     </Button>
                                 </div>
@@ -271,19 +262,19 @@ function ReadingBar() {
     }, []);
     if (atForm) return null;
     return (
-        <div className="fixed inset-x-0 bottom-0 z-30 border-t border-stone-200 bg-white/95 px-4 py-2 shadow-lg backdrop-blur">
+        <div className="fixed inset-x-0 bottom-0 z-30 border-t border-line-soft bg-surface/95 px-4 py-2 shadow-pop backdrop-blur">
             <div className="mx-auto flex max-w-5xl items-center gap-3 text-sm">
                 <div
-                    className="h-1.5 flex-1 overflow-hidden rounded-full bg-stone-200"
+                    className="h-1.5 flex-1 overflow-hidden rounded-full bg-line-soft"
                     role="progressbar"
                     aria-label="How much of the agreement you've scrolled through"
                     aria-valuenow={Math.round(read * 100)}
                     aria-valuemin={0}
                     aria-valuemax={100}
                 >
-                    <div className="h-full bg-stone-700" style={{ width: `${Math.round(read * 100)}%` }} />
+                    <div className="h-full bg-action-hover" style={{ width: `${Math.round(read * 100)}%` }} />
                 </div>
-                <span className="text-stone-600 tabular-nums">Read {Math.round(read * 100)}%</span>
+                <span className="text-ink-2 tabular-nums">Read {Math.round(read * 100)}%</span>
                 <a href="#sign-here" className="font-medium underline">
                     Go to signing ↓
                 </a>

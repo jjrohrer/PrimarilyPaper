@@ -63,9 +63,6 @@ impl Rules {
             for c in self.hex.captures_iter(line) {
                 found.push(at("hex colour", &c[1]));
             }
-            for m in self.control.find_iter(line) {
-                found.push(at("raw control", m.as_str()));
-            }
             for m in self.radius.find_iter(line) {
                 if !RADII.contains(&m.as_str()) {
                     found.push(at("radius", m.as_str()));
@@ -75,6 +72,17 @@ impl Rules {
                 if !SIZES.contains(&m.as_str()) {
                     found.push(at("text size", m.as_str()));
                 }
+            }
+        }
+        // (ai) Controls can span lines, so they are matched on the whole source. Hidden inputs draw nothing.
+        for m in self.control.find_iter(source) {
+            let tag = &source[m.start()
+                ..source[m.start()..]
+                    .find('>')
+                    .map_or(source.len(), |end| m.start() + end)];
+            if !tag.contains(r#"type="hidden""#) {
+                let line = source[..m.start()].matches('\n').count() + 1;
+                found.push(format!("{line}: raw control `{}`", m.as_str()));
             }
         }
         found
@@ -182,6 +190,7 @@ fn the_rules_catch_what_they_should() {
     assert!(caught(r#"style={{ color: '#1e3c70' }}"#));
     assert!(caught(r#"<button onClick={go}>"#));
     assert!(caught(r#"<input type="checkbox" />"#));
+    assert!(caught("<input\n    type=\"email\"\n/>"));
     assert!(caught(r#"<div className="rounded-xl">"#));
     assert!(caught(r#"<div className="rounded">"#));
     assert!(caught(r#"<h1 className="text-2xl">"#));
@@ -193,6 +202,7 @@ fn the_rules_catch_what_they_should() {
     assert!(!caught(r##"<a href="#block-abc">"##));
     assert!(!caught(r##"<a href="#add-change">"##));
     assert!(!caught(r#"<Button variant="secondary">"#));
+    assert!(!caught("<input\n    type=\"hidden\"\n    name=\"x\"\n/>"));
     assert!(!caught(r#"<p className="text-warning-ink border-warning-line">"#));
 }
 
