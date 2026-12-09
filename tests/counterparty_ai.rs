@@ -789,13 +789,13 @@ async fn decisions_say_what_the_published_version_actually_says(app: Application
         .await?
         .unwrap();
 
-    // (ai) Accepted into a draft, not yet published: plainly accepted, nothing to correct.
+    // (ai) Accepted into a draft, not yet published: it says so, so they don't expect it in the newest version.
     let page = format!("/agreements/{}/review-invitations", started.id);
     app.get(&page)
         .acting_as(&started.user)
         .await
         .assert_inertia()
-        .equals("review.invitations.0.decisions.0.outcome", "accepted");
+        .equals("review.invitations.0.decisions.0.outcome", "accepted_not_published");
 
     // (ai) Then the sender edits the accepted field and takes the rejected one's wording, and publishes.
     publish_field(&app, &started, "cover-party-1", "Acme Holdings LLC").await?;
@@ -917,7 +917,8 @@ async fn counsel_names_the_signer_and_notice_addresses_come_from_the_cover_page(
         .equals("signing.sendable.named_signer.email", "pat@globex.test")
         .equals("signing.sendable.named_signer.title", "CEO")
         .equals("signing.sendable.named_signer.organization", "Globex")
-        .equals("signing.sendable.parties.1.notice_address", "legal@globex.test");
+        .equals("signing.sendable.parties.1.notice_address", "legal@globex.test")
+        .equals("signing.sendable.parties.1.notice_on_cover", true);
     Ok(())
 }
 

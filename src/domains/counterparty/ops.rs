@@ -367,6 +367,7 @@ pub async fn send_update(
                 line.push_str(&format!(" (accepted with changes; now reads: {})", clip(now)))
             }
             (Outcome::Adopted, _) => line.push_str(" (adopted in the published text)"),
+            (Outcome::AcceptedNotPublished, _) => line.push_str(" (not yet published)"),
             _ => {}
         }
         line
@@ -400,7 +401,12 @@ pub async fn send_update(
             } else {
                 invitation.content_hash.clone()
             },
-            accepted: pick(&[Outcome::Accepted, Outcome::AcceptedWithChanges, Outcome::Adopted]),
+            accepted: pick(&[
+                Outcome::Accepted,
+                Outcome::AcceptedNotPublished,
+                Outcome::AcceptedWithChanges,
+                Outcome::Adopted,
+            ]),
             declined: pick(&[Outcome::NotAccepted]),
             open: pick(&[Outcome::Open]),
             note: note.map(str::trim).filter(|note| !note.is_empty()).map(str::to_string),

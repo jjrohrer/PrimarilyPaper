@@ -187,13 +187,22 @@ function Reviewing({ review }: Props) {
                     </Card>
                 </div>
             )}
-            <p className="mb-6 max-w-2xl text-sm text-stone-600">
-                Use <span className="font-medium">Propose a change</span> beside a section to propose new wording.
-                {standard && ` The ${standard} standard terms are amended through Changes, not edited.`}{' '}
-                <Link href={`${action}/printout`} className="underline">
-                    Printout and PDF
-                </Link>
-            </p>
+            {review.signed ? (
+                <p className="mb-6 max-w-2xl rounded-md bg-stone-100 px-4 py-3 text-sm text-stone-700 ring-1 ring-stone-200">
+                    Version {version} is signed by all parties. This review is closed. No response is needed.{' '}
+                    <Link href={`${action}/printout`} className="underline">
+                        Printout and PDF
+                    </Link>
+                </p>
+            ) : (
+                <p className="mb-6 max-w-2xl text-sm text-stone-600">
+                    Use <span className="font-medium">Propose a change</span> beside a section to propose new wording.
+                    {standard && ` The ${standard} standard terms are amended through Changes, not edited.`}{' '}
+                    <Link href={`${action}/printout`} className="underline">
+                        Printout and PDF
+                    </Link>
+                </p>
+            )}
 
             {review.standard_check && (
                 <div className="mb-4">
@@ -211,6 +220,7 @@ function Reviewing({ review }: Props) {
                         <ClauseText section={section} />
                         {section.kind !== 'title' &&
                             !isCredit(section) &&
+                            !review.signed &&
                             (drafting === section.id ? (
                                 <ProposalForm
                                     section={section}

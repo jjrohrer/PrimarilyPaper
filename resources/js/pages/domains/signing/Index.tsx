@@ -40,7 +40,13 @@ interface Props {
         sendable: {
             version: string;
             content_hash: string;
-            parties: { party: string; organization: string | null; person: boolean; notice_address: string | null }[];
+            parties: {
+                party: string;
+                organization: string | null;
+                person: boolean;
+                notice_address: string | null;
+                notice_on_cover: boolean;
+            }[];
             unfilled: string[];
             /** (ai) Who a reviewer said will sign for their side: their row starts from it. */
             named_signer: { name: string; email: string; title: string | null; organization: string | null } | null;
@@ -285,14 +291,31 @@ function SendForm({
                                     error={errors[`signers.${index}.title`]}
                                     autoComplete="off"
                                 />
-                                <TextField
-                                    label="Address for notices (optional)"
-                                    name={`signers[${index}][notice_address]`}
-                                    value={row.notice_address}
-                                    onChange={(event) => change(row.key, { notice_address: event.target.value })}
-                                    error={errors[`signers.${index}.notice_address`]}
-                                    autoComplete="off"
-                                />
+                                {sendable.parties.some(
+                                    (party) => party.party === row.party && party.notice_on_cover,
+                                ) ? (
+                                    <div className="text-sm">
+                                        <span className="font-medium text-stone-700">Address for notices</span>
+                                        <p className="mt-1 text-stone-600">
+                                            {row.notice_address || 'Blank on the Cover Page'}{' '}
+                                            <span className="text-stone-500">(from the Cover Page)</span>
+                                        </p>
+                                        <input
+                                            type="hidden"
+                                            name={`signers[${index}][notice_address]`}
+                                            value={row.notice_address}
+                                        />
+                                    </div>
+                                ) : (
+                                    <TextField
+                                        label="Address for notices (optional)"
+                                        name={`signers[${index}][notice_address]`}
+                                        value={row.notice_address}
+                                        onChange={(event) => change(row.key, { notice_address: event.target.value })}
+                                        error={errors[`signers.${index}.notice_address`]}
+                                        autoComplete="off"
+                                    />
+                                )}
                                 <TextField
                                     label="Email"
                                     type="email"

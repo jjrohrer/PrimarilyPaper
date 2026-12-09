@@ -40,10 +40,12 @@ pub async fn page(viewer: &User, team_id: Uuid, document_id: Uuid) -> laravel::R
                 .map(|field| {
                     let party = field.heading.clone().unwrap_or_default();
                     let address = format!("{party} Notice Address");
+                    let on_cover = fields
+                        .iter()
+                        .find(|other| other.heading.as_deref() == Some(address.as_str()));
                     PartyDto {
-                        notice_address: fields
-                            .iter()
-                            .find(|other| other.heading.as_deref() == Some(address.as_str()))
+                        notice_on_cover: on_cover.is_some(),
+                        notice_address: on_cover
                             .map(|other| other.text.trim().to_string())
                             .filter(|text| !text.is_empty()),
                         organization: Some(super::short_name(&field.text)).filter(|text| !text.is_empty()),
@@ -60,6 +62,7 @@ pub async fn page(viewer: &User, team_id: Uuid, document_id: Uuid) -> laravel::R
                     organization: None,
                     person: false,
                     notice_address: None,
+                    notice_on_cover: false,
                 })
                 .collect()
         };

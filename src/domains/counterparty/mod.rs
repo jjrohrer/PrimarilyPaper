@@ -102,6 +102,8 @@ pub struct DecisionDto {
 pub enum Outcome {
     /// (ai) Accepted, and published as proposed.
     Accepted,
+    /// (ai) Accepted into a draft that hasn't been published yet.
+    AcceptedNotPublished,
     /// (ai) Accepted, then edited before publishing: the published text differs.
     AcceptedWithChanges,
     /// (ai) Not accepted as a suggestion, but the published text says what they proposed.

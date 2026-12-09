@@ -145,6 +145,9 @@ pub struct PartyDto {
     pub person: bool,
     /// (ai) The Cover Page's "<Party> Notice Address", where it has one: the signer form starts from it.
     pub notice_address: Option<String>,
+    /// (ai) The Cover Page has a notice address field for this party: it is the one source, so the signer form shows
+    /// it rather than taking a second address (which could contradict a blank field).
+    pub notice_on_cover: bool,
 }
 
 /// (ai) What would be sent for signature right now: the newest published version.

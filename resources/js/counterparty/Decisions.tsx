@@ -7,13 +7,14 @@ export interface Decision {
     reason: string;
     status: 'open' | 'accepted' | 'rejected' | 'superseded';
     /** (ai) Judged against the newest published version, so it never claims more than the agreement says. */
-    outcome: 'accepted' | 'accepted_with_changes' | 'adopted' | 'not_accepted' | 'open';
+    outcome: 'accepted' | 'accepted_not_published' | 'accepted_with_changes' | 'adopted' | 'not_accepted' | 'open';
     /** (ai) What the published version says, where that isn't what they proposed. */
     published_text: string | null;
 }
 
 const badge: Record<Decision['outcome'], { tone: 'neutral' | 'info' | 'concern'; label: string }> = {
     accepted: { tone: 'info', label: 'Accepted' },
+    accepted_not_published: { tone: 'info', label: 'Accepted · not yet published' },
     accepted_with_changes: { tone: 'concern', label: 'Accepted with changes' },
     adopted: { tone: 'info', label: 'Adopted' },
     not_accepted: { tone: 'neutral', label: 'Not accepted' },

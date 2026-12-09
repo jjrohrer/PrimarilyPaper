@@ -423,12 +423,10 @@ pub(super) async fn decisions(
                     };
                     let outcome = match suggestion.status {
                         SuggestionStatus::Open => Outcome::Open,
-                        // (ai) Published as proposed, or accepted into a draft not yet published: nothing to correct.
-                        SuggestionStatus::Accepted
-                            if !reword || reads_as_proposed(&published) || reads_as_proposed(&latest) =>
-                        {
-                            Outcome::Accepted
-                        }
+                        SuggestionStatus::Accepted if !reword || reads_as_proposed(&published) => Outcome::Accepted,
+                        // (ai) Accepted into a draft not yet published: say so, so they don't expect it in the
+                        // newest version (a lawyer asked).
+                        SuggestionStatus::Accepted if reads_as_proposed(&latest) => Outcome::AcceptedNotPublished,
                         SuggestionStatus::Accepted if in_published.is_some() => Outcome::AcceptedWithChanges,
                         SuggestionStatus::Accepted => Outcome::Accepted,
                         _ if reword && reads_as_proposed(&published) => Outcome::Adopted,

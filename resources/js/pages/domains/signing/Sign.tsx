@@ -56,6 +56,13 @@ export default function Sign({ signing }: Props) {
                 </div>
             )}
 
+            {signing.superseded_by && signing.state === 'open' && (
+                <p className="mb-4 rounded-md bg-amber-50 px-4 py-3 text-sm text-amber-950 ring-1 ring-amber-300">
+                    <span className="font-semibold">Version {signing.superseded_by} has been published.</span> This
+                    request is for version {version}, shown below, which does not include changes made since. Ask{' '}
+                    {sent_by} to send version {signing.superseded_by} if that is the one you mean to sign.
+                </p>
+            )}
             {signing.since_review && (
                 <div className="mb-6">
                     <Card title={`Since you reviewed version ${signing.since_review.since}`}>
@@ -90,13 +97,6 @@ export default function Sign({ signing }: Props) {
                     <a href="#sign-here" className="underline">
                         Go to signing ↓
                     </a>
-                </p>
-            )}
-            {signing.superseded_by && signing.state === 'open' && (
-                <p className="mb-4 rounded-md bg-amber-50 px-4 py-3 text-sm text-amber-950 ring-1 ring-amber-300">
-                    <span className="font-semibold">Version {signing.superseded_by} has been published.</span> This
-                    request is for version {version}, shown below, which does not include changes made since. Ask{' '}
-                    {sent_by} to send version {signing.superseded_by} if that is the one you mean to sign.
                 </p>
             )}
             <article className="space-y-3 rounded-lg border border-stone-200 bg-white p-6 leading-relaxed [overflow-wrap:anywhere] sm:p-8">

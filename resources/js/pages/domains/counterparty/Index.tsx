@@ -128,7 +128,12 @@ export default function Index({ review }: Props) {
                     <Card title="Sent for review">
                         <ul className="divide-y divide-stone-200">
                             {invitations.map((invitation) => (
-                                <InvitationRow key={invitation.id} agreement={id} invitation={invitation} />
+                                <InvitationRow
+                                    key={invitation.id}
+                                    agreement={id}
+                                    invitation={invitation}
+                                    closed={invitation.version === signed_version}
+                                />
                             ))}
                         </ul>
                     </Card>
@@ -138,7 +143,16 @@ export default function Index({ review }: Props) {
     );
 }
 
-function InvitationRow({ agreement, invitation }: { agreement: string; invitation: Invitation }) {
+/** (ai) `closed`: the version under review is signed by all parties, so the request needs no more action. */
+function InvitationRow({
+    agreement,
+    invitation,
+    closed,
+}: {
+    agreement: string;
+    invitation: Invitation;
+    closed: boolean;
+}) {
     return (
         <li className="space-y-1 py-3 text-sm">
             <div className="flex flex-wrap items-center gap-2">
@@ -147,7 +161,7 @@ function InvitationRow({ agreement, invitation }: { agreement: string; invitatio
                     {invitation.organization && ` (${invitation.organization})`}
                 </span>
                 <span className="text-stone-500">{invitation.email}</span>
-                <Status invitation={invitation} />
+                {closed ? <Badge>Closed: signed</Badge> : <Status invitation={invitation} />}
             </div>
             <p className="text-stone-500">
                 Requested by {invitation.invited_by} {when(invitation.sent_at)} · reviewing version {invitation.version}
@@ -171,10 +185,10 @@ function InvitationRow({ agreement, invitation }: { agreement: string; invitatio
                     )}
                 </div>
             )}
-            {!invitation.withdrawn_at && (invitation.decisions.length > 0 || invitation.newer_version) && (
+            {!closed && !invitation.withdrawn_at && (invitation.decisions.length > 0 || invitation.newer_version) && (
                 <Update agreement={agreement} invitation={invitation} />
             )}
-            {!invitation.withdrawn_at && <Actions agreement={agreement} invitation={invitation} />}
+            {!closed && !invitation.withdrawn_at && <Actions agreement={agreement} invitation={invitation} />}
         </li>
     );
 }
