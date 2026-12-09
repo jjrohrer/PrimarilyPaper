@@ -14,6 +14,7 @@ import {
     ModalButtons,
     SectionRef,
     SegmentedControl,
+    SiteFooter,
     StatusBanner,
     Table,
     TextField,
@@ -243,6 +244,12 @@ export default function Showcase({ fingerprint }: { fingerprint: Fingerprint }) 
                 use="The one pointer to the public checker (/verify): on the home page, Agreements and the Inbox."
             >
                 <CheckCopyLink />
+            </Entry>
+            <Entry
+                name="SiteFooter"
+                use="The footer on public pages: copyright, Terms, Privacy, Contact, Verify, source."
+            >
+                <SiteFooter />
             </Entry>
             <Entry
                 name="FoldedFingerprint"

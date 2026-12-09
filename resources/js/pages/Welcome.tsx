@@ -1,6 +1,6 @@
 import { Link, usePage } from '@inertiajs/react';
 
-import { Card, CheckCopyLink, CopyBox, HashFingerprint, LinkButton, Wordmark } from '../ui';
+import { Card, CheckCopyLink, CopyBox, SiteFooter, HashFingerprint, LinkButton, Wordmark } from '../ui';
 import type { Fingerprint, SharedProps } from '../ui';
 
 interface Props {
@@ -100,16 +100,7 @@ export default function Welcome({ sample_clause, fingerprint }: Props) {
                 </section>
             </main>
 
-            <footer className="border-t border-stone-200 py-6 text-center text-xs text-stone-500">
-                © 2026 PrincipallyPaper · Prototype ·{' '}
-                <a href="/verify" className="underline">
-                    Verify a copy
-                </a>{' '}
-                ·{' '}
-                <a href="https://github.com/jjrohrer/PrimarilyPaper" className="underline">
-                    Source code
-                </a>
-            </footer>
+            <SiteFooter />
         </div>
     );
 }

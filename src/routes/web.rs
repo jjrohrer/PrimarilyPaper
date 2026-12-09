@@ -5,13 +5,16 @@ use laravel::rate_limit::Limit;
 
 use crate::domains::users::{admin, auth_pages, profile, verification_pages};
 use crate::domains::{
-    access, counterparty, design_language, documents, inbox, reviews, signing, suggestions, teams, templates,
+    access, counterparty, design_language, documents, inbox, legal, reviews, signing, suggestions, teams, templates,
     verification,
 };
 use crate::http::handlers::welcome;
 
 pub fn routes(route: &mut Router) {
     route.get("/", welcome::show);
+    route.get("/terms", legal::pages::terms);
+    route.get("/privacy", legal::pages::privacy);
+    route.get("/contact", legal::pages::contact);
     route.get("/.well-known/oauth-protected-resource", access::protected_resource);
     route.get(
         "/.well-known/oauth-protected-resource/api/mcp",

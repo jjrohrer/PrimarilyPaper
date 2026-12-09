@@ -4,6 +4,7 @@ pub mod design_language;
 pub mod documents;
 pub mod hashing;
 pub mod inbox;
+pub mod legal;
 pub mod mcp;
 pub mod reviews;
 pub mod signing;

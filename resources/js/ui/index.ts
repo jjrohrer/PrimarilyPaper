@@ -16,6 +16,7 @@ export { MoreMenu } from './MoreMenu';
 export { Page } from './Page';
 export { SectionRef } from './SectionRef';
 export { SegmentedControl } from './SegmentedControl';
+export { SiteFooter } from './SiteFooter';
 export { flash, SlideOver } from './SlideOver';
 export { StatusBanner } from './StatusBanner';
 export { Table } from './Table';
