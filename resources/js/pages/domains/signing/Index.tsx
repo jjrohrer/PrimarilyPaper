@@ -65,6 +65,7 @@ export default function Index({ signing, me }: Props) {
     // (ai) Once this version has gone out, the send form folds away under the status: a usability test found a
     // founder about to send a signed agreement again. A newer published version opens it again.
     const signedAll = !open ? requests.find((request) => request.state === 'completed') : undefined;
+    const signedBefore = requests.find((request) => request.state === 'completed');
     const freshVersion = !requests.some((request) => request.version === sendable?.version);
     const [sendingAgain, setSendingAgain] = useState(false);
 
@@ -110,6 +111,13 @@ export default function Index({ signing, me }: Props) {
                             first.
                         </p>
                     </Card>
+                )}
+                {sendable && !open && freshVersion && signedBefore && (
+                    <p className="rounded-md bg-amber-50 px-4 py-3 text-sm text-amber-950 ring-1 ring-amber-300">
+                        Everyone signed version {signedBefore.version}. Sending {sendable.version} asks them all to sign
+                        it as the new agreement: {signedBefore.version} stays in force until everyone signs{' '}
+                        {sendable.version}, and stays if they don&apos;t.
+                    </p>
                 )}
                 {sendable && !open && freshVersion && (
                     <SendForm agreement={id} sendable={sendable} unpublishedDrafts={unpublished_drafts} me={me} />

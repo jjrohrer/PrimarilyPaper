@@ -68,6 +68,13 @@ pub struct NewSignerDto {
     pub notice_address: Option<String>,
 }
 
+/// (ai) Where an agreement's newest signature request stands, and for which version, for the agreement list.
+#[derive(Clone, Debug, PartialEq, Serialize)]
+pub struct SigningStateDto {
+    pub state: RequestState,
+    pub version: String,
+}
+
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize)]
 #[serde(rename_all = "snake_case")]
 pub enum RequestState {

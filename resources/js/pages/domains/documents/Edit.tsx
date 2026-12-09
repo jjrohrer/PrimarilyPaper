@@ -42,7 +42,16 @@ type SaveState =
  * started from, and a one-line summary. Saves go one at a time; changes made while one is in flight are combined
  * into the next. If someone else saved first, the server refuses, and the editor reloads the latest version.
  */
-export default function Edit({ editor, history }: { editor: EditorProps; history?: SectionRevision[] | null }) {
+export default function Edit({
+    editor,
+    history,
+    signed_version,
+}: {
+    editor: EditorProps;
+    history?: SectionRevision[] | null;
+    /** (ai) The newest version everyone signed, if any. */
+    signed_version: string | null;
+}) {
     const [view, setView] = useState<View>('editor');
     const [state, setState] = useState<SaveState>({
         kind: 'opened',
@@ -165,7 +174,13 @@ export default function Edit({ editor, history }: { editor: EditorProps; history
 
     return (
         <Page
-            eyebrow={editor.published ? `Editing · published ${editor.published}` : 'Editing · not yet published'}
+            eyebrow={
+                signed_version
+                    ? `Editing · ${signed_version} is signed`
+                    : editor.published
+                      ? `Editing · published ${editor.published}`
+                      : 'Editing · not yet published'
+            }
             title={editor.title}
             aside={
                 <div className="flex flex-col items-end gap-2">
@@ -179,6 +194,13 @@ export default function Edit({ editor, history }: { editor: EditorProps; history
                 </div>
             }
         >
+            {signed_version && (
+                <p className="mb-4 rounded-md bg-amber-50 px-4 py-3 text-sm text-amber-950 ring-1 ring-amber-300">
+                    <span className="font-semibold">Version {signed_version} is signed by everyone.</span> What you
+                    change here becomes a new version. It changes nothing for anyone until you publish it and everyone
+                    signs it again; until then, the signed {signed_version} is the agreement.
+                </p>
+            )}
             <p className="mb-4 text-sm text-stone-600">
                 Every edit saves straight away, for your team only. The other side sees it once you publish. Each
                 section&apos;s history shows who changed what.

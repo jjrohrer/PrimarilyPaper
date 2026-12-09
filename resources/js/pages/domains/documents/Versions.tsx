@@ -1,6 +1,7 @@
 import { Form, Link, router } from '@inertiajs/react';
 
 import { Badge, Button, Card, LinkButton, Page } from '../../../ui';
+import { when } from '../../../signing/SignerList';
 import { NetChanges, type NetChange } from '../../../versions/NetChanges';
 
 interface Publication {
@@ -18,6 +19,8 @@ interface Publication {
 }
 
 interface Props {
+    /** (ai) The newest version everyone signed, if any. */
+    signed_version: string | null;
     publications: {
         id: string;
         title: string;
@@ -38,7 +41,7 @@ interface Props {
  * (ai) An agreement's versions. Authors make as many drafts as they like; publishing collapses them into one
  * version that readers see, described only by its net change, section by section.
  */
-export default function Versions({ publications }: Props) {
+export default function Versions({ publications, signed_version }: Props) {
     const { id, title, pending, published, current_version_id, current_content_hash, comparison } = publications;
     // (ai) The newest published version whose text the agreement reads as right now, if any.
     const current = published.find((publication) => publication.content_hash === current_content_hash);
@@ -57,6 +60,13 @@ export default function Versions({ publications }: Props) {
             {published.length > 0 && !pending && (
                 <div className="mb-6">
                     <Card title={`Version ${published[0].number} is published. What next?`}>
+                        {signed_version && signed_version !== published[0].number && (
+                            <p className="mb-3 text-sm text-amber-950">
+                                Version {signed_version} is still the signed agreement. {published[0].number} replaces
+                                it only once everyone signs {published[0].number}; if they don&apos;t, {signed_version}{' '}
+                                stays in force.
+                            </p>
+                        )}
                         <div className="flex flex-wrap items-center gap-3">
                             <LinkButton href={`/agreements/${id}/signatures`}>Send for signature →</LinkButton>
                             <LinkButton href={`/agreements/${id}/review-invitations`} variant="secondary">
@@ -75,6 +85,12 @@ export default function Versions({ publications }: Props) {
                             : `Ready to publish: what changed since ${pending.since ?? 'the last version'}`
                     }
                 >
+                    {signed_version && (
+                        <p className="mb-3 rounded-md bg-amber-50 px-3 py-2 text-sm text-amber-950 ring-1 ring-amber-300">
+                            Version {signed_version} is signed by everyone. Publishing makes a new version; it
+                            doesn&apos;t change the signed agreement until everyone signs the new one.
+                        </p>
+                    )}
                     {published.length === 0 ? (
                         <p className="mb-3 text-sm text-stone-600">
                             This will be the first version the other side sees. After publishing, you can send it for
@@ -199,8 +215,7 @@ export default function Versions({ publications }: Props) {
                                     <Badge tone="info">{publication.number}</Badge>
                                     {publication.major && publication.number !== '1.0' && <Badge>Major</Badge>}
                                     <span className="font-normal text-stone-500">
-                                        {publication.published_by ?? 'Someone'} ·{' '}
-                                        {new Date(publication.published_at).toLocaleString()}
+                                        {publication.published_by ?? 'Someone'} · {when(publication.published_at)}
                                         {publication.collapsed_count > 0 &&
                                             ` · from ${publication.collapsed_count} saved draft${publication.collapsed_count === 1 ? '' : 's'}`}
                                     </span>
@@ -252,6 +267,14 @@ function RollBack({ agreement, base, publication }: { agreement: string; base: s
                         type="submit"
                         variant="secondary"
                         disabled={processing}
+                        onClick={(event) => {
+                            if (
+                                !window.confirm(
+                                    `Bring back version ${publication.number}'s text as a new draft? Your current text stays in the history, and nothing changes for anyone until you publish.`,
+                                )
+                            )
+                                event.preventDefault();
+                        }}
                         title={`Saves version ${publication.number}'s text as a new draft; publish it to make it official`}
                     >
                         Roll back to {publication.number}

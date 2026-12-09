@@ -7,7 +7,7 @@ use std::collections::{HashMap, HashSet};
 
 use serde::Serialize;
 
-use super::blocks::{self, Block, CompiledDto, Span};
+use super::blocks::{self, Block, BlockKind, CompiledDto, Effect, Span};
 use super::diff::{self, WordChangeDto};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize)]
@@ -109,10 +109,31 @@ fn cite(compiled: &CompiledDto, id: &str) -> Option<String> {
         .iter()
         .find(|section| section.id == id)
         .map(|section| {
-            section
-                .reference
-                .clone()
-                .unwrap_or_else(|| section.text.chars().take(40).collect())
+            // (ai) How a reader finds it: "Section 6.2", "Cover Page: Purpose", "Change 1 (adds to Section 6)";
+            // never words cut off mid-way.
+            if let Some(reference) = &section.reference {
+                return reference.clone();
+            }
+            match (section.kind, &section.heading, &section.label, &section.amends) {
+                (BlockKind::Field, Some(heading), _, _) => format!("Cover Page: {heading}"),
+                (BlockKind::Change, _, Some(label), Some(amends)) => {
+                    let effect = match amends.effect {
+                        Effect::Replaces => "replaces",
+                        Effect::AddsTo => "adds to",
+                        Effect::Removes => "removes",
+                    };
+                    format!("{label} ({effect} {})", amends.reference)
+                }
+                (_, Some(heading), _, _) => heading.clone(),
+                _ => {
+                    let words: Vec<&str> = section.text.split_whitespace().collect();
+                    if words.len() > 8 {
+                        format!("{}…", words[..8].join(" "))
+                    } else {
+                        words.join(" ")
+                    }
+                }
+            }
         })
 }
 

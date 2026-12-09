@@ -69,6 +69,20 @@ pub async fn page(team_id: Uuid, document_id: Uuid) -> laravel::Result<Option<Re
     }))
 }
 
+/// (ai) The invitation this agreement already has for this email, if it wasn't withdrawn: asking the same person
+/// again continues it (an update) rather than starting a second, separate request.
+pub async fn existing(team_id: Uuid, document_id: Uuid, email: &str) -> laravel::Result<Option<Uuid>> {
+    Ok(ReviewInvitation::query()
+        .filter(ReviewInvitation::team_id.eq(team_id))
+        .filter(ReviewInvitation::document_id.eq(document_id))
+        .filter(ReviewInvitation::email.eq(email.trim().to_lowercase()))
+        .filter(ReviewInvitation::withdrawn_at.is_null())
+        .order_by(ReviewInvitation::created_at.desc())
+        .first()
+        .await?
+        .map(|invitation| invitation.id))
+}
+
 /// (ai) Every review request sent to this person's email, newest first, with where it stands.
 pub async fn shared_with(user: &User) -> laravel::Result<Vec<super::SharedDto>> {
     let mut shared = Vec::new();

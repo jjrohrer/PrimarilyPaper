@@ -677,3 +677,36 @@ async fn versions_compare_the_newest_with_the_last_major_or_any_earlier_one(app:
 
     Ok(())
 }
+
+#[laravel::test]
+async fn inviting_the_same_person_again_continues_their_review(app: Application) -> laravel::Result<()> {
+    let mail = mail::fake();
+    let started = start_nda(&app).await?;
+    publish(&app, &started).await?;
+    invite(&app, &started).await.assert_redirect();
+    let token = token_of(&mail.queued::<ReviewInvitationEmail>()[0].mailable().url);
+    app.post(format!("/review/{token}"))
+        .json(json!({ "ready": true }))
+        .await
+        .assert_redirect();
+    publish_with(&app, &started, "Acme Holdings, Inc.").await?;
+
+    invite(&app, &started).await.assert_session_has(
+        "status",
+        "They already had a review request, so we sent an update on it instead, with a fresh link and what changed since they last looked.",
+    );
+    assert_eq!(mail.queued::<ReviewInvitationEmail>().len(), 1, "no second invitation");
+    let update = mail.queued::<ReviewUpdateEmail>();
+    assert_eq!(update.len(), 1);
+    app.get(format!("/review/{}", token_of(&update[0].mailable().url)))
+        .await
+        .assert_inertia()
+        .equals("review.changes_since.since", "1.0");
+    app.get(format!("/agreements/{}/review-invitations", started.id))
+        .acting_as(&started.user)
+        .await
+        .assert_inertia()
+        .has_count("review.invitations", 1);
+
+    Ok(())
+}

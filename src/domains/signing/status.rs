@@ -230,7 +230,7 @@ pub(super) fn short(number: &str) -> String {
 }
 
 /// (ai) Where each of the team's agreements stands on signing, for the agreement list: the newest request's state.
-pub async fn states_for(team_id: Uuid) -> laravel::Result<std::collections::HashMap<Uuid, RequestState>> {
+pub async fn states_for(team_id: Uuid) -> laravel::Result<std::collections::HashMap<Uuid, super::SigningStateDto>> {
     let mut states = std::collections::HashMap::new();
     for request in SignatureRequest::query()
         .filter(SignatureRequest::team_id.eq(team_id))
@@ -240,7 +240,13 @@ pub async fn states_for(team_id: Uuid) -> laravel::Result<std::collections::Hash
     {
         let state = request.state();
         if state != RequestState::Cancelled {
-            states.insert(request.document_id, state);
+            states.insert(
+                request.document_id,
+                super::SigningStateDto {
+                    state,
+                    version: request.version,
+                },
+            );
         }
     }
 
@@ -404,6 +410,18 @@ fn files(request: &SignatureRequest, base: &str) -> Option<SignedFilesDto> {
         record_name: record::record_name(request),
         record_url: format!("{base}/files/record"),
     })
+}
+
+/// (ai) The newest version of this agreement that everyone signed ("1.0"), if any: the agreement in force until a
+/// later version is signed by everyone.
+pub async fn signed_version(document_id: Uuid) -> laravel::Result<Option<String>> {
+    Ok(SignatureRequest::query()
+        .filter(SignatureRequest::document_id.eq(document_id))
+        .filter(SignatureRequest::completed_at.is_not_null())
+        .order_by(SignatureRequest::completed_at.desc())
+        .first()
+        .await?
+        .map(|request| request.version))
 }
 
 /// (ai) Whether this email was asked to sign this exact version (on any of its requests).

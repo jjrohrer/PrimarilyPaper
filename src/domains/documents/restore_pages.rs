@@ -23,7 +23,10 @@ pub async fn store(
         .or_abort(404)?;
 
     Ok(match outcome {
-        Ok(saved) => Redirect::back().with("status", format!("Restored. Saved as draft {}.", saved.version)),
+        Ok(_) => Redirect::back().with(
+            "status",
+            "Restored that version's text as a draft. Nothing changes for anyone until you publish it.",
+        ),
         Err(refusal) => Redirect::back().with("status", refusal.to_string()),
     })
 }

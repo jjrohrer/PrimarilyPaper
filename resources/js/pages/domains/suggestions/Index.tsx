@@ -209,7 +209,9 @@ function Comments({ cluster, action }: { cluster: Cluster; action: string }) {
     );
 }
 
-/** (ai) "2.1.0" reads as "2.1", the way versions are numbered everywhere else; a draft keeps its third part. */
+/** (ai) "2.1.0" reads as "2.1", the way versions are numbered everywhere else; a draft after 2.1 reads as such. */
 function short(version: string): string {
-    return version.replace(/\.0$/, '');
+    const [major, minor, draft] = version.split('.');
+    if (draft === undefined || draft === '0') return `${major}.${minor}`;
+    return `${major}.${minor} + unpublished changes`;
 }

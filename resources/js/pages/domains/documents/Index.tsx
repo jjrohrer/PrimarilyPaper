@@ -57,7 +57,7 @@ export default function AgreementsIndex({
     agreements: Agreement[];
     archived: Agreement[];
     /** (ai) Each agreement's newest signature request, by agreement id (withdrawn ones left out). */
-    signatures: Record<string, SigningState>;
+    signatures: Record<string, { state: SigningState; version: string }>;
     /** (ai) Agreements waiting for the viewer's own signature, on any team. */
     to_sign: ToSign[];
     to_review: ToReview[];
@@ -162,23 +162,28 @@ export default function AgreementsIndex({
                     </Card>
                 </>
             ) : (
-                <Table head={['Title', 'Published', 'Draft', 'Hash', '']}>
+                <Table head={['Title', 'Published', '']}>
                     {agreements.map((agreement) => (
                         <tr key={agreement.id}>
                             <td className="px-3 py-2 font-medium">
                                 {agreement.title}
                                 {signatures[agreement.id] && (
                                     <span className="ml-2 align-middle">
-                                        <Badge tone={signingBadge[signatures[agreement.id]].tone}>
-                                            {signingBadge[signatures[agreement.id]].label}
+                                        <Badge tone={signingBadge[signatures[agreement.id].state].tone}>
+                                            {signingBadge[signatures[agreement.id].state].label}{' '}
+                                            {signatures[agreement.id].version}
                                         </Badge>
                                     </span>
                                 )}
                             </td>
-                            <td className="px-3 py-2 tabular-nums">{agreement.published ?? '—'}</td>
-                            <td className="px-3 py-2 text-stone-500 tabular-nums">{agreement.version}</td>
-                            <td className="px-3 py-2 font-mono text-xs text-stone-500">
-                                {agreement.content_hash.slice(0, 16)}…
+                            <td className="px-3 py-2 tabular-nums">
+                                {agreement.published ?? '—'}
+                                {agreement.published !== null && agreement.version !== `${agreement.published}.0` && (
+                                    <span className="block text-xs text-stone-500">+ unpublished changes</span>
+                                )}
+                                {agreement.published === null && (
+                                    <span className="block text-xs text-stone-500">draft only</span>
+                                )}
                             </td>
                             <td className="space-x-4 px-3 py-2 text-right whitespace-nowrap">
                                 <Link href={`/agreements/${agreement.id}/edit`} className="font-medium underline">

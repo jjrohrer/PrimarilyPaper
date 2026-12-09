@@ -30,7 +30,12 @@ pub async fn index(
         .await?
         .or_abort(404)?;
 
-    Ok(inertia::render("domains/documents/Versions", props! { publications }))
+    let signed_version = crate::domains::signing::status::signed_version(agreement).await?;
+
+    Ok(inertia::render(
+        "domains/documents/Versions",
+        props! { publications, signed_version },
+    ))
 }
 
 pub async fn store(

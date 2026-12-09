@@ -452,7 +452,7 @@ async fn a_signer_with_an_account_signs_inside_the_app(app: Application) -> lara
         .unwrap()
         .to_string();
     let list = app.get("/agreements").acting_as(&started.user).await.assert_inertia();
-    list.equals(format!("signatures.{}", started.id).as_str(), "open")
+    list.equals(format!("signatures.{}.state", started.id).as_str(), "open")
         .equals("to_sign.0.title", "Acme NDA")
         .equals("to_sign.0.party", "");
     let signer = list
@@ -839,6 +839,15 @@ async fn the_last_signature_says_everyone_has_signed(app: Application) -> larave
             "status",
             "Signed. Everyone has now signed: the signed copy is below, and it's on its way by email.",
         );
+
+    // (ai) From now on the editor and Versions say that edits make a new version that needs signing again.
+    for page in ["edit", "versions"] {
+        app.get(format!("/agreements/{}/{page}", started.id))
+            .acting_as(&started.user)
+            .await
+            .assert_inertia()
+            .equals("signed_version", "1.0");
+    }
 
     Ok(())
 }

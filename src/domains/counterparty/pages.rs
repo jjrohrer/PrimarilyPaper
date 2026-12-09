@@ -36,6 +36,17 @@ pub async fn store(
     Valid(form): Valid<NewInvitation>,
 ) -> laravel::Result<Redirect> {
     let team = member_team(&user, agreement).await?;
+    // (ai) Already invited: send an update on that request instead, so they keep one thread with "what changed".
+    if let Some(existing) = status::existing(team, agreement, &form.email).await? {
+        let message = match ops::send_update(team, agreement, existing, &user, form.message.as_deref())
+            .await?
+            .or_abort(404)?
+        {
+            Ok(()) => "They already had a review request, so we sent an update on it instead, with a fresh link and what changed since they last looked.".to_string(),
+            Err(refusal) => refusal.to_string(),
+        };
+        return Ok(Redirect::back().with("status", message));
+    }
     let invitation = NewInvitationDto {
         name: form.name,
         email: form.email,
