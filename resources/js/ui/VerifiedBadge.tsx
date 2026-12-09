@@ -42,10 +42,10 @@ export function VerifiedBadge({
     }, [fingerprint.text, fingerprint.hash]);
 
     const look = {
-        checking: { label: 'Checking…', tone: 'bg-stone-100 text-stone-600 ring-stone-300' },
-        verified: { label: 'Fingerprint matches', tone: 'bg-emerald-50 text-emerald-900 ring-emerald-300' },
-        mismatch: { label: 'Fingerprint mismatch', tone: 'bg-red-50 text-red-800 ring-red-300' },
-        unchecked: { label: 'Fingerprint', tone: 'bg-stone-100 text-stone-700 ring-stone-300' },
+        checking: { label: 'Checking…', tone: 'bg-surface-muted text-ink-2 ring-line' },
+        verified: { label: 'Fingerprint matches', tone: 'bg-success-soft text-success-ink ring-success-line' },
+        mismatch: { label: 'Fingerprint mismatch', tone: 'bg-danger-soft text-danger-ink ring-danger-line' },
+        unchecked: { label: 'Fingerprint', tone: 'bg-surface-muted text-ink-2 ring-line' },
     }[check];
 
     return (
@@ -67,9 +67,9 @@ export function VerifiedBadge({
                 id={tip}
                 role="tooltip"
                 hidden={!open}
-                className={`absolute z-30 w-80 ${above ? 'bottom-full left-0 mb-2' : 'right-0 mt-2'} max-w-[calc(100vw-2rem)] rounded-md bg-white p-3 text-left text-xs leading-relaxed text-stone-700 shadow-lg ring-1 ring-stone-200`}
+                className={`absolute z-30 w-80 ${above ? 'bottom-full left-0 mb-2' : 'right-0 mt-2'} max-w-[calc(100vw-2rem)] rounded-md bg-surface p-3 text-left text-xs leading-relaxed text-ink-2 shadow-pop ring-1 ring-line-soft`}
             >
-                <span className="block font-semibold text-stone-900">
+                <span className="block font-semibold text-ink">
                     {check === 'verified'
                         ? 'Fingerprint checked in your browser'
                         : check === 'mismatch'
@@ -89,7 +89,7 @@ export function VerifiedBadge({
                             ? 'The fingerprint identifies the exact text. To check a copy against it, use Verify a copy.'
                             : 'This browser cannot compute SHA-256 (Web Crypto is unavailable), so the fingerprint was not checked.')}
                 </span>
-                <span className="mt-2 block font-mono text-[12px] break-all text-stone-900">{fingerprint.hash}</span>
+                <span className="mt-2 block font-mono text-xs break-all text-ink">{fingerprint.hash}</span>
                 <Link href={`/verify/${fingerprint.hash}`} className="mt-2 inline-block underline">
                     Verify a copy
                 </Link>

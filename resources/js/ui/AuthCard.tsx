@@ -10,19 +10,19 @@ export function AuthCard({ title, children, footer }: { title: string; children:
     const { status, warning } = usePage<SharedProps>().props;
 
     return (
-        <div className="flex min-h-screen items-center justify-center bg-stone-50 px-4 text-stone-900">
+        <div className="flex min-h-screen items-center justify-center bg-surface-muted px-4 text-ink">
             <div className="w-full max-w-sm">
                 <div className="mb-6 text-center">
                     <Wordmark size="large" />
-                    <p className="mt-1 text-sm text-stone-500">Contracts you can check yourself.</p>
+                    <p className="mt-1 text-sm text-ink-3">Contracts you can check yourself.</p>
                 </div>
-                <div className="rounded-lg border border-stone-300 bg-white p-6">
-                    <h1 className="mb-4 text-xl font-semibold">{title}</h1>
+                <div className="rounded-lg border border-line bg-surface p-6">
+                    <h1 className="mb-4 text-lg font-semibold">{title}</h1>
                     <StatusBanner message={warning} tone="warning" />
                     <StatusBanner message={status} />
                     {children}
                 </div>
-                {footer && <div className="mt-4 text-center text-sm text-stone-600">{footer}</div>}
+                {footer && <div className="mt-4 text-center text-sm text-ink-2">{footer}</div>}
             </div>
         </div>
     );

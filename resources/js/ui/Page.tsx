@@ -20,20 +20,20 @@ export function Page({ title, eyebrow, aside, children }: Props) {
     const { viewer, current_team, teams, inbox_unread } = usePage<SharedProps>().props;
 
     return (
-        <div className="min-h-screen bg-stone-50 text-stone-900">
+        <div className="min-h-screen bg-paper text-ink">
             {viewer && (
-                <nav className="border-b border-stone-200 bg-white">
+                <nav className="border-b border-line-soft bg-surface">
                     <div className="mx-auto flex max-w-6xl items-center gap-x-3 px-4 py-3 text-sm sm:gap-x-5 sm:px-6">
                         <Wordmark href="/agreements" />
-                        <Link href="/agreements" className="text-stone-600 hover:text-stone-900">
+                        <Link href="/agreements" className="text-ink-2 hover:text-ink">
                             Agreements
                         </Link>
                         {/* (ai) On a phone, Teams and Admin move into the account menu so the bar stays one line. */}
-                        <Link href="/teams" className="hidden text-stone-600 hover:text-stone-900 sm:inline">
+                        <Link href="/teams" className="hidden text-ink-2 hover:text-ink sm:inline">
                             Teams
                         </Link>
                         {viewer.is_admin && (
-                            <Link href="/admin/users" className="hidden text-stone-600 hover:text-stone-900 sm:inline">
+                            <Link href="/admin/users" className="hidden text-ink-2 hover:text-ink sm:inline">
                                 Admin
                             </Link>
                         )}
@@ -47,9 +47,9 @@ export function Page({ title, eyebrow, aside, children }: Props) {
             )}
             <Toast />
             <div className="mx-auto max-w-6xl px-4 py-8 sm:px-6">
-                <header className="mb-8 flex flex-wrap items-start justify-between gap-6 border-b border-stone-200 pb-6">
+                <header className="mb-8 flex flex-wrap items-start justify-between gap-6 border-b border-line-soft pb-6">
                     <div className="min-w-0">
-                        {eyebrow && <p className="text-sm text-stone-500">{eyebrow}</p>}
+                        {eyebrow && <p className="text-sm text-ink-3">{eyebrow}</p>}
                         <h1 className="mt-1 text-3xl font-semibold tracking-tight">{title}</h1>
                     </div>
                     {aside}
@@ -65,13 +65,13 @@ function InboxBell({ unread }: { unread: number }) {
     const label = unread > 0 ? `Inbox, ${unread} unread` : 'Inbox';
 
     return (
-        <Link href="/inbox" aria-label={label} title={label} className="relative text-stone-600 hover:text-stone-900">
+        <Link href="/inbox" aria-label={label} title={label} className="relative text-ink-2 hover:text-ink">
             <svg aria-hidden viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth="1.6" className="size-5">
                 <path d="M10 3a4.5 4.5 0 0 0-4.5 4.5v2.4c0 .8-.3 1.6-.8 2.2L4 13h12l-.7-.9a3.5 3.5 0 0 1-.8-2.2V7.5A4.5 4.5 0 0 0 10 3Z" />
                 <path d="M8.2 15.5a1.9 1.9 0 0 0 3.6 0" strokeLinecap="round" />
             </svg>
             {unread > 0 && (
-                <span className="absolute -top-1.5 -right-2 min-w-4 rounded-full bg-indigo-600 px-1 text-center text-[10px] leading-4 font-semibold text-white tabular-nums">
+                <span className="absolute -top-1.5 -right-2 min-w-4 rounded-full bg-accent px-1 text-center text-xs leading-4 font-semibold text-on-action tabular-nums">
                     {unread > 9 ? '9+' : unread}
                 </span>
             )}
@@ -88,7 +88,7 @@ function TeamChip({ name }: { name: string }) {
         <Link
             href="/switch-team"
             title={`Working in ${name}. Switch team`}
-            className="flex max-w-28 items-center gap-1.5 rounded-full sm:max-w-48 bg-indigo-50 px-2.5 py-1 text-xs font-medium text-indigo-900 ring-1 ring-indigo-200 hover:bg-indigo-100"
+            className="flex max-w-28 items-center gap-1.5 rounded-full sm:max-w-48 bg-accent-soft px-2.5 py-1 text-xs font-medium text-accent-strong ring-1 ring-accent-line hover:bg-accent-line/40"
         >
             <svg
                 aria-hidden
@@ -128,7 +128,7 @@ function AccountMenu({ name, canSwitch, admin }: { name: string; canSwitch: bool
             document.removeEventListener('keydown', close);
         };
     }, [open]);
-    const item = 'block w-full px-3 py-1.5 text-left text-stone-700 hover:bg-stone-100';
+    const item = 'block w-full px-3 py-1.5 text-left text-ink-2 hover:bg-surface-muted';
 
     return (
         <div ref={box} className="relative">
@@ -137,7 +137,7 @@ function AccountMenu({ name, canSwitch, admin }: { name: string; canSwitch: bool
                 aria-haspopup="menu"
                 aria-expanded={open}
                 onClick={() => setOpen(!open)}
-                className="flex min-w-0 items-center gap-1 text-stone-600 hover:text-stone-900"
+                className="flex min-w-0 items-center gap-1 text-ink-2 hover:text-ink"
             >
                 <span className="max-w-24 truncate sm:max-w-none">{name}</span>
                 <svg aria-hidden viewBox="0 0 20 20" fill="currentColor" className="size-4">
@@ -147,7 +147,7 @@ function AccountMenu({ name, canSwitch, admin }: { name: string; canSwitch: bool
             {open && (
                 <div
                     role="menu"
-                    className="absolute right-0 z-30 mt-2 w-44 rounded-md border border-stone-200 bg-white py-1 text-sm shadow-lg"
+                    className="absolute right-0 z-30 mt-2 w-44 rounded-md border border-line-soft bg-surface py-1 text-sm shadow-pop"
                 >
                     <Link role="menuitem" href="/profile" className={item} onClick={() => setOpen(false)}>
                         Profile
@@ -175,7 +175,7 @@ function AccountMenu({ name, canSwitch, admin }: { name: string; canSwitch: bool
                         href="/logout"
                         method="post"
                         as="button"
-                        className={`${item} border-t border-stone-100`}
+                        className={`${item} border-t border-line-soft`}
                     >
                         Sign out
                     </Link>

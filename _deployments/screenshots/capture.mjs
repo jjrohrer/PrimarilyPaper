@@ -27,18 +27,22 @@ const outDir = `storage/screenshots/${phase.toLowerCase()}`;
 const only = process.argv.slice(2);
 
 // (ai) `find` names a page whose URL holds an id: open `from`, then follow the first link matching the pattern.
-// `prepare` runs on the loaded page before the shot, for a state one click away (an open panel); keep it to clicks.
+// `swap` rewrites the found path (a sibling page with no link of its own). `prepare` runs on the loaded page before the shot, for a state one click away (an open panel); keep it to clicks.
 const pages = [
     { slug: 'welcome', title: 'Welcome', path: '/', guest: true },
     { slug: 'login', title: 'Sign in', path: '/login', guest: true },
     { slug: 'register', title: 'Sign up', path: '/register', guest: true },
     { slug: 'forgot-password', title: 'Forgot password', path: '/forgot-password', guest: true },
     { slug: 'agreements', title: 'Agreements', path: '/agreements' },
-    { slug: 'reviews', title: 'Reviews', find: { from: '/agreements', link: /\/agreements\/[^/]+\/reviews$/ } },
+    {
+        slug: 'reviews',
+        title: 'Reviews',
+        find: { from: '/agreements', link: /\/agreements\/[^/]+\/edit$/, swap: [/edit$/, 'reviews'] },
+    },
     {
         slug: 'suggestions',
         title: 'Suggestions',
-        find: { from: '/agreements', link: /\/agreements\/[^/]+\/suggestions$/ },
+        find: { from: '/agreements', link: /\/agreements\/[^/]+\/edit$/, swap: [/edit$/, 'suggestions'] },
     },
     {
         slug: 'agreement-edit',
@@ -68,6 +72,20 @@ const pages = [
     { slug: 'admin-ui', title: 'Admin › Design language', path: '/admin/ui' },
     { slug: 'editor-mockup', title: 'Admin › Block editor mockup', path: '/admin/ui/editor' },
     { slug: 'admin-mail', title: 'Admin › Design language › Emails', path: '/admin/ui/mail' },
+    { slug: 'inbox', title: 'Inbox', path: '/inbox' },
+    { slug: 'verify', title: 'Verify a copy', path: '/verify', guest: true },
+    { slug: 'terms', title: 'Terms', path: '/terms', guest: true },
+    {
+        slug: 'signing',
+        title: 'Signatures',
+        find: { from: '/agreements', link: /\/agreements\/[^/]+\/signatures$/ },
+    },
+    { slug: 'sign', title: 'Sign', find: { from: '/inbox', link: /^\/signatures\/[^/]+$/ } },
+    {
+        slug: 'review-request',
+        title: 'Review request',
+        find: { from: '/inbox', link: /^\/review-requests\/[^/]+$/ },
+    },
 ].filter((page) => only.length === 0 || only.includes(page.slug));
 
 mkdirSync(outDir, { recursive: true });
@@ -80,7 +98,15 @@ await signIn(await member.newPage());
 
 for (const page of pages) {
     const tab = await (page.guest ? guest : member).newPage();
-    const url = page.path ?? (page.start ? await start(tab, page.start) : await resolve(tab, page.find));
+    let url;
+    try {
+        url = page.path ?? (page.start ? await start(tab, page.start) : await resolve(tab, page.find));
+    } catch (error) {
+        if (!page.find) throw error;
+        console.log(`skipped ${page.slug}: ${error.message}`);
+        await tab.close();
+        continue;
+    }
     await tab.goto(baseUrl + url, { waitUntil: 'networkidle' });
     await page.prepare?.(tab);
     await addBanner(tab, `${phase} — ${effort} — ${date} — ${page.title}`);
@@ -110,12 +136,12 @@ async function start(tab, template) {
     return new URL(tab.url()).pathname;
 }
 
-async function resolve(tab, { from, link }) {
+async function resolve(tab, { from, link, swap }) {
     await tab.goto(baseUrl + from, { waitUntil: 'networkidle' });
     const hrefs = await tab.$$eval('a[href]', (anchors) => anchors.map((a) => new URL(a.href).pathname));
     const found = hrefs.find((href) => link.test(href));
     if (!found) throw new Error(`no link matching ${link} on ${from}; is the database seeded?`);
-    return found;
+    return swap ? found.replace(...swap) : found;
 }
 
 async function addBanner(tab, text) {

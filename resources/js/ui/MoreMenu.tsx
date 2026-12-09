@@ -68,7 +68,7 @@ export function MoreMenu({ label = 'More', children }: { label?: string; childre
                         setOpen(true);
                     }
                 }}
-                className="cursor-pointer text-stone-500 underline hover:text-stone-900"
+                className="cursor-pointer text-ink-3 underline hover:text-ink"
             >
                 {label} ▾
             </button>
@@ -78,7 +78,7 @@ export function MoreMenu({ label = 'More', children }: { label?: string; childre
                     role="menu"
                     onKeyDown={move}
                     onClick={() => setOpen(false)}
-                    className="absolute right-0 z-20 mt-1 flex min-w-40 flex-col rounded-md bg-white py-1 text-left shadow-lg ring-1 ring-stone-200 [&>*]:px-3 [&>*]:py-1.5 [&>*]:text-left [&>*:hover]:bg-stone-100"
+                    className="absolute right-0 z-20 mt-1 flex min-w-40 flex-col rounded-md bg-surface py-1 text-left shadow-pop ring-1 ring-line-soft [&>*]:px-3 [&>*]:py-1.5 [&>*]:text-left [&>*:hover]:bg-surface-muted"
                 >
                     {children}
                 </span>

@@ -9,14 +9,14 @@ export const CHANGES_INTRO =
 
 export function ClauseText({ section }: { section: Section }) {
     if (section.kind === 'title') {
-        return <h2 className="text-xl font-semibold">{section.text}</h2>;
+        return <h2 className="text-lg font-semibold">{section.text}</h2>;
     }
 
     if (section.kind === 'field') {
         return (
             <p id={`block-${section.id}`} className="scroll-mt-6 leading-relaxed">
                 <span className="mr-1 font-semibold">{section.heading}:</span>
-                {section.text || <span className="text-amber-700">not filled in</span>}
+                {section.text || <span className="text-warning-ink">not filled in</span>}
             </p>
         );
     }

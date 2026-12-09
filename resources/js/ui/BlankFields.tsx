@@ -14,7 +14,7 @@ export function BlankFields({
     action?: 'publish' | 'send';
 }) {
     return (
-        <div className="w-full rounded-md bg-amber-50 px-3 py-2 text-sm text-amber-950 ring-1 ring-amber-300">
+        <div className="w-full rounded-md bg-warning-soft px-3 py-2 text-sm text-warning-ink ring-1 ring-warning-line">
             <p>
                 {fields.length === 1 ? 'This Cover Page field is blank' : 'These Cover Page fields are blank'}:{' '}
                 <span className="font-medium">{fields.join(', ')}</span>. Blank fields appear as “not filled in” in the{' '}

@@ -32,7 +32,7 @@ export function FileDrop({
                 if (file) onFile(file);
             }}
             className={`flex cursor-pointer flex-col items-center justify-center gap-1 rounded-lg border-2 border-dashed px-4 py-8 text-center text-sm transition-colors ${
-                over ? 'border-stone-500 bg-stone-100' : 'border-stone-300 bg-white hover:border-stone-400'
+                over ? 'border-ink-3 bg-surface-muted' : 'border-line bg-surface hover:border-line'
             }`}
         >
             {children}

@@ -12,10 +12,10 @@ export function WordDiff({ words }: { words: WordChange[] }) {
                     {index > 0 && ' '}
                     {word.change === 'same' && word.text}
                     {word.change === 'removed' && (
-                        <del className="bg-red-50 text-red-800 decoration-red-400">{word.text}</del>
+                        <del className="bg-danger-soft text-danger-ink decoration-danger-line">{word.text}</del>
                     )}
                     {word.change === 'added' && (
-                        <ins className="bg-emerald-50 text-emerald-900 underline decoration-emerald-400">
+                        <ins className="bg-success-soft text-success-ink underline decoration-success-line">
                             {word.text}
                         </ins>
                     )}

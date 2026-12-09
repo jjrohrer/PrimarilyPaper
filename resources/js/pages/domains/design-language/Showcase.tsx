@@ -2,7 +2,17 @@ import { Link } from '@inertiajs/react';
 import { useState, type ReactNode } from 'react';
 
 import {
+    AskAi,
+    AuthCard,
     Badge,
+    Callout,
+    Checkbox,
+    CopyBox,
+    EmptyState,
+    SignatureLine,
+    SlideOver,
+    TextButton,
+    Toast,
     BlankFields,
     Button,
     Card,
@@ -99,6 +109,35 @@ function SegmentedDemo() {
     );
 }
 
+function SlideOverDemo() {
+    const [open, setOpen] = useState(false);
+    return (
+        <>
+            <Button variant="secondary" onClick={() => setOpen(true)}>
+                Open a panel
+            </Button>
+            <SlideOver open={open} onClose={() => setOpen(false)} eyebrow="Section 2.2" title="Version history">
+                <p className="text-sm text-ink-2">Each change to this section, newest first.</p>
+            </SlideOver>
+        </>
+    );
+}
+
+function ProcessingDemo() {
+    const [busy, setBusy] = useState(false);
+    return (
+        <Button
+            processing={busy}
+            onClick={() => {
+                setBusy(true);
+                window.setTimeout(() => setBusy(false), 1500);
+            }}
+        >
+            {busy ? 'Sending…' : 'Send for signature'}
+        </Button>
+    );
+}
+
 function Entry({ name, use, children }: { name: string; use: string; children: ReactNode }) {
     return (
         <div className="grid gap-4 border-b border-stone-200 py-6 md:grid-cols-[14rem_minmax(0,1fr)]">
@@ -139,16 +178,6 @@ export default function Showcase({ fingerprint }: { fingerprint: Fingerprint }) 
 
             <Entry name="Page" use="The frame for every screen: title, optional eyebrow, optional aside.">
                 <p className="text-sm text-stone-600">This page itself.</p>
-            </Entry>
-            <Entry
-                name="Button"
-                use="The only button. Primary for the one main action on a screen; danger for destructive ones."
-            >
-                <div className="flex flex-wrap gap-2">
-                    <Button>Save</Button>
-                    <Button variant="secondary">Cancel</Button>
-                    <Button variant="danger">Disable</Button>
-                </div>
             </Entry>
             <Entry name="LinkButton" use="A link styled as a Button, for actions that open another page.">
                 <div className="flex flex-wrap gap-2">
@@ -322,6 +351,90 @@ export default function Showcase({ fingerprint }: { fingerprint: Fingerprint }) 
                 <HashFingerprint fingerprint={fingerprint} />
                 <div className="mt-4">
                     <HashFingerprint fingerprint={fingerprint} paper />
+                </div>
+            </Entry>
+            <Entry
+                name="Button"
+                use="Variants: primary (one per screen), secondary, quiet (Cancel, dismissals), danger. Processing disables it and shows a spinner."
+            >
+                <div className="flex flex-wrap items-center gap-3">
+                    <Button>Send for signature</Button>
+                    <Button variant="secondary">Add a signer</Button>
+                    <Button variant="quiet">Cancel</Button>
+                    <Button variant="danger">Archive agreement</Button>
+                    <ProcessingDemo />
+                </div>
+            </Entry>
+            <Entry
+                name="TextButton"
+                use="A small action in a row or sentence, drawn as underlined text. With href it is a link."
+            >
+                <p className="flex flex-wrap gap-4 text-sm">
+                    <TextButton>Send a reminder</TextButton>
+                    <TextButton href="/agreements">Show all</TextButton>
+                    <TextButton tone="danger">Remove</TextButton>
+                </p>
+            </Entry>
+            <Entry
+                name="Checkbox"
+                use="A checkbox and its label on one line. Consent boxes are never ticked in advance."
+            >
+                <Checkbox name="sample_read" label="I have read version 1.1 of this agreement" />
+                <Checkbox
+                    name="sample_blank"
+                    className="mt-3"
+                    label="Send with these fields blank"
+                    hint="Purpose and Governing law are blank on the Cover Page."
+                />
+            </Entry>
+            <Entry
+                name="Callout"
+                use="Answers a question and says what to do next. Tones: success, warning, danger, info, neutral."
+            >
+                <div className="space-y-3">
+                    <Callout tone="success" title="Genuine: this matches version 1.1 signed by both parties.">
+                        <p>The fingerprint of the copy matches the signed record.</p>
+                    </Callout>
+                    <Callout tone="warning" title="Look closer: this text differs from every signed version." />
+                    <Callout tone="danger" title="Don't rely on this copy." />
+                    <Callout tone="info" title="Counsel can review before you sign." />
+                    <Callout title="We don't have a record of this text." />
+                </div>
+            </Entry>
+            <Entry name="EmptyState" use="What an empty list shows, and the one action that fills it.">
+                <EmptyState title="No agreements yet" action={<Button>New agreement</Button>}>
+                    Agreements your team drafts or is sent appear here.
+                </EmptyState>
+            </Entry>
+            <Entry name="SignatureLine" use="A typed signature in serif italic, in signature ink, on a rule.">
+                <div className="grid max-w-xl gap-8 sm:grid-cols-2">
+                    <SignatureLine state="signed" name="Sam Rivera" />
+                    <SignatureLine state="pending" />
+                </div>
+            </Entry>
+            <Entry
+                name="Toast"
+                use="The note after an action, at the bottom right. Success fades after 4 s, warnings after 8 s."
+            >
+                <div className="space-y-2">
+                    <Toast sample={{ text: 'Archived.', tone: 'success' }} />
+                    <Toast sample={{ text: 'Too many attempts. Try again in a minute.', tone: 'warning' }} />
+                </div>
+            </Entry>
+            <Entry name="SlideOver" use="A panel from the right for detail one step away (a section's history).">
+                <SlideOverDemo />
+            </Entry>
+            <Entry name="CopyBox" use="Text to copy exactly, such as a command or a hash.">
+                <CopyBox text="shasum -a 256 agreement.txt" />
+            </Entry>
+            <Entry name="AskAi" use="Instructions for running a review or suggestions with your own AI tool.">
+                <AskAi title="Ask your AI to review" task="review" />
+            </Entry>
+            <Entry name="AuthCard" use="The frame for sign-in, sign-up and password pages.">
+                <div className="max-h-96 overflow-auto rounded-lg border border-line">
+                    <AuthCard title="Sign in" footer="New here? Create an account">
+                        <TextField label="Email" name="sample_email" type="email" />
+                    </AuthCard>
                 </div>
             </Entry>
         </Page>

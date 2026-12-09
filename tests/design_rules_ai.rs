@@ -38,7 +38,10 @@ struct Rules {
 impl Rules {
     fn new() -> Self {
         Self {
-            palette: Regex::new(&format!(r"\b[a-z-]+-(?:{PALETTE})-\d{{2,3}}(?:/\d+)?\b|\b(?:text|bg|border|ring|fill|stroke)-(?:white|black)\b")).unwrap(),
+            palette: Regex::new(&format!(
+                r"\b[a-z-]+-(?:{PALETTE})-\d{{2,3}}(?:/\d+)?\b|\b(?:text|bg|border|ring|fill|stroke)-(?:white|black)\b"
+            ))
+            .unwrap(),
             arbitrary: Regex::new(r"\b[a-z-]+-\[[^\]\s]+\]").unwrap(),
             hex: Regex::new(r#"['"\s:(](#(?:[0-9a-fA-F]{6}|[0-9a-fA-F]{3}))(?:['";,)\s]|$)"#).unwrap(),
             control: Regex::new(r"<(?:button|input|textarea|select)\b").unwrap(),
@@ -97,7 +100,9 @@ fn kit_components() -> Vec<String> {
     export
         .captures_iter(&index)
         .flat_map(|c| c[1].split(',').map(|n| n.trim().to_string()).collect::<Vec<_>>())
-        .filter(|name| name.chars().next().is_some_and(|c| c.is_ascii_uppercase()) && name.chars().any(|c| c.is_ascii_lowercase()))
+        .filter(|name| {
+            name.chars().next().is_some_and(|c| c.is_ascii_uppercase()) && name.chars().any(|c| c.is_ascii_lowercase())
+        })
         .collect()
 }
 
@@ -151,7 +156,11 @@ fn screens_use_the_kit_and_the_tokens() {
     let mut problems = Vec::new();
     for (key, list) in &found {
         if !listed.contains(key) {
-            problems.push(format!("{key} breaks the design rules ({} findings), first: {}", list.len(), list[0]));
+            problems.push(format!(
+                "{key} breaks the design rules ({} findings), first: {}",
+                list.len(),
+                list[0]
+            ));
         }
     }
     for key in &listed {
@@ -178,9 +187,46 @@ fn the_rules_catch_what_they_should() {
     assert!(caught(r#"<h1 className="text-2xl">"#));
     assert!(caught(r#"<p className="text-white">"#));
 
-    assert!(!caught(r#"<p className="text-ink-2 bg-surface-muted rounded-md text-sm">"#));
+    assert!(!caught(
+        r#"<p className="text-ink-2 bg-surface-muted rounded-md text-sm">"#
+    ));
     assert!(!caught(r##"<a href="#block-abc">"##));
     assert!(!caught(r##"<a href="#add-change">"##));
     assert!(!caught(r#"<Button variant="secondary">"#));
     assert!(!caught(r#"<p className="text-warning-ink border-warning-line">"#));
+}
+
+#[test]
+fn tokens_css_is_generated_from_tokens_json() {
+    let json: serde_json::Value =
+        serde_json::from_str(&fs::read_to_string("resources/design/tokens.json").unwrap()).unwrap();
+    let css = fs::read_to_string("resources/css/tokens.css").unwrap();
+    let mut missing = Vec::new();
+    for token in json["color"]["tokens"].as_array().unwrap() {
+        for theme in ["light", "dark"] {
+            let line = format!(
+                "--color-{}: {};",
+                token["name"].as_str().unwrap(),
+                token["value"][theme].as_str().unwrap()
+            );
+            if !css.contains(&line) {
+                missing.push(line);
+            }
+        }
+    }
+    for token in json["radius"]["tokens"].as_array().unwrap() {
+        let line = format!(
+            "--{}: {};",
+            token["name"].as_str().unwrap(),
+            token["value"].as_str().unwrap()
+        );
+        if !css.contains(&line) {
+            missing.push(line);
+        }
+    }
+    assert!(
+        missing.is_empty(),
+        "tokens.css is out of step with tokens.json; run `npm run tokens`. Missing:\n{}",
+        missing.join("\n")
+    );
 }

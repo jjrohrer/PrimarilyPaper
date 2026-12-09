@@ -34,7 +34,7 @@ export function Modal({
             onClick={(event) => {
                 if (event.target === dialog.current) onClose();
             }}
-            className="m-auto w-full max-w-md rounded-lg border border-stone-300 bg-white p-0 text-stone-900 shadow-xl backdrop:bg-stone-900/30"
+            className="m-auto w-full max-w-md rounded-lg border border-line bg-surface p-0 text-ink shadow-modal backdrop:bg-ink/30"
         >
             {open && (
                 <div className="p-5">
@@ -44,7 +44,7 @@ export function Modal({
                             type="button"
                             aria-label="Close"
                             onClick={onClose}
-                            className="rounded px-1 text-stone-500 hover:bg-stone-100 hover:text-stone-900"
+                            className="rounded-sm px-1 text-ink-3 hover:bg-surface-muted hover:text-ink"
                         >
                             ✕
                         </button>
@@ -71,14 +71,14 @@ export function ModalButtons({
             <button
                 type="button"
                 onClick={onCancel}
-                className="rounded-md px-3 py-2 text-sm font-medium text-stone-700 hover:bg-stone-100"
+                className="rounded-md px-3 py-2 text-sm font-medium text-ink-2 hover:bg-surface-muted"
             >
                 Cancel
             </button>
             <button
                 type="submit"
                 disabled={processing}
-                className="rounded-md bg-stone-900 px-3 py-2 text-sm font-medium text-white hover:bg-stone-700 disabled:opacity-50"
+                className="rounded-md bg-action px-3 py-2 text-sm font-medium text-on-action hover:bg-action-hover disabled:opacity-50"
             >
                 {processing ? 'Saving…' : label}
             </button>

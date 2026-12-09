@@ -20,7 +20,7 @@ export function HashFingerprint({ fingerprint, paper = false, showArt = true, wh
         return (
             <div className="flex min-w-0 flex-wrap items-center gap-2">
                 <VerifiedBadge fingerprint={fingerprint} what={what} />
-                <span className="font-mono text-xs break-all text-stone-500" title={fingerprint.hash}>
+                <span className="font-mono text-xs break-all text-ink-3" title={fingerprint.hash}>
                     sha256 {fingerprint.hash.slice(0, 16)}…
                 </span>
             </div>
@@ -34,20 +34,20 @@ export function HashFingerprint({ fingerprint, paper = false, showArt = true, wh
                     {fingerprint.swatches.map((swatch) => (
                         <span
                             key={swatch.hex}
-                            className="rounded px-1.5 py-1 text-center font-mono text-xs font-semibold"
+                            className="rounded-sm px-1.5 py-1 text-center font-mono text-xs font-semibold"
                             style={{ backgroundColor: swatch.color, color: swatch.dark ? '#fff' : '#111' }}
                         >
                             {swatch.hex}
                         </span>
                     ))}
                 </div>
-                <p className="mt-1 font-mono text-[11px] break-all text-stone-500">sha256 {fingerprint.hash}</p>
+                <p className="mt-1 font-mono text-xs break-all text-ink-3">sha256 {fingerprint.hash}</p>
                 <div className="mt-2 print:hidden">
                     <VerifiedBadge fingerprint={fingerprint} what={what} above />
                 </div>
             </div>
             {showArt && (
-                <pre className="rounded border border-stone-300 bg-white px-2 py-1 font-mono text-[11px] leading-tight">
+                <pre className="rounded-sm border border-line bg-surface px-2 py-1 font-mono text-xs leading-tight">
                     {fingerprint.randomart}
                 </pre>
             )}

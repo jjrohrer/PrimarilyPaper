@@ -47,8 +47,3 @@ resources/js/signing/SignerList.tsx
 resources/js/verification/StandardBadge.tsx
 resources/js/verification/Verdict.tsx
 resources/js/versions/NetChanges.tsx
-showcase:AskAi
-showcase:AuthCard
-showcase:CopyBox
-showcase:SlideOver
-showcase:Toast

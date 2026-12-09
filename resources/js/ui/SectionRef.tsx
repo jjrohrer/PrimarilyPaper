@@ -13,7 +13,7 @@ export function SectionRef({ target, label }: { target: string; label: string })
                 event.preventDefault();
                 jumpTo(target);
             }}
-            className="font-semibold whitespace-nowrap text-indigo-700 underline decoration-indigo-300 underline-offset-2 hover:text-indigo-900 hover:decoration-indigo-600"
+            className="font-semibold whitespace-nowrap text-accent underline decoration-accent-line underline-offset-2 hover:text-accent-strong hover:decoration-accent"
         >
             {label}
         </a>

@@ -10,15 +10,15 @@ export function SiteFooter() {
     ];
 
     return (
-        <footer className="border-t border-stone-200 py-6 text-center text-xs text-stone-500">
+        <footer className="border-t border-line-soft py-6 text-center text-xs text-ink-3">
             <nav aria-label="Site" className="flex flex-wrap justify-center gap-x-3 gap-y-1">
                 <span>© 2026 PrincipallyPaper · Prototype</span>
                 {links.map((link) => (
-                    <Link key={link.href} href={link.href} className="underline hover:text-stone-900">
+                    <Link key={link.href} href={link.href} className="underline hover:text-ink">
                         {link.label}
                     </Link>
                 ))}
-                <a href="https://github.com/jjrohrer/PrimarilyPaper" className="underline hover:text-stone-900">
+                <a href="https://github.com/jjrohrer/PrimarilyPaper" className="underline hover:text-ink">
                     Source code
                 </a>
             </nav>

@@ -1,6 +1,6 @@
 const tones = {
-    success: 'bg-emerald-50 text-emerald-900 ring-emerald-200',
-    warning: 'bg-amber-50 text-amber-900 ring-amber-300',
+    success: 'bg-success-soft text-success-ink ring-success-line',
+    warning: 'bg-warning-soft text-warning-ink ring-warning-line',
 };
 
 /**

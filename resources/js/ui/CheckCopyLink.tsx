@@ -7,7 +7,7 @@ import { Link } from '@inertiajs/react';
 export function CheckCopyLink() {
     return (
         <p className="text-sm">
-            <Link href="/verify" className="font-medium text-stone-900 underline">
+            <Link href="/verify" className="font-medium text-ink underline">
                 Verify a copy of an agreement
             </Link>
         </p>

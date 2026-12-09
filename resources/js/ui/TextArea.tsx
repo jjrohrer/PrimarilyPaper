@@ -10,14 +10,14 @@ interface Props extends TextareaHTMLAttributes<HTMLTextAreaElement> {
 export function TextArea({ label, name, error, rows = 3, ...props }: Props) {
     return (
         <label className="block">
-            <span className="text-sm font-medium text-stone-700">{label}</span>
+            <span className="text-sm font-medium text-ink-2">{label}</span>
             <textarea
                 {...props}
                 name={name}
                 rows={rows}
-                className="mt-1 block w-full rounded-md border border-stone-300 bg-white px-3 py-2 text-base focus:border-stone-500 focus:ring-2 focus:ring-stone-200 focus:outline-none"
+                className="mt-1 block w-full rounded-md border border-line bg-surface px-3 py-2 text-base focus:border-accent focus:ring-2 focus:ring-accent-line focus:outline-none"
             />
-            {error && <span className="mt-1 block text-sm text-red-700">{error}</span>}
+            {error && <span className="mt-1 block text-sm text-danger-ink">{error}</span>}
         </label>
     );
 }

@@ -13,8 +13,8 @@ export function AskAi({ title, task }: { title: string; task: 'review' | 'sugges
             : `Use the primarilypaper MCP server to suggest improvements to the agreement “${title}”. Read it with get_agreement, then call suggest_changes for wording that is unclear, one-sided or risky, with a short reason for each change.`;
 
     return (
-        <div className="rounded-lg border border-indigo-200 bg-indigo-50/60 p-4 text-sm text-stone-700">
-            <p className="mb-3 font-semibold text-stone-900">
+        <div className="rounded-lg border border-accent-line bg-accent-soft/60 p-4 text-sm text-ink-2">
+            <p className="mb-3 font-semibold text-ink">
                 {task === 'review' ? 'Ask an AI to review this agreement' : 'Ask an AI to suggest changes'}
             </p>
             <ol className="space-y-3">
@@ -24,7 +24,7 @@ export function AskAi({ title, task }: { title: string; task: 'review' | 'sugges
                         terminal:
                     </p>
                     <CopyBox text={connect} />
-                    <p className="mt-2 mb-1 text-xs text-stone-500">
+                    <p className="mt-2 mb-1 text-xs text-ink-3">
                         With another tool that takes MCP servers (Codex, Cursor, Claude Desktop…), add this address:
                     </p>
                     <CopyBox text={endpoint} />
@@ -34,7 +34,7 @@ export function AskAi({ title, task }: { title: string; task: 'review' | 'sugges
                     <CopyBox text={request} wrap />
                 </li>
             </ol>
-            <p className="mt-3 text-xs text-stone-500">
+            <p className="mt-3 text-xs text-ink-3">
                 {task === 'review' ? 'Reviews appear on this page.' : 'Suggestions appear on this page for review.'}
             </p>
         </div>

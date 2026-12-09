@@ -9,9 +9,9 @@ export function Wordmark({ href = '/', size = 'small' }: { href?: string; size?:
     return (
         <Link
             href={href}
-            className={`font-semibold tracking-tight text-stone-900 ${size === 'large' ? 'text-2xl' : 'text-sm'}`}
+            className={`font-semibold tracking-tight text-ink ${size === 'large' ? 'text-3xl' : 'text-sm'}`}
         >
-            <span aria-hidden className="mr-1.5 inline-block size-2.5 rounded-sm bg-stone-900 align-middle" />
+            <span aria-hidden className="mr-1.5 inline-block size-2.5 rounded-sm bg-action align-middle" />
             {name}
         </Link>
     );

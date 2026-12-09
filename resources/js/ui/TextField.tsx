@@ -1,22 +1,36 @@
-import type { InputHTMLAttributes } from 'react';
+import { useId, type InputHTMLAttributes, type ReactNode } from 'react';
 
 interface Props extends InputHTMLAttributes<HTMLInputElement> {
     label: string;
     name: string;
     error?: string;
+    hint?: ReactNode;
 }
 
-/** (ai) A labelled input with its validation error underneath. 16px text so phones don't zoom. */
-export function TextField({ label, name, error, ...props }: Props) {
+/** (ai) A labelled input with an optional hint and its validation error underneath. 16px text so phones don't zoom. */
+export function TextField({ label, name, error, hint, ...props }: Props) {
+    const id = useId();
+    const described = [hint && `${id}-hint`, error && `${id}-error`].filter(Boolean).join(' ') || undefined;
     return (
         <label className="block">
-            <span className="text-sm font-medium text-stone-700">{label}</span>
+            <span className="text-sm font-medium text-ink-2">{label}</span>
             <input
                 {...props}
                 name={name}
-                className="mt-1 block w-full rounded-md border border-stone-300 bg-white px-3 py-2 text-base read-only:bg-stone-100 focus:border-stone-500 focus:ring-2 focus:ring-stone-200 focus:outline-none"
+                aria-invalid={error ? true : undefined}
+                aria-describedby={described}
+                className={`mt-1 block w-full rounded-md border bg-surface px-3 py-2 text-base read-only:bg-surface-muted focus:border-accent focus:ring-2 focus:ring-accent-line focus:outline-none ${error ? 'border-danger-line' : 'border-line'}`}
             />
-            {error && <span className="mt-1 block text-sm text-red-700">{error}</span>}
+            {hint && (
+                <span id={`${id}-hint`} className="mt-1 block text-sm text-ink-3">
+                    {hint}
+                </span>
+            )}
+            {error && (
+                <span id={`${id}-error`} className="mt-1 block text-sm text-danger-ink">
+                    {error}
+                </span>
+            )}
         </label>
     );
 }

@@ -15,7 +15,7 @@ export function CopyBox({ text, wrap = false, label = 'Copy' }: { text: string; 
     return (
         <div className="relative">
             <pre
-                className={`rounded-md bg-white py-2 pr-24 pl-3 font-mono text-xs ring-1 ring-stone-200 ${wrap ? 'whitespace-pre-wrap' : 'overflow-x-auto'}`}
+                className={`rounded-md bg-surface py-2 pr-24 pl-3 font-mono text-xs ring-1 ring-line-soft ${wrap ? 'whitespace-pre-wrap' : 'overflow-x-auto'}`}
             >
                 {text}
             </pre>
@@ -24,14 +24,14 @@ export function CopyBox({ text, wrap = false, label = 'Copy' }: { text: string; 
                 onClick={copy}
                 aria-label={copied ? 'Copied' : label}
                 title={label}
-                className="absolute top-1 right-1 flex items-center gap-1 rounded px-1.5 py-1 text-xs text-stone-500 hover:bg-stone-100 hover:text-stone-900"
+                className="absolute top-1 right-1 flex items-center gap-1 rounded-sm px-1.5 py-1 text-xs text-ink-3 hover:bg-surface-muted hover:text-ink"
             >
                 {copied ? (
                     <>
-                        <svg aria-hidden viewBox="0 0 20 20" fill="currentColor" className="size-4 text-emerald-600">
+                        <svg aria-hidden viewBox="0 0 20 20" fill="currentColor" className="size-4 text-success-ink">
                             <path d="M16.7 5.3a1 1 0 0 1 0 1.4l-8 8a1 1 0 0 1-1.4 0l-4-4a1 1 0 1 1 1.4-1.4L8 12.6l7.3-7.3a1 1 0 0 1 1.4 0Z" />
                         </svg>
-                        <span className="font-medium text-emerald-700">Copied</span>
+                        <span className="font-medium text-success-ink">Copied</span>
                     </>
                 ) : (
                     <svg

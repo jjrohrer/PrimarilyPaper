@@ -16,7 +16,7 @@ export function SegmentedControl<T extends string>({
     onChange: (value: T) => void;
 }) {
     return (
-        <div role="radiogroup" aria-label={label} className="inline-flex gap-1 rounded-lg bg-stone-200/70 p-1">
+        <div role="radiogroup" aria-label={label} className="inline-flex gap-1 rounded-lg bg-line-soft/70 p-1">
             {options.map((option) => {
                 const chosen = option.value === value;
                 return (
@@ -38,7 +38,7 @@ export function SegmentedControl<T extends string>({
                             buttons?.[options.indexOf(next)]?.focus();
                         }}
                         className={`rounded-md px-3 py-1.5 text-sm font-medium transition ${
-                            chosen ? 'bg-white text-stone-900 shadow-sm' : 'text-stone-500 hover:text-stone-800'
+                            chosen ? 'bg-surface text-ink shadow-raised' : 'text-ink-3 hover:text-ink'
                         }`}
                     >
                         {option.label}

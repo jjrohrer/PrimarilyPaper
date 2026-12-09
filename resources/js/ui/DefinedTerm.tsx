@@ -21,7 +21,7 @@ export function DefinedTerm({
                 event.stopPropagation();
                 onClick?.();
             }}
-            className={`rounded-sm font-medium text-indigo-600 underline decoration-indigo-400 decoration-dotted decoration-1 underline-offset-4 hover:text-indigo-800 hover:decoration-indigo-600 ${open ? 'bg-indigo-50' : ''}`}
+            className={`rounded-sm font-medium text-accent underline decoration-accent-line decoration-dotted decoration-1 underline-offset-4 hover:text-accent-strong hover:decoration-accent ${open ? 'bg-accent-soft' : ''}`}
         >
             {children}
         </button>

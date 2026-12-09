@@ -12,11 +12,11 @@ interface Props {
 export function Card({ title, action, children, muted = false }: Props) {
     return (
         <section
-            className={`rounded-lg border p-4 ${muted ? 'border-stone-200 bg-stone-100/60' : 'border-stone-300 bg-white'}`}
+            className={`rounded-lg border p-4 ${muted ? 'border-line-soft bg-surface-muted/60' : 'border-line bg-surface'}`}
         >
             {(title || action) && (
                 <div className="mb-2 flex items-center justify-between gap-3">
-                    {title && <h2 className="text-sm font-semibold text-stone-700">{title}</h2>}
+                    {title && <h2 className="text-sm font-semibold text-ink-2">{title}</h2>}
                     {action}
                 </div>
             )}
