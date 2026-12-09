@@ -25,9 +25,11 @@ use crate::domains::signing::{CompletedDto, SealDto, SignerDto};
 /// (ai) One published version a hash belongs to, and its completed signatures.
 #[derive(Clone, Debug, PartialEq, Serialize)]
 pub struct MatchDto {
-    pub title: String,
+    /// (ai) Shown only to the agreement's team and the people asked to sign it: a title can name a person or a deal,
+    /// and anyone who can guess the wording can compute the fingerprint. Everyone else sees None.
+    pub title: Option<String>,
     pub version: String,
-    pub published_at: Timestamp,
+    pub published_at: Option<Timestamp>,
     pub signatures: Vec<CompletedDto>,
 }
 

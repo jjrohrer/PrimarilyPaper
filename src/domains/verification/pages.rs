@@ -4,6 +4,7 @@ use laravel::inertia::{self, Page, props};
 use laravel::prelude::*;
 
 use super::status;
+use crate::models::User;
 
 pub async fn index() -> laravel::Result<Page> {
     let verify: Option<super::VerifyDto> = None;
@@ -11,8 +12,9 @@ pub async fn index() -> laravel::Result<Page> {
     Ok(inertia::render("domains/verification/Verify", props! { verify }))
 }
 
-pub async fn show(Params(hash): Params<String>) -> laravel::Result<Page> {
-    let verify = status::verify(&hash).await?;
+pub async fn show(Params(hash): Params<String>, request: Request) -> laravel::Result<Page> {
+    let viewer: Option<User> = request.user().await?;
+    let verify = status::verify(&hash, viewer.as_ref()).await?;
 
     Ok(inertia::render("domains/verification/Verify", props! { verify }))
 }

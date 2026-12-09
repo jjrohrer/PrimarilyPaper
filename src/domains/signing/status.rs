@@ -364,6 +364,25 @@ fn files(request: &SignatureRequest, base: &str) -> Option<SignedFilesDto> {
     })
 }
 
+/// (ai) Whether this email was asked to sign this exact version (on any of its requests).
+pub async fn asked_to_sign(version_id: Uuid, email: &str) -> laravel::Result<bool> {
+    let email = email.to_lowercase();
+    for request in SignatureRequest::query()
+        .filter(SignatureRequest::version_id.eq(version_id))
+        .get()
+        .await?
+    {
+        if ops::signers_of(request.id)
+            .await?
+            .iter()
+            .any(|signer| signer.email == email)
+        {
+            return Ok(true);
+        }
+    }
+    Ok(false)
+}
+
 /// (ai) Every completed signature request for one exact version: when everyone had signed, how many signed, and its
 /// place in the agreement's signing log. For checking a copy of that version.
 pub async fn completed_for_version(version_id: Uuid) -> laravel::Result<Vec<super::CompletedDto>> {

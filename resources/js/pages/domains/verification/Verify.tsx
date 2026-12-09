@@ -21,7 +21,7 @@ interface Props {
         hash: string;
         well_formed: boolean;
         fingerprint: Fingerprint | null;
-        matches: { title: string; version: string; published_at: string; signatures: Completed[] }[];
+        matches: { title: string | null; version: string; published_at: string | null; signatures: Completed[] }[];
     } | null;
 }
 
@@ -31,6 +31,8 @@ interface Props {
  */
 export default function Verify({ verify }: Props) {
     const [typed, setTyped] = useState('');
+    // (ai) The signed fingerprint of a PDF dropped below, to point at the signing it belongs to.
+    const [dropped, setDropped] = useState<string | null>(null);
     const known = verify?.well_formed ? verify : null;
 
     return (
@@ -53,7 +55,7 @@ export default function Verify({ verify }: Props) {
                     </p>
                 )}
 
-                {known && <Result verify={known} />}
+                {known && <Result verify={known} dropped={dropped} />}
 
                 {!known && (
                     <Card title="Look up a fingerprint">
@@ -79,14 +81,14 @@ export default function Verify({ verify }: Props) {
                     </Card>
                 )}
 
-                <CheckPdf expected={known?.hash ?? null} />
+                <CheckPdf expected={known?.hash ?? null} onSigned={setDropped} />
                 <CheckCopy expected={known?.hash ?? null} />
             </div>
         </Page>
     );
 }
 
-function Result({ verify }: { verify: NonNullable<Props['verify']> }) {
+function Result({ verify, dropped }: { verify: NonNullable<Props['verify']>; dropped: string | null }) {
     if (verify.matches.length === 0) {
         return (
             <Card title={<Badge tone="blocker">Not a published version we know</Badge>}>
@@ -108,7 +110,7 @@ function Result({ verify }: { verify: NonNullable<Props['verify']> }) {
             title={
                 <span className="flex flex-wrap items-center gap-2">
                     <Badge tone="info">✓ Published version</Badge>
-                    {first.title}, version {first.version}
+                    {first.title ? `${first.title}, version ${first.version}` : `Version ${first.version}`}
                 </span>
             }
         >
@@ -119,15 +121,34 @@ function Result({ verify }: { verify: NonNullable<Props['verify']> }) {
                 {several &&
                     ` Identical text was published ${verify.matches.length} times (a template before anyone filled it in, say), so each is listed with its own signatures.`}
             </p>
+            {verify.matches.some((match) => match.title === null) && (
+                <p className="mt-2 text-sm text-stone-500">
+                    The agreement&apos;s name and dates are shown only to its parties: sign in with the address it was
+                    sent to.
+                </p>
+            )}
             <ul className="mt-3 divide-y divide-stone-200 text-sm">
                 {verify.matches.map((match, index) => (
-                    <li key={index} className="py-2">
-                        <span className="text-stone-600">Published {when(match.published_at)}</span>
+                    <li
+                        key={index}
+                        className={`py-2 ${dropped && !match.signatures.some((signed) => signed.signed_fingerprint === dropped) ? 'opacity-40' : ''}`}
+                    >
+                        <span className="text-stone-600">
+                            {match.published_at ? `Published ${when(match.published_at)}` : 'A published copy'}
+                        </span>
                         {match.signatures.length === 0 ? (
                             <span className="text-stone-500"> · not signed by everyone yet</span>
                         ) : (
                             match.signatures.map((signed, at) => (
-                                <span key={at} className="block">
+                                <span
+                                    key={at}
+                                    className={`block ${dropped && signed.signed_fingerprint === dropped ? 'rounded bg-emerald-50 p-2 ring-1 ring-emerald-300' : ''}`}
+                                >
+                                    {dropped && signed.signed_fingerprint === dropped && (
+                                        <span className="block font-medium text-emerald-800">
+                                            ← Your PDF is this signing
+                                        </span>
+                                    )}
                                     <span className="font-medium">
                                         ✓ Signed by all {signed.signers} signer{signed.signers === 1 ? '' : 's'}
                                     </span>{' '}
@@ -218,7 +239,7 @@ function CheckCopy({ expected }: { expected: string | null }) {
  * (ai) Checks one of our PDFs in the browser: the exact text is attached inside it, so hash that and compare it with
  * the fingerprint the PDF states about itself, and with the fingerprint this page is about (when there is one).
  */
-function CheckPdf({ expected }: { expected: string | null }) {
+function CheckPdf({ expected, onSigned }: { expected: string | null; onSigned: (signed: string | null) => void }) {
     const [name, setName] = useState<string | null>(null);
     const [check, setCheck] = useState<PdfCheck | null>(null);
     const [problem, setProblem] = useState<string | null>(null);
@@ -228,7 +249,9 @@ function CheckPdf({ expected }: { expected: string | null }) {
         setCheck(null);
         setProblem(null);
         try {
-            setCheck(await checkPdf(await file.arrayBuffer()));
+            const result = await checkPdf(await file.arrayBuffer());
+            setCheck(result);
+            onSigned(result.attachments.find((attachment) => attachment.signed)?.signed ?? null);
         } catch {
             setProblem('That file couldn’t be read as a PDF.');
         }
@@ -249,6 +272,26 @@ function CheckPdf({ expected }: { expected: string | null }) {
                         &ldquo;{name}&rdquo; has no attached text, so it can&apos;t be checked this way. PDFs made here
                         carry the exact text inside them; a PDF printed from a browser doesn&apos;t. Check its printed
                         fingerprint instead.
+                    </p>
+                )}
+                {check && check.printed && check.printed !== 'same' && (
+                    <div className="space-y-1 rounded-md bg-red-50 p-3 text-red-900 ring-1 ring-red-300">
+                        <p className="font-semibold">
+                            The printed pages don&apos;t say what was signed. Trust the attached text, not the pages.
+                        </p>
+                        <p>Where they part ways (spaces removed):</p>
+                        <p className="font-mono text-xs break-all">signed: …{check.printed.signed}…</p>
+                        <p className="font-mono text-xs break-all">printed: …{check.printed.printed}…</p>
+                    </div>
+                )}
+                {check?.printed === 'same' && (
+                    <p>
+                        <Badge tone="info">✓ The printed pages say exactly the signed words</Badge>
+                        {check.older && (
+                            <span className="ml-2 text-stone-500">
+                                (an older PDF: its pages leave out the sentence that introduces the Changes)
+                            </span>
+                        )}
                     </p>
                 )}
                 {check?.attachments.map((attachment) => {

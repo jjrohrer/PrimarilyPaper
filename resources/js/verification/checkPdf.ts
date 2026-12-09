@@ -13,6 +13,12 @@ export interface PdfAttachment {
     signed: string | null;
 }
 
+/** (ai) Where the words printed on the pages differ from the attached text, spaces removed. */
+export interface PrintedDifference {
+    signed: string;
+    printed: string;
+}
+
 export interface PdfCheck {
     attachments: PdfAttachment[];
     /** (ai) Text fingerprints the PDF states about itself (`sha256:…`, normally exactly one). */
@@ -21,6 +27,13 @@ export interface PdfCheck {
     records: string[];
     /** (ai) Signed fingerprints it states (`signed-sha256:…`). */
     signed: string[];
+    /**
+     * (ai) For the attached agreement text: where the printed pages say something else (a forger can change the pages
+     * and keep the attachment). Empty when they agree; null when the pages couldn't be read.
+     */
+    printed: PrintedDifference | null | 'same';
+    /** (ai) The PDF predates printing the sentence that introduces the Changes (a known gap, not tampering). */
+    older: boolean;
 }
 
 /** (ai) Bytes as a string with one character per byte, so regular expressions can find PDF syntax. */
@@ -156,7 +169,136 @@ export async function checkPdf(file: ArrayBuffer): Promise<PdfCheck> {
         });
     }
 
-    return { attachments, stated: [...stated], records: [...records], signed: [...signed] };
+    let printed: PdfCheck['printed'] = null;
+    let older = false;
+    const textAttachment = attachments.find((attachment) => stated.has(attachment.hash));
+    if (textAttachment) {
+        const source = found.find((each) => each.name === textAttachment.name);
+        const words = await pageWords(pdf, text, every);
+        if (source && words) {
+            const result = compare(new TextDecoder().decode(source.data), words);
+            printed = result.difference ?? 'same';
+            older = result.older;
+        }
+    }
+
+    return { attachments, stated: [...stated], records: [...records], signed: [...signed], printed, older };
+}
+
+const CHANGES_INTRO = 'Changes. Where they conflict, these Changes control over the Cover Page and the Standard Terms.';
+const FOOTER_BAND = 740;
+const PAGE_HEADING_SIZE = 16;
+
+/** (ai) A ToUnicode CMap as glyph code → text. */
+function unicodeMap(cmap: string): Map<number, string> {
+    const found = new Map<number, string>();
+    const utf16 = (hex: string) => {
+        let out = '';
+        for (let i = 0; i + 3 < hex.length; i += 4) out += String.fromCharCode(parseInt(hex.slice(i, i + 4), 16));
+        return out;
+    };
+    for (const block of cmap.matchAll(/beginbfchar([\s\S]*?)endbfchar/g)) {
+        for (const pair of block[1].matchAll(/<([0-9A-Fa-f]+)>\s*<([0-9A-Fa-f]*)>/g)) {
+            found.set(parseInt(pair[1], 16), utf16(pair[2]));
+        }
+    }
+    for (const block of cmap.matchAll(/beginbfrange([\s\S]*?)endbfrange/g)) {
+        for (const range of block[1].matchAll(/<([0-9A-Fa-f]+)>\s*<([0-9A-Fa-f]+)>\s*<([0-9A-Fa-f]+)>/g)) {
+            const first = parseInt(range[3], 16);
+            for (let code = parseInt(range[1], 16); code <= parseInt(range[2], 16); code++) {
+                found.set(code, String.fromCharCode(first + code - parseInt(range[1], 16)));
+            }
+        }
+    }
+    return found;
+}
+
+/** (ai) A PDF literal string "(…)" as byte values, with its escapes undone. */
+function literal(token: string): number[] {
+    const inner = token.slice(1, -1);
+    const out: number[] = [];
+    const escapes: Record<string, number> = { n: 10, r: 13, t: 9, b: 8, f: 12 };
+    for (let at = 0; at < inner.length;) {
+        const c = inner[at];
+        if (c === '\\' && at + 1 < inner.length) {
+            const digits = /^[0-7]{1,3}/.exec(inner.slice(at + 1, at + 4));
+            if (digits) {
+                out.push(parseInt(digits[0], 8) & 0xff);
+                at += 1 + digits[0].length;
+                continue;
+            }
+            const next = inner[at + 1];
+            out.push(escapes[next] ?? next.charCodeAt(0));
+            at += 2;
+            continue;
+        }
+        out.push(c.charCodeAt(0));
+        at += 1;
+    }
+    return out;
+}
+
+/** (ai) The words drawn on the agreement's pages, in order: no footers, and nothing from the Signatures page on. */
+async function pageWords(pdf: Uint8Array, text: string, every: Map<number, PdfObject>): Promise<string[] | null> {
+    const root = /\/Type\s*\/Pages\b[\s\S]*?\/Kids\s*\[([^\]]*)\]/.exec(text);
+    if (!root) return null;
+    const words: string[] = [];
+    for (const ref of root[1].matchAll(/(\d+)\s+\d+\s+R/g)) {
+        const page = every.get(Number(ref[1]))?.body ?? '';
+        const resources = /\/Resources\s+(\d+)\s+\d+\s+R/.exec(page);
+        const fontsDict = resources ? (every.get(Number(resources[1]))?.body ?? '') : page;
+        const fonts = new Map<string, Map<number, string>>();
+        for (const font of fontsDict.matchAll(/\/(\w+)\s+(\d+)\s+\d+\s+R/g)) {
+            const body = every.get(Number(font[2]))?.body ?? '';
+            const toUnicode = /\/ToUnicode\s+(\d+)\s+\d+\s+R/.exec(body);
+            const object = toUnicode ? every.get(Number(toUnicode[1])) : undefined;
+            const stream = object ? await streamOf(object, pdf, every) : null;
+            if (stream?.data) fonts.set(font[1], unicodeMap(binary(stream.data)));
+        }
+        const contents = /\/Contents\s+(\d+)\s+\d+\s+R/.exec(page);
+        const object = contents ? every.get(Number(contents[1])) : undefined;
+        const stream = object ? await streamOf(object, pdf, every) : null;
+        if (!stream?.data) continue;
+        for (const block of binary(stream.data).matchAll(/BT([\s\S]*?)ET/g)) {
+            const font = /\/(\w+)\s+([\d.]+)\s+Tf/.exec(block[1]);
+            const place = /([-\d.]+)\s+([-\d.]+)\s+Tm/.exec(block[1]);
+            if (!font || !place) continue;
+            const mapping = fonts.get(font[1]) ?? new Map<number, string>();
+            const bytes: number[] = [];
+            for (const token of block[1].matchAll(/\((?:\\.|[^\\)])*\)|<[0-9A-Fa-f]*>/g)) {
+                if (token[0].startsWith('<')) {
+                    for (const pair of token[0].slice(1, -1).match(/../g) ?? []) bytes.push(parseInt(pair, 16));
+                } else bytes.push(...literal(token[0]));
+            }
+            let word = '';
+            for (let i = 0; i + 1 < bytes.length; i += 2) word += mapping.get((bytes[i] << 8) | bytes[i + 1]) ?? '';
+            if (Number(place[2]) >= FOOTER_BAND) continue;
+            if (Number(font[2]) === PAGE_HEADING_SIZE && (word === 'Signatures' || word === 'About')) return words;
+            words.push(word);
+        }
+    }
+    return words;
+}
+
+/** (ai) The attached text against the printed words, spaces removed: the first stretch where they part ways. */
+function compare(attached: string, words: string[]): { difference: PrintedDifference | null; older: boolean } {
+    const printed = words.join('').replace(/\s+/g, '').replaceAll('notfilledin', '');
+    let signed = attached.replace(/^# /gm, '').replace(/\s+/g, '');
+    const intro = CHANGES_INTRO.replace(/\s+/g, '');
+    const older = signed.includes(intro) && !printed.includes(intro);
+    if (older) signed = signed.replace(intro, '');
+    if (signed === printed) return { difference: null, older };
+    let start = 0;
+    while (start < signed.length && start < printed.length && signed[start] === printed[start]) start++;
+    let end = 0;
+    while (
+        end < signed.length - start &&
+        end < printed.length - start &&
+        signed[signed.length - 1 - end] === printed[printed.length - 1 - end]
+    )
+        end++;
+    const around = (value: string) => value.slice(Math.max(0, start - 24), value.length - end + 24);
+    return { difference: { signed: around(signed), printed: around(printed) }, older };
 }
 
 /**

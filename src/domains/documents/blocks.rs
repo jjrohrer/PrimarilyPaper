@@ -421,6 +421,13 @@ fn roman(mut ordinal: usize) -> String {
     roman
 }
 
+/// (ai) The sentence the hashed text puts before the first Change. Every view of the text shows it too (`ClauseText`,
+/// the PDF), so nothing that was signed is left unseen.
+pub const CHANGES_INTRO: &str =
+    "Changes. Where they conflict, these Changes control over the Cover Page and the Standard Terms.";
+const CHANGES_LEAD: &str =
+    "Changes. Where they conflict, these Changes control over the Cover Page and the Standard Terms.\n\n";
+
 /// (ai) One block per paragraph, a blank line between blocks, four spaces of indent per nesting level.
 fn legal_text(sections: &[SectionDto]) -> String {
     let first_change = sections.iter().position(|section| section.kind == BlockKind::Change);
@@ -429,11 +436,7 @@ fn legal_text(sections: &[SectionDto]) -> String {
         .iter()
         .enumerate()
         .map(|(index, section)| {
-            let lead = if Some(index) == first_change {
-                "Changes. Where they conflict, these Changes control over the Cover Page and the Standard Terms.\n\n"
-            } else {
-                ""
-            };
+            let lead = if Some(index) == first_change { CHANGES_LEAD } else { "" };
             let indent = "    ".repeat(section.depth - 1);
             let text = section.text.split_whitespace().collect::<Vec<_>>().join(" ");
             let line = match (section.kind, &section.label, &section.heading) {

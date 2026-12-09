@@ -86,15 +86,27 @@ async fn a_published_version_prints_with_its_fingerprint_and_anyone_can_check_it
     app.get(&printout).acting_as(&stranger).await.assert_not_found();
     app.get(&pdf_url).acting_as(&stranger).await.assert_not_found();
 
-    // (ai) The verify page is public: it names the version, but never shows its text.
+    // (ai) The verify page is public: it names the version, but never shows its text. A title can name a person or a
+    // deal, so only the agreement's team (and the people asked to sign) see it; anyone else sees just the version.
     let verify = app.get(format!("/verify/{}", hash.to_uppercase())).await;
     let verify = verify.assert_inertia();
     verify
         .component("domains/verification/Verify")
         .equals("verify.well_formed", true)
-        .equals("verify.matches.0.title", "Acme NDA")
+        .equals("verify.matches.0.title", json!(null))
+        .equals("verify.matches.0.published_at", json!(null))
         .equals("verify.matches.0.version", "1.0")
         .has_count("verify.matches.0.signatures", 0);
+    app.get(format!("/verify/{hash}"))
+        .acting_as(&stranger)
+        .await
+        .assert_inertia()
+        .equals("verify.matches.0.title", json!(null));
+    app.get(format!("/verify/{hash}"))
+        .acting_as(&owner)
+        .await
+        .assert_inertia()
+        .equals("verify.matches.0.title", "Acme NDA");
     let everything = verify.prop("verify").unwrap().to_string();
     assert!(
         !everything.contains("machine learning model"),
@@ -112,4 +124,11 @@ async fn a_published_version_prints_with_its_fingerprint_and_anyone_can_check_it
     app.get("/verify").await.assert_inertia().equals("verify", json!(null));
 
     Ok(())
+}
+
+#[test]
+fn every_view_of_the_text_uses_the_same_changes_introduction() {
+    // (ai) The hashed text introduces the Changes with this sentence; the web views must print the same words.
+    let web = include_str!("../resources/js/ui/ClauseText.tsx");
+    assert!(web.contains(&format!("'{}'", app::domains::documents::blocks::CHANGES_INTRO)));
 }

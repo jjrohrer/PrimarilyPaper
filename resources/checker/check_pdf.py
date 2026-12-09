@@ -126,6 +126,118 @@ def seal_chain(text_fingerprint, record):
     return seals
 
 
+# The words a reader sees. Our PDFs draw text as 2-byte glyph codes ("Identity-H") whose meaning is in each font's
+# ToUnicode map; each draw is one word (or part of one). Footers sit in the bottom band of the page; the agreement
+# ends where the "Signatures" or "About this copy" page begins (their 16-point headings).
+FOOTER_BAND = 740.0
+CHANGES_INTRO = "Changes. Where they conflict, these Changes control over the Cover Page and the Standard Terms."
+OLDER = []
+PAGE_HEADING_SIZE = 16.0
+
+
+def unicode_map(cmap):
+    """A ToUnicode CMap as {glyph code: text}."""
+    found = {}
+    for block in re.findall(rb"beginbfchar(.*?)endbfchar", cmap, re.S):
+        for code, text in re.findall(rb"<([0-9A-Fa-f]+)>\s*<([0-9A-Fa-f]*)>", block):
+            found[int(code, 16)] = bytes.fromhex(text.decode()).decode("utf-16-be", "replace")
+    for block in re.findall(rb"beginbfrange(.*?)endbfrange", cmap, re.S):
+        for start, end, text in re.findall(rb"<([0-9A-Fa-f]+)>\s*<([0-9A-Fa-f]+)>\s*<([0-9A-Fa-f]+)>", block):
+            first = int(text, 16)
+            for offset, code in enumerate(range(int(start, 16), int(end, 16) + 1)):
+                found[code] = chr(first + offset)
+    return found
+
+
+def literal(token):
+    """A PDF literal string "(…)" as bytes, with its escapes undone."""
+    out, at, inner = bytearray(), 0, token[1:-1]
+    escapes = {ord("n"): 10, ord("r"): 13, ord("t"): 9, ord("b"): 8, ord("f"): 12}
+    while at < len(inner):
+        byte = inner[at]
+        if byte == 0x5C and at + 1 < len(inner):
+            nxt = inner[at + 1]
+            if 0x30 <= nxt <= 0x37:
+                digits = re.match(rb"[0-7]{1,3}", inner[at + 1 : at + 4]).group(0)
+                out.append(int(digits, 8) & 0xFF)
+                at += 1 + len(digits)
+                continue
+            out.append(escapes.get(nxt, nxt))
+            at += 2
+            continue
+        out.append(byte)
+        at += 1
+    return bytes(out)
+
+
+STRING = re.compile(rb"\((?:\\.|[^\\)])*\)|<[0-9A-Fa-f]*>")
+BLOCK = re.compile(rb"BT(.*?)ET", re.S)
+
+
+def page_words(pdf, every):
+    """The words drawn on the agreement's pages, in order, without footers."""
+    pages = []
+    root = re.search(rb"/Type\s*/Pages\b.*?/Kids\s*\[([^\]]*)\]", pdf, re.S)
+    order = [int(n) for n in re.findall(rb"(\d+)\s+\d+\s+R", root.group(1))] if root else []
+    words = []
+    for number in order:
+        page = every.get(number, b"")
+        resources = re.search(rb"/Resources\s+(\d+)\s+\d+\s+R", page)
+        fonts_dict = every.get(int(resources.group(1)), b"") if resources else page
+        fonts = {}
+        for name, ref in re.findall(rb"/(\w+)\s+(\d+)\s+\d+\s+R", fonts_dict):
+            font = every.get(int(ref), b"")
+            to_unicode = re.search(rb"/ToUnicode\s+(\d+)\s+\d+\s+R", font)
+            if to_unicode:
+                stream = stream_of(every[int(to_unicode.group(1))], every)
+                if stream and stream[1]:
+                    fonts[name] = unicode_map(stream[1])
+        contents = re.search(rb"/Contents\s+(\d+)\s+\d+\s+R", page)
+        stream = stream_of(every.get(int(contents.group(1)), b""), every) if contents else None
+        if not stream or not stream[1]:
+            continue
+        for block in BLOCK.finditer(stream[1]):
+            body = block.group(1)
+            font = re.search(rb"/(\w+)\s+([\d.]+)\s+Tf", body)
+            place = re.search(rb"([-\d.]+)\s+([-\d.]+)\s+Tm", body)
+            if not font or not place:
+                continue
+            size, y = float(font.group(2)), float(place.group(2))
+            mapping = fonts.get(font.group(1), {})
+            raw = b"".join(
+                bytes.fromhex(token[1:-1].decode()) if token.startswith(b"<") else literal(token)
+                for token in STRING.findall(body)
+            )
+            text = "".join(mapping.get(int.from_bytes(raw[i : i + 2], "big"), "") for i in range(0, len(raw) - 1, 2))
+            if y >= FOOTER_BAND:
+                continue
+            if size == PAGE_HEADING_SIZE and text in ("Signatures", "About"):
+                return words
+            words.append(text)
+    return words
+
+
+def printed_differences(pdf, every, text):
+    """Where the words printed on the pages differ from the attached text, as (attached, printed) snippets.
+    Spacing and line breaks don't count; the "not filled in" placeholder and the title's "# " are layout."""
+    import difflib
+
+    printed = re.sub(r"\s+", "", "".join(page_words(pdf, every))).replace("notfilledin", "")
+    signed = re.sub(r"\s+", "", re.sub(r"(?m)^# ", "", text))
+    # PDFs made before 2026-12-09 didn't print the sentence that introduces the Changes; that is a known gap, not
+    # tampering.
+    intro = re.sub(r"\s+", "", CHANGES_INTRO)
+    if intro in signed and intro not in printed:
+        signed = signed.replace(intro, "", 1)
+        OLDER.append(True)
+    differences = []
+    matcher = difflib.SequenceMatcher(None, signed, printed, autojunk=False)
+    for tag, a0, a1, b0, b1 in matcher.get_opcodes():
+        if tag != "equal":
+            differences.append((signed[max(0, a0 - 20) : a1 + 20], printed[max(0, b0 - 20) : b1 + 20]))
+    return differences
+
+
 def main(argv):
     if len(argv) < 2 or argv[1] in ("-h", "--help"):
         print(__doc__.strip())
@@ -147,6 +259,19 @@ def main(argv):
         print("Its SHA-256:   %s" % digest)
         if digest in stated:
             print("This is the agreement's text. It matches the text fingerprint written into this PDF.")
+            differences = printed_differences(pdf, every, data.decode("utf-8", "replace"))
+            if differences:
+                ok = False
+                print("BUT THE PRINTED PAGES DON'T SAY THE SAME THING. The fingerprint covers the attached text,")
+                print("not the pages; trust the attached text. Where they differ (spaces removed):")
+                for signed_part, printed_part in differences[:10]:
+                    print("  signed:  ...%s..." % signed_part)
+                    print("  printed: ...%s..." % printed_part)
+            else:
+                print("The printed pages say exactly the same words.")
+            if OLDER:
+                print("(This PDF is from before the pages showed the sentence that introduces the Changes; it is in the")
+                print("attached text, which is what was signed.)")
         elif digest in records:
             print("This is the signature record. It matches the record fingerprint written into this PDF.")
             named = [text for text in stated if text.encode() in data]

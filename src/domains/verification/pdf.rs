@@ -21,7 +21,7 @@ use krilla::{Data, Document};
 use laravel::time::{Dates, Timestamp};
 
 use super::{PrintoutDto, SignedPrintDto};
-use crate::domains::documents::blocks::{BlockKind, Effect, ResolvedSpan, SectionDto};
+use crate::domains::documents::blocks::{BlockKind, CHANGES_INTRO, Effect, ResolvedSpan, SectionDto};
 use crate::domains::hashing::FingerprintDto;
 
 const WIDTH: f32 = 612.0;
@@ -472,7 +472,7 @@ fn about_page(pager: &mut Pager, printout: &PrintoutDto) {
         &mut line,
         words(
             &format!(
-                ", published {}. Tucked inside this PDF is a plain-text copy of the agreement, which is what the fingerprint is calculated from. Its SHA-256, the text fingerprint:",
+                ", published {} (UTC). Tucked inside this PDF is a plain-text copy of the agreement, which is what the fingerprint is calculated from; if these pages ever say something different, the plain-text copy is what was signed. Its SHA-256, the text fingerprint:",
                 day(printout.published_at)
             ),
             Face::Text,
@@ -564,7 +564,7 @@ fn about_page(pager: &mut Pager, printout: &PrintoutDto) {
         .rsplit_once("/verify/")
         .map_or(String::new(), |(base, _)| format!("{base}/verify/check_pdf.py"));
     let mut steps = vec![format!(
-        "Scan the code or visit {}, and drop this PDF on that page. It checks the plain-text copy inside against the fingerprint in your browser, and uploads nothing.",
+        "Scan the code or visit {}, and drop this PDF on that page. In your browser, without uploading anything, it checks the plain-text copy inside against the fingerprint, and these pages against the plain-text copy.",
         printout.verify_url
     )];
     steps.push(if printout.signed.is_some() {
@@ -723,6 +723,11 @@ fn section_text(pager: &mut Pager, section: &SectionDto) {
             }
         }
         BlockKind::Change if section.amends.is_some() => {
+            // (ai) The hashed text introduces the Changes with this sentence; print it, so every signed word shows.
+            if section.label.as_deref() == Some("Change 1") {
+                pager.paragraph(words(CHANGES_INTRO, Face::Text, INK), BODY, indent, RIGHT);
+                pager.y += 5.0;
+            }
             let amends = section.amends.as_ref().expect("(ai) checked above");
             let effect = match amends.effect {
                 Effect::Replaces => "replaces",

@@ -5,10 +5,11 @@ use super::{MatchDto, PrintoutDto, SignedPrintDto, VerifyDto};
 use crate::domains::documents::{self, DocumentViewDto};
 use crate::domains::signing::{SignedFile, SignerKey};
 use crate::domains::versioning::VersionStatus;
-use crate::domains::{hashing, signing};
+use crate::domains::{hashing, signing, teams};
+use crate::models::User;
 
 /// (ai) What the public verify page says about a hash: which published versions it is, and their signatures.
-pub async fn verify(hash: &str) -> laravel::Result<VerifyDto> {
+pub async fn verify(hash: &str, viewer: Option<&User>) -> laravel::Result<VerifyDto> {
     let hash = hash.trim().to_lowercase();
     let well_formed = hash.len() == 64 && hash.chars().all(|c| c.is_ascii_hexdigit());
     if !well_formed {
@@ -21,11 +22,22 @@ pub async fn verify(hash: &str) -> laravel::Result<VerifyDto> {
     }
 
     let mut matches = Vec::new();
-    for (_, title, version, version_id, published_at) in documents::status::published_with_hash(&hash).await? {
+    for (document_id, title, version, version_id, published_at) in documents::status::published_with_hash(&hash).await?
+    {
+        let party = match viewer {
+            Some(viewer) => {
+                let member = match documents::status::team_of_document(document_id).await? {
+                    Some(team) => teams::status::role_in(viewer, team).await?.is_some(),
+                    None => false,
+                };
+                member || signing::status::asked_to_sign(version_id, &viewer.email).await?
+            }
+            None => false,
+        };
         matches.push(MatchDto {
-            title,
+            title: party.then_some(title),
             version,
-            published_at,
+            published_at: party.then_some(published_at),
             signatures: signing::status::completed_for_version(version_id).await?,
         });
     }
