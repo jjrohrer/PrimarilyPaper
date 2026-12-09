@@ -85,6 +85,16 @@ export default function Versions({ publications, signed_version }: Props) {
                             : `Ready to publish: what changed since ${pending.since ?? 'the last version'}`
                     }
                 >
+                    {current && (
+                        <p className="mb-3 rounded-md bg-emerald-50 px-3 py-2 text-sm text-emerald-950 ring-1 ring-emerald-200">
+                            This draft is word for word version {current.number}
+                            {current.number === signed_version ? ', the signed agreement' : ''}. There&apos;s no need to
+                            publish it again
+                            {current.number === signed_version
+                                ? `: ${signed_version} is still what everyone signed.`
+                                : '.'}
+                        </p>
+                    )}
                     {signed_version && (
                         <p className="mb-3 rounded-md bg-amber-50 px-3 py-2 text-sm text-amber-950 ring-1 ring-amber-300">
                             Version {signed_version} is signed by everyone. Publishing makes a new version; it

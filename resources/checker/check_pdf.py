@@ -156,20 +156,32 @@ def standard_terms(text):
     return "\n".join(lines[start:end]).rstrip() + "\n"
 
 
+# A list or clause number at the start of a line: "1. ", "6.2 ", "(a) ", "a. ", "(ii) ", "ii. ", "- ". Numbering is computed (ours)
+# or Markdown list syntax (the publisher's), so it isn't wording; every other number is.
+LINE_NUMBER = re.compile(
+    r"^\s*(?:[-*+]\s+)?(?:[0-9]+(?:\.[0-9]+)*\.?|\((?:[a-z]|[ivxlcdm]+)\)|(?:[a-z]|[ivxlcdm]+)\.)\s+", re.I | re.M
+)
+
+
 def plain_words(text, markdown=False):
-    """The words of a text, for comparing wording only: Markdown and HTML markup, list numbers and clause labels
-    ("1.", "(a)", "(ii)") and punctuation-only tokens are left out."""
+    """The words of a text, for comparing wording only: Markdown and HTML markup and the numbering at the start of a
+    line are left out, as are quotation marks and punctuation around words. Numbers in the text itself ("30 days",
+    "4.0") are kept: changing one changes the terms."""
     if markdown:
-        text = re.sub(r"<[^>]+>", " ", text)
+        # (ai) Block tags end a word; inline ones (a <span> around "procured") don't.
+        text = re.sub(r"<(?:br|/?p|/?div|/?li|/?ul|/?ol|/?h[1-6])\b[^>]*>", " ", text, flags=re.I)
+        text = re.sub(r"<[^>]+>", "", text)
         text = re.sub(r"\[([^\]]*)\]\([^)]*\)", r"\1", text)
-        text = re.sub(r"[*_#>`|]", " ", text)
+        text = re.sub(r"^\s*#+\s*", "", text, flags=re.M)
+        text = re.sub(r"[*_`|>]", " ", text)
+    text = LINE_NUMBER.sub("", text)
     text = re.sub('["\u201c\u201d]', " ", text).replace("\u2019", "'").replace("\u2018", "'")
     words = []
     for word in text.split():
-        if re.fullmatch(r"\(?[0-9ivxlcdm]+\)|[0-9]+(\.[0-9]+)*\.?|\([a-z]\)|[-–—:;,.]+", word, re.I):
-            continue
-        words.append(word.strip(".,;:()").lower())
-    return [word for word in words if word]
+        word = word.strip(".,;:()").lower()
+        if word and not re.fullmatch(r"[-–—]+", word):
+            words.append(word)
+    return words
 
 
 def upstream_comparison(standard, block):
@@ -194,9 +206,9 @@ def upstream_comparison(standard, block):
     blocks = [b for b in matcher.get_matching_blocks() if b.size]
     if not blocks:
         return False, out + ["None of these Standard Terms' words are in the publisher's file."]
-    # (ai) The publisher's file also has a title and a "Standard Terms" heading before clause 1, and may have text
-    # after the last clause; only that text OUTSIDE the stretch our block lines up with is ignored. Inside it, every
-    # difference counts both ways: a word added, and a word deleted (a dropped "not" reverses an obligation).
+    # (ai) The publisher's file also has a title and a "Standard Terms" heading before clause 1; only that text, before
+    # where our block lines up, is ignored. From there to the end of the file every difference counts both ways: a
+    # word added, and a word deleted (a dropped "not" reverses an obligation; a dropped "4.0" at the very end too).
     first, last = blocks[0], blocks[-1]
     span_theirs = (first.a, last.a + last.size)
     differences = []
@@ -204,7 +216,8 @@ def upstream_comparison(standard, block):
         if tag == "equal":
             continue
         touches_ours = b0 != b1
-        deleted_inside = a0 >= span_theirs[0] and a1 <= span_theirs[1]
+        # (ai) The publisher's files end with their last clause, so a word missing at the end was deleted too.
+        deleted_inside = a0 >= span_theirs[0]
         if touches_ours or deleted_inside:
             differences.append((" ".join(theirs[a0:a1]), " ".join(ours[b0:b1])))
     unmatched_start = ours[: first.b]
