@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 
-import { SegmentedControl } from '../ui';
+import { Button, SegmentedControl, ToolButton } from '../ui';
 import { CONCEPTS } from './concepts';
 
 const REMEMBER = 'explainer:concept';
@@ -53,14 +53,14 @@ export function ExplainerCarousel({ collapsible = true }: { collapsible?: boolea
 
     if (!open) {
         return (
-            <button
-                type="button"
+            <Button
+                variant="quiet"
                 onClick={() => fold(true)}
-                className="mb-6 flex w-full items-center gap-2 rounded-lg border border-indigo-200 bg-indigo-50/60 px-4 py-2.5 text-left text-sm text-indigo-900 hover:bg-indigo-50"
+                className="mb-6 w-full justify-start rounded-lg border border-accent-line bg-accent-soft/60 px-4 py-2.5 text-accent-strong hover:bg-accent-soft hover:text-accent-strong"
             >
                 <span aria-hidden>▸</span>
                 <span className="font-medium">How it works</span>
-            </button>
+            </Button>
         );
     }
 
@@ -74,29 +74,25 @@ export function ExplainerCarousel({ collapsible = true }: { collapsible?: boolea
                 if (event.key === 'ArrowRight') step(1);
                 if (event.key === 'ArrowLeft') step(-1);
             }}
-            className="mb-8 rounded-xl border border-indigo-200 bg-indigo-50/40 outline-none"
+            className="mb-8 rounded-lg border border-accent-line bg-accent-soft/40 outline-none"
         >
             <header className="flex flex-wrap items-start justify-between gap-3 px-5 pt-4">
                 <div className="min-w-0">
-                    <h2 className="text-base font-semibold text-stone-900">How agreements on standard terms work</h2>
-                    <p className="mt-0.5 max-w-2xl text-sm text-stone-700">
+                    <h2 className="text-base font-semibold text-ink">How agreements on standard terms work</h2>
+                    <p className="mt-0.5 max-w-2xl text-sm text-ink-2">
                         You don&apos;t edit the standard contract. You fill in a <strong>Cover Page</strong> and list
                         your <strong>Changes</strong>, which win, so the other side only reads what&apos;s new.
                     </p>
                 </div>
                 {collapsible && (
-                    <button
-                        type="button"
-                        onClick={() => fold(false)}
-                        className="rounded px-2 py-1 text-xs text-stone-500 hover:bg-white hover:text-stone-900"
-                    >
+                    <ToolButton onClick={() => fold(false)} className="px-2 py-1 hover:bg-surface">
                         Hide
-                    </button>
+                    </ToolButton>
                 )}
             </header>
 
             <div className="flex flex-wrap items-center gap-3 px-5 pt-4">
-                <span className="text-xs font-medium text-stone-500">Picture it as</span>
+                <span className="text-xs font-medium text-ink-3">Picture it as</span>
                 <div className="max-w-full overflow-x-auto">
                     <SegmentedControl
                         label="Picture it as"
@@ -107,10 +103,10 @@ export function ExplainerCarousel({ collapsible = true }: { collapsible?: boolea
                 </div>
             </div>
 
-            <div className="mx-5 my-4 rounded-lg bg-white ring-1 ring-indigo-100">
+            <div className="mx-5 my-4 rounded-lg bg-surface ring-1 ring-accent-line">
                 <div className="px-5 pt-4" aria-live="polite">
                     <p className="font-semibold">{concept.title}</p>
-                    <p className="mt-0.5 text-sm text-stone-600">{concept.caption}</p>
+                    <p className="mt-0.5 text-sm text-ink-2">{concept.caption}</p>
                 </div>
                 <div
                     key={concept.key}
@@ -121,29 +117,21 @@ export function ExplainerCarousel({ collapsible = true }: { collapsible?: boolea
             </div>
 
             <footer className="flex items-center justify-between gap-3 px-5 pb-4 text-sm">
-                <button
-                    type="button"
-                    onClick={() => step(-1)}
-                    className="rounded-md px-2 py-1 text-stone-600 hover:bg-white hover:text-stone-900"
-                >
+                <Button variant="quiet" onClick={() => step(-1)}>
                     ‹ {CONCEPTS[(index - 1 + CONCEPTS.length) % CONCEPTS.length].label}
-                </button>
+                </Button>
                 <span className="flex items-center gap-1.5" aria-label={`${index + 1} of ${CONCEPTS.length}`}>
                     {CONCEPTS.map((each) => (
                         <span
                             key={each.key}
                             aria-hidden
-                            className={`size-1.5 rounded-full ${each.key === key ? 'bg-indigo-600' : 'bg-indigo-200'}`}
+                            className={`size-1.5 rounded-full ${each.key === key ? 'bg-accent' : 'bg-accent-line'}`}
                         />
                     ))}
                 </span>
-                <button
-                    type="button"
-                    onClick={() => step(1)}
-                    className="rounded-md px-2 py-1 text-stone-600 hover:bg-white hover:text-stone-900"
-                >
+                <Button variant="quiet" onClick={() => step(1)}>
                     {CONCEPTS[(index + 1) % CONCEPTS.length].label} ›
-                </button>
+                </Button>
             </footer>
         </section>
     );

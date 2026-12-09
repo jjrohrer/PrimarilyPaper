@@ -28,6 +28,7 @@ export { SignatureLine } from './SignatureLine';
 export { SiteFooter } from './SiteFooter';
 export { flash, SlideOver } from './SlideOver';
 export { StatusBanner } from './StatusBanner';
+export { StickyNote } from './StickyNote';
 export { Table } from './Table';
 export { TextArea } from './TextArea';
 export { TextButton } from './TextButton';

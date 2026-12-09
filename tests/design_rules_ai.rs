@@ -65,7 +65,14 @@ impl Rules {
                 found.push(at("hex colour", &c[1]));
             }
             for m in self.radius.find_iter(line) {
-                if !RADII.contains(&m.as_str()) {
+                // (ai) One side or corner of an allowed radius is fine: `rounded-l-lg`.
+                let sided = m.as_str().split('-').collect::<Vec<_>>();
+                let size = if sided.len() == 3 {
+                    format!("rounded-{}", sided[2])
+                } else {
+                    m.as_str().to_string()
+                };
+                if !RADII.contains(&size.as_str()) {
                     found.push(at("radius", m.as_str()));
                 }
             }
@@ -194,6 +201,8 @@ fn the_rules_catch_what_they_should() {
     assert!(caught("<input\n    type=\"email\"\n/>"));
     assert!(caught(r#"<div className="rounded-xl">"#));
     assert!(caught(r#"<div className="rounded">"#));
+    assert!(caught(r#"<div className="rounded-l-xl">"#));
+    assert!(!caught(r#"<div className="rounded-l-lg rounded-tr-md">"#));
     assert!(caught(r#"<h1 className="text-2xl">"#));
     assert!(caught(r#"<p className="text-white">"#));
 

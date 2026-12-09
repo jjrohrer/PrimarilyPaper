@@ -3,6 +3,7 @@ import { useState, type ReactNode } from 'react';
 
 import {
     AddButton,
+    StickyNote,
     AskAi,
     MenuItem,
     Radio,
@@ -146,10 +147,10 @@ function ProcessingDemo() {
 
 function Entry({ name, use, children }: { name: string; use: string; children: ReactNode }) {
     return (
-        <div className="grid gap-4 border-b border-stone-200 py-6 md:grid-cols-[14rem_minmax(0,1fr)]">
+        <div className="grid gap-4 border-b border-line-soft py-6 md:grid-cols-[14rem_minmax(0,1fr)]">
             <div>
                 <h2 className="font-mono text-sm font-semibold">{`<${name}>`}</h2>
-                <p className="mt-1 text-sm text-stone-600">{use}</p>
+                <p className="mt-1 text-sm text-ink-2">{use}</p>
             </div>
             <div className="min-w-0">{children}</div>
         </div>
@@ -160,7 +161,7 @@ function Entry({ name, use, children }: { name: string; use: string; children: R
 export default function Showcase({ fingerprint }: { fingerprint: Fingerprint }) {
     return (
         <Page eyebrow="Admin" title="Design language">
-            <p className="max-w-2xl text-stone-600">
+            <p className="max-w-2xl text-ink-2">
                 Components live in <code className="font-mono text-sm">resources/js/ui</code>. Add a component here when
                 you add it there. The rules behind them are in{' '}
                 <code className="font-mono text-sm">docs/design-playbook.md</code>. Try the{' '}
@@ -183,7 +184,7 @@ export default function Showcase({ fingerprint }: { fingerprint: Fingerprint }) 
             </p>
 
             <Entry name="Page" use="The frame for every screen: title, optional eyebrow, optional aside.">
-                <p className="text-sm text-stone-600">This page itself.</p>
+                <p className="text-sm text-ink-2">This page itself.</p>
             </Entry>
             <Entry name="LinkButton" use="A link styled as a Button, for actions that open another page.">
                 <div className="flex flex-wrap gap-2">
@@ -229,7 +230,7 @@ export default function Showcase({ fingerprint }: { fingerprint: Fingerprint }) 
                 </Table>
             </Entry>
             <Entry name="AuthCard" use="The frame for signed-out screens (sign in, sign up, reset password).">
-                <p className="text-sm text-stone-600">See /login.</p>
+                <p className="text-sm text-ink-2">See /login.</p>
             </Entry>
             <Entry name="Card" use="A bordered panel. Use muted for empty or secondary states.">
                 <div className="grid gap-3 sm:grid-cols-2">
@@ -275,8 +276,8 @@ export default function Showcase({ fingerprint }: { fingerprint: Fingerprint }) 
             >
                 <div className="max-w-md">
                     <FileDrop accept=".pdf,application/pdf" onFile={() => undefined}>
-                        <span className="font-medium text-stone-800">Drop a PDF here</span>
-                        <span className="text-stone-500">or click to choose one</span>
+                        <span className="font-medium text-ink">Drop a PDF here</span>
+                        <span className="text-ink-3">or click to choose one</span>
                     </FileDrop>
                 </div>
             </Entry>
@@ -469,6 +470,15 @@ export default function Showcase({ fingerprint }: { fingerprint: Fingerprint }) 
             </Entry>
             <Entry name="AddButton" use="The dashed row at the end of a list that adds one more.">
                 <AddButton>Add change</AddButton>
+            </Entry>
+            <Entry
+                name="StickyNote"
+                use="A reviewer's note beside the text, in the explainer pictures. Click to highlight."
+            >
+                <StickyNote chosen={false} onClick={() => {}}>
+                    <span className="block font-semibold">§4 Term</span>
+                    Three years is longer than the MNDA.
+                </StickyNote>
             </Entry>
             <Entry name="EmptyState" use="What an empty list shows, and the one action that fills it.">
                 <EmptyState title="No agreements yet" action={<Button>New agreement</Button>}>

@@ -4,7 +4,8 @@ import { createInertiaApp, router } from '@inertiajs/react';
 void createInertiaApp({
     serverHead: true,
     progress: {
-        color: '#F53003',
+        // (ai) The page-load bar takes the accent token, so it follows the theme.
+        color: 'var(--color-accent)',
     },
 });
 

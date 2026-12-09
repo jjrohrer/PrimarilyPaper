@@ -16,7 +16,7 @@ export default function EditorMockup({ blocks }: { blocks: Block[] }) {
             title="Block editor"
             aside={<ViewToggle view={view} setView={setView} />}
         >
-            <p className="mb-4 rounded-md bg-amber-50 px-3 py-2 text-sm text-amber-900 ring-1 ring-amber-300">
+            <p className="mb-4 rounded-md bg-warning-soft px-3 py-2 text-sm text-warning-ink ring-1 ring-warning-line">
                 Mockup: nothing is saved. Hover a clause for its handle (⋮⋮) and its version (v2) for its history. Click
                 text to edit it in place; Enter there starts a new clause (or splits it at the cursor), ⌘Enter saves.
                 Click a heading to rename it, or use “Add heading”. Type <code className="font-mono">@</code> or{' '}

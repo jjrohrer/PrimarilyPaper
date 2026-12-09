@@ -1,12 +1,1 @@
 # (ai) Not migrated to the design tokens yet (see tests/design_rules_ai.rs). This list only shrinks; delete it when empty.
-resources/js/app.tsx
-resources/js/explainers/ExplainerCarousel.tsx
-resources/js/explainers/concepts.tsx
-resources/js/legal/LegalPage.tsx
-resources/js/pages/Error.tsx
-resources/js/pages/Welcome.tsx
-resources/js/pages/domains/design-language/AgreementMockup.tsx
-resources/js/pages/domains/design-language/EditorMockup.tsx
-resources/js/pages/domains/design-language/Explainers.tsx
-resources/js/pages/domains/design-language/MailPreviews.tsx
-resources/js/pages/domains/design-language/Showcase.tsx
