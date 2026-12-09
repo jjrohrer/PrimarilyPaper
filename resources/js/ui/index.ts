@@ -23,6 +23,7 @@ export { Table } from './Table';
 export { TextArea } from './TextArea';
 export { TextField } from './TextField';
 export { Toast } from './Toast';
+export { VerifiedBadge } from './VerifiedBadge';
 export { WordDiff } from './WordDiff';
 export { Wordmark } from './Wordmark';
 export type * from './types';

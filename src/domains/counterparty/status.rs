@@ -254,8 +254,8 @@ pub async fn for_reviewer(key: ReviewerKey<'_>) -> laravel::Result<Option<Review
         sent_by,
         message: invitation.message,
         standard: view.standard,
+        fingerprint: hashing::fingerprint_of(&invitation.content_hash, &view.canonical_text),
         sections: view.sections,
-        fingerprint: hashing::fingerprint(&invitation.content_hash),
         responded: invitation.responded_at.map(|responded_at| ResponseDto {
             responded_at,
             ready_to_sign: invitation.ready_to_sign,

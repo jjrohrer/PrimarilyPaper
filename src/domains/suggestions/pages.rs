@@ -16,7 +16,7 @@ pub struct DecisionForm {
 pub async fn index(Authenticated(user): Authenticated<User>, Params(agreement): Params<Uuid>) -> laravel::Result<Page> {
     let team = member_team(&user, agreement).await?;
     let (agreement, clusters) = status::for_document(team, agreement).await?.or_abort(404)?;
-    let fingerprint = hashing::fingerprint(&agreement.content_hash);
+    let fingerprint = hashing::fingerprint_of(&agreement.content_hash, &agreement.canonical_text);
     // (ai) Accepting saves a new version; on a signed agreement that means everyone signs again, so the page says so.
     let signed_version = signing::status::signed_version(agreement.id).await?;
 

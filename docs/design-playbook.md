@@ -7,9 +7,11 @@ on `/admin/ui`. This page holds the rules behind them. When a rule changes, upda
 
 1. **The contract is the hero.** Screens are quiet: stone greys, white cards and one dark primary colour. Nothing
    decorative competes with the clause text, the hash or a reviewer's comment.
-2. **Trust the printout, not us.** Anything a person might need to verify shows its evidence: hashes appear as a
-   `HashFingerprint` (colour strip, full hash, randomart), never as a shortened string alone, wherever the hash is the
-   point of the screen. Lists may abbreviate a hash, but the detail view must show the whole fingerprint.
+2. **Trust the printout, not us.** Anything a person might need to verify shows its evidence. On screen a hash appears
+   as a `HashFingerprint`: a `VerifiedBadge`, which rehashes the text in the viewer's browser every time it is shown
+   and compares it with the recorded fingerprint, and the hash, in full in the badge's details. Pages that show a
+   fingerprint pass its text (`hashing::fingerprint_of`) so the badge can check it. The color strip and randomart are
+   for paper only: the printout and the PDF (JJ, 2026-12-09).
 3. **Plain words.** Say what happened and what to do next ("Created Acme and switched to it."), not system words
    ("Entity persisted"). Contract text itself follows Ken Adams, *A Manual of Style for Contract Drafting*.
 4. **One main action per screen.** At most one primary `Button` or `LinkButton`; everything else is secondary.

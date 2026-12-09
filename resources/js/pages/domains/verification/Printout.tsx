@@ -75,7 +75,7 @@ export default function Printout({ printout }: Props) {
                         </p>
                         <h1 className="mt-1 text-2xl font-semibold">{title}</h1>
                         <div className="mt-4">
-                            <HashFingerprint fingerprint={fingerprint} />
+                            <HashFingerprint fingerprint={fingerprint} paper />
                         </div>
                     </div>
                     <figure className="w-32 shrink-0 text-center">

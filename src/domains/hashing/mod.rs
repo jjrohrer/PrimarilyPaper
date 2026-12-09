@@ -11,6 +11,10 @@ pub struct FingerprintDto {
     pub hash: String,
     pub swatches: Vec<SwatchDto>,
     pub randomart: String,
+    /// (ai) The canonical text this hash should come from, sent only where the viewer may read it anyway, so their
+    /// browser can recompute the hash itself (the verified badge) instead of taking ours on trust.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub text: Option<String>,
 }
 
 #[derive(Clone, Debug, PartialEq, Serialize)]
@@ -54,6 +58,15 @@ pub fn fingerprint(hash: &str) -> FingerprintDto {
         hash: hash.to_string(),
         swatches: swatches(hash),
         randomart: randomart(hash, "CONTRACT"),
+        text: None,
+    }
+}
+
+/// (ai) A fingerprint that carries the text it was recorded for, so the page can check the two agree.
+pub fn fingerprint_of(hash: &str, canonical_text: &str) -> FingerprintDto {
+    FingerprintDto {
+        text: Some(canonical_text.to_string()),
+        ..fingerprint(hash)
     }
 }
 

@@ -10,6 +10,8 @@ export interface Fingerprint {
     hash: string;
     swatches: Swatch[];
     randomart: string;
+    /** (ai) The text the hash was recorded for, where the viewer may read it: the VerifiedBadge rehashes it. */
+    text?: string;
 }
 
 export type ResolvedSpan = { type: 'text'; text: string } | { type: 'ref'; target: string; label: string };

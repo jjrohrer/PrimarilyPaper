@@ -53,6 +53,12 @@ async fn a_published_version_prints_with_its_fingerprint_and_anyone_can_check_it
             .and_then(|svg| svg.as_str())
             .is_some_and(|svg| svg.contains("<svg"))
     );
+    // (ai) The verified badge rehashes this text in the browser: it must hash to the recorded fingerprint.
+    assert!(
+        page.prop("printout.fingerprint.text")
+            .and_then(|text| text.as_str())
+            .is_some_and(|text| hashing::sha256(&hashing::canonical(text)) == hash)
+    );
 
     let text = app
         .get(format!("{base}/{}/text", published.version_id))

@@ -18,6 +18,7 @@ import {
     StatusBanner,
     Table,
     TextField,
+    VerifiedBadge,
     DefinedTerm,
     LinkButton,
     TextArea,
@@ -28,6 +29,10 @@ import {
     Wordmark,
 } from '../../../ui';
 import type { Fingerprint, Section } from '../../../ui';
+
+// (ai) The home page's sample clause and its SHA-256, so the badge's three states show for real.
+const SAMPLE_CLAUSE = "Each party will keep the other party's Confidential Information confidential.";
+const SAMPLE_CLAUSE_HASH = 'cba5f674c4dcc45a914499c8c5837a4939987cc8c9dbf5c064f748b0b4f4e89f';
 
 const sampleClause: Section = {
     id: 'sample',
@@ -252,6 +257,18 @@ export default function Showcase({ fingerprint }: { fingerprint: Fingerprint }) 
                 <SiteFooter />
             </Entry>
             <Entry
+                name="VerifiedBadge"
+                use="Rehashes the text in the browser each time it's shown and compares it with the recorded fingerprint. Hover or tap for details."
+            >
+                <p className="flex flex-wrap gap-3">
+                    <VerifiedBadge fingerprint={{ ...fingerprint, hash: SAMPLE_CLAUSE_HASH, text: SAMPLE_CLAUSE }} />
+                    <VerifiedBadge
+                        fingerprint={{ ...fingerprint, hash: SAMPLE_CLAUSE_HASH, text: 'An altered clause.' }}
+                    />
+                    <VerifiedBadge fingerprint={fingerprint} />
+                </p>
+            </Entry>
+            <Entry
                 name="FoldedFingerprint"
                 use="The fingerprint behind a one-line summary, where it's reference rather than the point of the page."
             >
@@ -291,8 +308,14 @@ export default function Showcase({ fingerprint }: { fingerprint: Fingerprint }) 
             <Entry name="ClauseText" use="A clause as it reads on screen, with references as links.">
                 <ClauseText section={sampleClause} />
             </Entry>
-            <Entry name="HashFingerprint" use="A hash people can compare at a glance: color strip and randomart.">
+            <Entry
+                name="HashFingerprint"
+                use="On screen: the verified badge and the hash. On paper (the printout): also the color strip and randomart."
+            >
                 <HashFingerprint fingerprint={fingerprint} />
+                <div className="mt-4">
+                    <HashFingerprint fingerprint={fingerprint} paper />
+                </div>
             </Entry>
         </Page>
     );

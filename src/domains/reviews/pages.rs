@@ -14,7 +14,7 @@ pub async fn index(Authenticated(user): Authenticated<User>, Params(agreement): 
         .await?
         .or_abort(404)?;
     let reviews = status::for_version(agreement.version_id).await?;
-    let fingerprint = hashing::fingerprint(&agreement.content_hash);
+    let fingerprint = hashing::fingerprint_of(&agreement.content_hash, &agreement.canonical_text);
 
     Ok(inertia::render(
         "domains/reviews/Compare",

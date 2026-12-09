@@ -373,7 +373,7 @@ async fn lay_out(view: DocumentViewDto, layout: Layout) -> laravel::Result<Print
     Ok(PrintoutDto {
         qr: hashing::qr_svg(&verify_url),
         signatures: signing::status::completed_for_version(view.version_id).await?,
-        fingerprint: hashing::fingerprint(&view.content_hash),
+        fingerprint: hashing::fingerprint_of(&view.content_hash, &view.canonical_text),
         document_id: view.id,
         version: short(&view.version),
         title: view.title,

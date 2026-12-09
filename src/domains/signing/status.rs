@@ -208,7 +208,7 @@ pub async fn for_signer(key: SignerKey<'_>) -> laravel::Result<Option<SignerView
         document_id: request.document_id,
         version_id: request.version_id,
         action,
-        fingerprint: hashing::fingerprint(&request.content_hash),
+        fingerprint: hashing::fingerprint_of(&request.content_hash, &view.canonical_text),
         title: request.title.clone(),
         version: request.version.clone(),
         sent_by,
@@ -360,7 +360,7 @@ pub async fn copy(team_id: Uuid, document_id: Uuid, id: Uuid) -> laravel::Result
         completed_at: request.completed_at,
         signers,
         sections: view.sections,
-        fingerprint: hashing::fingerprint(&request.content_hash),
+        fingerprint: hashing::fingerprint_of(&request.content_hash, &view.canonical_text),
         record_number: request.record_number,
         record_hash: request.record_hash.clone(),
     }))
