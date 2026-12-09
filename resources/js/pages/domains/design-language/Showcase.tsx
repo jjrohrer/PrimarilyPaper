@@ -20,6 +20,7 @@ import {
     LinkButton,
     TextArea,
     FileDrop,
+    FoldedFingerprint,
     MoreMenu,
     WordDiff,
     Wordmark,
@@ -235,6 +236,12 @@ export default function Showcase({ fingerprint }: { fingerprint: Fingerprint }) 
                         <span className="text-stone-500">or click to choose one</span>
                     </FileDrop>
                 </div>
+            </Entry>
+            <Entry
+                name="FoldedFingerprint"
+                use="The fingerprint behind a one-line summary, where it's reference rather than the point of the page."
+            >
+                <FoldedFingerprint fingerprint={fingerprint} />
             </Entry>
             <Entry
                 name="MoreMenu"

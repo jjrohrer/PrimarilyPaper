@@ -245,6 +245,7 @@ pub async fn states_for(team_id: Uuid) -> laravel::Result<std::collections::Hash
                 super::SigningStateDto {
                     state,
                     version: request.version,
+                    title: request.title,
                 },
             );
         }

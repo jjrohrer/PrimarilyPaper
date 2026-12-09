@@ -6,6 +6,7 @@ use laravel::str::Uuid;
 
 use super::ops;
 use super::publication_pages::member_team;
+use crate::domains::signing;
 use crate::models::User;
 
 pub async fn store(
@@ -13,11 +14,18 @@ pub async fn store(
     Params(agreement): Params<Uuid>,
 ) -> laravel::Result<Redirect> {
     let team = member_team(&user, agreement).await?;
+    // (ai) A shelved agreement mustn't stay signable: any open signing is withdrawn, and the signers are told.
+    let withdrawn = signing::ops::cancel_open(team, agreement).await?;
     if !ops::set_archived(team, agreement, true).await? {
         return Err(laravel::abort(404));
     }
 
-    Ok(Redirect::to("/agreements").with("status", "Archived. Restore it any time from Archived below."))
+    let status = if withdrawn > 0 {
+        "Archived, and its open signing request withdrawn (the signers were told). Restore it any time from Archived below."
+    } else {
+        "Archived. Restore it any time from Archived below."
+    };
+    Ok(Redirect::to("/agreements").with("status", status))
 }
 
 pub async fn destroy(

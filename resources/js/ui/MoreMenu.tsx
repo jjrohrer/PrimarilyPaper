@@ -29,8 +29,12 @@ export function MoreMenu({ label = 'More', children }: { label?: string; childre
         else if (event.key === 'ArrowUp') go(at - 1);
         else if (event.key === 'Home') go(0);
         else if (event.key === 'End') go(all.length - 1);
-        else if (event.key === 'Tab') setOpen(false);
-        else return;
+        else if (event.key === 'Tab') {
+            // (ai) Leave the menu as if it weren't there: focus back on the button, and Tab moves on from it.
+            setOpen(false);
+            button.current?.focus();
+            return;
+        } else return;
         event.preventDefault();
     };
     useEffect(() => {

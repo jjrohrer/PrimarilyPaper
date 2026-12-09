@@ -310,8 +310,53 @@ pub fn grouped(number: usize) -> String {
 
 fn render_stating(printout: &PrintoutDto, file_bytes: usize) -> laravel::Result<Vec<u8>> {
     let mut pager = Pager::new();
-    // (ai) The agreement on its own: no badges, just the text. The footer on every page says what it is.
+    // (ai) The agreement on its own: no badges, just the text. The footer on every page says what it is. Small labels
+    // (`PART_LABEL`) mark where the Cover Page, the Changes and the Standard Terms begin, and which sections a Change
+    // affects; they're layout, not signed words, so the checkers skip exactly these.
+    let standard = printout
+        .canonical_text
+        .lines()
+        .any(|line| line.starts_with("Based on the "));
+    let mut changed_by: std::collections::HashMap<&str, Vec<&str>> = std::collections::HashMap::new();
     for section in &printout.sections {
+        if let (Some(amends), Some(label)) = (&section.amends, &section.label) {
+            changed_by
+                .entry(amends.target.as_str())
+                .or_default()
+                .push(label.as_str());
+        }
+    }
+    let mut part = "";
+    for section in &printout.sections {
+        let next = match section.kind {
+            BlockKind::Field => "COVER PAGE",
+            BlockKind::Change if section.amends.is_some() => "CHANGES",
+            BlockKind::Clause if section.depth <= 1 => {
+                if standard {
+                    "STANDARD TERMS"
+                } else {
+                    "TERMS"
+                }
+            }
+            _ => part,
+        };
+        if next != part && part != "STANDARD TERMS" && part != "TERMS" {
+            part_label(&mut pager, next);
+            part = next;
+        }
+        if let Some(changes) = changed_by.get(section.id.as_str()) {
+            let indent = LEFT + section.depth.saturating_sub(1) as f32 * 18.0;
+            pager.room(PART_LABEL + BODY * 2.0);
+            pager.y += 2.0;
+            pager.text(
+                indent,
+                Face::Strong,
+                PART_LABEL,
+                AMBER,
+                &format!("CHANGED BY {}", changes.join(", ").to_uppercase()),
+            );
+            pager.y += PART_LABEL + 3.0;
+        }
         section_text(&mut pager, section);
     }
     if let Some(signed) = &printout.signed {
@@ -755,6 +800,27 @@ fn qr(pager: &mut Pager, link: &str, left: f32, top: f32, size: f32) {
             });
         }
     }
+}
+
+/// (ai) The size of the part labels and "CHANGED BY" notes; no signed text is set at this size, which is how the
+/// checkers know to skip them (`check_pdf.py`'s PART_LABEL).
+const PART_LABEL: f32 = 7.5;
+
+/// (ai) A rule and a small label where a part of the agreement begins.
+fn part_label(pager: &mut Pager, label: &str) {
+    pager.room(30.0 + BODY * 2.0);
+    pager.y += 8.0;
+    let y = pager.y;
+    pager.ops().push(Op::Rect {
+        x: LEFT,
+        y,
+        w: RIGHT - LEFT,
+        h: 0.5,
+        colour: RULE,
+    });
+    pager.y += 5.0;
+    pager.text(LEFT, Face::Strong, PART_LABEL, MUTED, label);
+    pager.y += PART_LABEL + 6.0;
 }
 
 fn section_text(pager: &mut Pager, section: &SectionDto) {

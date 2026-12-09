@@ -8,7 +8,7 @@ export { DetailList } from './DetailList';
 export { FileDrop } from './FileDrop';
 export { ClauseText } from './ClauseText';
 export { CopyBox } from './CopyBox';
-export { HashFingerprint } from './HashFingerprint';
+export { FoldedFingerprint, HashFingerprint } from './HashFingerprint';
 export { jumpTo, SECTION_GO } from './jumpTo';
 export { Modal, ModalButtons } from './Modal';
 export { MoreMenu } from './MoreMenu';

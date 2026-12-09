@@ -227,8 +227,52 @@ pub async fn cancel(team_id: Uuid, document_id: Uuid, id: Uuid) -> laravel::Resu
         .update()
         .cancelled_at(laravel::now())
         .await?;
+    // (ai) Each signer's "Please sign" is no longer a to-do; those with an account are told why it went.
+    let sender = User::find(request.sent_by).await?;
+    for signer in signers_of(request.id).await? {
+        settle_please_sign(&signer).await?;
+        if signer.signed_at.is_some() {
+            continue;
+        }
+        let Some(account) = User::first_where(User::email.eq(signer.email.as_str())).await? else {
+            continue;
+        };
+        if account.id == request.sent_by {
+            continue;
+        }
+        inbox::ops::deliver(
+            account.id,
+            NewInboxItemDto {
+                tone: InboxTone::Warning,
+                title: format!("Signing withdrawn: {}", request.title),
+                body: Some(format!(
+                    "{} withdrew the request to sign version {}. There's nothing for you to sign.",
+                    sender.as_ref().map_or("The sender", |sender| sender.name.as_str()),
+                    request.version
+                )),
+                link: None,
+            },
+        )
+        .await?;
+    }
 
     Ok(true)
+}
+
+/// (ai) Withdraws every open signature request for an agreement (when it's archived). Returns how many.
+pub async fn cancel_open(team_id: Uuid, document_id: Uuid) -> laravel::Result<usize> {
+    let mut withdrawn = 0;
+    for request in SignatureRequest::query()
+        .filter(SignatureRequest::team_id.eq(team_id))
+        .filter(SignatureRequest::document_id.eq(document_id))
+        .get()
+        .await?
+    {
+        if cancel(team_id, document_id, request.id).await? {
+            withdrawn += 1;
+        }
+    }
+    Ok(withdrawn)
 }
 
 /// (ai) The sender's team reminds one signer who hasn't signed: a fresh link by email, at most once a day. Returns

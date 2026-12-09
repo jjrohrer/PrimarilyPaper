@@ -183,16 +183,39 @@ async fn the_verify_page_knows_every_pdf_file_the_app_issued(app: Application) -
 async fn the_checker_reads_an_unsigned_pdf_as_genuine_and_it_states_its_size(_app: Application) -> laravel::Result<()> {
     // (ai) An unsigned copy has no signature page, so the checker must stop at "About this copy": once it didn't, and
     // reported the About page as words the pages add.
+    check_rendered(app::seeders::sample_blocks()).await
+}
+
+#[laravel::test]
+async fn part_labels_and_changed_by_notes_are_layout_the_checker_skips(_app: Application) -> laravel::Result<()> {
+    // (ai) "COVER PAGE", "CHANGES", "TERMS" and "CHANGED BY CHANGE 1" mark the agreement's parts in the PDF; they
+    // aren't signed words, so the checker must still read the pages as exactly the signed text.
+    let blocks: Vec<app::domains::documents::blocks::Block> = serde_json::from_value(json!([
+        { "id": "title", "kind": "title", "content": [{ "type": "text", "text": "Acme NDA" }] },
+        { "id": "cover-party-1", "kind": "field", "heading": "Party 1", "content": [{ "type": "text", "text": "Acme, Inc." }] },
+        { "id": "use", "kind": "clause", "heading": "Use", "content": [{ "type": "text", "text": "Each party keeps the other's information secret." }] },
+        { "id": "term", "kind": "clause", "heading": "Term", "content": [{ "type": "text", "text": "This lasts a year." }] }
+    ]))
+    .unwrap();
+    let blocks = app::domains::documents::edits::apply(
+        &blocks,
+        &app::domains::documents::edits::Edit::AddChange {
+            section_id: "change-1".into(),
+            target: "term".into(),
+            effect: app::domains::documents::blocks::Effect::Replaces,
+            content: vec![app::domains::documents::blocks::Span::Text {
+                text: "This lasts two years.".into(),
+            }],
+        },
+    )
+    .unwrap();
+    check_rendered(blocks).await
+}
+
+async fn check_rendered(blocks: Vec<app::domains::documents::blocks::Block>) -> laravel::Result<()> {
     let mut owner = User::factory().create().await?;
     let team = teams::ops::create_team(&mut owner, "Team", true).await?;
-    let draft = documents::ops::create(
-        &owner,
-        team.id,
-        DocumentKind::Agreement,
-        "Acme NDA",
-        app::seeders::sample_blocks(),
-    )
-    .await?;
+    let draft = documents::ops::create(&owner, team.id, DocumentKind::Agreement, "Acme NDA", blocks).await?;
     let published = documents::ops::publish(team.id, draft.id, PublishBump::Minor, &owner)
         .await?
         .unwrap()

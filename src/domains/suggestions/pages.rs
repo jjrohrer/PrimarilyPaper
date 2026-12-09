@@ -3,7 +3,7 @@ use laravel::prelude::*;
 use laravel::str::Uuid;
 
 use super::{Decision, SuggestionRefusal, ops, status};
-use crate::domains::{documents, hashing, teams};
+use crate::domains::{documents, hashing, signing, teams};
 use crate::models::User;
 
 #[laravel::input]
@@ -17,10 +17,12 @@ pub async fn index(Authenticated(user): Authenticated<User>, Params(agreement): 
     let team = member_team(&user, agreement).await?;
     let (agreement, clusters) = status::for_document(team, agreement).await?.or_abort(404)?;
     let fingerprint = hashing::fingerprint(&agreement.content_hash);
+    // (ai) Accepting saves a new version; on a signed agreement that means everyone signs again, so the page says so.
+    let signed_version = signing::status::signed_version(agreement.id).await?;
 
     Ok(inertia::render(
         "domains/suggestions/Index",
-        props! { agreement, clusters, fingerprint },
+        props! { agreement, clusters, fingerprint, signed_version },
     ))
 }
 

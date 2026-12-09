@@ -909,3 +909,47 @@ async fn signers_can_give_a_title_and_a_notice_address_and_the_record_states_the
 
     Ok(())
 }
+
+#[laravel::test]
+async fn archiving_an_agreement_withdraws_its_open_signing_and_tells_the_signers(
+    app: Application,
+) -> laravel::Result<()> {
+    // (ai) A shelved agreement mustn't stay signable, and its signers shouldn't keep an open "Please sign".
+    let _mail = mail::fake();
+    let started = start_nda(&app, true).await?;
+    let alex = User::factory().create().await?;
+    app.post(format!("/agreements/{}/signatures", started.id))
+        .acting_as(&started.user)
+        .form([
+            ("signers[0][party]", "Party 1"),
+            ("signers[0][name]", alex.name.as_str()),
+            ("signers[0][email]", alex.email.as_str()),
+        ])
+        .await
+        .assert_redirect();
+    let link = inbox::status::recent(&alex, 10).await?[0].link.clone().unwrap();
+
+    app.post(format!("/agreements/{}/archive", started.id))
+        .acting_as(&started.user)
+        .await
+        .assert_redirect();
+
+    let notes = inbox::status::recent(&alex, 10).await?;
+    assert_eq!(notes.len(), 1, "{notes:?}");
+    assert!(notes[0].title.starts_with("Signing withdrawn"), "{notes:?}");
+    assert_eq!(inbox::status::archived(&alex, 10).await?.len(), 1);
+    app.post(&link)
+        .acting_as(&alex)
+        .form([("name", alex.name.as_str()), ("consent", "1")])
+        .await
+        .assert_redirect();
+    assert!(
+        inbox::status::recent(&alex, 10)
+            .await?
+            .iter()
+            .all(|note| !note.title.starts_with("Everyone signed")),
+        "a withdrawn request can't be signed"
+    );
+
+    Ok(())
+}

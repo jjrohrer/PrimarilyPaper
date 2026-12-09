@@ -20,9 +20,14 @@ export function AskAi({ title, task }: { title: string; task: 'review' | 'sugges
             <ol className="space-y-3">
                 <li>
                     <p className="mb-1">
-                        1. Connect your AI tool once (it opens your browser to approve). In a terminal, run:
+                        1. Connect your AI tool once (it opens your browser to approve). With Claude Code, run this in a
+                        terminal:
                     </p>
                     <CopyBox text={connect} />
+                    <p className="mt-2 mb-1 text-xs text-stone-500">
+                        With another tool that takes MCP servers (Codex, Cursor, Claude Desktop…), add this address:
+                    </p>
+                    <CopyBox text={endpoint} />
                 </li>
                 <li>
                     <p className="mb-1">2. Then ask it:</p>

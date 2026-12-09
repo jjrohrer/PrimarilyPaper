@@ -34,3 +34,18 @@ export function HashFingerprint({ fingerprint, showArt = true }: Props) {
         </div>
     );
 }
+
+/**
+ * (ai) The fingerprint folded behind a one-line summary: for pages where it's reference, not the point (AI review,
+ * suggestions, the sign page), so a newcomer isn't met with a block of hex.
+ */
+export function FoldedFingerprint({ fingerprint }: { fingerprint: Props['fingerprint'] }) {
+    return (
+        <details className="text-sm text-stone-600">
+            <summary className="cursor-pointer">Fingerprint of this version</summary>
+            <div className="mt-2">
+                <HashFingerprint fingerprint={fingerprint} showArt={false} />
+            </div>
+        </details>
+    );
+}

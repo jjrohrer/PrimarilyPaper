@@ -227,6 +227,8 @@ export async function checkPdf(file: ArrayBuffer): Promise<PdfCheck> {
 
 const CHANGES_INTRO = 'Changes. Where they conflict, these Changes control over the Cover Page and the Standard Terms.';
 const FOOTER_BAND = 740;
+const PART_LABEL_SIZE = 7.5;
+const PART_LABEL = /^(COVER PAGE|CHANGES|STANDARD TERMS|TERMS|CHANGED BY CHANGE [0-9]+(, CHANGE [0-9]+)*)$/;
 const PAGE_HEADING_SIZE = 16;
 
 /** (ai) A ToUnicode CMap as glyph code → text. */
@@ -313,6 +315,9 @@ async function pageWords(pdf: Uint8Array, text: string, every: Map<number, PdfOb
             let word = '';
             for (let i = 0; i + 1 < bytes.length; i += 2) word += mapping.get((bytes[i] << 8) | bytes[i + 1]) ?? '';
             if (Number(place[2]) >= FOOTER_BAND) continue;
+            // (ai) The labels marking the Cover Page, Changes and Standard Terms, and "CHANGED BY CHANGE 1", are layout,
+            // not signed words: only these exact labels, at their own size (as check_pdf.py's PART_LABEL).
+            if (Number(font[2]) === PART_LABEL_SIZE && PART_LABEL.test(word)) continue;
             if (Number(font[2]) === PAGE_HEADING_SIZE && (word === 'Signatures' || word.startsWith('About')))
                 return words;
             words.push(word);

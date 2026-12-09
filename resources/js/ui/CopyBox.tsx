@@ -15,7 +15,7 @@ export function CopyBox({ text, wrap = false, label = 'Copy' }: { text: string; 
     return (
         <div className="relative">
             <pre
-                className={`rounded-md bg-white py-2 pr-20 pl-3 font-mono text-xs ring-1 ring-stone-200 ${wrap ? 'whitespace-pre-wrap' : 'overflow-x-auto'}`}
+                className={`rounded-md bg-white py-2 pr-24 pl-3 font-mono text-xs ring-1 ring-stone-200 ${wrap ? 'whitespace-pre-wrap' : 'overflow-x-auto'}`}
             >
                 {text}
             </pre>
@@ -46,6 +46,7 @@ export function CopyBox({ text, wrap = false, label = 'Copy' }: { text: string; 
                         <path d="M13 7V4.5A1.5 1.5 0 0 0 11.5 3h-7A1.5 1.5 0 0 0 3 4.5v7A1.5 1.5 0 0 0 4.5 13H7" />
                     </svg>
                 )}
+                {!copied && <span>{label}</span>}
             </button>
         </div>
     );

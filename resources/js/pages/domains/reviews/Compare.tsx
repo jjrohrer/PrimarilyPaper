@@ -1,4 +1,4 @@
-import { AskAi, Badge, Card, ClauseText, HashFingerprint, Page } from '../../../ui';
+import { AskAi, Badge, Card, ClauseText, FoldedFingerprint, Page } from '../../../ui';
 import type { Fingerprint, Section, Severity } from '../../../ui';
 
 interface Finding {
@@ -43,7 +43,7 @@ export default function Compare({ agreement, reviews, fingerprint }: Props) {
         <Page
             eyebrow={`Reviews of version ${agreement.version}`}
             title={agreement.title}
-            aside={<HashFingerprint fingerprint={fingerprint} />}
+            aside={<FoldedFingerprint fingerprint={fingerprint} />}
         >
             <div className="mb-6">
                 <AskAi title={agreement.title} task="review" />

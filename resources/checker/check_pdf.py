@@ -297,6 +297,10 @@ STRING = re.compile(rb"\((?:\\.|[^\\)])*\)|<[0-9A-Fa-f]*>")
 BLOCK = re.compile(rb"BT(.*?)ET", re.S)
 
 
+PART_LABEL_SIZE = 7.5
+PART_LABEL = re.compile(r"COVER PAGE|CHANGES|STANDARD TERMS|TERMS|CHANGED BY CHANGE [0-9]+(, CHANGE [0-9]+)*")
+
+
 def page_words(pdf, every):
     """The words drawn on the agreement's pages, in order, without footers."""
     pages = []
@@ -333,6 +337,10 @@ def page_words(pdf, every):
             )
             text = "".join(mapping.get(int.from_bytes(raw[i : i + 2], "big"), "") for i in range(0, len(raw) - 1, 2))
             if y >= FOOTER_BAND:
+                continue
+            # (ai) The small labels marking where the Cover Page, Changes and Standard Terms begin, and which sections
+            # a Change affects, are layout, not signed words: only these exact labels, at their own size.
+            if size == PART_LABEL_SIZE and PART_LABEL.fullmatch(text):
                 continue
             # (ai) The agreement ends at the signature page or the "About this copy" page (an unsigned copy has no
             # signature page).

@@ -73,6 +73,8 @@ pub struct NewSignerDto {
 pub struct SigningStateDto {
     pub state: RequestState,
     pub version: String,
+    /// (ai) The title it was sent under, which a later rename doesn't change.
+    pub title: String,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize)]

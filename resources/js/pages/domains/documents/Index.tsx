@@ -57,7 +57,7 @@ export default function AgreementsIndex({
     agreements: Agreement[];
     archived: Agreement[];
     /** (ai) Each agreement's newest signature request, by agreement id (withdrawn ones left out). */
-    signatures: Record<string, { state: SigningState; version: string }>;
+    signatures: Record<string, { state: SigningState; version: string; title: string }>;
     /** (ai) Agreements waiting for the viewer's own signature, on any team. */
     to_sign: ToSign[];
     to_review: ToReview[];
@@ -71,13 +71,13 @@ export default function AgreementsIndex({
     const waiting = new Set(to_sign.map((each) => `/signatures/${each.signer_id}`));
     const sharedOnly = shared.filter((each) => !waiting.has(each.link));
     // (ai) Someone who came only to sign or review gets a one-line offer, not the first-agreement pitch.
-    const visitor = to_sign.length + to_review.length + shared.length > 0;
+    const visitor = archived.length === 0 && to_sign.length + to_review.length + shared.length > 0;
 
     return (
         <Page
             eyebrow={current_team?.name}
             title="Agreements"
-            aside={agreements.length > 0 && <LinkButton href="/templates">New agreement</LinkButton>}
+            aside={agreements.length + archived.length > 0 && <LinkButton href="/templates">New agreement</LinkButton>}
         >
             {to_sign.length > 0 && (
                 <div className="mb-6">
@@ -153,7 +153,12 @@ export default function AgreementsIndex({
                     </Card>
                 </div>
             )}
-            {agreements.length === 0 && visitor ? (
+            {agreements.length === 0 && archived.length > 0 ? (
+                <p className="text-sm text-stone-600">
+                    Nothing active: your agreements are archived below. Start a new one with New agreement, or restore
+                    one.
+                </p>
+            ) : agreements.length === 0 && visitor ? (
                 <p className="text-sm text-stone-600">
                     Want to write an agreement of your own?{' '}
                     <Link href="/templates" className="underline">
@@ -186,6 +191,11 @@ export default function AgreementsIndex({
                                             {signingBadge[signatures[agreement.id].state].label}{' '}
                                             {signatures[agreement.id].version}
                                         </Badge>
+                                        {signatures[agreement.id].title !== agreement.title && (
+                                            <span className="ml-2 text-xs font-normal text-stone-500">
+                                                sent as “{signatures[agreement.id].title}”
+                                            </span>
+                                        )}
                                     </span>
                                 )}
                             </td>
@@ -236,12 +246,20 @@ export default function AgreementsIndex({
                     </button>
                     {showArchived && (
                         <div className="mt-3">
-                            <Table head={['Title', 'Published', 'Draft', '']}>
+                            <Table head={['Title', 'Published', '']}>
                                 {archived.map((agreement) => (
                                     <tr key={agreement.id} className="text-stone-500">
                                         <td className="px-3 py-2">{agreement.title}</td>
-                                        <td className="px-3 py-2 tabular-nums">{agreement.published ?? '—'}</td>
-                                        <td className="px-3 py-2 tabular-nums">{agreement.version}</td>
+                                        <td className="px-3 py-2 tabular-nums">
+                                            {agreement.published ?? '—'}
+                                            {agreement.published !== null &&
+                                                agreement.version !== `${agreement.published}.0` && (
+                                                    <span className="block text-xs">+ unpublished changes</span>
+                                                )}
+                                            {agreement.published === null && (
+                                                <span className="block text-xs">draft only</span>
+                                            )}
+                                        </td>
                                         <td className="px-3 py-2 text-right">
                                             <button
                                                 type="button"
@@ -302,6 +320,13 @@ export default function AgreementsIndex({
                             and AI tools won&apos;t see it. Nothing is deleted: its versions and history stay, and you
                             can restore it from Archived.
                         </p>
+                        {signatures[archiving.id]?.state === 'open' && (
+                            <p className="rounded-md bg-amber-50 px-3 py-2 text-amber-950 ring-1 ring-amber-300">
+                                It&apos;s out for signature (version {signatures[archiving.id].version}). Archiving
+                                withdraws that request: the signing links stop working, and signers with an account are
+                                told. Restoring it later doesn&apos;t send it again.
+                            </p>
+                        )}
                         <div className="flex justify-end gap-2">
                             <Button variant="secondary" onClick={() => setArchiving(null)}>
                                 Cancel

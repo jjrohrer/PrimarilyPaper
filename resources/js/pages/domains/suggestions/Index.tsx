@@ -1,6 +1,6 @@
 import { Form, Link } from '@inertiajs/react';
 
-import { AskAi, Badge, Button, Card, HashFingerprint, Page, TextArea, WordDiff } from '../../../ui';
+import { AskAi, Badge, Button, Card, FoldedFingerprint, Page, TextArea, WordDiff } from '../../../ui';
 import type { Fingerprint, WordChange } from '../../../ui';
 
 type Status = 'open' | 'accepted' | 'rejected' | 'superseded';
@@ -43,6 +43,8 @@ interface Props {
     agreement: { id: string; title: string; version: string };
     clusters: Cluster[];
     fingerprint: Fingerprint;
+    /** (ai) The version everyone signed, if any. */
+    signed_version: string | null;
 }
 
 const kindLabel = {
@@ -53,14 +55,14 @@ const kindLabel = {
     rename_term: 'Rename a term',
 };
 
-export default function Index({ agreement, clusters, fingerprint }: Props) {
+export default function Index({ agreement, clusters, fingerprint, signed_version }: Props) {
     const base = `/agreements/${agreement.id}`;
 
     return (
         <Page
             eyebrow={`Suggestions · current version ${short(agreement.version)}`}
             title={agreement.title}
-            aside={<HashFingerprint fingerprint={fingerprint} showArt={false} />}
+            aside={<FoldedFingerprint fingerprint={fingerprint} />}
         >
             <p className="mb-6 text-sm text-stone-600">
                 AIs, and the other side through{' '}
@@ -75,8 +77,21 @@ export default function Index({ agreement, clusters, fingerprint }: Props) {
                 .
             </p>
 
+            {signed_version && (
+                <p className="mb-6 rounded-md bg-amber-50 px-3 py-2 text-sm text-amber-950 ring-1 ring-amber-300">
+                    Version {signed_version} is signed by everyone. Accepting a suggestion saves a new draft; it only
+                    replaces {signed_version} once you publish it and everyone signs it again.
+                </p>
+            )}
+
             {clusters.length === 0 && (
-                <div className="mb-6">
+                <div className="mb-6 space-y-4">
+                    <Card title="No suggestions yet" muted>
+                        <p className="text-sm text-stone-600">
+                            Suggestions from an AI, or from the other side&apos;s review, land here for you to accept or
+                            reject.
+                        </p>
+                    </Card>
                     <AskAi title={agreement.title} task="suggest" />
                 </div>
             )}
