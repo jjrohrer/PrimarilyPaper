@@ -41,7 +41,7 @@ Severity:
 | A11Y-6 | Medium | 2.4.7 | Missing or near-invisible focus on FileDrop and on the Change text box | ✅ Fixed |
 | A11Y-7 | Medium | 1.3.1, 2.5.3 | Field hints and errors sit inside `<label>`, so they become part of the field's name | ✅ Fixed |
 | A11Y-8 | Medium | 1.3.1, 2.4.1 | No `<main>` landmark or skip link; the page title sits in a "banner" | ✅ Fixed |
-| A11Y-9 | Medium | 1.4.10 | Pages scroll sideways at 320px (app bar, long hashes, team table) | ⚠️ Partly fixed: see A11Y-23 |
+| A11Y-9 | Medium | 1.4.10 | Pages scroll sideways at 320px (app bar, long hashes, team table) | ✅ Fixed (with A11Y-23, 92c770c) |
 | A11Y-10 | Medium | 1.3.1 | Agreement sections are paragraphs, not headings; some heading levels are wrong | ✅ Fixed |
 | A11Y-11 | Medium | 4.1.2, 2.1.1 | The account menu says "menu" but doesn't behave like one; Esc loses focus | ✅ Fixed |
 | A11Y-12 | Medium | 2.2.1, 4.1.3 | Toasts vanish after 4–8s and may not be announced | ✅ Fixed |
@@ -55,9 +55,9 @@ Severity:
 | A11Y-20 | Low | 2.1.1 | The scrollable `<pre>` on Profile can't be reached by keyboard | ✅ Fixed |
 | A11Y-21 | Low | 2.5.8 | Small ✕ targets (modal close, toast dismiss, remove buttons) | ✅ Fixed |
 | A11Y-22 | Low (advisory) | 3.2.5 (AAA) | External links open a new tab without saying so | ✅ Fixed |
-| A11Y-23 | Medium | 1.4.10 | New at re-check: three things still scroll sideways at 320px | Open |
-| A11Y-24 | Low | 1.3.1 | New at re-check: printout pages jump from h1 to h3; their back/download links sit outside `<main>` | Open |
-| A11Y-25 | Low | best practice | New at re-check: several copy boxes on one page share the region name "Text to copy" | Open |
+| A11Y-23 | Medium | 1.4.10 | New at re-check: three things still scroll sideways at 320px | ✅ Fixed (92c770c) |
+| A11Y-24 | Low | 1.3.1 | New at re-check: printout pages jump from h1 to h3; their back/download links sit outside `<main>` | ✅ Fixed (92c770c) |
+| A11Y-25 | Low | best practice | New at re-check: several copy boxes on one page share the region name "Text to copy" | ✅ Fixed (92c770c) |
 
 ---
 
@@ -345,6 +345,19 @@ The app bar and the hashes are fixed. Three causes remain:
 
 - The Reviews page has more than one scrolling `CopyBox`. Each one is a `role=region` named "Text to copy", so a screen reader's landmark list shows identical entries.
 - Fix: pass a label from the caller (e.g. "Command to add the MCP server", "Prompt for the review").
+
+---
+
+## Second re-check, 2026-12-09, commit `92c770c`
+
+The same scan ran on 41 pages and found no sideways scrolling at 320px anywhere. That includes the review, signer, printout, Reviews, team and Profile pages, so A11Y-9 and A11Y-23 are closed. The scan also found:
+- no `heading-order` problems: printout sections now sit under the h1 (A11Y-24);
+- no content outside landmarks;
+- no duplicate region names (A11Y-25).
+
+The only scan result left is the inbox `label-content-name-mismatch`, which was already judged not to be an issue.
+
+**All 25 findings are closed.** VoiceOver itself has still not been run (see "How it was tested").
 
 ---
 
