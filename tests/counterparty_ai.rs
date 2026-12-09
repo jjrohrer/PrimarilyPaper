@@ -908,3 +908,99 @@ async fn counsel_names_the_signer_and_notice_addresses_come_from_the_cover_page(
         .equals("signing.sendable.parties.1.notice_address", "legal@globex.test");
     Ok(())
 }
+
+// (ai) Lawyer review #10: a rejection can carry a reason, which the reviewer sees as a note, and can be undone.
+#[laravel::test]
+async fn a_rejection_can_say_why_and_be_undone(app: Application) -> laravel::Result<()> {
+    let mail = mail::fake();
+    let started = start_nda(&app).await?;
+    publish(&app, &started).await?;
+    invite(&app, &started).await.assert_redirect();
+    let token = token_of(&mail.queued::<ReviewInvitationEmail>()[0].mailable().url);
+    let proposals =
+        json!([{ "section_id": "cover-party-1", "text": "Acme Holdings, Inc.", "reason": "Our legal name." }])
+            .to_string();
+    app.post(format!("/review/{token}"))
+        .json(json!({ "proposals": proposals }))
+        .await
+        .assert_redirect();
+    let (_, clusters) = suggestions::status::for_document(started.team, started.id)
+        .await?
+        .unwrap();
+    let action = format!(
+        "/agreements/{}/suggestions/{}",
+        started.id, clusters[0].suggestions[0].id
+    );
+
+    app.put(&action)
+        .acting_as(&started.user)
+        .form([
+            ("decision", "reject"),
+            ("reason", "Acme, Inc. is the contracting entity."),
+        ])
+        .await
+        .assert_session_has("status", "Rejected 1 suggestion.");
+    let notes = counterparty::status::for_reviewer(counterparty::ReviewerKey::Token(&token))
+        .await?
+        .unwrap()
+        .notes;
+    assert!(
+        notes
+            .iter()
+            .any(|note| note.body == "Not accepted: Acme, Inc. is the contracting entity.")
+    );
+
+    app.put(&action)
+        .acting_as(&started.user)
+        .form([("decision", "reopen")])
+        .await
+        .assert_session_has("status", "Reopened 1 suggestion.");
+    let (_, clusters) = suggestions::status::for_document(started.team, started.id)
+        .await?
+        .unwrap();
+    assert_eq!(clusters[0].suggestions[0].status, suggestions::SuggestionStatus::Open);
+    Ok(())
+}
+
+// (ai) Lawyer review #6: a signer sent the agreement cold can ask to review it first. They land on their own
+// review page, the sender is told, and the signing request stays open.
+#[laravel::test]
+async fn a_cold_signer_can_review_first_and_still_sign(app: Application) -> laravel::Result<()> {
+    let mail = mail::fake();
+    let started = start_nda(&app).await?;
+    publish(&app, &started).await?;
+    app.post(format!("/agreements/{}/signatures", started.id))
+        .acting_as(&started.user)
+        .form([
+            ("signers[0][party]", "Party 2"),
+            ("signers[0][name]", "Pat Lee"),
+            ("signers[0][email]", "pat@globex.test"),
+        ])
+        .await
+        .assert_redirect();
+    let sign = token_of(
+        &mail.queued::<app::domains::signing::mail::SignatureRequestEmail>()[0]
+            .mailable()
+            .url,
+    );
+
+    let response = app.post(format!("/sign/{sign}/review")).await;
+    let location = response.header("location").unwrap_or_default().to_string();
+    assert!(location.contains("/review/"), "{location}");
+    app.get(
+        location
+            .split_once("/review/")
+            .map(|(_, token)| format!("/review/{token}"))
+            .unwrap(),
+    )
+    .await
+    .assert_inertia()
+    .component("domains/counterparty/Review");
+    assert_eq!(inbox::status::unread_count(&started.user).await?, 1);
+
+    app.post(format!("/sign/{sign}"))
+        .form([("name", "Pat Lee"), ("consent", "1")])
+        .await
+        .assert_redirect();
+    Ok(())
+}

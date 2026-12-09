@@ -34,6 +34,8 @@ pub enum SuggestionStatus {
 pub enum Decision {
     Accept,
     Reject,
+    /// (ai) Undo a rejection: the suggestion is open again.
+    Reopen,
 }
 
 /// (ai) One proposed change as it arrives, before it is checked against the agreement.

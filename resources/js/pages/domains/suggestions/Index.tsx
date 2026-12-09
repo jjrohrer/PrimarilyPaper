@@ -1,4 +1,5 @@
-import { Form, Link } from '@inertiajs/react';
+import { Form, Link, router } from '@inertiajs/react';
+import { useState } from 'react';
 
 import { AskAi, Badge, Button, Card, FoldedFingerprint, Page, TextArea, WordDiff } from '../../../ui';
 import type { Fingerprint, WordChange } from '../../../ui';
@@ -125,6 +126,7 @@ export default function Index({ agreement, clusters, fingerprint, signed_version
                                     key={suggestion.id}
                                     suggestion={suggestion}
                                     action={`${base}/suggestions/${suggestion.id}`}
+                                    editUrl={`${base}/edit`}
                                 />
                             ))}
                         </ol>
@@ -137,7 +139,7 @@ export default function Index({ agreement, clusters, fingerprint, signed_version
     );
 }
 
-function SuggestionRow({ suggestion, action }: { suggestion: Suggestion; action: string }) {
+function SuggestionRow({ suggestion, action, editUrl }: { suggestion: Suggestion; action: string; editUrl: string }) {
     const open = suggestion.status === 'open';
 
     return (
@@ -173,34 +175,106 @@ function SuggestionRow({ suggestion, action }: { suggestion: Suggestion; action:
                     {suggestion.conflict}
                 </p>
             )}
-            {open && <Decide action={action} blocked={suggestion.conflict !== null} />}
+            {open && <Decide action={action} blocked={suggestion.conflict !== null} editUrl={editUrl} />}
+            {suggestion.status === 'rejected' && <Reopen action={action} />}
         </li>
     );
 }
 
-/** (ai) Accept and Reject as two small forms, so each is a plain PUT with its decision. */
-function Decide({ action, all = false, blocked = false }: { action: string; all?: boolean; blocked?: boolean }) {
+/**
+ * (ai) Accept, accept then edit (a counter-proposal: the reviewer later sees "Accepted with changes"), or reject with
+ * an optional reason, which reaches the reviewer as a comment. Each is a plain PUT with its decision.
+ */
+function Decide({
+    action,
+    all = false,
+    blocked = false,
+    editUrl,
+}: {
+    action: string;
+    all?: boolean;
+    blocked?: boolean;
+    editUrl?: string;
+}) {
     const what = all ? ' all open' : '';
+    const [rejecting, setRejecting] = useState(false);
 
     return (
-        <div className="mt-3 flex flex-wrap gap-2">
-            {(['accept', 'reject'] as const).map((decision) => (
-                <Form key={decision} action={action} method="put" options={{ preserveScroll: true }}>
+        <div className="mt-3 space-y-2">
+            <div className="flex flex-wrap gap-2">
+                <Form action={action} method="put" options={{ preserveScroll: true }}>
                     {({ processing }) => (
                         <>
-                            <input type="hidden" name="decision" value={decision} />
-                            <Button
-                                type="submit"
-                                variant={decision === 'reject' ? 'danger' : 'secondary'}
-                                disabled={processing || (decision === 'accept' && blocked)}
-                            >
-                                {decision === 'accept' ? `Accept${what}` : `Reject${what}`}
+                            <input type="hidden" name="decision" value="accept" />
+                            <Button type="submit" variant="secondary" disabled={processing || blocked}>
+                                Accept{what}
                             </Button>
                         </>
                     )}
                 </Form>
-            ))}
+                {editUrl && (
+                    <Button
+                        type="button"
+                        variant="secondary"
+                        disabled={blocked}
+                        onClick={() =>
+                            router.put(action, { decision: 'accept' }, { onSuccess: () => router.visit(editUrl) })
+                        }
+                    >
+                        Accept and edit
+                    </Button>
+                )}
+                {!rejecting && (
+                    <Button type="button" variant="danger" onClick={() => setRejecting(true)}>
+                        Reject{what}…
+                    </Button>
+                )}
+            </div>
+            {rejecting && (
+                <Form
+                    action={action}
+                    method="put"
+                    options={{ preserveScroll: true }}
+                    onSuccess={() => setRejecting(false)}
+                    className="space-y-2"
+                >
+                    {({ processing }) => (
+                        <>
+                            <input type="hidden" name="decision" value="reject" />
+                            <TextArea label="Reason (optional, shown to the reviewer)" name="reason" rows={2} />
+                            <div className="flex gap-2">
+                                <Button type="submit" variant="danger" disabled={processing}>
+                                    Reject{what}
+                                </Button>
+                                <Button type="button" variant="secondary" onClick={() => setRejecting(false)}>
+                                    Cancel
+                                </Button>
+                            </div>
+                        </>
+                    )}
+                </Form>
+            )}
         </div>
+    );
+}
+
+/** (ai) Undo a rejection: the suggestion is open again. */
+function Reopen({ action }: { action: string }) {
+    return (
+        <Form action={action} method="put" options={{ preserveScroll: true }} className="mt-2">
+            {({ processing }) => (
+                <>
+                    <input type="hidden" name="decision" value="reopen" />
+                    <button
+                        type="submit"
+                        disabled={processing}
+                        className="text-sm text-stone-600 underline hover:text-stone-900"
+                    >
+                        Undo rejection
+                    </button>
+                </>
+            )}
+        </Form>
     );
 }
 

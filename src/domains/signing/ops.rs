@@ -175,6 +175,55 @@ pub async fn sign(
 }
 
 /// (ai) Declines to sign, which closes the request for everyone; the sender hears why.
+/// (ai) A signer asks to review first, as counsel would (a lawyer found a cold signer could only decline): opens a
+/// counterparty review for them and tells the sender. The request stays open, so they can still sign. Returns the
+/// review (invitation id, link token), or why not; None when the signer can't be found that way.
+pub async fn ask_to_review(key: SignerKey<'_>) -> laravel::Result<Option<Result<(Uuid, String), String>>> {
+    let Some((signer, request)) = find(key).await? else {
+        return Ok(None);
+    };
+    if signer.signed_at.is_some() {
+        return Ok(Some(Err(SignRefusal::AlreadySigned.to_string())));
+    }
+    if let Some(why) = closed(&request) {
+        return Ok(Some(Err(SignRefusal::Closed(why).to_string())));
+    }
+    let Some(sender) = User::find(request.sent_by).await? else {
+        return Ok(None);
+    };
+    let review = crate::domains::counterparty::ops::review_for_signer(
+        request.team_id,
+        request.document_id,
+        &sender,
+        crate::domains::counterparty::NewInvitationDto {
+            name: signer.name.clone(),
+            email: signer.email.clone(),
+            organization: signer.organization.clone(),
+            message: None,
+        },
+    )
+    .await?;
+    let Some(review) = review else {
+        return Ok(None);
+    };
+    match review {
+        Ok(opened) => {
+            tell_sender(
+                &request,
+                InboxTone::Info,
+                format!("{} asked to review {} before signing", signer.name, request.title),
+                format!(
+                    "{} opened a review of version {} and can propose changes. The signing request stays open.",
+                    signer.name, request.version
+                ),
+            )
+            .await?;
+            Ok(Some(Ok(opened)))
+        }
+        Err(refusal) => Ok(Some(Err(refusal.to_string()))),
+    }
+}
+
 pub async fn decline(key: SignerKey<'_>, reason: Option<&str>) -> laravel::Result<Option<Result<(), SignRefusal>>> {
     let Some((signer, request)) = find(key).await? else {
         return Ok(None);

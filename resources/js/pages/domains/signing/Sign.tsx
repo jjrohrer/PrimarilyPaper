@@ -1,4 +1,4 @@
-import { Form, Link } from '@inertiajs/react';
+import { Form, Link, router } from '@inertiajs/react';
 import { useEffect, useState } from 'react';
 
 import { Button, Card, ClauseText, Page, TextArea, TextField } from '../../../ui';
@@ -191,13 +191,22 @@ function SignatureForm({ action, me, version }: { action: string; me: Signer; ve
                                 </label>
                                 {errors.consent && <p className="text-sm text-red-700">{errors.consent}</p>}
                                 <div className="flex flex-wrap items-center justify-between gap-3">
-                                    <button
-                                        type="button"
-                                        onClick={() => setDeclining(true)}
-                                        className="text-sm text-stone-500 underline hover:text-stone-900"
-                                    >
-                                        Decline to sign
-                                    </button>
+                                    <span className="flex flex-wrap gap-4 text-sm">
+                                        <button
+                                            type="button"
+                                            onClick={() => router.post(`${action}/review`)}
+                                            className="text-stone-500 underline hover:text-stone-900"
+                                        >
+                                            Review and propose changes
+                                        </button>
+                                        <button
+                                            type="button"
+                                            onClick={() => setDeclining(true)}
+                                            className="text-stone-500 underline hover:text-stone-900"
+                                        >
+                                            Decline to sign
+                                        </button>
+                                    </span>
                                     <Button type="submit" disabled={processing}>
                                         Sign
                                     </Button>

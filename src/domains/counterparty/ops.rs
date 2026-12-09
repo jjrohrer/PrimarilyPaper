@@ -27,6 +27,46 @@ pub async fn invite(
     sender: &User,
     invitation: NewInvitationDto,
 ) -> laravel::Result<Option<Result<Uuid, InviteRefusal>>> {
+    Ok(invite_with_token(team_id, document_id, sender, invitation)
+        .await?
+        .map(|outcome| outcome.map(|(id, _)| id)))
+}
+
+/// (ai) A signer sent the agreement cold asks to review it first: the review page for them, as (invitation id,
+/// link token). An earlier invitation of theirs that wasn't withdrawn continues, with a fresh link; otherwise they
+/// are invited on the sender's behalf. The signing request stays open, so they can still sign later.
+pub async fn review_for_signer(
+    team_id: Uuid,
+    document_id: Uuid,
+    sender: &User,
+    invitation: NewInvitationDto,
+) -> laravel::Result<Option<Result<(Uuid, String), InviteRefusal>>> {
+    let email = invitation.email.trim().to_lowercase();
+    if let Some(existing) = ReviewInvitation::query()
+        .filter(ReviewInvitation::document_id.eq(document_id))
+        .filter(ReviewInvitation::email.eq(email.as_str()))
+        .filter(ReviewInvitation::withdrawn_at.is_null())
+        .order_by(ReviewInvitation::created_at.desc())
+        .first()
+        .await?
+    {
+        let token = str::random(48);
+        ReviewInvitation::query()
+            .filter(ReviewInvitation::id.eq(existing.id))
+            .update()
+            .token_hash(hashing::sha256(&token))
+            .await?;
+        return Ok(Some(Ok((existing.id, token))));
+    }
+    invite_with_token(team_id, document_id, sender, invitation).await
+}
+
+async fn invite_with_token(
+    team_id: Uuid,
+    document_id: Uuid,
+    sender: &User,
+    invitation: NewInvitationDto,
+) -> laravel::Result<Option<Result<(Uuid, String), InviteRefusal>>> {
     let Some(current) = documents::status::current_in_team(team_id, document_id).await? else {
         return Ok(None);
     };
@@ -96,7 +136,7 @@ pub async fn invite(
         })
         .await?;
 
-    Ok(Some(Ok(row.id)))
+    Ok(Some(Ok((row.id, token))))
 }
 
 pub async fn mark_viewed(key: ReviewerKey<'_>) -> laravel::Result<()> {

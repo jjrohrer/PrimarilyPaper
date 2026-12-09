@@ -33,6 +33,9 @@ pub fn routes(route: &mut Router) {
         .post("/sign/{token}/decline", signing::decline_pages::store)
         .middleware(Throttle::per_minute(6).bucket("sign"));
     route
+        .post("/sign/{token}/review", signing::decline_pages::review)
+        .middleware(Throttle::per_minute(6).bucket("sign"));
+    route
         .get("/sign/{token}/files/{file}", signing::file_pages::show_for_link)
         .middleware(Throttle::per_minute(30).bucket("sign-view"));
     route
@@ -225,6 +228,7 @@ pub fn routes(route: &mut Router) {
             route
                 .post("/signatures/{signer}/decline", signing::decline_pages::store_signed_in)
                 .middleware(Throttle::per_minute(6).bucket("sign"));
+            route.post("/signatures/{signer}/review", signing::decline_pages::review_signed_in);
             route.get("/agreements/{agreement}/suggestions", suggestions::pages::index);
             route.put(
                 "/agreements/{agreement}/suggestions/{suggestion}",

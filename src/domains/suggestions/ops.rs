@@ -160,6 +160,63 @@ pub async fn reject(team_id: Uuid, document_id: Uuid, ids: &[Uuid]) -> Outcome<u
     Ok(Ok(count))
 }
 
+/// (ai) Rejects with a reason, which goes on each affected cluster as a comment from the person who rejected, so
+/// the reviewer sees why (a lawyer found rejections silent).
+pub async fn reject_because(
+    team_id: Uuid,
+    document_id: Uuid,
+    ids: &[Uuid],
+    author: &str,
+    reason: &str,
+) -> Outcome<usize> {
+    let count = match reject(team_id, document_id, ids).await? {
+        Ok(count) => count,
+        Err(refusal) => return Ok(Err(refusal)),
+    };
+    let mut clusters: Vec<Uuid> = flat(document_id)
+        .await?
+        .into_iter()
+        .filter(|(_, suggestion)| ids.contains(&suggestion.id))
+        .map(|(_, suggestion)| suggestion.suggestion_cluster_id)
+        .collect();
+    clusters.dedup();
+    for cluster in clusters {
+        if let Err(refusal) = comment(
+            team_id,
+            document_id,
+            cluster,
+            author,
+            &format!("Not accepted: {reason}"),
+        )
+        .await?
+        {
+            return Ok(Err(refusal));
+        }
+    }
+    Ok(Ok(count))
+}
+
+/// (ai) Undoes rejections: each rejected suggestion named by `ids` is open again. Returns how many.
+pub async fn reopen(team_id: Uuid, document_id: Uuid, ids: &[Uuid]) -> Outcome<usize> {
+    if documents::status::team_of_document(document_id).await? != Some(team_id) {
+        return Ok(Err(SuggestionRefusal::NotFound));
+    }
+    let mut count = 0;
+    for (_, mut suggestion) in flat(document_id).await? {
+        if ids.contains(&suggestion.id) && suggestion.status == SuggestionStatus::Rejected {
+            update!(suggestion {
+                status: SuggestionStatus::Open
+            })
+            .await?;
+            count += 1;
+        }
+    }
+    if count == 0 {
+        return Ok(Err(SuggestionRefusal::NotFound));
+    }
+    Ok(Ok(count))
+}
+
 pub async fn comment(
     team_id: Uuid,
     document_id: Uuid,

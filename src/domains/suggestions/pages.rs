@@ -10,6 +10,9 @@ use crate::models::User;
 #[validate(authenticated)]
 pub struct DecisionForm {
     pub(super) decision: Decision,
+    /// (ai) Why, when rejecting: it reaches the reviewer as a comment.
+    #[validate(max_length(2000))]
+    pub(super) reason: Option<String>,
 }
 
 /// (ai) Every suggestion cluster on an agreement, newest first, with what each change would do.
@@ -34,7 +37,15 @@ pub async fn update(
 ) -> laravel::Result<Redirect> {
     let team = member_team(&user, agreement).await?;
 
-    decide(&user, team, agreement, &[suggestion], form.decision).await
+    decide(
+        &user,
+        team,
+        agreement,
+        &[suggestion],
+        form.decision,
+        form.reason.as_deref(),
+    )
+    .await
 }
 
 pub(super) async fn decide(
@@ -43,7 +54,9 @@ pub(super) async fn decide(
     agreement: Uuid,
     ids: &[Uuid],
     decision: Decision,
+    reason: Option<&str>,
 ) -> laravel::Result<Redirect> {
+    let reason = reason.map(str::trim).filter(|reason| !reason.is_empty());
     let message = match decision {
         Decision::Accept => match ops::accept(team, agreement, user, ids).await? {
             Ok(_) => format!(
@@ -53,8 +66,16 @@ pub(super) async fn decide(
             Err(SuggestionRefusal::NotFound) => return Err(laravel::abort(404)),
             Err(refusal) => refusal.to_string(),
         },
-        Decision::Reject => match ops::reject(team, agreement, ids).await? {
+        Decision::Reject => match match reason {
+            Some(reason) => ops::reject_because(team, agreement, ids, &user.name, reason).await?,
+            None => ops::reject(team, agreement, ids).await?,
+        } {
             Ok(count) => format!("Rejected {}.", plural(count)),
+            Err(SuggestionRefusal::NotFound) => return Err(laravel::abort(404)),
+            Err(refusal) => refusal.to_string(),
+        },
+        Decision::Reopen => match ops::reopen(team, agreement, ids).await? {
+            Ok(count) => format!("Reopened {}.", plural(count)),
             Err(SuggestionRefusal::NotFound) => return Err(laravel::abort(404)),
             Err(refusal) => refusal.to_string(),
         },
