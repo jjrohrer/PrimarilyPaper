@@ -423,3 +423,34 @@ fn the_standard_terms_check_ignores_the_cover_page_and_changes_but_not_the_terms
     assert!(!result.matches);
     assert_ne!(result.actual.as_deref(), Some(result.expected.as_str()));
 }
+
+#[test]
+fn names_in_a_change_are_not_flagged_but_terms_used_as_defined_still_are() {
+    use app::domains::documents::blocks::{Amendment, Effect};
+    let change = |id: &str, body: &str| Block {
+        amends: Some(Amendment {
+            target: "use".into(),
+            effect: Effect::AddsTo,
+        }),
+        ..block(id, BlockKind::Change, None, body)
+    };
+    let found = issues(&[
+        block("cover-party-1", BlockKind::Field, Some("Party 1"), "Acme Widgets, Inc."),
+        block("cover-party-2", BlockKind::Field, Some("Party 2"), "Globex Corporation"),
+        clause("use", "Each party keeps the other's information secret."),
+        // (ai) Party names from the Cover Page, and a product named once: names, not terms.
+        change(
+            "change-1",
+            "Acme Widgets may host data on Microsoft Azure; Globex Corporation agrees.",
+        ),
+        // (ai) Used the way a defined term is ("the Service Levels"), and defined nowhere: still flagged.
+        change("change-2", "Acme Widgets will meet the Service Levels."),
+    ]);
+    let undefined: Vec<String> = found
+        .into_iter()
+        .filter(|(kind, _, _)| *kind == TermIssueKind::Undefined)
+        .map(|(_, term, _)| term)
+        .collect();
+
+    assert_eq!(undefined, vec!["Service Levels".to_string()]);
+}

@@ -139,18 +139,37 @@ pub fn check(sections: &[SectionDto]) -> Vec<TermIssueDto> {
         .find(|section| section.kind == BlockKind::Title)
         .map(|section| section.text.clone())
         .unwrap_or_default();
-    let mut undefined: BTreeMap<String, (usize, usize)> = BTreeMap::new();
+    // (ai) What the Cover Page says (party names, places, products): names the parties chose, never terms to define.
+    let cover_values: Vec<&str> = sections
+        .iter()
+        .zip(&texts)
+        .filter(|(section, _)| section.kind == BlockKind::Field)
+        .map(|(_, text)| text.as_str())
+        .collect();
+    let on_cover = |phrase: &str| cover_values.iter().any(|value| value.contains(phrase));
+
+    // (ai) A Title Case phrase is flagged only when it is used the way a defined term is: after "the", "such", "any"…,
+    // or again in another section. A name written once ("Acme Widgets", "Microsoft Azure") is just a name.
+    let mut candidates: BTreeMap<String, (usize, usize, bool, HashSet<usize>)> = BTreeMap::new();
     for (index, text) in texts.iter().enumerate() {
         if matches!(sections[index].kind, BlockKind::Title | BlockKind::Field) {
             continue;
         }
-        for phrase in title_case_phrases(text) {
-            if is_known(&phrase, &known) || is_name(&phrase) || title.contains(&phrase) {
+        for (phrase, determined) in title_case_phrases(text) {
+            if is_known(&phrase, &known) || is_name(&phrase) || title.contains(&phrase) || on_cover(&phrase) {
                 continue;
             }
-            undefined.entry(phrase).or_insert((index, 0)).1 += 1;
+            let entry = candidates.entry(phrase).or_insert((index, 0, false, HashSet::new()));
+            entry.1 += 1;
+            entry.2 |= determined;
+            entry.3.insert(index);
         }
     }
+    let mut undefined: BTreeMap<String, (usize, usize)> = candidates
+        .into_iter()
+        .filter(|(_, (_, _, determined, places))| *determined || places.len() > 1)
+        .map(|(phrase, (index, count, _, _))| (phrase, (index, count)))
+        .collect();
     // (ai) Single words slip past the Title Case rule (sentences start with capitals), but in text people write
     // themselves, a Change, "the Employee" or "the Company" reads as a defined term. Flag it unless something defines
     // it, a quoted definition or a Cover Page value that names it in parentheses ("Lumen Labs, Inc. (the Company)").
@@ -168,7 +187,17 @@ pub fn check(sections: &[SectionDto]) -> Vec<TermIssueDto> {
         }
         for found in THE_WORD.captures_iter(text) {
             let word = &found[1];
-            if known.contains(word) || cover_names.contains(word) || is_name(word) || title.contains(word) {
+            // (ai) The first word of a longer Title Case phrase ("the Service Levels") is that phrase's business.
+            let rest = text[found.get(0).unwrap().end()..].trim_start_matches([' ', '\t']);
+            if rest.starts_with(|next: char| next.is_uppercase()) {
+                continue;
+            }
+            if known.contains(word)
+                || cover_names.contains(word)
+                || on_cover(word)
+                || is_name(word)
+                || title.contains(word)
+            {
                 continue;
             }
             undefined.entry(word.to_string()).or_insert((index, 0)).1 += 1;
@@ -239,9 +268,17 @@ fn use_pattern(term: &str) -> Regex {
     Regex::new(&format!(r"\b{}(?:s\b|'s\b|\(s\)|\b){plural}", regex::escape(term))).unwrap()
 }
 
-/// (ai) Title Case phrases of two words or more, outside quotes and links. A sentence's first word is capitalised
-/// anyway, so it is dropped there ("Each Party" is just "Party").
-fn title_case_phrases(text: &str) -> Vec<String> {
+/// (ai) Words before a noun that mark it as a particular thing, the way defined terms are used ("the Order Form",
+/// "any Confidential Information").
+const DETERMINERS: [&str; 20] = [
+    "the", "such", "any", "each", "all", "this", "that", "these", "those", "its", "their", "his", "her", "our", "your",
+    "a", "an", "no", "every", "other",
+];
+
+/// (ai) Title Case phrases of two words or more, outside quotes and links, each with whether a determiner comes
+/// before it. A sentence's first word is capitalised anyway, so it is dropped there ("Each Party" is just "Party";
+/// "The Order Form" is "Order Form" after "the").
+fn title_case_phrases(text: &str) -> Vec<(String, bool)> {
     let cleared = URL.replace_all(text, |caps: &regex::Captures| " ".repeat(caps[0].len()));
     let cleared = QUOTED.replace_all(&cleared, |caps: &regex::Captures| " ".repeat(caps[0].len()));
 
@@ -255,10 +292,15 @@ fn title_case_phrases(text: &str) -> Vec<String> {
                 return None;
             }
             let mut words: Vec<&str> = found.as_str().split_whitespace().collect();
-            if starts_sentence {
-                words.remove(0);
-            }
-            (words.len() >= 2).then(|| words.join(" "))
+            let determined = if starts_sentence {
+                DETERMINERS.contains(&words.remove(0).to_lowercase().as_str())
+            } else {
+                before
+                    .rsplit(|each: char| !each.is_alphabetic())
+                    .next()
+                    .is_some_and(|word| DETERMINERS.contains(&word.to_lowercase().as_str()))
+            };
+            (words.len() >= 2).then(|| (words.join(" "), determined))
         })
         .collect()
 }
