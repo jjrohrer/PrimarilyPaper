@@ -1,3 +1,4 @@
+use laravel::db::Json;
 use laravel::model::model;
 
 use laravel::str::Uuid;
@@ -33,6 +34,8 @@ pub(super) struct ReviewInvitation {
     pub signatory_name: Option<String>,
     pub signatory_email: Option<String>,
     pub signatory_title: Option<String>,
+    pub draft: Option<Json<super::ReviewDraftDto>>,
+    pub draft_saved_at: Option<Timestamp>,
     pub created_at: Timestamp,
     pub updated_at: Timestamp,
 }

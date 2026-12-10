@@ -1,3 +1,4 @@
+use laravel::db::Json;
 use laravel::mail;
 use laravel::model::create;
 use laravel::str::{self, Uuid};
@@ -8,8 +9,8 @@ use super::Outcome;
 use super::mail::{ReviewInvitationEmail, ReviewReminderEmail, ReviewUpdateEmail, ReviewWithdrawnEmail};
 use super::models::ReviewInvitation;
 use super::{
-    InviteRefusal, NewInvitationDto, ProposalDto, RemindRefusal, RespondRefusal, ReviewerKey, UpdateRefusal,
-    WithdrawRefusal, status,
+    InviteRefusal, NewInvitationDto, ProposalDto, RemindRefusal, RespondRefusal, ReviewDraftDto, ReviewerKey,
+    UpdateRefusal, WithdrawRefusal, status,
 };
 use crate::domains::documents::blocks::{BlockKind, Effect};
 use crate::domains::documents::edits::{self, Edit};
@@ -153,6 +154,26 @@ pub async fn mark_viewed(key: ReviewerKey<'_>) -> laravel::Result<()> {
     Ok(())
 }
 
+/// (ai) Saves the reviewer's work in progress (or clears it, when there's nothing left), returning when it was saved.
+/// Not an answer: nothing reaches the sender, and no version changes. False when the link is unknown or withdrawn.
+pub async fn save_draft(key: ReviewerKey<'_>, draft: ReviewDraftDto) -> laravel::Result<bool> {
+    let Some(invitation) = status::find(key).await? else {
+        return Ok(false);
+    };
+    if invitation.withdrawn_at.is_some() {
+        return Ok(false);
+    }
+    let empty = draft.proposals.is_empty() && draft.note.trim().is_empty() && draft.open.is_none();
+    ReviewInvitation::query()
+        .filter(ReviewInvitation::id.eq(invitation.id))
+        .update()
+        .draft((!empty).then_some(Json(draft)))
+        .draft_saved_at(laravel::now())
+        .await?;
+
+    Ok(true)
+}
+
 /// (ai) The other side's answer: their proposals (as one suggestion cluster for the sender to decide on), a note,
 /// and whether they're ready to sign. They may answer again; the invitation keeps the latest answer, and each set of
 /// proposals is its own cluster. Returns how many changes were proposed. None when the link is unknown.
@@ -233,6 +254,9 @@ pub async fn respond(
         .cluster_id(cluster_id.or(invitation.cluster_id))
         .reviewed_version_id(Some(invitation.version_id))
         .reviewed_version(Some(invitation.version.clone()))
+        // (ai) Sent, so the work in progress is done with.
+        .draft(None::<Json<ReviewDraftDto>>)
+        .draft_saved_at(None::<Timestamp>)
         // (ai) A later answer that names no signer keeps the one named before.
         .signatory_name(
             signatory

@@ -8,6 +8,7 @@
 //! and can review at `/review-requests/{id}`, without the emailed link.
 
 pub mod account_pages;
+pub mod draft_pages;
 pub mod mail;
 mod models;
 pub mod ops;
@@ -184,6 +185,9 @@ pub struct ReviewerViewDto {
     pub signatory: SignatoryDto,
     /// (ai) The version they were asked about is signed by all parties: nothing left to review.
     pub signed: bool,
+    /// (ai) Their unsent work, saved on the server as they go, and when it was last saved.
+    pub draft: Option<ReviewDraftDto>,
+    pub draft_saved_at: Option<Timestamp>,
 }
 
 /// (ai) A comment from the sender's side on the other side's proposals.
@@ -211,7 +215,7 @@ pub struct SignatoryDto {
 
 /// (ai) One change the other side proposes to a section, as they typed it. On standard terms `effect` says whether
 /// their text replaces the section, adds to it, or the section is removed; elsewhere the text rewords the section.
-#[derive(Clone, Debug, PartialEq, Deserialize)]
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 pub struct ProposalDto {
     pub section_id: String,
     #[serde(default)]
@@ -220,6 +224,18 @@ pub struct ProposalDto {
     pub text: String,
     #[serde(default)]
     pub reason: String,
+}
+
+/// (ai) The reviewer's work in progress, saved as they go: the proposals added so far, the note to the sender, and a
+/// proposal still being written. Not an answer and not a version: the sender sees none of it until it is sent.
+#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
+pub struct ReviewDraftDto {
+    #[serde(default)]
+    pub proposals: Vec<ProposalDto>,
+    #[serde(default)]
+    pub note: String,
+    #[serde(default)]
+    pub open: Option<ProposalDto>,
 }
 
 #[derive(Debug, thiserror::Error)]

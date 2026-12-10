@@ -1076,3 +1076,78 @@ async fn the_versions_page_lists_blank_cover_page_fields(app: Application) -> la
     assert!(blank.contains(&"Party 2 Notice Address".to_string()), "{blank:?}");
     Ok(())
 }
+
+#[laravel::test]
+async fn a_reviewers_draft_is_saved_on_the_server_and_reaches_no_one_until_sent(
+    app: Application,
+) -> laravel::Result<()> {
+    let mail = mail::fake();
+    let started = start_nda(&app).await?;
+    publish(&app, &started).await?;
+    invite(&app, &started).await.assert_redirect();
+    let token = token_of(&mail.queued::<ReviewInvitationEmail>()[0].mailable().url);
+    let url = format!("/review/{token}");
+    let published_versions = documents::status::published_in_team(started.team, started.id)
+        .await?
+        .unwrap()
+        .version;
+
+    let draft = json!({
+        "proposals": [{ "section_id": "cover-party-1", "text": "Acme Holdings, Inc.", "reason": "Legal name." }],
+        "note": "One thing so far.",
+        "open": { "section_id": "cover-party-2", "text": "Globex Corp", "reason": "" }
+    })
+    .to_string();
+    app.put(format!("{url}/draft"))
+        .json(json!({ "draft": draft }))
+        .await
+        .assert_inertia()
+        .component("domains/counterparty/Review")
+        .equals("review.draft.note", "One thing so far.");
+
+    // (ai) Another device, a private window or a colleague with the same link finds it.
+    app.get(&url)
+        .await
+        .assert_inertia()
+        .equals("review.draft.proposals.0.text", "Acme Holdings, Inc.")
+        .equals("review.draft.open.text", "Globex Corp");
+
+    // (ai) A draft is not an answer and not a version: the sender sees nothing.
+    let (_, clusters) = suggestions::status::for_document(started.team, started.id)
+        .await?
+        .unwrap();
+    assert!(clusters.is_empty());
+    assert_eq!(inbox::status::unread_count(&started.user).await?, 0);
+    assert_eq!(
+        documents::status::published_in_team(started.team, started.id)
+            .await?
+            .unwrap()
+            .version,
+        published_versions
+    );
+    app.get(format!("/agreements/{}/review-invitations", started.id))
+        .acting_as(&started.user)
+        .await
+        .assert_inertia()
+        .equals("review.invitations.0.proposals", 0);
+
+    app.put(format!("{url}/draft"))
+        .json(json!({ "draft": "not json" }))
+        .await
+        .assert_invalid(&["draft"]);
+    app.put("/review/not-a-real-token/draft")
+        .json(json!({ "draft": "{}" }))
+        .await
+        .assert_not_found();
+
+    // (ai) Sending is the answer; the draft is then done with.
+    let proposals =
+        json!([{ "section_id": "cover-party-1", "text": "Acme Holdings, Inc.", "reason": "Legal name." }]).to_string();
+    app.post(&url)
+        .json(json!({ "proposals": proposals, "response": "One thing." }))
+        .await
+        .assert_redirect();
+    app.get(&url).await.assert_inertia().equals("review.draft", json!(null));
+
+    Ok(())
+}

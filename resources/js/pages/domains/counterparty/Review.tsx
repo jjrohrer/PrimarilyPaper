@@ -1,7 +1,18 @@
 import { Link, router } from '@inertiajs/react';
 import { useEffect, useRef, useState } from 'react';
 
-import { Button, Card, ClauseText, HashFingerprint, Page, Radio, TextArea, TextButton, TextField } from '../../../ui';
+import {
+    Button,
+    Card,
+    ClauseText,
+    HashFingerprint,
+    Modal,
+    Page,
+    Radio,
+    TextArea,
+    TextButton,
+    TextField,
+} from '../../../ui';
 import type { Fingerprint, Section } from '../../../ui';
 import { Decisions, type Decision } from '../../../counterparty/Decisions';
 import { NetChanges, type NetChange } from '../../../versions/NetChanges';
@@ -17,6 +28,20 @@ interface Proposal {
     effect: Effect | null;
     text: string;
     reason: string;
+}
+
+/** (ai) A proposal still being written, in the form under its section. */
+interface Open {
+    section_id: string;
+    effect: Effect | null;
+    text: string;
+    reason: string;
+}
+
+interface Draft {
+    proposals: Omit<Proposal, 'key'>[];
+    note: string;
+    open: Open | null;
 }
 
 interface Props {
@@ -39,6 +64,9 @@ interface Props {
         signatory: { name: string; email: string; title: string | null };
         /** (ai) The version is signed by all parties: nothing left to review. */
         signed: boolean;
+        /** (ai) Their unsent work, saved on the server as they go (not an answer; the sender sees none of it). */
+        draft: Draft | null;
+        draft_saved_at: string | null;
     };
 }
 
@@ -74,20 +102,24 @@ function Withdrawn({ review }: Props) {
 
 function Reviewing({ review }: Props) {
     const { action, title, version, sent_by, message, standard, sections, fingerprint, responded, decisions } = review;
-    // (ai) Unsent proposals are kept on this device, so a reload or a wrong click doesn't lose them (a reviewer lost
-    // three). Keyed by the version's fingerprint: a new link to the same version finds them again.
-    const draftKey = `review-draft:${fingerprint.hash}`;
-    const saved = readDraft(draftKey);
-    const [proposals, setProposals] = useState<Proposal[]>(saved?.proposals ?? []);
-    const [drafting, setDrafting] = useState<string | null>(null);
+    // (ai) Unsent work is saved on the server as they go, so it survives another device, a private window, a cleared
+    // cache or a colleague opening the same link. A draft is not an answer and not a version: nothing reaches the
+    // sender until it is sent.
+    const saved = review.draft;
+    const [proposals, setProposals] = useState<Proposal[]>(
+        (saved?.proposals ?? []).map((proposal, index) => ({ ...proposal, key: index + 1 })),
+    );
+    const [open, setOpen] = useState<Open | null>(saved?.open ?? null);
+    const drafting = open?.section_id ?? null;
     const [announcement, setAnnouncement] = useState('');
     // (ai) Closing a proposal form puts focus back on that section's "Propose a change" and says what happened.
     const closeDraft = (sectionId: string, said = '') => {
-        setDrafting(null);
+        setOpen(null);
         setAnnouncement(said);
         window.requestAnimationFrame(() => document.getElementById(`propose-${sectionId}`)?.focus());
     };
     const [note, setNote] = useState(saved?.note ?? '');
+    const [confirmReady, setConfirmReady] = useState(0);
     const [error, setError] = useState<string | null>(null);
     const [sending, setSending] = useState(false);
     const [signer, setSigner] = useState({
@@ -99,28 +131,14 @@ function Reviewing({ review }: Props) {
     const takesChange = (section: Section) =>
         standard !== null && (section.kind === 'clause' || section.kind === 'paragraph');
 
-    const unsent = proposals.length > 0 || note.trim() !== '';
-    useEffect(() => {
-        writeDraft(draftKey, unsent ? { proposals, note } : null);
-    }, [draftKey, proposals, note, unsent]);
-    useEffect(() => {
-        if (!unsent) return;
-        const warn = (event: BeforeUnloadEvent) => event.preventDefault();
-        window.addEventListener('beforeunload', warn);
-        // (ai) Leaving through a link in the app: ask, unless it's this page's own answer being sent.
-        const off = router.on(
-            'before',
-            (event) =>
-                event.detail.visit.method !== 'get' ||
-                window.confirm('Your proposals have not been sent. They are saved on this device. Leave this page?'),
-        );
-        return () => {
-            window.removeEventListener('beforeunload', warn);
-            off();
-        };
-    }, [unsent]);
-
+    const snapshot = JSON.stringify({
+        proposals: proposals.map(({ section_id, effect, text, reason }) => ({ section_id, effect, text, reason })),
+        note,
+        open,
+    } satisfies Draft);
+    const autosave = useAutosave(`${action}/draft`, snapshot, !review.signed);
     const send = (ready: boolean) => {
+        autosave.hold();
         setSending(true);
         setError(null);
         router.post(
@@ -138,15 +156,20 @@ function Reviewing({ review }: Props) {
             {
                 preserveScroll: true,
                 onSuccess: () => {
+                    // (ai) Sent: the server dropped the draft, so the empty page counts as saved.
                     setProposals([]);
                     setNote('');
-                    writeDraft(draftKey, null);
+                    setOpen(null);
+                    autosave.settled(JSON.stringify({ proposals: [], note: '', open: null } satisfies Draft));
                 },
                 onError: (errors) =>
                     setError(
                         errors.proposals ?? errors.signatory_email ?? Object.values(errors)[0] ?? 'Please try again.',
                     ),
-                onFinish: () => setSending(false),
+                onFinish: () => {
+                    setSending(false);
+                    autosave.release();
+                },
             },
         );
     };
@@ -231,10 +254,12 @@ function Reviewing({ review }: Props) {
                         {section.kind !== 'title' &&
                             !isCredit(section) &&
                             !review.signed &&
-                            (drafting === section.id ? (
+                            (drafting === section.id && open ? (
                                 <ProposalForm
                                     section={section}
                                     takesChange={takesChange(section)}
+                                    value={open}
+                                    onChange={setOpen}
                                     onCancel={() => closeDraft(section.id)}
                                     onAdd={(proposal) => {
                                         setProposals((current) => [
@@ -250,7 +275,14 @@ function Reviewing({ review }: Props) {
                             ) : (
                                 <TextButton
                                     id={`propose-${section.id}`}
-                                    onClick={() => setDrafting(section.id)}
+                                    onClick={() =>
+                                        setOpen({
+                                            section_id: section.id,
+                                            effect: takesChange(section) ? 'replaces' : null,
+                                            text: takesChange(section) ? '' : section.text,
+                                            reason: '',
+                                        })
+                                    }
                                     className="text-xs"
                                 >
                                     Propose a change<span className="sr-only"> to {place(section)}</span>
@@ -266,7 +298,7 @@ function Reviewing({ review }: Props) {
             <div className="mt-8 space-y-6">
                 {proposals.length > 0 && (
                     <Card title={`Your proposals (${proposals.length})`}>
-                        <p className="mb-2 text-xs text-ink-3">Not sent yet. Saved on this device.</p>
+                        <p className="mb-2 text-xs text-ink-3">Not sent yet.</p>
                         <ul className="divide-y divide-line-soft text-sm">
                             {proposals.map((proposal) => {
                                 const section = byId.get(proposal.section_id);
@@ -337,7 +369,12 @@ function Reviewing({ review }: Props) {
                                 onChange={(event) => setNote(event.target.value)}
                             />
                             {error && <p className="text-sm text-danger-ink">{error}</p>}
-                            <div className="flex flex-wrap justify-end gap-2">
+                            <div className="flex flex-wrap items-center justify-end gap-x-4 gap-y-2">
+                                <DraftStatus
+                                    state={autosave.state}
+                                    savedAt={review.draft_saved_at}
+                                    retry={autosave.retry}
+                                />
                                 {proposals.length > 0 ? (
                                     <Button type="button" disabled={sending} onClick={() => send(false)}>
                                         Send {proposals.length} proposal{proposals.length === 1 ? '' : 's'}
@@ -352,14 +389,8 @@ function Reviewing({ review }: Props) {
                                             const undecided = decisions.filter(
                                                 (decision) => decision.outcome === 'open',
                                             ).length;
-                                            if (
-                                                undecided > 0 &&
-                                                !window.confirm(
-                                                    `${undecided} of your proposals ${undecided === 1 ? 'is' : 'are'} still undecided. Confirm it is ready to sign as it stands?`,
-                                                )
-                                            )
-                                                return;
-                                            send(true);
+                                            if (undecided > 0) setConfirmReady(undecided);
+                                            else send(true);
                                         }}
                                     >
                                         It&apos;s ready to sign
@@ -370,6 +401,27 @@ function Reviewing({ review }: Props) {
                     </Card>
                 )}
             </div>
+
+            <Modal open={confirmReady > 0} onClose={() => setConfirmReady(0)} title="Ready to sign as it stands?">
+                <p className="text-sm text-ink-2">
+                    {confirmReady} of your proposals {confirmReady === 1 ? 'is' : 'are'} still undecided. Saying
+                    it&apos;s ready to sign accepts version {version} without them.
+                </p>
+                <div className="mt-6 flex justify-end gap-2">
+                    <Button variant="secondary" onClick={() => setConfirmReady(0)}>
+                        Keep reviewing
+                    </Button>
+                    <Button
+                        onClick={() => {
+                            setConfirmReady(0);
+                            send(true);
+                        }}
+                    >
+                        It&apos;s ready to sign
+                    </Button>
+                </div>
+            </Modal>
+            <LeaveGuard unsaved={autosave.state === 'failed'} retry={autosave.retry} />
         </Page>
     );
 }
@@ -377,17 +429,24 @@ function Reviewing({ review }: Props) {
 function ProposalForm({
     section,
     takesChange,
+    value,
+    onChange,
     onCancel,
     onAdd,
 }: {
     section: Section;
     takesChange: boolean;
+    /** (ai) Held by the page, so the proposal being written is part of the saved draft. */
+    value: Open;
+    onChange: (value: Open) => void;
     onCancel: () => void;
     onAdd: (proposal: Omit<Proposal, 'key' | 'section_id'>) => void;
 }) {
-    const [effect, setEffect] = useState<Effect>('replaces');
-    const [text, setText] = useState(takesChange ? '' : section.text);
-    const [reason, setReason] = useState('');
+    const effect = value.effect ?? 'replaces';
+    const { text, reason } = value;
+    const setEffect = (next: Effect) => onChange({ ...value, effect: next });
+    const setText = (next: string) => onChange({ ...value, text: next });
+    const setReason = (next: string) => onChange({ ...value, reason: next });
     const removing = takesChange && effect === 'removes';
     const label = takesChange
         ? (effects.find((each) => each.value === effect)?.field ?? '')
@@ -460,26 +519,164 @@ function isCredit(section: Section): boolean {
     return /^Based on the .* used under the Creative Commons/i.test(section.text);
 }
 
-interface Draft {
-    proposals: Proposal[];
-    note: string;
+/**
+ * (ai) Saves the page's draft a moment after each pause, in the background (no progress bar, no cancelled clicks),
+ * and once more if the tab is closed with something unsaved. `hold` and `release` pause it around sending the answer.
+ */
+function useAutosave(url: string, snapshot: string, enabled: boolean) {
+    const [state, setState] = useState<'saved' | 'pending' | 'saving' | 'failed'>('saved');
+    const lastSaved = useRef(snapshot);
+    const current = useRef(snapshot);
+    const inFlight = useRef(false);
+    const held = useRef(false);
+    const timer = useRef<number | undefined>(undefined);
+    current.current = snapshot;
+
+    const flush = useRef(() => {});
+    flush.current = () => {
+        window.clearTimeout(timer.current);
+        if (!enabled || held.current || inFlight.current || current.current === lastSaved.current) return;
+        const sent = current.current;
+        let ok = false;
+        inFlight.current = true;
+        setState('saving');
+        router.put(
+            url,
+            { draft: sent },
+            {
+                async: true,
+                showProgress: false,
+                preserveScroll: true,
+                preserveState: true,
+                onSuccess: () => {
+                    ok = true;
+                    lastSaved.current = sent;
+                },
+                onFinish: () => {
+                    inFlight.current = false;
+                    if (!ok) return setState('failed');
+                    if (current.current === lastSaved.current) return setState('saved');
+                    setState('pending');
+                    flush.current();
+                },
+            },
+        );
+    };
+
+    useEffect(() => {
+        if (!enabled || snapshot === lastSaved.current) return;
+        setState((was) => (was === 'saving' ? was : 'pending'));
+        timer.current = window.setTimeout(() => flush.current(), 1000);
+        return () => window.clearTimeout(timer.current);
+    }, [snapshot, enabled]);
+
+    // (ai) Closing or reloading the tab: browsers allow only their own "Leave site?" box, so save at once instead.
+    useEffect(() => {
+        const leaving = () => {
+            if (!enabled || held.current || current.current === lastSaved.current) return;
+            const token = document.cookie.match(/(?:^|; )XSRF-TOKEN=([^;]*)/)?.[1];
+            void fetch(url, {
+                method: 'PUT',
+                keepalive: true,
+                credentials: 'same-origin',
+                headers: {
+                    'Content-Type': 'application/json',
+                    Accept: 'application/json',
+                    ...(token ? { 'X-XSRF-TOKEN': decodeURIComponent(token) } : {}),
+                },
+                body: JSON.stringify({ draft: current.current }),
+            });
+        };
+        window.addEventListener('pagehide', leaving);
+        return () => window.removeEventListener('pagehide', leaving);
+    }, [url, enabled]);
+
+    return {
+        state,
+        retry: () => flush.current(),
+        hold: () => {
+            held.current = true;
+            window.clearTimeout(timer.current);
+        },
+        release: () => {
+            held.current = false;
+        },
+        settled: (empty: string) => {
+            lastSaved.current = empty;
+            setState('saved');
+        },
+    };
 }
 
-/** (ai) This device's unsent proposals for a version, if any. Storage can be blocked; then there's simply no draft. */
-function readDraft(key: string): Draft | null {
-    try {
-        const raw = window.localStorage.getItem(key);
-        return raw ? (JSON.parse(raw) as Draft) : null;
-    } catch {
-        return null;
-    }
+/** (ai) A quiet line beside Send: when the draft was last saved, or that the latest isn't saved yet. */
+function DraftStatus({
+    state,
+    savedAt,
+    retry,
+}: {
+    state: 'saved' | 'pending' | 'saving' | 'failed';
+    savedAt: string | null;
+    retry: () => void;
+}) {
+    return (
+        <p aria-live="polite" className={`mr-auto text-xs ${state === 'failed' ? 'text-danger-ink' : 'text-ink-3'}`}>
+            {state === 'failed' ? (
+                <>
+                    Your latest changes are not saved.{' '}
+                    <TextButton onClick={retry} className="text-xs">
+                        Try again
+                    </TextButton>
+                </>
+            ) : state === 'saved' ? (
+                savedAt && `Draft saved ${new Date(savedAt).toLocaleTimeString([], { timeStyle: 'short' })}`
+            ) : (
+                'Saving draft…'
+            )}
+        </p>
+    );
 }
 
-function writeDraft(key: string, draft: Draft | null) {
-    try {
-        if (draft) window.localStorage.setItem(key, JSON.stringify(draft));
-        else window.localStorage.removeItem(key);
-    } catch {
-        // (ai) Private mode or blocked storage: the leave-page warning still protects the work.
-    }
+/**
+ * (ai) Leaving within the app while the latest changes failed to save: the app's own dialog, not the browser's. With
+ * saving as they go, this is the only time leaving needs a word.
+ */
+function LeaveGuard({ unsaved, retry }: { unsaved: boolean; retry: () => void }) {
+    const [leaving, setLeaving] = useState<string | null>(null);
+    useEffect(() => {
+        if (!unsaved) return;
+        return router.on('before', (event) => {
+            const visit = event.detail.visit;
+            if (visit.method !== 'get') return true;
+            setLeaving(visit.url.href);
+            return false;
+        });
+    }, [unsaved]);
+
+    return (
+        <Modal open={leaving !== null} onClose={() => setLeaving(null)} title="Your latest changes aren't saved">
+            <p className="text-sm text-ink-2">
+                The last save didn&apos;t go through, so leaving now loses your most recent edits. Stay to try again.
+            </p>
+            <div className="mt-6 flex justify-end gap-2">
+                <Button
+                    variant="secondary"
+                    onClick={() => {
+                        const href = leaving;
+                        setLeaving(null);
+                        if (href) window.location.assign(href);
+                    }}
+                >
+                    Leave anyway
+                </Button>
+                <Button
+                    onClick={() => {
+                        setLeaving(null);
+                        retry();
+                    }}
+                >
+                    Stay and save
+                </Button>
+            </div>
+        </Modal>
+    );
 }

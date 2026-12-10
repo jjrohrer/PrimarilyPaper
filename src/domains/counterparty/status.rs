@@ -254,6 +254,8 @@ pub async fn for_reviewer(key: ReviewerKey<'_>) -> laravel::Result<Option<Review
             standard_check: None,
             signatory: SignatoryDto::default(),
             signed: false,
+            draft: None,
+            draft_saved_at: None,
         }));
     }
     let Some(view) = documents::status::view_at(invitation.document_id, invitation.version_id).await? else {
@@ -297,6 +299,8 @@ pub async fn for_reviewer(key: ReviewerKey<'_>) -> laravel::Result<Option<Review
     Ok(Some(ReviewerViewDto {
         signed,
         signatory,
+        draft: invitation.draft.map(|draft| draft.0),
+        draft_saved_at: invitation.draft_saved_at,
         decisions,
         notes,
         changes_since,

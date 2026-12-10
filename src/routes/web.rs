@@ -76,6 +76,10 @@ pub fn routes(route: &mut Router) {
     route
         .post("/review/{token}", counterparty::review_pages::store)
         .middleware(Throttle::per_minute(6).bucket("review-respond"));
+    // (ai) The reviewer's autosave: frequent by design, so its own, roomier bucket.
+    route
+        .put("/review/{token}/draft", counterparty::draft_pages::update)
+        .middleware(Throttle::per_minute(60).bucket("review-draft"));
 
     route.middleware(RedirectIfAuthenticated).group(|route| {
         route.get("/login", auth_pages::show_login);
@@ -208,6 +212,12 @@ pub fn routes(route: &mut Router) {
             route
                 .post("/review-requests/{invitation}", counterparty::account_pages::store)
                 .middleware(Throttle::per_minute(6).bucket("review-respond"));
+            route
+                .put(
+                    "/review-requests/{invitation}/draft",
+                    counterparty::draft_pages::update_signed_in,
+                )
+                .middleware(Throttle::per_minute(60).bucket("review-draft"));
             route.get("/signatures/{signer}", signing::account_pages::show);
             route.get(
                 "/signatures/{signer}/printout",
