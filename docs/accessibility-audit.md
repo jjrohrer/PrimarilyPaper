@@ -61,7 +61,7 @@ Severity:
 | A11Y-26 | Medium | 2.4.11 Focus Not Obscured | New after the redesign: the signer page's fixed "Read 0% / Go to signing" bar fully hides keyboard focus on the consent checkbox (1280px) and "Decline to sign" (320px) | ✅ Fixed (3ec31eb) |
 | A11Y-27 | Low | 2.5.8 Target Size (Minimum) | Found at the A11Y-26 re-check: on the signed-out home page at phone width, the footer links wrap into rows only 4px apart, so their targets are under 24px apart | ✅ Fixed (78b3aa8) |
 | A11Y-28 | Medium | 2.4.3 Focus Order, 3.2.1 On Focus | VoiceOver pass: about 0.5s after you leave a change's text editor, focus jumps back to its "Edit the text of Change N" button, even if you clicked or tabbed into another field | ✅ Fixed (880f1e5) |
-| A11Y-29 | Medium | 2.4.3 Focus Order, 4.1.3 Status Messages | VoiceOver pass: in the inbox, Archive and "Move to inbox" drop focus to the top of the page and announce nothing | Partly fixed (880f1e5): repeat messages are silent |
+| A11Y-29 | Medium | 2.4.3 Focus Order, 4.1.3 Status Messages | VoiceOver pass: in the inbox, Archive and "Move to inbox" drop focus to the top of the page and announce nothing | Partly fixed (ed7d300): VoiceOver skips an identical repeat |
 | A11Y-30 | Low | best practice | VoiceOver pass: opening "Read the terms" focuses a 7,500-character container, so VoiceOver reads the whole agreement at once | ✅ Fixed (880f1e5) |
 | A11Y-31 | Low | best practice | VoiceOver pass: some spoken text runs together or reads a symbol: "Change 1 · replacesThis MNDA…" and "More ▾" | ✅ Fixed (880f1e5) |
 
@@ -499,6 +499,20 @@ Fix: focus the panel's heading ("Read the terms") or its close button instead of
   - What works: focus now moves correctly to the next item, the previous item if it was last, or `#main` when the list is empty. The first Archive is spoken as "Archived." and the first restore as "Moved to inbox.".
   - What's still wrong: doing the same action again says nothing. The `role=status` region already holds "Archived.", so the second flash writes identical text, the DOM doesn't change, and nothing is announced. I confirmed this with a MutationObserver: one write over two archives. The old message also stays in the region until a different one replaces it.
   - Fix: empty the region before writing each new message, for example set it to "" and write the message on the next tick. Or clear it when the toast is dismissed, or key the content on a per-flash id so React re-renders the text node.
+
+## VoiceOver re-check of A11Y-29, 2026-12-10, commit `ed7d300`
+
+**The DOM side works now.** A MutationObserver over two archives in a row recorded "Archived." → "" → "Archived.", and two restores in a row recorded the same pattern with "Moved to inbox.". The region is also empty after the note fades.
+
+**VoiceOver still says nothing the second time.** With VoiceOver on and Chrome, only the first "Archived." on a page was spoken. The second archive, a quick one, wasn't spoken; nor was a third after the note had faded.
+
+I wrote into the live region directly to find out why:
+- **VoiceOver doesn't speak a live message identical to the last one it spoke.** It stayed silent after clearing then writing "Archived." 100ms later, and after a 1,000ms gap too.
+- A different message is spoken straight away: "Moved to inbox." then "Archived.".
+- Adding a trailing non-breaking space ("Archived.\u00A0") is enough to get the repeat spoken.
+- Naming the item gets each one spoken: "Archived: A11y Tester B signed Globex – NDA." then "Archived: Sign your copy of Globex – NDA.".
+
+Fix: put the item's title in the flash, for example `Archived: {title}.` and `Moved to inbox: {title}.`. Each message is then different and also tells the user what happened. If the wording has to stay the same, alternate a trailing U+00A0 on every other message. Keep the clear-then-write from ed7d300.
 
 ---
 

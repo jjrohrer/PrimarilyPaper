@@ -147,7 +147,8 @@ async fn a_note_can_be_marked_unread_archived_and_restored(app: Application) -> 
     app.post(format!("/inbox/{item}/archive"))
         .acting_as(&me)
         .await
-        .assert_redirect();
+        .assert_redirect()
+        .assert_session_has("status", "Archived: Review finished.");
     assert_eq!(unread(&me).await, 0);
     assert!(status::recent(&me, 10).await?.is_empty());
     app.get("/inbox?view=archived")

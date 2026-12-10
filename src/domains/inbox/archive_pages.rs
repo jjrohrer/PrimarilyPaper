@@ -7,20 +7,22 @@ use super::ops;
 use crate::models::User;
 
 pub async fn store(Authenticated(user): Authenticated<User>, Params(item): Params<Uuid>) -> laravel::Result<Redirect> {
-    if !ops::set_archived(&user, item, true).await? {
+    let Some(title) = ops::set_archived(&user, item, true).await? else {
         return Err(laravel::abort(404));
-    }
+    };
 
-    Ok(Redirect::back().with("status", "Archived."))
+    // (ai) Named, so two in a row are different words: VoiceOver won't repeat an identical message (A11Y-29).
+    Ok(Redirect::back().with("status", format!("Archived: {}.", title.trim_end_matches('.'))))
 }
 
 pub async fn destroy(
     Authenticated(user): Authenticated<User>,
     Params(item): Params<Uuid>,
 ) -> laravel::Result<Redirect> {
-    if !ops::set_archived(&user, item, false).await? {
+    let Some(title) = ops::set_archived(&user, item, false).await? else {
         return Err(laravel::abort(404));
-    }
+    };
 
-    Ok(Redirect::back().with("status", "Moved to inbox."))
+    // (ai) Named, so two in a row are different words: VoiceOver won't repeat an identical message (A11Y-29).
+    Ok(Redirect::back().with("status", format!("Moved to inbox: {}.", title.trim_end_matches('.'))))
 }

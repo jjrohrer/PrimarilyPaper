@@ -82,24 +82,26 @@ pub async fn mark_unread(user: &User, id: Uuid) -> laravel::Result<bool> {
     Ok(changed > 0)
 }
 
-/// (ai) Archives a note (which also counts as read) or brings it back. False when it isn't theirs.
-pub async fn set_archived(user: &User, id: Uuid, archived: bool) -> laravel::Result<bool> {
+/// (ai) Archives a note (which also counts as read) or brings it back, returning its title. None when it isn't theirs.
+pub async fn set_archived(user: &User, id: Uuid, archived: bool) -> laravel::Result<Option<String>> {
     let mine = || {
         InboxItem::query()
             .filter(InboxItem::id.eq(id))
             .filter(InboxItem::user_id.eq(user.id))
     };
-    let changed = if archived {
+    let Some(item) = mine().first().await? else {
+        return Ok(None);
+    };
+    if archived {
         mine().update().archived_at(laravel::now()).await?;
         mine()
             .filter(InboxItem::read_at.is_null())
             .update()
             .read_at(laravel::now())
             .await?;
-        mine().count().await?
     } else {
-        mine().update().archived_at(None::<Timestamp>).await?
-    };
+        mine().update().archived_at(None::<Timestamp>).await?;
+    }
 
-    Ok(changed > 0)
+    Ok(Some(item.title))
 }
