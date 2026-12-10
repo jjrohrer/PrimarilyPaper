@@ -467,7 +467,7 @@ function SigningLog({ agreement, log }: { agreement: string; log: Props['signing
             title={
                 <span className="flex flex-wrap items-center gap-2">
                     Signing log
-                    <Badge tone={log.intact ? 'neutral' : 'blocker'}>
+                    <Badge tone={log.intact ? 'success' : 'blocker'}>
                         {log.intact ? 'Integrity verified' : 'Integrity check failed'}
                     </Badge>
                 </span>
