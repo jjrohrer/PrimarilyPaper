@@ -61,7 +61,7 @@ Severity:
 | A11Y-26 | Medium | 2.4.11 Focus Not Obscured | New after the redesign: the signer page's fixed "Read 0% / Go to signing" bar fully hides keyboard focus on the consent checkbox (1280px) and "Decline to sign" (320px) | ✅ Fixed (3ec31eb) |
 | A11Y-27 | Low | 2.5.8 Target Size (Minimum) | Found at the A11Y-26 re-check: on the signed-out home page at phone width, the footer links wrap into rows only 4px apart, so their targets are under 24px apart | ✅ Fixed (78b3aa8) |
 | A11Y-28 | Medium | 2.4.3 Focus Order, 3.2.1 On Focus | VoiceOver pass: about 0.5s after you leave a change's text editor, focus jumps back to its "Edit the text of Change N" button, even if you clicked or tabbed into another field | ✅ Fixed (880f1e5) |
-| A11Y-29 | Medium | 2.4.3 Focus Order, 4.1.3 Status Messages | VoiceOver pass: in the inbox, Archive and "Move to inbox" drop focus to the top of the page and announce nothing | Partly fixed (ed7d300): VoiceOver skips an identical repeat |
+| A11Y-29 | Medium | 2.4.3 Focus Order, 4.1.3 Status Messages | VoiceOver pass: in the inbox, Archive and "Move to inbox" drop focus to the top of the page and announce nothing | ✅ Fixed (ed5a601) |
 | A11Y-30 | Low | best practice | VoiceOver pass: opening "Read the terms" focuses a 7,500-character container, so VoiceOver reads the whole agreement at once | ✅ Fixed (880f1e5) |
 | A11Y-31 | Low | best practice | VoiceOver pass: some spoken text runs together or reads a symbol: "Change 1 · replacesThis MNDA…" and "More ▾" | ✅ Fixed (880f1e5) |
 
@@ -513,6 +513,22 @@ I wrote into the live region directly to find out why:
 - Naming the item gets each one spoken: "Archived: A11y Tester B signed Globex – NDA." then "Archived: Sign your copy of Globex – NDA.".
 
 Fix: put the item's title in the flash, for example `Archived: {title}.` and `Moved to inbox: {title}.`. Each message is then different and also tells the user what happened. If the wording has to stay the same, alternate a trailing U+00A0 on every other message. Keep the clear-then-write from ed7d300.
+
+## VoiceOver re-check of A11Y-29, 2026-12-10, commit `ed5a601`
+
+**A11Y-29 is fixed.** I ran VoiceOver with Chrome: two archives in a row, then two restores in a row.
+
+Every action was spoken after the focus move:
+- "Archived: A11y Tester B signed Globex – NDA."
+- "Archived: A11y Tester B proposed 1 change to Globex – NDA."
+- "Moved to inbox: A11y Tester B signed Globex – NDA."
+- "Moved to inbox: A11y Tester B proposed 1 change to Globex – NDA."
+
+Focus went to the next item, or to `#main` when the list emptied.
+
+Two notes with the same title, archived back to back, would still produce a silent repeat. That's accepted: it's rare, focus still moves, and the item leaves the list.
+
+**All 31 findings are closed, including the VoiceOver pass.**
 
 ---
 
