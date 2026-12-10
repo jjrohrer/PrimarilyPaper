@@ -58,9 +58,12 @@ interface Props {
     me: { name: string; email: string };
 }
 
-const requestBadge: Record<RequestState, { tone: 'neutral' | 'info' | 'concern' | 'blocker'; label: string }> = {
+const requestBadge: Record<
+    RequestState,
+    { tone: 'neutral' | 'info' | 'success' | 'concern' | 'blocker'; label: string }
+> = {
     open: { tone: 'info', label: 'Out for signature' },
-    completed: { tone: 'neutral', label: 'Signed' },
+    completed: { tone: 'success', label: 'Signed' },
     declined: { tone: 'blocker', label: 'Declined' },
     cancelled: { tone: 'neutral', label: 'Withdrawn' },
 };
@@ -86,33 +89,41 @@ export default function Index({ signing, me }: Props) {
 
     return (
         <Page eyebrow="Signatures" title={title}>
-            <p className="mb-6 max-w-2xl text-sm text-ink-2">
-                {signedAll ? (
-                    <>
-                        Version {signedAll.version} is signed by all parties. Signed copies were emailed to every
-                        signer.{' '}
-                    </>
-                ) : (
-                    <>Signers receive an email link; no account required. Automatic reminders every 3 days (max 3). </>
-                )}
-                <Link href={`/agreements/${id}/edit`} className="underline">
-                    Editor
-                </Link>{' '}
-                ·{' '}
-                <Link href={`/agreements/${id}/versions`} className="underline">
-                    Versions
-                </Link>
-                {/* (ai) Once the newest version is signed there's nothing left to review before signing. */}
-                {!(signedAll && !freshVersion) && (
-                    <>
-                        {' '}
-                        ·{' '}
-                        <Link href={`/agreements/${id}/review-invitations`} className="underline">
-                            Request counterparty review
-                        </Link>
-                    </>
-                )}
-            </p>
+            <div className="mb-6 max-w-2xl space-y-1 text-sm text-ink-2">
+                <p>
+                    {signedAll ? (
+                        <>
+                            Version {signedAll.version} is signed by all parties. Signed copies were emailed to every
+                            signer.
+                        </>
+                    ) : (
+                        <>
+                            Signers receive an email link; no account required. Automatic reminders every 3 days (max
+                            3).
+                        </>
+                    )}
+                </p>
+                {/* (ai) Links on their own line, so a wrap can't strand one at the end of the sentence. */}
+                <p>
+                    <Link href={`/agreements/${id}/edit`} className="underline">
+                        Editor
+                    </Link>{' '}
+                    ·{' '}
+                    <Link href={`/agreements/${id}/versions`} className="underline">
+                        Versions
+                    </Link>
+                    {/* (ai) Once the newest version is signed there's nothing left to review before signing. */}
+                    {!(signedAll && !freshVersion) && (
+                        <>
+                            {' '}
+                            ·{' '}
+                            <Link href={`/agreements/${id}/review-invitations`} className="underline">
+                                Request counterparty review
+                            </Link>
+                        </>
+                    )}
+                </p>
+            </div>
 
             <div className="space-y-6">
                 {open && <RequestCard agreement={id} request={open} me={me} />}

@@ -30,7 +30,12 @@ export function ClauseText({ section, titleLevel = 2 }: { section: Section; titl
         return (
             <>
                 {/* (ai) The signed text introduces the Changes with this sentence (CHANGES_INTRO in blocks.rs). */}
-                {section.label === 'Change 1' && <p className="leading-relaxed">{CHANGES_INTRO}</p>}
+                {section.label === 'Change 1' && (
+                    // (ai) Same words as the signed text; "Changes." set bold like every other section heading.
+                    <p className="mb-3 leading-relaxed">
+                        <span className="font-semibold">Changes.</span> {CHANGES_INTRO.slice('Changes. '.length)}
+                    </p>
+                )}
                 <p id={`block-${section.id}`} className="scroll-mt-6 leading-relaxed wrap-anywhere">
                     <span className="font-semibold">{section.label}</span> (<span>{effect} </span>
                     <SectionRef target={section.amends.target} label={section.amends.reference} />

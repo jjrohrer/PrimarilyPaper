@@ -1,6 +1,7 @@
 import { Head, Link, usePage } from '@inertiajs/react';
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 
+import { LinkButton } from './Button';
 import { Toast } from './Toast';
 import type { SharedProps } from './types';
 import { Wordmark } from './Wordmark';
@@ -51,6 +52,7 @@ export function Page({ title, eyebrow, aside, children }: Props) {
                     </nav>
                 </header>
             )}
+            {!viewer && <PublicHeader />}
             <Toast />
             <main id="main" tabIndex={-1} className="mx-auto max-w-6xl px-4 py-8 outline-none sm:px-6">
                 <div className="mb-8 flex flex-wrap items-start justify-between gap-6 border-b border-line-soft pb-6">
@@ -63,6 +65,29 @@ export function Page({ title, eyebrow, aside, children }: Props) {
                 {children}
             </main>
         </div>
+    );
+}
+
+/**
+ * (ai) Signed out (a signer from an email link, someone checking a copy): the same bar as the home page, so the brand
+ * sits where it does everywhere else instead of inside the content.
+ */
+function PublicHeader() {
+    return (
+        <header className="border-b border-line-soft bg-surface">
+            <nav
+                aria-label="Main"
+                className="mx-auto flex max-w-6xl flex-wrap items-center gap-x-4 gap-y-2 px-4 py-3 text-sm sm:px-6"
+            >
+                <Wordmark />
+                <div className="ml-auto flex items-center gap-4">
+                    <Link href="/login" className="text-ink-2 hover:text-ink">
+                        Sign in
+                    </Link>
+                    <LinkButton href="/register">Create an account</LinkButton>
+                </div>
+            </nav>
+        </header>
     );
 }
 

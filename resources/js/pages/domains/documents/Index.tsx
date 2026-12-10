@@ -58,9 +58,9 @@ interface Shared {
     at: string;
 }
 
-const signingBadge: Record<SigningState, { tone: 'neutral' | 'info' | 'blocker'; label: string }> = {
+const signingBadge: Record<SigningState, { tone: 'neutral' | 'info' | 'success' | 'blocker'; label: string }> = {
     open: { tone: 'info', label: 'Out for signature' },
-    completed: { tone: 'neutral', label: '✓ Signed' },
+    completed: { tone: 'success', label: '✓ Signed' },
     declined: { tone: 'blocker', label: 'Declined' },
 };
 

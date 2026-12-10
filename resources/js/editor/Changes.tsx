@@ -296,13 +296,15 @@ function ChangeText({
                     Click to edit · Type {'{{'} to reference a section
                 </span>
             </div>
-            <ToolButton
+            {/* (ai) The only way to the change's text by keyboard, so it reads as an action, not a hint. */}
+            <TextButton
                 id={`edit-change-${id}`}
                 onClick={() => setEditing(true)}
                 aria-label={`Edit the text of ${label}`}
+                className="text-sm font-medium"
             >
                 Edit
-            </ToolButton>
+            </TextButton>
         </div>
     );
 }

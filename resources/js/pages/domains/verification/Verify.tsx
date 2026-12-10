@@ -1,8 +1,8 @@
-import { router, usePage } from '@inertiajs/react';
+import { router } from '@inertiajs/react';
 import { useEffect, useState } from 'react';
 
-import { Badge, Button, Card, FileDrop, HashFingerprint, Page, TextArea, TextField, Wordmark } from '../../../ui';
-import type { Fingerprint, SharedProps } from '../../../ui';
+import { Badge, Button, Card, FileDrop, HashFingerprint, Page, TextArea, TextField } from '../../../ui';
+import type { Fingerprint } from '../../../ui';
 import { when } from '../../../signing/SignerList';
 import { checkPdf, type PdfCheck } from '../../../verification/checkPdf';
 import { StandardBadge } from '../../../verification/StandardBadge';
@@ -48,20 +48,12 @@ export default function Verify({ verify, standards }: Props) {
     const [dropped, setDropped] = useState<string | null>(null);
     const known = verify?.well_formed ? verify : null;
 
-    const { viewer } = usePage<SharedProps>().props;
-
     return (
         <Page
             eyebrow="Verify"
             title={known ? 'Fingerprint lookup' : 'Verify an agreement'}
             aside={known?.fingerprint ? <HashFingerprint fingerprint={known.fingerprint} /> : undefined}
         >
-            {/* (ai) Someone arriving from a QR code or a link should see whose checker this is. */}
-            {!viewer && (
-                <div className="mb-4">
-                    <Wordmark size="large" />
-                </div>
-            )}
             <p className="mb-3 max-w-2xl text-sm text-ink-2">
                 Upload a PDF or paste its text. Files are checked in your browser and not uploaded.
             </p>
