@@ -62,6 +62,15 @@ pub struct PublicationDto {
     pub changes: Vec<NetChangeDto>,
     /// (ai) A major version (x.0): the start of a new round of terms, as the publisher chose.
     pub major: bool,
+    /// (ai) The publisher's note on what changed and why.
+    pub note: Option<String>,
+}
+
+/// (ai) A published version's note, for whoever reads what changed since they last looked.
+#[derive(Clone, Debug, PartialEq, Serialize)]
+pub struct VersionNoteDto {
+    pub version: String,
+    pub note: String,
 }
 
 /// (ai) Everything that changed from one published version to the newest, in one list.

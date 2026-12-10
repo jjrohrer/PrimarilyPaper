@@ -1,7 +1,7 @@
 import { Form, Link, router } from '@inertiajs/react';
 import { useState } from 'react';
 
-import { Badge, BlankFields, Button, Card, LinkButton, Page, Radio, Select } from '../../../ui';
+import { Badge, BlankFields, Button, Card, LinkButton, Page, Radio, Select, TextArea } from '../../../ui';
 import { when } from '../../../signing/SignerList';
 import { NetChanges, type NetChange } from '../../../versions/NetChanges';
 
@@ -17,6 +17,8 @@ interface Publication {
     content_hash: string;
     changes: NetChange[];
     major: boolean;
+    /** (ai) The publisher's note on what changed and why. */
+    note: string | null;
 }
 
 interface Props {
@@ -128,8 +130,18 @@ export default function Versions({ publications, signed_version, blank_fields }:
                         method="post"
                         className="mt-4 flex flex-wrap items-center gap-4"
                     >
-                        {({ processing }) => (
+                        {({ processing, errors }) => (
                             <>
+                                <div className="w-full max-w-2xl">
+                                    <TextArea
+                                        label="Note on this version (optional)"
+                                        name="note"
+                                        rows={2}
+                                        maxLength={1000}
+                                        error={errors.note}
+                                        hint="What changed and why. Reviewers and signers see it with the changes; it is not part of the agreement's text."
+                                    />
+                                </div>
                                 {published.length > 0 && (
                                     <fieldset className="space-y-1 text-sm">
                                         <legend className="sr-only">Size of change</legend>
@@ -248,6 +260,12 @@ export default function Versions({ publications, signed_version, blank_fields }:
                                     ? `Since ${publication.previous}: ${publication.changes.length} section${publication.changes.length === 1 ? '' : 's'} changed.`
                                     : null}
                             </p>
+                            {publication.note && (
+                                <p className="mb-2 border-l-2 border-line pl-3 text-sm">
+                                    <span className="font-medium">Note:</span>{' '}
+                                    <span className="whitespace-pre-wrap">{publication.note}</span>
+                                </p>
+                            )}
                             {publication.previous && <NetChanges changes={publication.changes} />}
                             <p className="mt-2 flex flex-wrap items-baseline justify-between gap-x-4 font-mono text-xs break-all text-ink-3">
                                 <span>sha256 {publication.content_hash}</span>

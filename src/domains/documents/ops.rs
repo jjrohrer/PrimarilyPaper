@@ -216,6 +216,17 @@ pub async fn publish(
     bump: PublishBump,
     publisher: &User,
 ) -> laravel::Result<Option<Result<PublicationDto, PublishRefusal>>> {
+    publish_with_note(team_id, id, bump, publisher, None).await
+}
+
+/// (ai) Publishes with the publisher's note on what changed and why (shown with the version, never part of its text).
+pub async fn publish_with_note(
+    team_id: Uuid,
+    id: Uuid,
+    bump: PublishBump,
+    publisher: &User,
+    note: Option<String>,
+) -> laravel::Result<Option<Result<PublicationDto, PublishRefusal>>> {
     let Some(document) = Document::query()
         .filter(Document::id.eq(id))
         .filter(Document::team_id.eq(team_id))
@@ -226,7 +237,7 @@ pub async fn publish(
     };
 
     Ok(Some(
-        match versioning::ops::publish(versionable(document.id), bump, publisher.id).await? {
+        match versioning::ops::publish(versionable(document.id), bump, publisher.id, note).await? {
             Ok(published) => Ok(status::publication(published).await?),
             Err(refusal) => Err(refusal),
         },

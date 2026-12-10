@@ -241,8 +241,34 @@ pub(super) async fn publication(entry: PublishedDto) -> laravel::Result<Publicat
         collapsed_count: entry.collapsed_count,
         published_by,
         published_at: entry.version.created_at,
+        note: entry.version.note,
         content_hash: entry.version.content_hash,
     })
+}
+
+/// (ai) The notes on the versions published after `older`, up to and including `newer`, oldest first: the
+/// publisher's reasons, beside the redline of the same span.
+pub async fn version_notes_between(
+    document_id: Uuid,
+    older: Uuid,
+    newer: Uuid,
+) -> laravel::Result<Vec<super::VersionNoteDto>> {
+    let history = versioning::status::published_history(versionable(document_id)).await?;
+    let at = |id: Uuid| history.iter().position(|entry| entry.version.id == id);
+    let (Some(newest), Some(oldest)) = (at(newer), at(older)) else {
+        return Ok(Vec::new());
+    };
+    // (ai) History is newest first, so the span is newest..oldest, excluding the version they already saw.
+    Ok(history[newest..oldest]
+        .iter()
+        .rev()
+        .filter_map(|entry| {
+            entry.version.note.clone().map(|note| super::VersionNoteDto {
+                version: short(&entry.version.number),
+                note,
+            })
+        })
+        .collect())
 }
 
 fn blocks_of(version: Option<&VersionDto>) -> laravel::Result<Vec<Block>> {

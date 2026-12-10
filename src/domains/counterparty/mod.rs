@@ -78,6 +78,7 @@ pub struct InvitationDto {
 pub struct SinceReviewDto {
     pub since: String,
     pub changes: Vec<NetChangeDto>,
+    pub version_notes: Vec<crate::domains::documents::VersionNoteDto>,
     pub decisions: Vec<DecisionDto>,
     pub review_url: String,
 }
@@ -203,6 +204,8 @@ pub struct NoteDto {
 pub struct ChangesSinceDto {
     pub since: String,
     pub changes: Vec<NetChangeDto>,
+    /// (ai) The publisher's notes on the versions in between: why, beside what.
+    pub notes: Vec<crate::domains::documents::VersionNoteDto>,
 }
 
 /// (ai) Who the reviewer says will sign for their side.

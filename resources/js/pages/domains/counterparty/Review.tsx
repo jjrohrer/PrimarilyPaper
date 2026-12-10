@@ -15,7 +15,7 @@ import {
 } from '../../../ui';
 import type { Fingerprint, Section } from '../../../ui';
 import { Decisions, type Decision } from '../../../counterparty/Decisions';
-import { NetChanges, type NetChange } from '../../../versions/NetChanges';
+import { NetChanges, VersionNotes, type NetChange, type VersionNote } from '../../../versions/NetChanges';
 import { StandardBadge, type StandardCheck } from '../../../verification/StandardBadge';
 import { when } from '../../../signing/SignerList';
 
@@ -58,7 +58,7 @@ interface Props {
         decisions: Decision[];
         withdrawn_at: string | null;
         notes: { author: string; body: string; created_at: string }[];
-        changes_since: { since: string; changes: NetChange[] } | null;
+        changes_since: { since: string; changes: NetChange[]; notes: VersionNote[] } | null;
         standard_check: StandardCheck | null;
         /** (ai) Who will sign for the reviewer's side: as they named it before, or the reviewer themselves. */
         signatory: { name: string; email: string; title: string | null };
@@ -196,6 +196,7 @@ function Reviewing({ review }: Props) {
             {review.changes_since && (
                 <div className="mb-6">
                     <Card title={`What changed since you reviewed version ${review.changes_since.since}`}>
+                        <VersionNotes notes={review.changes_since.notes} />
                         <NetChanges changes={review.changes_since.changes} />
                     </Card>
                 </div>

@@ -116,9 +116,15 @@ pub async fn since_review(document_id: Uuid, email: &str, version_id: Uuid) -> l
     if changes.is_empty() && decisions.is_empty() {
         return Ok(None);
     }
+    let version_notes = if reviewed == version_id {
+        Vec::new()
+    } else {
+        documents::status::version_notes_between(document_id, reviewed, version_id).await?
+    };
     Ok(Some(SinceReviewDto {
         since,
         changes,
+        version_notes,
         decisions,
         review_url: format!("/review-requests/{}", invitation.id),
     }))
@@ -273,6 +279,12 @@ pub async fn for_reviewer(key: ReviewerKey<'_>) -> laravel::Result<Option<Review
                 (Some(older), Some(newer)) => Some(ChangesSinceDto {
                     since: since.clone(),
                     changes: documents::changes::between(&older, &newer),
+                    notes: documents::status::version_notes_between(
+                        invitation.document_id,
+                        *reviewed,
+                        invitation.version_id,
+                    )
+                    .await?,
                 }),
                 _ => None,
             }

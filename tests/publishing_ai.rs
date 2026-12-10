@@ -329,3 +329,78 @@ async fn the_versions_page_rolls_the_agreement_back_to_a_published_version(app: 
 
     Ok(())
 }
+
+#[laravel::test]
+async fn a_published_version_carries_its_note_but_not_in_its_text(app: Application) -> laravel::Result<()> {
+    let Setup {
+        owner,
+        team_id,
+        agreement,
+    } = setup().await?;
+    let id = agreement.id;
+    let first = documents::ops::publish(team_id, id, PublishBump::Minor, &owner)
+        .await?
+        .unwrap()
+        .unwrap();
+    let base = app::seeders::sample_blocks();
+
+    draft(team_id, id, reword(&base, "term", "Two years.")).await?;
+    app.post(format!("/agreements/{id}/versions"))
+        .acting_as(&owner)
+        .form([("bump", "minor"), ("note", "  Shorter term, as Globex asked.  ")])
+        .await
+        .assert_redirect();
+    draft(team_id, id, reword(&base, "term", "Eighteen months.")).await?;
+    let third = documents::ops::publish_with_note(team_id, id, PublishBump::Minor, &owner, None)
+        .await?
+        .unwrap()
+        .unwrap();
+    draft(team_id, id, reword(&base, "term", "One year.")).await?;
+    let fourth = documents::ops::publish_with_note(
+        team_id,
+        id,
+        PublishBump::Minor,
+        &owner,
+        Some("Settled on one year.".into()),
+    )
+    .await?
+    .unwrap()
+    .unwrap();
+
+    app.get(format!("/agreements/{id}/versions"))
+        .acting_as(&owner)
+        .await
+        .assert_inertia()
+        .equals("publications.published.0.note", "Settled on one year.")
+        .equals("publications.published.1.note", serde_json::Value::Null)
+        .equals("publications.published.2.note", "Shorter term, as Globex asked.");
+
+    // (ai) Someone who last saw 1.0 and now sees 1.3 gets every note in between, oldest first; 1.0's own is not news.
+    let notes = documents::status::version_notes_between(id, first.version_id, fourth.version_id).await?;
+    let said: Vec<_> = notes
+        .iter()
+        .map(|each| (each.version.as_str(), each.note.as_str()))
+        .collect();
+    assert_eq!(
+        said,
+        vec![
+            ("1.1", "Shorter term, as Globex asked."),
+            ("1.3", "Settled on one year.")
+        ]
+    );
+    assert!(
+        documents::status::version_notes_between(id, third.version_id, third.version_id)
+            .await?
+            .is_empty()
+    );
+
+    // (ai) The note is not part of what is hashed and signed.
+    assert!(!fourth.content_hash.is_empty());
+    let text = documents::status::view_at(id, fourth.version_id)
+        .await?
+        .unwrap()
+        .canonical_text;
+    assert!(!text.contains("Settled on one year."));
+
+    Ok(())
+}

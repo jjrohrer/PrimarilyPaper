@@ -4,7 +4,7 @@ import { useEffect, useRef, useState } from 'react';
 import { Button, Card, Checkbox, ClauseText, Page, TextArea, TextButton, TextField } from '../../../ui';
 import { Decisions, type Decision } from '../../../counterparty/Decisions';
 import { StandardBadge, type StandardCheck } from '../../../verification/StandardBadge';
-import { NetChanges, type NetChange } from '../../../versions/NetChanges';
+import { NetChanges, VersionNotes, type NetChange, type VersionNote } from '../../../versions/NetChanges';
 import type { Fingerprint, Section } from '../../../ui';
 import { SignatureBlock, type SignedFiles } from '../../../signing/SignatureBlock';
 import { when, type Signer } from '../../../signing/SignerList';
@@ -21,7 +21,13 @@ interface Props {
         sent_by_me: boolean;
         standard_check: StandardCheck | null;
         /** (ai) They reviewed an earlier version: what changed since, and what became of their proposals. */
-        since_review: { since: string; changes: NetChange[]; decisions: Decision[]; review_url: string } | null;
+        since_review: {
+            since: string;
+            changes: NetChange[];
+            version_notes: VersionNote[];
+            decisions: Decision[];
+            review_url: string;
+        } | null;
         state: 'open' | 'completed' | 'declined' | 'cancelled';
         me: Signer;
         signers: Signer[];
@@ -70,6 +76,7 @@ export default function Sign({ signing }: Props) {
                             {signing.since_review.changes.length > 0 && (
                                 <div>
                                     <p className="mb-2 font-medium">What changed in version {version}</p>
+                                    <VersionNotes notes={signing.since_review.version_notes} />
                                     <NetChanges changes={signing.since_review.changes} />
                                 </div>
                             )}

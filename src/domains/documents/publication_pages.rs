@@ -11,6 +11,8 @@ use crate::models::User;
 #[validate(authenticated)]
 pub struct NewPublication {
     bump: PublishBump,
+    #[validate(max_length(1000))]
+    note: Option<String>,
 }
 
 /// (ai) An agreement's versions: what publishing would do now, and every published version with its net changes.
@@ -56,7 +58,16 @@ pub async fn store(
     Valid(form): Valid<NewPublication>,
 ) -> laravel::Result<Redirect> {
     let team = member_team(&user, agreement).await?;
-    let message = match ops::publish(team, agreement, form.bump, &user).await?.or_abort(404)? {
+    let note = form
+        .note
+        .as_deref()
+        .map(str::trim)
+        .filter(|note| !note.is_empty())
+        .map(str::to_string);
+    let message = match ops::publish_with_note(team, agreement, form.bump, &user, note)
+        .await?
+        .or_abort(404)?
+    {
         Ok(published) => {
             let changes = published.changes.len();
             match &published.previous {

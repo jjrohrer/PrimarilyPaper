@@ -1,6 +1,27 @@
 import { Badge, WordDiff } from '../ui';
 import type { WordChange } from '../ui';
 
+/** (ai) The publisher's note on a version: what changed and why. */
+export interface VersionNote {
+    version: string;
+    note: string;
+}
+
+/** (ai) The publisher's notes on the versions in a span, shown above its redline: the why beside the what. */
+export function VersionNotes({ notes }: { notes: VersionNote[] }) {
+    if (notes.length === 0) return null;
+    return (
+        <ul className="mb-3 space-y-2 text-sm">
+            {notes.map((each) => (
+                <li key={each.version} className="border-l-2 border-line pl-3">
+                    <span className="font-medium">Note on version {each.version}:</span>{' '}
+                    <span className="whitespace-pre-wrap">{each.note}</span>
+                </li>
+            ))}
+        </ul>
+    );
+}
+
 export interface NetChange {
     kind: 'added' | 'removed' | 'reworded' | 'moved';
     section_id: string;

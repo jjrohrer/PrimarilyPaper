@@ -50,6 +50,8 @@ pub struct VersionDto {
     pub summary: Option<String>,
     /// (ai) The AI that proposed the change, when a person accepted an AI suggestion.
     pub proposed_by: Option<String>,
+    /// (ai) On a published version: the publisher's note on what changed and why. Not part of the hashed text.
+    pub note: Option<String>,
 }
 
 /// (ai) How big a published change is: minor (1.0 → 1.1) or major (1.1 → 2.0). The first publish is always 1.0.

@@ -46,6 +46,7 @@ pub async fn publish(
     versionable: VersionableDto,
     bump: PublishBump,
     publisher: i64,
+    note: Option<String>,
 ) -> laravel::Result<Result<PublishedDto, PublishRefusal>> {
     let Some(latest) = status::latest_model(versionable).await? else {
         return Ok(Err(PublishRefusal::Empty));
@@ -85,6 +86,7 @@ pub async fn publish(
         collapsed_count: drafts.len() as i32,
         published_by: Some(publisher),
         summary: Some(format!("Published {major}.{minor}")),
+        note,
     })
     .await?;
 
