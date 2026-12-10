@@ -58,7 +58,8 @@ Severity:
 | A11Y-23 | Medium | 1.4.10 | New at re-check: three things still scroll sideways at 320px | ✅ Fixed (92c770c) |
 | A11Y-24 | Low | 1.3.1 | New at re-check: printout pages jump from h1 to h3; their back/download links sit outside `<main>` | ✅ Fixed (92c770c) |
 | A11Y-25 | Low | best practice | New at re-check: several copy boxes on one page share the region name "Text to copy" | ✅ Fixed (92c770c) |
-| A11Y-26 | Medium | 2.4.11 Focus Not Obscured | New after the redesign: the signer page's fixed "Read 0% / Go to signing" bar fully hides keyboard focus on the consent checkbox (1280px) and "Decline to sign" (320px) | Open (08af619) |
+| A11Y-26 | Medium | 2.4.11 Focus Not Obscured | New after the redesign: the signer page's fixed "Read 0% / Go to signing" bar fully hides keyboard focus on the consent checkbox (1280px) and "Decline to sign" (320px) | ✅ Fixed (3ec31eb) |
+| A11Y-27 | Low | 2.5.8 Target Size (Minimum) | Found at the A11Y-26 re-check: on the signed-out home page at phone width, the footer links wrap into rows only 4px apart, so their targets are under 24px apart | Open (b542e25) |
 
 ---
 
@@ -393,6 +394,31 @@ Possible fixes, any one of which works:
 - Give the signing box's controls a `scroll-margin-bottom`.
 
 VoiceOver itself has still not been run.
+
+## A11Y-26 re-check, 2026-12-10, commits `3ec31eb` and `b542e25`
+
+**A11Y-26 is fixed.** I Tabbed through the signer page as both the sender and the signer, at 1280×900, 768×1024 and 320×640, and measured 80ms after each Tab. Across 77 focus stops, nothing focused was covered by the reading bar, and nothing was off screen.
+
+Other checks after b542e25:
+- Signed out, `/verify` at 320px has no axe results and no sideways scrolling.
+- The new header has a nav labelled "Main", with the brand, "Sign in" and "Create an account". It wraps cleanly, and its Tab order is right: skip link, brand, Sign in, Create an account.
+- The kit Select now uses `appearance: none`. It keeps its `line-strong` border, shows an accent border when focused, and leaves 32px of right padding for its chevron.
+- A change's Edit TextButton is 26×20 with a 2px accent focus outline. Its spacing passes.
+- The editor has no axe results.
+
+### A11Y-27 — Low — The home page's footer links are too close together at phone width (WCAG 2.5.8 Target Size, Minimum)
+
+The signed-out home page has a footer nav labelled "Site", containing Terms, Privacy, Contact, Verify a copy and Source code. It uses `flex flex-wrap gap-x-3 gap-y-1`.
+
+Below about 640px the footer wraps onto two rows. The links are 16px tall and the rows are only 4px apart, so a link in one row is 20px from the one below it. The minimum is 24px, so axe reports `target-size` for Terms and Source code at 320 and 375px.
+
+This came in before the redesign (dcd52de). It was missed earlier because the crawl ran axe only at 1280px.
+
+Either fix works:
+- Change `gap-y-1` to `gap-y-2`.
+- Give the links `py-1`.
+
+Minor note, not a failure: the home page's top bar has no skip link and its `<nav>` has no label, unlike the shared public header on `/verify`. Using the same header on the home page would make them consistent.
 
 ---
 

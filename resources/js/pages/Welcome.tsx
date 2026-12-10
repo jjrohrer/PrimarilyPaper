@@ -16,7 +16,7 @@ export default function Welcome({ sample_clause, fingerprint }: Props) {
             <Head title="Sign standard agreements" />
             <header className="mx-auto flex max-w-5xl items-center justify-between px-4 py-5 sm:px-6">
                 <Wordmark />
-                <nav className="flex items-center gap-4 text-sm">
+                <nav aria-label="Main" className="flex items-center gap-4 text-sm">
                     <Link href="/verify" className="text-ink-2 hover:text-ink">
                         Verify a copy
                     </Link>
