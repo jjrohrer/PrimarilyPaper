@@ -276,7 +276,7 @@ export default function AgreementsIndex({
                         onClick={() => setShowArchived(!showArchived)}
                         className="-ml-3"
                     >
-                        {showArchived ? '▾' : '▸'} Archived ({archived.length})
+                        <span aria-hidden>{showArchived ? '▾' : '▸'}</span> Archived ({archived.length})
                     </Button>
                     {showArchived && (
                         <div className="mt-3">

@@ -60,6 +60,10 @@ Severity:
 | A11Y-25 | Low | best practice | New at re-check: several copy boxes on one page share the region name "Text to copy" | ✅ Fixed (92c770c) |
 | A11Y-26 | Medium | 2.4.11 Focus Not Obscured | New after the redesign: the signer page's fixed "Read 0% / Go to signing" bar fully hides keyboard focus on the consent checkbox (1280px) and "Decline to sign" (320px) | ✅ Fixed (3ec31eb) |
 | A11Y-27 | Low | 2.5.8 Target Size (Minimum) | Found at the A11Y-26 re-check: on the signed-out home page at phone width, the footer links wrap into rows only 4px apart, so their targets are under 24px apart | ✅ Fixed (78b3aa8) |
+| A11Y-28 | Medium | 2.4.3 Focus Order, 3.2.1 On Focus | VoiceOver pass: about 0.5s after you leave a change's text editor, focus jumps back to its "Edit the text of Change N" button, even if you clicked or tabbed into another field | Open (115033c) |
+| A11Y-29 | Medium | 2.4.3 Focus Order, 4.1.3 Status Messages | VoiceOver pass: in the inbox, Archive and "Move to inbox" drop focus to the top of the page and announce nothing | Open (115033c) |
+| A11Y-30 | Low | best practice | VoiceOver pass: opening "Read the terms" focuses a 7,500-character container, so VoiceOver reads the whole agreement at once | Open (115033c) |
+| A11Y-31 | Low | best practice | VoiceOver pass: some spoken text runs together or reads a symbol: "Change 1 · replacesThis MNDA…" and "More ▾" | Open (115033c) |
 
 ---
 
@@ -424,7 +428,67 @@ Minor note, not a failure: the home page's top bar has no skip link and its `<na
 
 The home page's top nav is now labelled "Main". The home page still has no skip link, and that's accepted. Its top bar holds only four links before `main`, and the landmarks already give a way to skip past them (WCAG 2.4.1).
 
-**All 27 findings are closed.** VoiceOver itself has still not been run.
+**All 27 findings are closed.** The VoiceOver pass follows below.
+
+## VoiceOver pass, 2026-12-10, commit `115033c`
+
+VoiceOver ran on macOS with Google Chrome, using a fresh profile for each test account. A script moved focus through each page with the keyboard and read back what VoiceOver said after each step, using VoiceOver's AppleScript "last phrase". Pages and flows covered:
+- the agreements page header and menus;
+- login errors;
+- the "Use this template" dialog;
+- archiving and restoring in the inbox;
+- the editor: change text, Cover Page autosave, and the "Read the terms" panel;
+- the signer page, including submitting with empty fields;
+- the suggestions diff;
+- proposing a change on the review page;
+- `/verify` signed out.
+
+**What VoiceOver reads correctly:**
+- The skip link, then the brand in the "Main navigation" landmark. The inbox link reads "Inbox, 3 unread".
+- The account button says "collapsed" or "expanded", Tab goes into it, and Escape returns focus to it with "collapsed".
+- The More button reads "menu pop up collapsed". Items read "Suggestions, menu item 1 of 4", and arrow keys and Escape work.
+- A login error is read with the Email field: "These credentials do not match our records … invalid data".
+- The template dialog reads "Start from Mutual Non-Disclosure Agreement, dialog", then its first field.
+- The editor's status is spoken: "Saving…", then "Saved · Visible to your team until published". The clause editor's "Press Esc again to cancel" hint is spoken too.
+- On the signer page, submitting empty fields speaks "Please fill out this field" and moves focus to the field.
+- The diff reads "[removed: San Francisco]".
+- Propose a change moves focus to "New value for Party 1, edit text".
+- On `/verify`, the file drops read "Choose the PDF you were sent … No file chosen, button". "Verify offline" reads as a collapsed disclosure.
+
+Note, not a finding: Chrome reports the unticked signer consent checkbox as "required, invalid data" before anyone has tried to sign. That's how Chrome exposes a native `required` checkbox; the text box isn't affected. It goes away if the checkbox is checked on submit instead of carrying `required`, but this is optional.
+
+### A11Y-28 — Medium — Leaving a change's text editor pulls focus back to its Edit button (WCAG 2.4.3, 3.2.1)
+
+On `/agreements/{id}/edit`:
+1. Open a change with "Edit the text of Change 1" and type.
+2. Leave the editor by clicking or tabbing into another field, such as Party 1 or Party 2.
+
+About 0.5–0.8s later, focus returns to `#edit-change-…`, the "Edit the text of Change 1" button. It happens even if nothing was typed. The same happens after Save, which is fine there.
+
+With VoiceOver, the "!" I typed into Party 1 went to the button instead, and the next Tab landed on Change 2's select. Mouse users are hit too: you click into a field, start typing, and your keystrokes go elsewhere.
+
+Fix: return focus to the Edit button only when the editor closes by Escape, Enter or Save, and not when it closes because it lost focus. Or check `document.activeElement` first, and restore focus only if it is still inside the editor or on `body`.
+
+### A11Y-29 — Medium — Inbox: Archive and "Move to inbox" lose focus and announce nothing (WCAG 2.4.3, 4.1.3)
+
+After Archive or "Move to inbox", the item leaves the list and focus drops to `body`. VoiceOver only says "Inbox – PrincipallyPaper, web content". Nothing is written to the live regions, and no toast appears.
+
+A screen-reader user doesn't learn that the action worked and has to find their place again from the top of the page.
+
+Fix:
+- Move focus to the next item's link, or to the previous one if it was the last. If the list is now empty, move it to the list's heading or empty state.
+- Announce "Archived" or "Moved to inbox" through the polite live region, for example with the existing toast.
+
+### A11Y-30 — Low — "Read the terms" reads the whole agreement as soon as it opens
+
+The panel's `<dialog>` is named "Common Paper Mutual Non-Disclosure Agreement". On open, focus goes to a `div` with `tabindex=-1` that wraps about 7,500 characters, and VoiceOver reads all of it as one block. A listener can't skim headings until it finishes or they interrupt it.
+
+Fix: focus the panel's heading ("Read the terms") or its close button instead of the content wrapper. Also consider naming the dialog after its visible title.
+
+### A11Y-31 — Low — Spoken text runs together, or reads a symbol
+
+- In the "Read the terms" panel, a change's label is `<span class="mr-1 … uppercase">Change 1 · replaces</span><span>This MNDA…`. The gap comes from a margin, not a space, so speech runs the label into the text: "…REPLACESThis MNDA". Fix: put a real space or colon in the label text, for example "Change 1 · replaces: ".
+- The More button's name is "More ▾", so the triangle is part of the name, and some voices read it out as "down-pointing triangle". Fix: wrap the ▾ in `aria-hidden="true"`; the button already reports "menu pop up".
 
 ---
 

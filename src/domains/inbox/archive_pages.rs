@@ -11,7 +11,7 @@ pub async fn store(Authenticated(user): Authenticated<User>, Params(item): Param
         return Err(laravel::abort(404));
     }
 
-    Ok(Redirect::back())
+    Ok(Redirect::back().with("status", "Archived."))
 }
 
 pub async fn destroy(
@@ -22,5 +22,5 @@ pub async fn destroy(
         return Err(laravel::abort(404));
     }
 
-    Ok(Redirect::back())
+    Ok(Redirect::back().with("status", "Moved to inbox."))
 }

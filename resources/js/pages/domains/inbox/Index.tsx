@@ -21,6 +21,29 @@ const act = (method: 'post' | 'delete', url: string) =>
     method === 'post' ? router.post(url, {}, { preserveScroll: true }) : router.delete(url, { preserveScroll: true });
 
 /**
+ * (ai) Archive and Move to inbox take the item off this list, so focus goes to the next item (or the previous one when
+ * it was last, or the page when the list empties) instead of falling to the page body; the confirmation is the flash
+ * status the Toast announces (A11Y-29).
+ */
+const moveOut = (items: Item[], item: Item, method: 'post' | 'delete') => {
+    const at = items.indexOf(item);
+    const neighbour = items[at + 1] ?? items[at - 1];
+    const url = `/inbox/${item.id}/archive`;
+    const options = {
+        preserveScroll: true,
+        onSuccess: () =>
+            window.requestAnimationFrame(() =>
+                (
+                    (neighbour && document.getElementById(`inbox-link-${neighbour.id}`)) ||
+                    document.getElementById('main')
+                )?.focus(),
+            ),
+    };
+    if (method === 'post') router.post(url, {}, options);
+    else router.delete(url, options);
+};
+
+/**
  * (ai) Notes from the app (an invitation, and later finished reviews), newest first. Opening one marks it read; each
  * can be marked unread again to come back to, or archived out of the way (and restored from Archived).
  */
@@ -65,6 +88,7 @@ export default function Index({ items, view }: { items: Item[]; view: View }) {
                                 {/* (ai) A real link to where the note points (A11Y-18): a plain click marks it read on the
                                     way (PUT /inbox/{id} redirects there); opening it in a new tab just goes. */}
                                 <a
+                                    id={`inbox-link-${item.id}`}
                                     href={item.link ?? `/inbox`}
                                     onClick={(event) => {
                                         if (event.metaKey || event.ctrlKey || event.shiftKey || event.button !== 0)
@@ -105,7 +129,7 @@ export default function Index({ items, view }: { items: Item[]; view: View }) {
                                     {view === 'archived' ? (
                                         <ToolButton
                                             className={actionClass}
-                                            onClick={() => act('delete', `/inbox/${item.id}/archive`)}
+                                            onClick={() => moveOut(items, item, 'delete')}
                                             aria-label={`Move to inbox: ${item.title}`}
                                         >
                                             Move to inbox
@@ -123,7 +147,7 @@ export default function Index({ items, view }: { items: Item[]; view: View }) {
                                             )}
                                             <ToolButton
                                                 className={actionClass}
-                                                onClick={() => act('post', `/inbox/${item.id}/archive`)}
+                                                onClick={() => moveOut(items, item, 'post')}
                                                 aria-label={`Archive: ${item.title}`}
                                             >
                                                 Archive

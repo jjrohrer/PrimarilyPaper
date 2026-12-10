@@ -70,7 +70,7 @@ export function MoreMenu({ label = 'More', children }: { label?: string; childre
                 }}
                 className="cursor-pointer text-ink-3 underline hover:text-ink"
             >
-                {label} ▾
+                {label} <span aria-hidden>▾</span>
             </button>
             {open && (
                 <span

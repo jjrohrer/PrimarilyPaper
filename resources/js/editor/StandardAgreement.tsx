@@ -190,9 +190,12 @@ function Amended({ terms, changes, sections }: { terms: Section[]; changes: Bloc
                                     key={change.id}
                                     className="mt-1 border-l-4 border-accent bg-accent-soft/60 py-1.5 pr-3 pl-3 leading-relaxed"
                                 >
-                                    <span className="mr-1 text-xs font-semibold tracking-wide text-accent-strong uppercase">
+                                    <span className="text-xs font-semibold tracking-wide text-accent-strong uppercase">
                                         Change {changes.indexOf(change) + 1} · {effectWords(effect)}
-                                    </span>
+                                        {/* (ai) A real separator, so a screen reader doesn't run the label into the
+                                            text ("REPLACESThis", A11Y-31). */}
+                                        <span className="sr-only">:</span>
+                                    </span>{' '}
                                     {change.content.length > 0 ? (
                                         <ChangeSpans content={change.content} sections={sections} link="jump" />
                                     ) : (

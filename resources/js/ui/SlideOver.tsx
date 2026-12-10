@@ -1,4 +1,4 @@
-import { useEffect, useRef, type ReactNode } from 'react';
+import { useEffect, useId, useRef, type ReactNode } from 'react';
 
 /**
  * (ai) A temporary look at something without leaving the page (a template preview, a document): a panel that slides
@@ -23,12 +23,15 @@ export function SlideOver({
     children: ReactNode;
 }) {
     const dialog = useRef<HTMLDialogElement>(null);
+    const titleId = useId();
     useEffect(() => {
         const element = dialog.current;
         if (!element) return;
         if (open && !element.open) {
             element.showModal();
-            element.querySelector<HTMLElement>('[data-slideover-body]')?.focus();
+            // (ai) Focus the title, not the body: a screen reader would otherwise read the whole document at once
+            // (A11Y-30). The body is a tab stop of its own so the keyboard can scroll it.
+            element.querySelector<HTMLElement>('[data-slideover-title]')?.focus();
         }
         if (!open && element.open) element.close();
     }, [open]);
@@ -40,7 +43,7 @@ export function SlideOver({
             onClick={(event) => {
                 if (event.target === dialog.current) onClose();
             }}
-            aria-label={title}
+            aria-labelledby={titleId}
             className="slide-over m-0 ml-auto h-dvh max-h-none w-full max-w-none border-l border-line bg-surface p-0 text-ink shadow-modal backdrop:bg-ink/40 md:w-3/4"
         >
             {open && (
@@ -50,7 +53,14 @@ export function SlideOver({
                             {eyebrow && (
                                 <p className="text-xs font-semibold tracking-wide text-ink-3 uppercase">{eyebrow}</p>
                             )}
-                            <h2 className="text-lg font-semibold break-words">{title}</h2>
+                            <h2
+                                id={titleId}
+                                data-slideover-title
+                                tabIndex={-1}
+                                className="text-lg font-semibold break-words outline-none"
+                            >
+                                {title}
+                            </h2>
                         </div>
                         <button
                             type="button"
@@ -75,7 +85,13 @@ export function SlideOver({
                             </svg>
                         </button>
                     </header>
-                    <div data-slideover-body tabIndex={-1} className="flex-1 overflow-y-auto px-5 py-5 outline-none">
+                    <div
+                        data-slideover-body
+                        tabIndex={0}
+                        role="region"
+                        aria-labelledby={titleId}
+                        className="flex-1 overflow-y-auto px-5 py-5 outline-none focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-accent"
+                    >
                         {children}
                     </div>
                     <footer className="flex items-center justify-between gap-3 border-t border-line-soft bg-surface-muted px-5 py-3">

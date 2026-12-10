@@ -249,10 +249,12 @@ function ChangeText({
     onSave: (content: Span[]) => void;
 }) {
     const [editing, setEditing] = useState(false);
-    // (ai) Leaving the editor puts focus back on this Change's Edit button rather than the page body.
+    // (ai) Leaving the editor puts focus back on this Change's Edit button rather than the page body, but only when
+    // focus was lost with it: someone who clicked or tabbed into another field keeps their place (A11Y-28).
     const wasEditing = useRef(false);
     useEffect(() => {
-        if (wasEditing.current && !editing) document.getElementById(`edit-change-${id}`)?.focus();
+        const lost = !document.activeElement || document.activeElement === document.body;
+        if (wasEditing.current && !editing && lost) document.getElementById(`edit-change-${id}`)?.focus();
         wasEditing.current = editing;
     }, [editing, id]);
 
