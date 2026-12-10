@@ -6,6 +6,20 @@ import React, { type ReactNode, useEffect, useRef, useState } from 'react';
  */
 export function MoreMenu({ label = 'More', children }: { label?: string; children: ReactNode }) {
     const [open, setOpen] = useState(false);
+    // (ai) Placed against the window, not its row: a table that scrolls sideways clips anything inside it (A11Y-33).
+    // It opens downwards, or upwards when there isn't room below, and right-aligned to the button.
+    const [place, setPlace] = useState<{ top?: number; bottom?: number; right: number } | null>(null);
+    const measure = () => {
+        const at = button.current?.getBoundingClientRect();
+        if (!at) return;
+        const right = window.innerWidth - at.right;
+        const below = window.innerHeight - at.bottom;
+        setPlace(
+            below < 200 && at.top > below
+                ? { bottom: window.innerHeight - at.top + 4, right }
+                : { top: at.bottom + 4, right },
+        );
+    };
     const box = useRef<HTMLSpanElement>(null);
     const menu = useRef<HTMLSpanElement>(null);
     const button = useRef<HTMLButtonElement>(null);
@@ -47,11 +61,16 @@ export function MoreMenu({ label = 'More', children }: { label?: string; childre
             setOpen(false);
             button.current?.focus();
         };
+        const close = () => setOpen(false);
         document.addEventListener('mousedown', away);
         document.addEventListener('keydown', escape);
+        window.addEventListener('resize', close);
+        window.addEventListener('scroll', close, true);
         return () => {
             document.removeEventListener('mousedown', away);
             document.removeEventListener('keydown', escape);
+            window.removeEventListener('resize', close);
+            window.removeEventListener('scroll', close, true);
         };
     }, [open]);
     return (
@@ -61,10 +80,14 @@ export function MoreMenu({ label = 'More', children }: { label?: string; childre
                 type="button"
                 aria-haspopup="menu"
                 aria-expanded={open}
-                onClick={() => setOpen(!open)}
+                onClick={() => {
+                    if (!open) measure();
+                    setOpen(!open);
+                }}
                 onKeyDown={(event) => {
                     if (event.key === 'ArrowDown') {
                         event.preventDefault();
+                        measure();
                         setOpen(true);
                     }
                 }}
@@ -72,13 +95,14 @@ export function MoreMenu({ label = 'More', children }: { label?: string; childre
             >
                 {label} <span aria-hidden>▾</span>
             </button>
-            {open && (
+            {open && place && (
                 <span
                     ref={menu}
                     role="menu"
                     onKeyDown={move}
                     onClick={() => setOpen(false)}
-                    className="absolute right-0 z-20 mt-1 flex min-w-40 flex-col rounded-md bg-surface py-1 text-left shadow-pop ring-1 ring-line-soft [&>*]:px-3 [&>*]:py-1.5 [&>*]:text-left [&>*:hover]:bg-surface-muted"
+                    style={place}
+                    className="fixed z-40 flex max-h-[calc(100dvh-1rem)] overflow-y-auto min-w-40 flex-col rounded-md bg-surface py-1 text-left shadow-pop ring-1 ring-line-soft [&>*]:px-3 [&>*]:py-1.5 [&>*]:text-left [&>*:hover]:bg-surface-muted"
                 >
                     {children}
                 </span>

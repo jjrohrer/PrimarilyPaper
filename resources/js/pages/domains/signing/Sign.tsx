@@ -7,6 +7,7 @@ import { StandardBadge, type StandardCheck } from '../../../verification/Standar
 import { NetChanges, VersionNotes, type NetChange, type VersionNote } from '../../../versions/NetChanges';
 import type { Fingerprint, Section } from '../../../ui';
 import { SignatureBlock, type SignedFiles } from '../../../signing/SignatureBlock';
+import { useSwapFocus } from '../../../ui/swapFocus';
 import { when, type Signer } from '../../../signing/SignerList';
 
 interface Props {
@@ -172,12 +173,13 @@ function SignatureForm({
     newer: string | null;
 }) {
     const [declining, setDeclining] = useState(false);
+    useSwapFocus(declining, 'decline-opener', 'decline-form');
 
     return (
         <div className="mt-8">
             <Card title={`Sign for ${me.party}${me.organization ? ` (${me.organization})` : ''}`}>
                 {declining ? (
-                    <Form action={`${action}/decline`} method="post" className="space-y-3">
+                    <Form action={`${action}/decline`} method="post" id="decline-form" className="space-y-3">
                         {({ errors, processing }) => (
                             <>
                                 <TextArea
@@ -230,7 +232,9 @@ function SignatureForm({
                                         <TextButton onClick={() => router.post(`${action}/review`)}>
                                             Review and propose changes
                                         </TextButton>
-                                        <TextButton onClick={() => setDeclining(true)}>Decline to sign</TextButton>
+                                        <TextButton id="decline-opener" onClick={() => setDeclining(true)}>
+                                            Decline to sign
+                                        </TextButton>
                                     </span>
                                     <Button type="submit" processing={processing}>
                                         Sign

@@ -84,7 +84,7 @@ export default function Index({ items, view }: { items: Item[]; view: View }) {
                 <Card>
                     <ul className="divide-y divide-line-soft">
                         {items.map((item) => (
-                            <li key={item.id} className="group flex items-start gap-2">
+                            <li key={item.id} className="group flex flex-col sm:flex-row sm:items-start sm:gap-2">
                                 {/* (ai) A real link to where the note points (A11Y-18): a plain click marks it read on the
                                     way (PUT /inbox/{id} redirects there); opening it in a new tab just goes. */}
                                 <a
@@ -98,7 +98,7 @@ export default function Index({ items, view }: { items: Item[]; view: View }) {
                                     }}
                                     aria-labelledby={`inbox-title-${item.id}`}
                                     aria-describedby={item.body ? `inbox-body-${item.id}` : undefined}
-                                    className="flex min-w-0 flex-1 items-start gap-3 px-1 py-3 text-left hover:bg-surface-muted"
+                                    className="flex min-w-0 flex-1 flex-wrap items-start gap-x-3 gap-y-1 px-1 py-3 text-left hover:bg-surface-muted sm:flex-nowrap"
                                 >
                                     <span
                                         aria-hidden
@@ -118,14 +118,18 @@ export default function Index({ items, view }: { items: Item[]; view: View }) {
                                             </span>
                                         )}
                                     </span>
-                                    <time className="shrink-0 text-xs text-ink-3" dateTime={item.created_at}>
+                                    {/* (ai) On a phone the date goes under the title, so the title keeps the row's width (A11Y-32). */}
+                                    <time
+                                        className="w-full shrink-0 pl-5 text-xs text-ink-3 sm:w-auto sm:pl-0"
+                                        dateTime={item.created_at}
+                                    >
                                         {new Date(item.created_at).toLocaleString([], {
                                             dateStyle: 'medium',
                                             timeStyle: 'short',
                                         })}
                                     </time>
                                 </a>
-                                <span className="flex shrink-0 gap-1 py-2.5 sm:opacity-0 sm:group-focus-within:opacity-100 sm:group-hover:opacity-100">
+                                <span className="flex shrink-0 flex-wrap gap-1 pb-2 pl-4 sm:py-2.5 sm:pl-0 sm:opacity-0 sm:group-focus-within:opacity-100 sm:group-hover:opacity-100">
                                     {view === 'archived' ? (
                                         <ToolButton
                                             className={actionClass}

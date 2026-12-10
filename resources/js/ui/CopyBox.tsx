@@ -24,13 +24,14 @@ export function CopyBox({
         });
 
     return (
-        <div className="relative">
+        // (ai) The button sits beside the text, not over it, so a long line scrolls clear of it (A11Y-35).
+        <div className="flex items-start gap-1 rounded-md bg-surface ring-1 ring-line-soft">
             <pre
                 // (ai) A box that scrolls sideways must be reachable by keyboard to scroll it (A11Y-20).
                 tabIndex={wrap ? undefined : 0}
                 role={wrap ? undefined : 'region'}
                 aria-label={wrap ? undefined : name}
-                className={`rounded-md focus-visible:outline-2 focus-visible:outline-accent bg-surface py-2 pr-24 pl-3 font-mono text-xs ring-1 ring-line-soft ${wrap ? 'whitespace-pre-wrap' : 'overflow-x-auto'}`}
+                className={`min-w-0 flex-1 rounded-md py-2 pl-3 font-mono text-xs focus-visible:outline-2 focus-visible:outline-accent ${wrap ? 'whitespace-pre-wrap' : 'overflow-x-auto'}`}
             >
                 {text}
             </pre>
@@ -39,7 +40,7 @@ export function CopyBox({
                 onClick={copy}
                 aria-label={copied ? 'Copied' : label}
                 title={label}
-                className="absolute top-1 right-1 flex items-center gap-1 rounded-sm px-1.5 py-1 text-xs text-ink-3 hover:bg-surface-muted hover:text-ink"
+                className="m-1 flex shrink-0 cursor-pointer items-center gap-1 rounded-sm px-1.5 py-1 text-xs text-ink-3 hover:bg-surface-muted hover:text-ink"
             >
                 {copied ? (
                     <>

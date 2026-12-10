@@ -1,7 +1,8 @@
 import { Form } from '@inertiajs/react';
-import { useState } from 'react';
+import { useId, useState } from 'react';
 
 import { Button, TextButton, TextField } from '../ui';
+import { useSwapFocus } from '../ui/swapFocus';
 
 /** (ai) Who signs an agreement and where each of them is: waiting, opened, signed (with the typed name), declined. */
 
@@ -145,9 +146,11 @@ function Reminder({
  */
 function ChangeEmail({ signer, action }: { signer: Signer; action: string }) {
     const [open, setOpen] = useState(false);
+    const id = useId();
+    useSwapFocus(open, `${id}-opener`, `${id}-form`);
     if (!open) {
         return (
-            <TextButton onClick={() => setOpen(true)} className="ml-2">
+            <TextButton id={`${id}-opener`} onClick={() => setOpen(true)} className="ml-2">
                 Change email
             </TextButton>
         );
@@ -159,6 +162,7 @@ function ChangeEmail({ signer, action }: { signer: Signer; action: string }) {
             method="post"
             options={{ preserveScroll: true }}
             onSuccess={() => setOpen(false)}
+            id={`${id}-form`}
             className="mt-1 flex flex-wrap items-center justify-end gap-2"
         >
             {({ errors, processing }) => (

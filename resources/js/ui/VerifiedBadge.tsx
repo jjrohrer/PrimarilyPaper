@@ -1,5 +1,5 @@
 import { Link } from '@inertiajs/react';
-import { useEffect, useId, useState } from 'react';
+import { useEffect, useId, useLayoutEffect, useRef, useState } from 'react';
 
 import { canonical, sha256Hex } from './canonical';
 import type { Fingerprint } from './types';
@@ -24,6 +24,19 @@ export function VerifiedBadge({
     const [check, setCheck] = useState<Check>(fingerprint.text === undefined ? 'unchecked' : 'checking');
     const [open, setOpen] = useState(false);
     const tip = useId();
+    // (ai) The details panel lines up with the badge but stays on screen: it starts right-aligned and shifts to fit
+    // between 16px margins, wherever the badge sits (A11Y-34).
+    const box = useRef<HTMLSpanElement>(null);
+    const [left, setLeft] = useState<number | null>(null);
+    useLayoutEffect(() => {
+        if (!open) return;
+        const at = box.current?.getBoundingClientRect();
+        if (!at) return;
+        const width = Math.min(320, window.innerWidth - 32);
+        const start = above ? at.left : at.right - width;
+        const fitted = Math.min(Math.max(start, 16), window.innerWidth - 16 - width);
+        setLeft(fitted - at.left);
+    }, [open, above]);
 
     useEffect(() => {
         if (fingerprint.text === undefined) {
@@ -49,7 +62,12 @@ export function VerifiedBadge({
     }[check];
 
     return (
-        <span className="relative inline-block" onMouseEnter={() => setOpen(true)} onMouseLeave={() => setOpen(false)}>
+        <span
+            ref={box}
+            className="relative inline-block"
+            onMouseEnter={() => setOpen(true)}
+            onMouseLeave={() => setOpen(false)}
+        >
             <button
                 type="button"
                 aria-describedby={tip}
@@ -67,7 +85,8 @@ export function VerifiedBadge({
                 id={tip}
                 role="tooltip"
                 hidden={!open}
-                className={`absolute z-30 w-80 ${above ? 'bottom-full left-0 mb-2' : 'right-0 mt-2'} max-w-[calc(100vw-2rem)] rounded-md bg-surface p-3 text-left text-xs leading-relaxed text-ink-2 shadow-pop ring-1 ring-line-soft`}
+                style={left === null ? undefined : { left }}
+                className={`absolute z-30 w-80 ${above ? 'bottom-full mb-2' : 'mt-2'} ${left === null ? (above ? 'left-0' : 'right-0') : ''} max-w-[calc(100vw-2rem)] rounded-md bg-surface p-3 text-left text-xs leading-relaxed text-ink-2 shadow-pop ring-1 ring-line-soft`}
             >
                 <span className="block font-semibold text-ink">
                     {check === 'verified'
