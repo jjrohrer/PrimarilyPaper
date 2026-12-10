@@ -59,7 +59,7 @@ Severity:
 | A11Y-24 | Low | 1.3.1 | New at re-check: printout pages jump from h1 to h3; their back/download links sit outside `<main>` | ✅ Fixed (92c770c) |
 | A11Y-25 | Low | best practice | New at re-check: several copy boxes on one page share the region name "Text to copy" | ✅ Fixed (92c770c) |
 | A11Y-26 | Medium | 2.4.11 Focus Not Obscured | New after the redesign: the signer page's fixed "Read 0% / Go to signing" bar fully hides keyboard focus on the consent checkbox (1280px) and "Decline to sign" (320px) | ✅ Fixed (3ec31eb) |
-| A11Y-27 | Low | 2.5.8 Target Size (Minimum) | Found at the A11Y-26 re-check: on the signed-out home page at phone width, the footer links wrap into rows only 4px apart, so their targets are under 24px apart | Open (b542e25) |
+| A11Y-27 | Low | 2.5.8 Target Size (Minimum) | Found at the A11Y-26 re-check: on the signed-out home page at phone width, the footer links wrap into rows only 4px apart, so their targets are under 24px apart | ✅ Fixed (78b3aa8) |
 
 ---
 
@@ -419,6 +419,12 @@ Either fix works:
 - Give the links `py-1`.
 
 Minor note, not a failure: the home page's top bar has no skip link and its `<nav>` has no label, unlike the shared public header on `/verify`. Using the same header on the home page would make them consistent.
+
+**A11Y-27 re-check, commit `78b3aa8`:** fixed. At 320, 375, 640 and 1280px, axe finds no `target-size` problem on the home page. The wrapped footer rows are now 8px apart.
+
+The home page's top nav is now labelled "Main". The home page still has no skip link, and that's accepted. Its top bar holds only four links before `main`, and the landmarks already give a way to skip past them (WCAG 2.4.1).
+
+**All 27 findings are closed.** VoiceOver itself has still not been run.
 
 ---
 
