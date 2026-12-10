@@ -64,6 +64,15 @@ Severity:
 | A11Y-29 | Medium | 2.4.3 Focus Order, 4.1.3 Status Messages | VoiceOver pass: in the inbox, Archive and "Move to inbox" drop focus to the top of the page and announce nothing | ✅ Fixed (ed5a601) |
 | A11Y-30 | Low | best practice | VoiceOver pass: opening "Read the terms" focuses a 7,500-character container, so VoiceOver reads the whole agreement at once | ✅ Fixed (880f1e5) |
 | A11Y-31 | Low | best practice | VoiceOver pass: some spoken text runs together or reads a symbol: "Change 1 · replacesThis MNDA…" and "More ▾" | ✅ Fixed (880f1e5) |
+| A11Y-32 | High | 1.4.10 Reflow | Inbox rows break at phone widths (320–375px) and at 400% zoom: the title wraps one word per line, and the date overlaps the title and "Mark unread" | Open (9798ab7) |
+| A11Y-33 | Medium | 1.4.10 Reflow, UI bug | The agreements table's More menu is clipped by the table's `overflow-x-auto`: only 2 of its 4 items show | Open (9798ab7) |
+| A11Y-34 | Medium | 1.4.10 Reflow, UI bug | The fingerprint badge's details panel runs off the left edge of the screen: signer page at every width, printout on phones, suggestions page at 400% | Open (9798ab7) |
+| A11Y-35 | Low | UI bug | Copy boxes: long text runs underneath the "Copy" button at widths up to 768px and at 200% zoom or text size (AI reviews, Profile) | Open (9798ab7) |
+| A11Y-36 | Medium | 2.4.3 Focus Order | Buttons that swap in an inline form drop focus to `body`: "Change email" and its Cancel; "Decline to sign" and its Back | Open (9798ab7) |
+| A11Y-37 | Medium | 4.1.3 Status Messages | Verify: the result of checking a PDF ("Verified with warnings…", "Not found", "…can't be checked") is not announced, and focus stays on the file picker | Open (9798ab7) |
+| A11Y-38 | Medium | 1.3.1, 1.3.2, 2.4.2 (PDF) | The PDFs are untagged (no structure tree, no headings), don't show their title, and their extracted text has broken spacing ("Acme A11y,Inc.", "Globex T estingLLC") | Open (9798ab7) |
+| A11Y-39 | Low | 2.4.1, 2.4.5, best practice | The 404 and 403 pages are bare "404 Not Found" text: no heading, no header and no link back | Open (9798ab7) |
+| A11Y-40 | Medium | 2.2.1 Timing Adjustable | Sessions end after 120 minutes idle with no warning. The next save sends you to the login page, loses what you typed and says nothing about why | Open (9798ab7) |
 
 ---
 
@@ -529,6 +538,149 @@ Focus went to the next item, or to `#main` when the list emptied.
 Two notes with the same title, archived back to back, would still produce a silent repeat. That's accepted: it's rare, focus still moves, and the item leaves the list.
 
 **All 31 findings are closed, including the VoiceOver pass.**
+
+## Flows, zoom, text size and pop-up pass, 2026-12-10, commit `9798ab7`
+
+### What was tested
+
+**Zoom and text size.** Every known page (38 page views, signed out and as A and B) was run in six modes:
+- Chrome at 200% zoom (640×450 CSS pixels at 2×);
+- Chrome at 400% zoom (320×256);
+- Chrome with text-only 200% (root font size doubled);
+- WCAG 1.4.12 text spacing;
+- WebKit, Safari's engine, at 200%;
+- WebKit with text-only 200%.
+
+Each page was checked for sideways scrolling, clipped text, overlapping text, controls pushed off screen, and fixed bars taking more than a third of the screen. All text scales with the browser's font size; none is fixed in pixels.
+
+**Pop-ups**, opened at normal size, 200%, 400%, text 200% and Safari 200%:
+- the More menu and the account menu;
+- the three fingerprint badges;
+- the editor's `@` section-reference list;
+- every dialog: template, profile Edit, Change password, Create a token, New team, Invite member;
+- the "Read the terms" panel.
+
+**Flows.** Each was run with axe, and focus, live regions and errors checked at each step:
+- create an agreement from a template, then publish it from Versions;
+- send for signature, first with an empty signer and then with a bad email;
+- "Change email";
+- B declines with a reason, and A sees the decline in the agreement and the inbox;
+- profile edit, wrong current password, token dialog;
+- new team with an empty name, then invite a member;
+- forgot password, and reset with an invalid token;
+- Verify with a signed PDF and with an invalid file;
+- 404 and 403 pages;
+- an expired session.
+
+**PDFs.** The signer, version and review PDFs were inspected with pikepdf and pypdf.
+
+### What works
+- Apart from A11Y-32 and A11Y-35, no page has sideways scrolling, clipped text or overlaps in any of the six modes, including Safari's engine and 400% zoom.
+- At 400% zoom every dialog fits the screen, scrolls inside, and its last button can be reached.
+- Native validation and server errors are attached to their fields and receive focus: sign form, send for signature, team name, wrong current password, invalid reset token.
+- These are all announced: "Published version 1.0.", "Sent for signature…", "Profile saved.", "You declined to sign…", "…will join when they sign up.", and the forgot-password confirmation.
+- Axe found nothing on any step of any flow.
+- The account menu, the editor's `@` reference list, and dialogs at every size are fully visible.
+
+### A11Y-32 — High — Inbox rows break at phone widths (WCAG 1.4.10)
+
+In `pages/domains/inbox/Index.tsx`, each `<li>` is one flex row with three parts:
+- the link (`flex-1 min-w-0`);
+- inside the link, a `<time>` that can't shrink (`shrink-0`, about 120px);
+- the actions span ("Mark unread" and "Archive", also `shrink-0`, about 170px).
+
+At 375px (a typical iPhone) and at 320px, that leaves about 20–100px for the title. The title then wraps one word per line, and the date sits on top of the first lines of the title and of "Mark unread". It also happens at 400% zoom on desktop. At 414px and wider it's fine.
+
+Fix: below `sm`, stack the row. Put the date on its own line under the title (`block sm:shrink-0`), and the actions on a line of their own (for example `flex-wrap` on the `<li>`, with the actions `basis-full sm:basis-auto`).
+
+### A11Y-33 — Medium — The More menu is clipped inside the agreements table
+
+`ui/Table.tsx` wraps tables in `relative overflow-x-auto`. Because overflow-x is `auto`, overflow-y is too, so the MoreMenu's absolutely positioned list can't extend past the table's bottom edge. With two rows in the table, only "Suggestions" and "AI reviews" show; the other items are hidden inside a scroll box you can't see. At 400% zoom the menu is also off the left edge.
+
+Fix, in order of preference:
+- render the menu in the top layer (a popover or a portal with fixed positioning), so no scroll box can clip it;
+- or open the menu upward or to the left when it's close to an edge;
+- or drop `overflow-x-auto` on tables that fit.
+
+### A11Y-34 — Medium — The fingerprint badge's panel runs off the left edge
+
+`ui/VerifiedBadge.tsx` positions its panel `absolute right-0 w-80`, which suits a badge at the right of a header. On the signer page the badge sits at the left of the Signatures card, so the panel spans −46 to 274px at 1280px and −126 to 194px at 375px. The left part of the text is cut off at every width.
+
+The same thing happens:
+- on the printout's second badge at 375px (−118 to 202);
+- on the suggestions-page badge at 400% zoom.
+
+On the signer page, the reading bar also covers the bottom of the panel at 200% zoom and text size.
+
+Fix: align the panel to whichever side has room (`left-0` when the badge is in the left half), or clamp it to the viewport. Also consider raising its z-index above the reading bar.
+
+### A11Y-35 — Low — Copy boxes: long text runs under the Copy button
+
+`ui/CopyBox.tsx` puts `pr-24` on a `<pre class="overflow-x-auto">`, with the button absolutely positioned on top. In a scroll container, right padding only appears at the end of the scrolled content, so the visible text still runs under the button. Example: `claude mcp add --transport http primarilypaper https://…` on AI reviews and on Profile at 320–768px, and at 200% zoom or text size.
+
+Fix: lay the box out as a flex row, with the `<pre>` as a `min-w-0 flex-1` scroller and the button beside it rather than over it.
+
+### A11Y-36 — Medium — Inline swaps lose focus (WCAG 2.4.3)
+
+These buttons replace themselves with a small form, or bring the original buttons back, and focus falls to `body`:
+- "Change email" on `/agreements/{id}/signatures`, which shows the new-email field plus "Send to this address" and "Cancel";
+- its "Cancel";
+- "Decline to sign" on the signer page, which shows "Reason for declining" plus "Back" and "Decline to sign";
+- its "Back".
+
+A keyboard or screen-reader user is sent back to the top of the page and has to find the form.
+
+Fix: when a form opens, move focus to its first field ("New email for …", "Reason for declining"). When it closes with Cancel or Back, return focus to the button that opened it.
+
+### A11Y-37 — Medium — Verify results are not announced (WCAG 4.1.3)
+
+On `/verify`, choosing a file shows the result under the drop zone: "Not found", then "Verified with warnings — An unaltered file we issued…". An invalid file shows "“bogus.pdf” has no attached text, so it can't be checked…". None of it is in a live region, and focus stays on the file input, so a screen-reader user hears nothing.
+
+Fix: give the result container `role="status"` (it's already on the page, empty), or move focus to the result's heading once it's ready. The same applies to the text check and fingerprint lookup panels if they show results the same way.
+
+### A11Y-38 — Medium — The PDFs aren't accessible documents
+
+These come from krilla in `src/domains/verification/pdf.rs`:
+- the signer PDF (`/signatures/{id}/pdf`);
+- the version PDF (`/agreements/{id}/versions/{v}/pdf`);
+- the review PDF (`/review-requests/{id}/pdf`).
+
+What I found:
+- **Untagged.** There's no `/StructTreeRoot` and no `/MarkInfo`, so there are no headings, paragraphs, lists or reading order for a screen reader or reflow view. That fails WCAG 1.3.1 and 1.3.2 for documents, and there's no PDF/UA identifier.
+- **The title isn't shown.** `/Title` is set ("Globex – NDA, version 1.0"), but `/ViewerPreferences /DisplayDocTitle` isn't, so viewers show the filename (WCAG 2.4.2; PDF technique PDF18).
+- **Broken spacing.** Each word is drawn separately with no real space characters (`draw` → `surface.draw_text` per run), so extracted or spoken text loses or invents spaces: "Party 1: Acme A11y,Inc.", "Globex T estingLLC". Copy-paste, search and screen readers get these wrong words.
+- What works: `/Lang` is `en`, the fonts have ToUnicode maps, and about 11,000 characters can be extracted with no replacement characters.
+
+Fix: krilla 0.8 supports tagging and PDF/UA-1:
+- turn on tagging in the serialize settings;
+- build a tag tree (H1 for the title, H2/H3 for the sections, P for paragraphs, L/LI for the fingerprint list, Figure with alt text for the randomart);
+- choose the PDF/UA-1 validator, which also requires DisplayDocTitle.
+
+For the spacing, draw each line as one text run that includes its spaces, or tag the spans with ActualText. This is the largest piece of work in this pass.
+
+### A11Y-39 — Low — The error pages are bare
+
+`/no-such-page` (404), a missing agreement (404) and `/admin/users` as a non-admin (403) render only "404 Not Found" or "403 Forbidden". There's no h1, no site header and no link back; axe reports `page-has-heading-one`. The titles are fine ("404 Not Found – PrincipallyPaper").
+
+Fix: render the errors inside the normal page shell, with an h1, a sentence saying what happened, and links to Agreements (signed in) or the home page.
+
+### A11Y-40 — Medium — The session ends without warning, and input is lost (WCAG 2.2.1)
+
+`SESSION_LIFETIME=120`: after 2 hours idle, the next action redirects to `/login`. I tested by opening profile Edit, ending the session and pressing Save. The dialog's input was lost, and the login page gave no explanation. My own test sessions expired the same way during this pass.
+
+WCAG 2.2.1 requires a warning before a timeout, plus a way to extend it, unless the limit is over 20 hours. This hits hardest when someone is filling in a long Cover Page or a review.
+
+Fix, any of:
+- warn about 2 minutes before expiry with a "Stay signed in" button that refreshes the session;
+- or raise the idle lifetime to 20 hours or more;
+- in addition, after login, send the user back to the page they were on with "Your session expired. Sign in to continue.", and keep editor drafts (the editor already autosaves).
+
+### Notes, not findings
+- Team page: each pending invite's button is named only "Cancel", and it acts at once with no confirmation. A name like "Cancel invite for {email}" would be clearer.
+- After Publish and Send, focus goes to `body` on the reloaded page, and the status message is announced. That's acceptable.
+- `/verify/diagnose` returns JSON; it isn't a page.
+
+Test data: I created "Zoomtest – NDA" (published 1.0, sent to B, declined by B) and left it in place. I invited and then cancelled `nobody-a11y@example.test`. The test profile name change was reverted.
 
 ---
 
