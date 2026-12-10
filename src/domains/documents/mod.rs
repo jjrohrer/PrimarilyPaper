@@ -16,6 +16,7 @@ pub mod restore_pages;
 pub mod status;
 pub mod term_rename_pages;
 pub mod terms;
+pub mod working_copy_pages;
 
 use laravel::str::Uuid;
 use serde::{Deserialize, Serialize};
@@ -193,6 +194,10 @@ pub struct SectionRevisionDto {
     pub content: Option<Vec<blocks::Span>>,
     pub heading: Option<String>,
     pub reference: Option<String>,
+    /// (ai) A run of one person's saves shows as one entry: when the run began, and how many saves it holds (0 for a
+    /// published version). `at` and `version_id` are its last save.
+    pub started_at: laravel::time::Timestamp,
+    pub saves: usize,
 }
 
 /// (ai) A document as it reads at one version: numbered sections, the canonical text and its hash.
@@ -241,4 +246,28 @@ fn versionable(id: Uuid) -> VersionableDto {
         alias: VERSIONABLE_ALIAS,
         id,
     }
+}
+
+/// (ai) What someone is typing into one section and hasn't committed: its words, and its heading when the section has
+/// one (`heading` is then the whole heading, None when removed). For a Cover Page field, just the value as text.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+pub struct WorkingEditDto {
+    pub content: Vec<blocks::Span>,
+    #[serde(default)]
+    pub has_heading: bool,
+    #[serde(default)]
+    pub heading: Option<String>,
+}
+
+/// (ai) Someone's uncommitted typing, as the editor gets it back: which section, on which draft, and when.
+#[derive(Clone, Debug, PartialEq, Serialize)]
+pub struct WorkingCopyDto {
+    pub block_id: String,
+    /// (ai) How a reader finds the section: "Section 3", "Cover Page: Purpose", "Change 2".
+    pub reference: String,
+    pub base_version_id: Uuid,
+    pub edit: WorkingEditDto,
+    /// (ai) The typing as plain text, to copy when it can't be put back (the agreement changed since).
+    pub text: String,
+    pub saved_at: laravel::time::Timestamp,
 }

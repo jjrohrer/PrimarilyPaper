@@ -22,12 +22,15 @@ pub async fn show(
     let section = query.section;
     // (ai) Editing a signed agreement makes a new version that needs signing again; the editor says so.
     let signed_version = crate::domains::signing::status::signed_version(agreement).await?;
+    // (ai) Typing they hadn't committed when the page last closed, to recover.
+    let working_copy = status::working_copy(team, agreement, &user).await?;
 
     Ok(inertia::render(
         "domains/documents/Edit",
         props! {
             editor,
             signed_version,
+            working_copy,
             history => inertia::optional(async move || match section {
                 Some(section) => status::section_history(team, agreement, &section).await,
                 None => Ok(None),

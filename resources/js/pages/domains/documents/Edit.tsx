@@ -13,7 +13,8 @@ import { CoverPage, withFields } from '../../../editor/CoverPage';
 import { StandardAgreement } from '../../../editor/StandardAgreement';
 import { TermIssues, type DefinedTerm, type TermIssue } from '../../../editor/TermIssues';
 import { ExplainerCarousel } from '../../../explainers/ExplainerCarousel';
-import { LinkButton, Page } from '../../../ui';
+import { Button, Callout, CopyBox, LinkButton, Page } from '../../../ui';
+import { KeeperProvider, useWorkingCopy, type WorkingEdit } from '../../../editor/workingCopy';
 import type { Section } from '../../../ui';
 
 interface EditorProps {
@@ -31,6 +32,16 @@ interface EditorProps {
     defined_terms: DefinedTerm[];
 }
 
+/** (ai) Typing the person hadn't committed when the page last closed (see `workingCopy`). */
+interface WorkingCopy {
+    block_id: string;
+    reference: string;
+    base_version_id: string;
+    edit: WorkingEdit;
+    text: string;
+    saved_at: string;
+}
+
 type SaveState =
     | { kind: 'opened'; version: string; published: string | null }
     | { kind: 'saved'; version: string }
@@ -46,8 +57,10 @@ export default function Edit({
     editor,
     history,
     signed_version,
+    working_copy,
 }: {
     editor: EditorProps;
+    working_copy?: WorkingCopy | null;
     history?: SectionRevision[] | null;
     /** (ai) The newest version everyone signed, if any. */
     signed_version: string | null;
@@ -130,6 +143,11 @@ export default function Edit({
                         rebuild(saved);
                     } else {
                         setState({ kind: 'saved', version: saved.version });
+                        // (ai) A recovered edit was saved behind the editors' backs: show it in them.
+                        if (rebuildAfterSave.current) {
+                            rebuildAfterSave.current = false;
+                            rebuild(saved);
+                        }
                     }
                     base.current = saved.version_id;
                 },
@@ -141,6 +159,31 @@ export default function Edit({
             },
         );
     };
+
+    const keeper = useWorkingCopy(editor.id, () => base.current);
+    const rebuildAfterSave = useRef(false);
+    // (ai) What became of typing kept from last time: put back as a draft (with an undo), or shown to copy when the
+    // agreement changed since and putting it back could overwrite someone's work.
+    const [recovered, setRecovered] = useState<
+        { kind: 'restored'; from: string; copy: WorkingCopy } | { kind: 'stale'; copy: WorkingCopy } | null
+    >(null);
+    const recoveredOnce = useRef(false);
+    useEffect(() => {
+        if (recoveredOnce.current || !working_copy) return;
+        recoveredOnce.current = true;
+        const copy = working_copy;
+        const block = findBlock(editor.blocks, copy.block_id);
+        const same =
+            block &&
+            JSON.stringify(block.content) === JSON.stringify(copy.edit.content) &&
+            (!copy.edit.has_heading || (block.heading ?? null) === copy.edit.heading);
+        if (same) return keeper.done(true);
+        if (!block || copy.base_version_id !== editor.version_id) return setRecovered({ kind: 'stale', copy });
+        rebuildAfterSave.current = true;
+        save(replaceBlock(editor.blocks, copy.block_id, copy.edit), `Recovered unsaved typing in ${copy.reference}`);
+        setRecovered({ kind: 'restored', from: editor.version_id, copy });
+        // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, []);
 
     const save = (blocks: Block[], summary: string) => {
         pending.current = { blocks, summaries: [...(pending.current?.summaries ?? []), summary] };
@@ -172,90 +215,173 @@ export default function Edit({
         },
     };
 
+    const at = (copy: WorkingCopy) => new Date(copy.saved_at).toLocaleTimeString([], { timeStyle: 'short' });
+
     return (
-        <Page
-            eyebrow={
-                signed_version
-                    ? `Editing · ${signed_version} is signed`
-                    : editor.published
-                      ? `Editing · published ${editor.published}`
-                      : 'Editing · not yet published'
-            }
-            title={editor.title}
-            aside={
-                <div className="flex flex-col items-end gap-2">
-                    <div className="flex flex-wrap items-center justify-end gap-2">
-                        <ViewToggle view={view} setView={setView} />
-                        <LinkButton href={`/agreements/${editor.id}/versions`}>
-                            {editor.published ? 'Publish changes…' : 'Publish…'}
-                        </LinkButton>
+        <KeeperProvider value={keeper}>
+            <Page
+                eyebrow={
+                    signed_version
+                        ? `Editing · ${signed_version} is signed`
+                        : editor.published
+                          ? `Editing · published ${editor.published}`
+                          : 'Editing · not yet published'
+                }
+                title={editor.title}
+                aside={
+                    <div className="flex flex-col items-end gap-2">
+                        <div className="flex flex-wrap items-center justify-end gap-2">
+                            <ViewToggle view={view} setView={setView} />
+                            <LinkButton href={`/agreements/${editor.id}/versions`}>
+                                {editor.published ? 'Publish changes…' : 'Publish…'}
+                            </LinkButton>
+                        </div>
+                        <SaveStatus state={state} />
                     </div>
-                    <SaveStatus state={state} />
-                </div>
-            }
-        >
-            {signed_version && (
-                <p className="mb-4 rounded-md bg-warning-soft px-4 py-3 text-sm text-warning-ink ring-1 ring-warning-line">
-                    <span className="font-semibold">Version {signed_version} is signed.</span> Edits create a new draft.
-                    Version {signed_version} remains in effect until a new version is signed.
-                </p>
-            )}
-            {editor.standard ? (
-                <>
-                    {view === 'editor' && <ExplainerCarousel />}
-                    <StandardAgreement
-                        key={generation}
-                        standard={editor.standard}
-                        fields={fields}
-                        changes={changes}
-                        sections={editor.sections}
-                        printout={view === 'printout'}
-                        onFields={changeFields}
-                        onChanges={changeChanges}
-                    />
-                </>
-            ) : (
-                <>
-                    {fields.length > 0 && (
-                        <CoverPage
+                }
+            >
+                {recovered?.kind === 'restored' && (
+                    <div className="mb-4">
+                        <Callout tone="success" title="Recovered your unsaved typing">
+                            <div className="flex flex-wrap items-center justify-between gap-3">
+                                <span>
+                                    What you were typing in {recovered.copy.reference} at {at(recovered.copy)}, before
+                                    the page closed, is back and saved as a draft.
+                                </span>
+                                <span className="flex gap-2">
+                                    <Button
+                                        variant="secondary"
+                                        onClick={() => {
+                                            router.post(
+                                                `/agreements/${editor.id}/restores`,
+                                                { base_version_id: base.current, from_version_id: recovered.from },
+                                                {
+                                                    preserveScroll: true,
+                                                    onSuccess: (page) => rebuild(page.props.editor as EditorProps),
+                                                },
+                                            );
+                                            setRecovered(null);
+                                        }}
+                                    >
+                                        Undo
+                                    </Button>
+                                    <Button variant="quiet" onClick={() => setRecovered(null)}>
+                                        Dismiss
+                                    </Button>
+                                </span>
+                            </div>
+                        </Callout>
+                    </div>
+                )}
+                {recovered?.kind === 'stale' && (
+                    <div className="mb-4">
+                        <Callout tone="warning" title="Unsaved typing from last time">
+                            <p className="mb-2">
+                                You were typing in {recovered.copy.reference} at {at(recovered.copy)} and it wasn&apos;t
+                                saved. The agreement has changed since, so it wasn&apos;t put back. Copy it if you still
+                                need it:
+                            </p>
+                            <CopyBox text={recovered.copy.text} wrap name="Unsaved typing" />
+                            <div className="mt-2 flex justify-end">
+                                <Button
+                                    variant="secondary"
+                                    onClick={() => {
+                                        keeper.done(true);
+                                        setRecovered(null);
+                                    }}
+                                >
+                                    Discard it
+                                </Button>
+                            </div>
+                        </Callout>
+                    </div>
+                )}
+                {signed_version && (
+                    <p className="mb-4 rounded-md bg-warning-soft px-4 py-3 text-sm text-warning-ink ring-1 ring-warning-line">
+                        <span className="font-semibold">Version {signed_version} is signed.</span> Edits create a new
+                        draft. Version {signed_version} remains in effect until a new version is signed.
+                    </p>
+                )}
+                {editor.standard ? (
+                    <>
+                        {view === 'editor' && <ExplainerCarousel />}
+                        <StandardAgreement
                             key={generation}
+                            standard={editor.standard}
                             fields={fields}
-                            locked={view === 'printout'}
-                            onChange={changeFields}
+                            changes={changes}
+                            sections={editor.sections}
+                            printout={view === 'printout'}
+                            onFields={changeFields}
+                            onChanges={changeChanges}
                         />
-                    )}
-                    <AgreementEditor
-                        key={generation}
-                        blocks={body.current}
-                        view={view}
-                        persistence={persistence}
-                        compiled={compiled}
+                    </>
+                ) : (
+                    <>
+                        {fields.length > 0 && (
+                            <CoverPage
+                                key={generation}
+                                fields={fields}
+                                locked={view === 'printout'}
+                                onChange={changeFields}
+                            />
+                        )}
+                        <AgreementEditor
+                            key={generation}
+                            blocks={body.current}
+                            view={view}
+                            persistence={persistence}
+                            compiled={compiled}
+                        />
+                    </>
+                )}
+                {view === 'editor' && (
+                    <TermIssues
+                        issues={editor.term_issues}
+                        onStandard={editor.standard !== null}
+                        terms={editor.defined_terms}
+                        renaming={
+                            editor.standard
+                                ? undefined
+                                : {
+                                      agreement: editor.id,
+                                      base: editor.version_id,
+                                      ready: state.kind !== 'saving',
+                                      onRenamed: (page) => {
+                                          const saved = page.props.editor as EditorProps;
+                                          base.current = saved.version_id;
+                                          rebuild(saved);
+                                          setState({ kind: 'saved', version: saved.version });
+                                      },
+                                  }
+                        }
                     />
-                </>
-            )}
-            {view === 'editor' && (
-                <TermIssues
-                    issues={editor.term_issues}
-                    onStandard={editor.standard !== null}
-                    terms={editor.defined_terms}
-                    renaming={
-                        editor.standard
-                            ? undefined
-                            : {
-                                  agreement: editor.id,
-                                  base: editor.version_id,
-                                  ready: state.kind !== 'saving',
-                                  onRenamed: (page) => {
-                                      const saved = page.props.editor as EditorProps;
-                                      base.current = saved.version_id;
-                                      rebuild(saved);
-                                      setState({ kind: 'saved', version: saved.version });
-                                  },
-                              }
-                    }
-                />
-            )}
-        </Page>
+                )}
+            </Page>
+        </KeeperProvider>
+    );
+}
+
+/** (ai) A block anywhere in the tree, by id. */
+function findBlock(blocks: Block[], id: string): Block | undefined {
+    for (const block of blocks) {
+        if (block.id === id) return block;
+        const inside = findBlock(block.children ?? [], id);
+        if (inside) return inside;
+    }
+    return undefined;
+}
+
+/** (ai) The tree with one block's words (and heading, when kept) replaced by recovered typing. */
+function replaceBlock(blocks: Block[], id: string, edit: WorkingEdit): Block[] {
+    return blocks.map((block) =>
+        block.id === id
+            ? {
+                  ...block,
+                  content: edit.content,
+                  ...(edit.has_heading ? { heading: edit.heading ?? undefined } : {}),
+              }
+            : { ...block, children: replaceBlock(block.children ?? [], id, edit) },
     );
 }
 

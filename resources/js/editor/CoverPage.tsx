@@ -2,6 +2,7 @@ import { useState } from 'react';
 
 import type { Block } from './AgreementEditor';
 import { AddButton, Button, TextArea, TextField, ToolButton } from '../ui';
+import { useKeeper } from './workingCopy';
 
 /** (ai) A field's value as plain text (fields hold text only; references belong in clauses). */
 export function fieldValue(field: Block): string {
@@ -75,6 +76,8 @@ function longDate(iso: string): string {
 
 export function CoverPage({ fields, locked = false, bare = false, onChange }: Props) {
     const [adding, setAdding] = useState(false);
+    // (ai) A value being typed is kept as it changes, in case the page closes before it's committed on leaving the field.
+    const keeper = useKeeper();
     const filled = fields.filter((field) => fieldValue(field).trim() !== '').length;
 
     if (fields.length === 0 && locked) return null;
@@ -159,6 +162,13 @@ export function CoverPage({ fields, locked = false, bare = false, onChange }: Pr
                                             defaultValue={fieldValue(field)}
                                             placeholder="Not filled in yet"
                                             hint={hint(field.heading)}
+                                            onChange={(event) =>
+                                                keeper.report(field.id, {
+                                                    content: [{ type: 'text', text: event.target.value.trim() }],
+                                                    has_heading: false,
+                                                    heading: null,
+                                                })
+                                            }
                                             onBlur={(event) => set(field.id, event.target.value.trim())}
                                         />
                                         {/date/i.test(field.heading ?? '') && (

@@ -1,9 +1,9 @@
-use laravel::db;
+use laravel::db::{self, Json};
 use laravel::model::create;
 use laravel::str::Uuid;
 
 use super::blocks::{self, Block};
-use super::models::Document;
+use super::models::{Document, WorkingCopy};
 use super::{
     AuthorshipDto, DocumentKind, DocumentViewDto, EditRefusal, PublicationDto, TermRenameRefusal, status, terms,
     versionable,
@@ -295,4 +295,55 @@ pub async fn set_archived(team_id: Uuid, id: Uuid, archived: bool) -> laravel::R
         .await?;
 
     Ok(changed > 0)
+}
+
+/// (ai) Keeps what someone is typing into one section, overwriting what was kept before: their safety net if the page
+/// closes before the edit is committed. Not a draft or a version; nobody else sees it. False when the document isn't
+/// the team's.
+pub async fn keep_working_copy(
+    team_id: Uuid,
+    id: Uuid,
+    user: &User,
+    base_version_id: Uuid,
+    block_id: &str,
+    edit: super::WorkingEditDto,
+) -> laravel::Result<bool> {
+    if status::current_in_team(team_id, id).await?.is_none() {
+        return Ok(false);
+    }
+    let mine = || {
+        WorkingCopy::query()
+            .filter(WorkingCopy::document_id.eq(id))
+            .filter(WorkingCopy::user_id.eq(user.id))
+    };
+    if mine().first().await?.is_some() {
+        mine()
+            .update()
+            .base_version_id(base_version_id)
+            .block_id(block_id.to_string())
+            .edit(Json(edit))
+            .updated_at(laravel::now())
+            .await?;
+    } else {
+        create!(WorkingCopy {
+            document_id: id,
+            user_id: user.id,
+            base_version_id,
+            block_id: block_id.to_string(),
+            edit: Json(edit),
+        })
+        .await?;
+    }
+
+    Ok(true)
+}
+
+/// (ai) Drops someone's kept typing: it was committed as a draft, recovered, or they chose to discard it.
+pub async fn clear_working_copy(id: Uuid, user: &User) -> laravel::Result<()> {
+    WorkingCopy::query()
+        .filter(WorkingCopy::document_id.eq(id))
+        .filter(WorkingCopy::user_id.eq(user.id))
+        .delete()
+        .await?;
+    Ok(())
 }

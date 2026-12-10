@@ -135,6 +135,14 @@ pub fn routes(route: &mut Router) {
             route.delete("/agreements/{agreement}/archive", documents::archive_pages::destroy);
             route.get("/agreements/{agreement}/edit", documents::editor_pages::show);
             route.post("/agreements/{agreement}/drafts", documents::draft_pages::store);
+            route.put(
+                "/agreements/{agreement}/working-copy",
+                documents::working_copy_pages::update,
+            );
+            route.delete(
+                "/agreements/{agreement}/working-copy",
+                documents::working_copy_pages::destroy,
+            );
             route.post("/agreements/{agreement}/restores", documents::restore_pages::store);
             route.post(
                 "/agreements/{agreement}/term-renames",

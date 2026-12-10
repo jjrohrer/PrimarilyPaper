@@ -32,7 +32,11 @@ pub async fn store(
         .or_abort(404)?;
 
     Ok(match outcome {
-        Ok(saved) => Redirect::back().with("status", format!("Saved as draft {}.", saved.version)),
+        Ok(saved) => {
+            // (ai) Committed: the typing kept as a safety net is in the draft now.
+            ops::clear_working_copy(agreement, &user).await?;
+            Redirect::back().with("status", format!("Saved as draft {}.", saved.version))
+        }
         Err(refusal) => Redirect::back().with("status", refusal.to_string()),
     })
 }

@@ -8,6 +8,7 @@ import { Decoration, DecorationSet, type EditorView } from '@tiptap/pm/view';
 import { EditorContent, NodeViewWrapper, ReactNodeViewRenderer, useEditor, type NodeViewProps } from '@tiptap/react';
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { MenuItem, ToolButton } from '../ui';
+import { useKeeper } from './workingCopy';
 
 /**
  * (ai) Edits one clause in place, the way Notion does: the text stays where it is, with a faint tint, references stay
@@ -33,6 +34,8 @@ export interface PickableSection {
 }
 
 interface Props {
+    /** (ai) The block being edited, so typing can be kept as it happens (see `workingCopy`). */
+    blockId?: string;
     /** (ai) Shown inline before the heading and text, e.g. the clause number, so editing doesn't shift anything. */
     lead?: ReactNode;
     spans: Span[];
@@ -61,6 +64,7 @@ const CHIP =
 const TERM = 'font-medium text-accent underline decoration-dotted decoration-accent decoration-1 underline-offset-4';
 
 export function ClauseEditor({
+    blockId,
     lead,
     spans,
     heading,
@@ -94,6 +98,23 @@ export function ClauseEditor({
     const handlers = useRef({ onSave, onCancel, onRestructure, onLeave, onSplit, onRemoveEmpty });
     handlers.current = { onSave, onCancel, onRestructure, onLeave, onSplit, onRemoveEmpty };
     const box = useRef<HTMLDivElement>(null);
+    // (ai) Typing is kept as it happens, so a closed tab doesn't lose it; leaving the editor any way stops that (its
+    // own save, a split, a move) and the committed draft takes over. TipTap keeps the first render's callbacks, so
+    // these go through refs.
+    const keeper = useKeeper();
+    const keeperRef = useRef(keeper);
+    keeperRef.current = keeper;
+    const blockRef = useRef(blockId);
+    blockRef.current = blockId;
+    function keepTyping(content: Span[]) {
+        if (!blockRef.current) return;
+        keeperRef.current.report(blockRef.current, {
+            content,
+            has_heading: canHead,
+            heading: currentHeading(),
+        });
+    }
+    useEffect(() => () => keeperRef.current.done(false), []);
 
     const matches = useMemo(() => {
         if (!query) return [];
@@ -137,6 +158,7 @@ export function ClauseEditor({
         onUpdate: ({ editor }) => {
             setBody(plain(fromDoc(editor.getJSON()), label));
             detectQuery();
+            keepTyping(fromDoc(editor.getJSON()));
         },
         onSelectionUpdate: () => detectQuery(),
         onBlur: ({ event }) => {
@@ -161,6 +183,7 @@ export function ClauseEditor({
     function save({ flash = false }: { flash?: boolean } = {}) {
         if (finished.current) return;
         finished.current = true;
+        keeperRef.current.done(false);
         const spans = current();
         const heading = currentHeading();
         if (!flash) return handlers.current.onSave(spans, heading);
@@ -201,6 +224,7 @@ export function ClauseEditor({
     function cancel() {
         if (finished.current) return;
         finished.current = true;
+        keeperRef.current.done(true);
         handlers.current.onCancel(live.current.changes);
     }
 
@@ -386,7 +410,10 @@ export function ClauseEditor({
                         contentEditable="plaintext-only"
                         suppressContentEditableWarning
                         data-placeholder="Heading"
-                        onInput={(event) => setTitle(event.currentTarget.textContent ?? '')}
+                        onInput={(event) => {
+                            setTitle(event.currentTarget.textContent ?? '');
+                            keepTyping(current());
+                        }}
                         onKeyDown={headingKeyDown}
                         onPaste={(event) => {
                             event.preventDefault();

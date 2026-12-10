@@ -242,3 +242,148 @@ async fn an_added_clause_has_its_own_history_and_does_not_move_the_ones_it_renum
 
     Ok(())
 }
+
+#[laravel::test]
+async fn typing_not_yet_committed_is_kept_privately_and_dropped_once_saved(app: Application) -> laravel::Result<()> {
+    use serde_json::json;
+    let Setup { owner, agreement, .. } = setup().await?;
+    let id = agreement.id;
+    let url = format!("/agreements/{id}/working-copy");
+    let typing = |text: &str| {
+        json!({
+            "base_version_id": agreement.version_id,
+            "block_id": "term",
+            "edit": json!({ "content": [{ "type": "text", "text": text }], "has_heading": false }).to_string(),
+        })
+    };
+
+    app.put(&url)
+        .acting_as(&owner)
+        .json(typing("Two ye"))
+        .await
+        .assert_no_content();
+    app.put(&url)
+        .acting_as(&owner)
+        .json(typing("Two years, unless"))
+        .await
+        .assert_no_content();
+
+    // (ai) Overwritten in place, and not a version: the agreement's drafts are as they were.
+    let editor = app.get(format!("/agreements/{id}/edit")).acting_as(&owner).await;
+    editor
+        .assert_inertia()
+        .equals("working_copy.block_id", "term")
+        .equals("working_copy.text", "Two years, unless")
+        .equals("working_copy.base_version_id", agreement.version_id.to_string())
+        .equals("editor.version_id", agreement.version_id.to_string());
+
+    // (ai) Nobody else's business: a stranger can't keep typing in it, and sees none.
+    let stranger = User::factory().create().await?;
+    app.put(&url)
+        .acting_as(&stranger)
+        .json(typing("x"))
+        .await
+        .assert_not_found();
+    app.put(&url)
+        .acting_as(&owner)
+        .json(json!({ "base_version_id": agreement.version_id, "block_id": "term", "edit": "not json" }))
+        .await
+        .assert_invalid(&["edit"]);
+
+    // (ai) Committing the edit as a draft drops what was kept.
+    app.post(format!("/agreements/{id}/drafts"))
+        .acting_as(&owner)
+        .json(json!({
+            "base_version_id": agreement.version_id,
+            "blocks": serde_json::to_string(&reworded("Two years, unless renewed.")).unwrap(),
+            "summary": "Edited Section 4",
+        }))
+        .await
+        .assert_redirect();
+    app.get(format!("/agreements/{id}/edit"))
+        .acting_as(&owner)
+        .await
+        .assert_inertia()
+        .equals("working_copy", json!(null));
+
+    // (ai) Cancelling the edit discards it too.
+    app.put(&url)
+        .acting_as(&owner)
+        .json(typing("Scratch that"))
+        .await
+        .assert_no_content();
+    app.delete(&url).acting_as(&owner).await.assert_no_content();
+    app.get(format!("/agreements/{id}/edit"))
+        .acting_as(&owner)
+        .await
+        .assert_inertia()
+        .equals("working_copy", json!(null));
+
+    Ok(())
+}
+
+#[laravel::test]
+async fn a_sitting_of_saves_reads_as_one_history_entry(_app: Application) -> laravel::Result<()> {
+    let Setup {
+        owner,
+        team_id,
+        agreement,
+    } = setup().await?;
+    let id = agreement.id;
+    let mut base = agreement.version_id;
+    for (text, summary) in [
+        ("Two", "Edited Section 4"),
+        ("Two years", "Edited Section 4"),
+        ("Two years.", "Edited Section 4"),
+    ] {
+        base = documents::ops::save_edit(team_id, id, &owner, base, reworded(text), summary)
+            .await?
+            .unwrap()
+            .unwrap()
+            .version_id;
+    }
+
+    let history = documents::status::section_history(team_id, id, "term").await?.unwrap();
+    // (ai) Three saves in a row by one person: one entry with their net change, then the creation.
+    assert_eq!(history.len(), 2, "{history:?}");
+    assert_eq!(history[0].saves, 3);
+    assert_eq!(history[0].summary.as_deref(), Some("3 saves"));
+    assert_eq!(history[0].number, "0.1.3");
+    let added: String = history[0]
+        .words
+        .iter()
+        .filter(|word| word.change == app::domains::documents::diff::Change::Added)
+        .map(|word| word.text.as_str())
+        .collect::<Vec<_>>()
+        .join(" ");
+    assert_eq!(added, "Two years.");
+    assert_eq!(history[1].summary.as_deref(), Some("Created"));
+
+    // (ai) A restore is its own entry, and the next save starts a new run.
+    let restored = documents::ops::restore(team_id, id, &owner, base, agreement.version_id)
+        .await?
+        .unwrap()
+        .unwrap();
+    documents::ops::save_edit(
+        team_id,
+        id,
+        &owner,
+        restored.version_id,
+        reworded("Five years."),
+        "Edited Section 4",
+    )
+    .await?
+    .unwrap()
+    .unwrap();
+    let history = documents::status::section_history(team_id, id, "term").await?.unwrap();
+    let summaries: Vec<_> = history
+        .iter()
+        .map(|entry| entry.summary.as_deref().unwrap_or(""))
+        .collect();
+    assert_eq!(
+        summaries,
+        ["Edited Section 4", "Restored version 0.1.0", "3 saves", "Created"]
+    );
+
+    Ok(())
+}

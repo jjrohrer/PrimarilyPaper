@@ -1,8 +1,9 @@
 use laravel::str::Uuid;
+use laravel::time::Dates;
 
 use super::blocks::{self, Block, BlockKind, SectionDto};
 use super::changes;
-use super::models::Document;
+use super::models::{Document, WorkingCopy};
 use super::terms;
 use super::{
     ComparisonDto, DocumentSummaryDto, DocumentViewDto, EditorDto, PendingDto, PublicationDto, PublicationsDto,
@@ -334,6 +335,15 @@ pub async fn version_of(document_id: Uuid, version_id: Uuid) -> laravel::Result<
 
 /// (ai) Every version that changed one section, newest first: who, when, what (with a word diff), and the section's
 /// content at that version so it can be restored. Built by comparing each version with the one before it.
+/// (ai) Saves further apart than this start a new entry in a section's history.
+const SITTING_GAP_SECONDS: i64 = 10 * 60;
+
+/// (ai) Deliberate actions keep their own entry rather than joining a run of typing.
+const STANDALONE: [&str; 4] = ["Restored", "Renamed", "Recovered", "Accepted"];
+
+/// (ai) A section's history, newest first. One person's run of saves (each within ten minutes of the last) is one
+/// entry showing the run's net change ("JJ · 4 saves"), not one entry per save; published versions and changes an AI
+/// proposed stand alone.
 pub async fn section_history(
     team_id: Uuid,
     id: Uuid,
@@ -344,15 +354,65 @@ pub async fn section_history(
     }
     let mut names: std::collections::HashMap<i64, String> = std::collections::HashMap::new();
     let mut previous: Vec<Block> = Vec::new();
-    let mut history = Vec::new();
+    let mut history: Vec<SectionRevisionDto> = Vec::new();
+    // (ai) The open run: whose it is, its last save, the text from before it began, and whether it has an entry yet.
+    struct Run {
+        author: i64,
+        last: laravel::time::Timestamp,
+        before: Vec<Block>,
+        started: laravel::time::Timestamp,
+        entry: bool,
+    }
+    let mut run: Option<Run> = None;
 
-    for version in versioning::status::all(versionable(id)).await? {
+    for (index, version) in versioning::status::all(versionable(id)).await?.into_iter().enumerate() {
         let current: Vec<Block> = serde_json::from_value(version.snapshot.clone())?;
-        let touched: Vec<_> = changes::between(&previous, &current)
+        let published = version.status == versioning::VersionStatus::Published;
+        // (ai) The first version (created, or started from a template) is its own entry too.
+        let deliberate = index == 0
+            || version
+                .summary
+                .as_deref()
+                .is_some_and(|summary| STANDALONE.iter().any(|word| summary.starts_with(word)));
+        let solo = published || version.proposed_by.is_some() || deliberate;
+        let continues = match (&run, version.author_id) {
+            (Some(open), Some(by)) => {
+                !solo
+                    && open.author == by
+                    && version.created_at.diff_in_seconds(&open.last).abs() <= SITTING_GAP_SECONDS
+            }
+            _ => false,
+        };
+        if !continues {
+            run = match version.author_id {
+                Some(by) if !solo => Some(Run {
+                    author: by,
+                    last: version.created_at,
+                    before: previous.clone(),
+                    started: version.created_at,
+                    entry: false,
+                }),
+                _ => None,
+            };
+        }
+        let from = match &run {
+            Some(open) if !solo => &open.before,
+            _ => &previous,
+        };
+        let touched: Vec<_> = changes::between(from, &current)
             .into_iter()
             .filter(|change| change.section_id == section)
             .collect();
-        let published = version.status == versioning::VersionStatus::Published;
+        let saves = match &run {
+            Some(open) if continues => history.last().filter(|_| open.entry).map_or(1, |entry| entry.saves + 1),
+            _ => usize::from(!published),
+        };
+
+        // (ai) A run's entry is replaced as the run goes on; typed and then undone within it, it disappears.
+        if let Some(open) = run.as_mut().filter(|open| open.entry && continues) {
+            history.pop();
+            open.entry = false;
+        }
         if !touched.is_empty() || (published && super::edits::find(&current, section).is_some()) {
             let author = match version.author_id {
                 Some(user) => match names.get(&user) {
@@ -378,18 +438,33 @@ pub async fn section_history(
                 },
                 published,
                 author,
-                summary: version.summary.clone(),
+                summary: if saves > 1 {
+                    Some(format!("{saves} saves"))
+                } else {
+                    version.summary.clone()
+                },
                 proposed_by: version.proposed_by.clone(),
                 at: version.created_at,
                 kinds: touched.iter().map(|change| change.kind).collect(),
                 words: touched.iter().flat_map(|change| change.words.clone()).collect(),
                 content: block.map(|block| block.content.clone()),
                 heading: block.and_then(|block| block.heading.clone()),
+                started_at: run
+                    .as_ref()
+                    .filter(|_| !solo)
+                    .map_or(version.created_at, |open| open.started),
+                saves,
                 reference: numbering
                     .as_ref()
                     .and_then(|compiled| compiled.find(section))
                     .and_then(|found| found.reference.clone()),
             });
+            if let Some(open) = run.as_mut().filter(|_| !solo) {
+                open.entry = true;
+            }
+        }
+        if let Some(open) = run.as_mut() {
+            open.last = version.created_at;
         }
         previous = current;
     }
@@ -445,4 +520,63 @@ pub async fn published_with_hash(
         }
     }
     Ok(found)
+}
+
+/// (ai) Someone's uncommitted typing in this document, if any was kept, described against the current draft.
+pub async fn working_copy(team_id: Uuid, id: Uuid, user: &User) -> laravel::Result<Option<super::WorkingCopyDto>> {
+    let Some(view) = current_in_team(team_id, id).await? else {
+        return Ok(None);
+    };
+    let Some(kept) = WorkingCopy::query()
+        .filter(WorkingCopy::document_id.eq(id))
+        .filter(WorkingCopy::user_id.eq(user.id))
+        .first()
+        .await?
+    else {
+        return Ok(None);
+    };
+    let section = view.sections.iter().find(|section| section.id == kept.block_id);
+    let reference = section
+        .and_then(|section| {
+            section.reference.clone().or_else(|| match section.kind {
+                BlockKind::Field => section.heading.as_ref().map(|name| format!("Cover Page: {name}")),
+                _ => section.label.clone().or_else(|| section.heading.clone()),
+            })
+        })
+        // (ai) An unnumbered paragraph: by its first words.
+        .or_else(|| {
+            section.map(|section| {
+                let words: Vec<&str> = section.text.split_whitespace().take(5).collect();
+                format!("the paragraph beginning \"{}…\"", words.join(" "))
+            })
+        })
+        .unwrap_or_else(|| "a section".to_string());
+    let edit = kept.edit.0;
+    let mut text = match (&edit.has_heading, &edit.heading) {
+        (true, Some(heading)) => format!("{heading}. "),
+        _ => String::new(),
+    };
+    for span in &edit.content {
+        match span {
+            blocks::Span::Text { text: words } => text.push_str(words),
+            blocks::Span::Ref { target } => {
+                let cited = view
+                    .sections
+                    .iter()
+                    .find(|section| &section.id == target)
+                    .and_then(|section| section.reference.clone().or_else(|| section.label.clone()))
+                    .unwrap_or_else(|| "a removed section".to_string());
+                text.push_str(&cited);
+            }
+        }
+    }
+
+    Ok(Some(super::WorkingCopyDto {
+        block_id: kept.block_id,
+        reference,
+        base_version_id: kept.base_version_id,
+        edit,
+        text,
+        saved_at: kept.updated_at,
+    }))
 }

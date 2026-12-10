@@ -1,3 +1,4 @@
+use laravel::db::Json;
 use laravel::model::model;
 use laravel::str::Uuid;
 use laravel::time::Timestamp;
@@ -14,6 +15,19 @@ pub(super) struct Document {
     pub archived_at: Option<Timestamp>,
     pub standard: Option<String>,
     pub standard_hash: Option<String>,
+    pub created_at: Timestamp,
+    pub updated_at: Timestamp,
+}
+
+/// (ai) One person's uncommitted typing in one section of a document (see `ops::keep_working_copy`).
+#[model]
+pub(super) struct WorkingCopy {
+    pub id: Uuid,
+    pub document_id: Uuid,
+    pub user_id: i64,
+    pub base_version_id: Uuid,
+    pub block_id: String,
+    pub edit: Json<super::WorkingEditDto>,
     pub created_at: Timestamp,
     pub updated_at: Timestamp,
 }

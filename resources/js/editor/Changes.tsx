@@ -262,6 +262,7 @@ function ChangeText({
         return (
             <div className="mt-2 mb-8 rounded-md px-3 py-2 ring-1 ring-line">
                 <ClauseEditor
+                    blockId={id}
                     spans={content}
                     label={(id) => sections.find((section) => section.id === id)?.reference ?? 'missing section'}
                     sections={pickable(numbered)}

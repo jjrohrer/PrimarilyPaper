@@ -57,6 +57,9 @@ export interface SectionRevision {
     /** (ai) The AI that proposed the change ("claude-code · claude-opus-5-5") when a person accepted it. */
     proposed_by: string | null;
     at: string;
+    /** (ai) An entry can stand for a run of one person's saves: when it began, and how many (0 when published). */
+    started_at: string;
+    saves: number;
     kinds: ('added' | 'removed' | 'reworded' | 'moved')[];
     words: WordChange[];
     content: Span[] | null;
@@ -643,6 +646,7 @@ function BlockRow({ block, ...props }: ListProps & { block: Block }) {
                 <div className="min-w-0 flex-1">
                     {editing === block.id ? (
                         <ClauseEditor
+                            blockId={block.id}
                             key={Object.values(numbers)
                                 .map((each) => each.reference)
                                 .join('|')}
@@ -874,6 +878,8 @@ interface HistoryEntry {
     author: string;
     proposedBy?: string | null;
     at: string | number;
+    /** (ai) When a run of saves began, if the entry covers more than one. */
+    from?: string;
     what: string;
     words: WordChange[] | null;
     text: string;
@@ -905,12 +911,14 @@ function serverEntries(revisions: SectionRevision[], numbers: Record<string, Num
     const kind = { added: 'Added', removed: 'Removed', reworded: 'Reworded', moved: 'Moved' };
     return revisions.map((revision, index) => ({
         key: revision.version_id,
-        label: revision.published ? `Published ${revision.number}` : revision.number,
+        // (ai) Drafts are working saves, not versions anyone cites: they read as "Draft", not by number.
+        label: revision.published ? `Published ${revision.number}` : 'Draft',
         published: revision.published,
         current: index === 0,
         author: revision.author ?? 'Someone',
         proposedBy: revision.proposed_by,
         at: revision.at,
+        from: revision.saves > 1 ? revision.started_at : undefined,
         what:
             revision.published && revision.kinds.length === 0
                 ? 'Published'
@@ -959,13 +967,25 @@ function VersionHistory({
                                 </span>
                             )}
                             <span>
-                                {new Date(entry.at).toLocaleString([], {
-                                    month: 'short',
-                                    day: 'numeric',
-                                    hour: '2-digit',
-                                    minute: '2-digit',
-                                    second: '2-digit',
-                                })}
+                                {entry.from &&
+                                    `${new Date(entry.from).toLocaleString([], {
+                                        month: 'short',
+                                        day: 'numeric',
+                                        hour: '2-digit',
+                                        minute: '2-digit',
+                                    })} – `}
+                                {new Date(entry.at).toLocaleString(
+                                    [],
+                                    entry.from
+                                        ? { hour: '2-digit', minute: '2-digit' }
+                                        : {
+                                              month: 'short',
+                                              day: 'numeric',
+                                              hour: '2-digit',
+                                              minute: '2-digit',
+                                              second: '2-digit',
+                                          },
+                                )}
                             </span>
                             <span>· {entry.what}</span>
                             {entry.current ? (
