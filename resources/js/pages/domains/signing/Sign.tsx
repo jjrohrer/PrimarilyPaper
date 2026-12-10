@@ -1,5 +1,5 @@
 import { Form, Link, router } from '@inertiajs/react';
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 
 import { Button, Card, Checkbox, ClauseText, Page, TextArea, TextButton, TextField } from '../../../ui';
 import { Decisions, type Decision } from '../../../counterparty/Decisions';
@@ -255,14 +255,42 @@ function ReadingBar() {
         update();
         window.addEventListener('scroll', update, { passive: true });
         window.addEventListener('resize', update);
+        // (ai) Tabbing into the form hides the bar at once, rather than on the next scroll event (A11Y-26).
+        const focusIn = (event: FocusEvent) => {
+            if (event.target instanceof Node && document.getElementById('sign-here')?.contains(event.target)) {
+                setAtForm(true);
+            }
+        };
+        document.addEventListener('focusin', focusIn);
         return () => {
             window.removeEventListener('scroll', update);
             window.removeEventListener('resize', update);
+            document.removeEventListener('focusin', focusIn);
         };
     }, []);
+    // (ai) Keyboard focus never sits under the bar: anything focused behind it scrolls up clear of it (A11Y-26).
+    const bar = useRef<HTMLDivElement>(null);
+    useEffect(() => {
+        if (atForm) return;
+        // (ai) After a frame, because the browser scrolls the focused element into view only after focusin fires.
+        const clear = (event: FocusEvent) => {
+            const target = event.target;
+            if (!(target instanceof Element)) return;
+            window.requestAnimationFrame(() => {
+                const top = bar.current?.getBoundingClientRect().top;
+                const overlap = top === undefined ? 0 : target.getBoundingClientRect().bottom - top;
+                if (overlap > 0) window.scrollBy({ top: overlap + 16 });
+            });
+        };
+        document.addEventListener('focusin', clear);
+        return () => document.removeEventListener('focusin', clear);
+    }, [atForm]);
     if (atForm) return null;
     return (
-        <div className="fixed inset-x-0 bottom-0 z-30 border-t border-line-soft bg-surface/95 px-4 py-2 shadow-pop backdrop-blur">
+        <div
+            ref={bar}
+            className="fixed inset-x-0 bottom-0 z-30 border-t border-line-soft bg-surface/95 px-4 py-2 shadow-pop backdrop-blur"
+        >
             <div className="mx-auto flex max-w-5xl items-center gap-3 text-sm">
                 <div
                     className="h-1.5 flex-1 overflow-hidden rounded-full bg-line-soft"

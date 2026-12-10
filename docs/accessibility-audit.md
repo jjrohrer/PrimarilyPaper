@@ -58,6 +58,7 @@ Severity:
 | A11Y-23 | Medium | 1.4.10 | New at re-check: three things still scroll sideways at 320px | ✅ Fixed (92c770c) |
 | A11Y-24 | Low | 1.3.1 | New at re-check: printout pages jump from h1 to h3; their back/download links sit outside `<main>` | ✅ Fixed (92c770c) |
 | A11Y-25 | Low | best practice | New at re-check: several copy boxes on one page share the region name "Text to copy" | ✅ Fixed (92c770c) |
+| A11Y-26 | Medium | 2.4.11 Focus Not Obscured | New after the redesign: the signer page's fixed "Read 0% / Go to signing" bar fully hides keyboard focus on the consent checkbox (1280px) and "Decline to sign" (320px) | Open (08af619) |
 
 ---
 
@@ -358,6 +359,40 @@ The same scan ran on 41 pages and found no sideways scrolling at 320px anywhere.
 The only scan result left is the inbox `label-content-name-mismatch`, which was already judged not to be an issue.
 
 **All 25 findings are closed.** VoiceOver itself has still not been run (see "How it was tested").
+
+## Third re-check, after the redesign, 2026-12-10, commit `08af619`
+
+This re-check covered the whole redesign. The scan ran on 41 pages as three users (signed out, account A and account B). It used axe with the WCAG 2.2 AA and best-practice rules, keyboard Tab walks at 1280px, a reflow check at 320px, and a WCAG 2.5.8 target-spacing check at both widths. It also re-ran the earlier keyboard scripts, a non-text-contrast check on control borders, and colour-blindness emulation (deuteranopia and achromatopsia).
+
+**The first 25 findings still hold.**
+- Every page has a title, one `<main>` and one h1.
+- No text contrast failures. Control borders (`line-strong`) measure 3.33:1.
+- Nothing scrolls sideways at 320px.
+- No targets are too small or too close together.
+- The skip link is the first Tab stop and moves focus to `main`.
+- The account menu is a disclosure: Tab goes into it, and Escape returns focus to its button.
+- The More menu supports the arrow keys and Escape.
+- Focus is visible on the date field, select, radio, file drop and modal.
+- The polite and assertive live regions are on the page from load.
+- Changes still show as strikethrough and underline, so they don't depend on colour.
+- The inbox `label-content-name-mismatch` is still the only scan result, already judged acceptable.
+
+**One new finding:**
+
+### A11Y-26 — Medium — The signer page's reading-progress bar hides keyboard focus (WCAG 2.4.11 Focus Not Obscured, Minimum)
+
+The signer page (`/signatures/{id}`) has a fixed bar at the bottom of the screen: "Read 0% · Go to signing ↓" (`fixed inset-x-0 bottom-0 z-30`). When a keyboard user Tabs into the signing box, the browser scrolls the focused control only just into view, so it ends up under the bar:
+- At 1280×900, the "I agree to sign electronically…" checkbox (869–885px) is completely behind the bar (863–900px).
+- At 320×640, "Decline to sign" (620–640px) is completely hidden, and "Review and propose changes" is partly covered.
+
+The bar hides itself once you scroll to the very end, so mouse users are fine. `html` has `scroll-padding-bottom: auto`.
+
+Possible fixes, any one of which works:
+- While the bar is showing, give `html` a `scroll-padding-bottom` at least as tall as the bar, about 3rem.
+- Hide the bar as soon as the `#sign-here` box starts to come into view.
+- Give the signing box's controls a `scroll-margin-bottom`.
+
+VoiceOver itself has still not been run.
 
 ---
 
