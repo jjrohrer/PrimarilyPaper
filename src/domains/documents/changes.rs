@@ -46,14 +46,21 @@ pub fn between(older: &[Block], newer: &[Block]) -> Vec<NetChangeDto> {
 
     for section in &new_compiled.sections {
         let id = section.id.as_str();
+        let now = &new[id];
         let Some(was) = old.get(id) else {
-            changes.push(change(ChangeKind::Added, id, None, cite(&new_compiled, id), Vec::new()));
+            // (ai) The whole text, as inserted: an added clause is the biggest change a version can make.
+            let words = diff::words("", &text(now.block, &new_compiled, false));
+            changes.push(change(ChangeKind::Added, id, None, cite(&new_compiled, id), words));
             continue;
         };
-        let now = &new[id];
-        if was.block.content != now.block.content || was.block.heading != now.block.heading {
-            // (ai) Both sides are printed with the new numbering, so only real wording differences show.
-            let words = diff::words(&text(was.block, &new_compiled), &text(now.block, &new_compiled));
+        let retargeted = was.block.amends != now.block.amends;
+        if was.block.content != now.block.content || was.block.heading != now.block.heading || retargeted {
+            // (ai) Both sides are printed with the new numbering, so only real wording differences show. A Change
+            // that now points elsewhere or does something else says so in its first words.
+            let words = diff::words(
+                &text(was.block, &new_compiled, retargeted),
+                &text(now.block, &new_compiled, retargeted),
+            );
             changes.push(change(
                 ChangeKind::Reworded,
                 id,
@@ -74,12 +81,13 @@ pub fn between(older: &[Block], newer: &[Block]) -> Vec<NetChangeDto> {
     }
     for section in &old_compiled.sections {
         if !new.contains_key(section.id.as_str()) {
+            let words = diff::words(&text(old[section.id.as_str()].block, &old_compiled, false), "");
             changes.push(change(
                 ChangeKind::Removed,
                 &section.id,
                 cite(&old_compiled, &section.id),
                 None,
-                Vec::new(),
+                words,
             ));
         }
     }
@@ -137,12 +145,18 @@ fn cite(compiled: &CompiledDto, id: &str) -> Option<String> {
         })
 }
 
-fn text(block: &Block, numbering: &CompiledDto) -> String {
+fn text(block: &Block, numbering: &CompiledDto, with_amends: bool) -> String {
     let mut text = block
         .heading
         .as_ref()
         .map(|heading| format!("{heading}. "))
         .unwrap_or_default();
+    if with_amends && let Some(amends) = &block.amends {
+        let mut effect = amends.effect.words().to_string();
+        effect[..1].make_ascii_uppercase();
+        let target = cite(numbering, &amends.target).unwrap_or_else(|| "a removed section".to_string());
+        text.push_str(&format!("{effect} {target}: "));
+    }
     for span in &block.content {
         match span {
             Span::Text { text: words } => text.push_str(words),
