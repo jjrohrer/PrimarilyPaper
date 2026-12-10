@@ -33,6 +33,16 @@ function LiveToast() {
         else if (status) setNote({ text: status, tone: 'success' });
     }, [page]); // eslint-disable-line react-hooks/exhaustive-deps
 
+    // (ai) What the live regions say. Emptied first and written a moment later, so the same words twice in a row
+    // ("Archived." after "Archived.") still change the region and are spoken again; emptied when the note goes (A11Y-29).
+    const [spoken, setSpoken] = useState<{ text: string; tone: Tone } | null>(null);
+    useEffect(() => {
+        setSpoken(null);
+        if (!note) return;
+        const timer = window.setTimeout(() => setSpoken(note), 100);
+        return () => window.clearTimeout(timer);
+    }, [note]);
+
     useEffect(() => {
         if (!note || held || note.tone === 'warning') return;
         const timer = window.setTimeout(() => setNote(null), 6000);
@@ -42,10 +52,10 @@ function LiveToast() {
     return (
         <>
             <div role="status" aria-live="polite" className="sr-only">
-                {note?.tone === 'success' ? note.text : ''}
+                {spoken?.tone === 'success' ? spoken.text : ''}
             </div>
             <div role="alert" aria-live="assertive" className="sr-only">
-                {note?.tone === 'warning' ? note.text : ''}
+                {spoken?.tone === 'warning' ? spoken.text : ''}
             </div>
             {note && (
                 <div className="pointer-events-none fixed inset-x-4 bottom-6 z-50 flex justify-end sm:inset-x-auto sm:right-6">

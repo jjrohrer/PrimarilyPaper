@@ -60,10 +60,10 @@ Severity:
 | A11Y-25 | Low | best practice | New at re-check: several copy boxes on one page share the region name "Text to copy" | ✅ Fixed (92c770c) |
 | A11Y-26 | Medium | 2.4.11 Focus Not Obscured | New after the redesign: the signer page's fixed "Read 0% / Go to signing" bar fully hides keyboard focus on the consent checkbox (1280px) and "Decline to sign" (320px) | ✅ Fixed (3ec31eb) |
 | A11Y-27 | Low | 2.5.8 Target Size (Minimum) | Found at the A11Y-26 re-check: on the signed-out home page at phone width, the footer links wrap into rows only 4px apart, so their targets are under 24px apart | ✅ Fixed (78b3aa8) |
-| A11Y-28 | Medium | 2.4.3 Focus Order, 3.2.1 On Focus | VoiceOver pass: about 0.5s after you leave a change's text editor, focus jumps back to its "Edit the text of Change N" button, even if you clicked or tabbed into another field | Open (115033c) |
-| A11Y-29 | Medium | 2.4.3 Focus Order, 4.1.3 Status Messages | VoiceOver pass: in the inbox, Archive and "Move to inbox" drop focus to the top of the page and announce nothing | Open (115033c) |
-| A11Y-30 | Low | best practice | VoiceOver pass: opening "Read the terms" focuses a 7,500-character container, so VoiceOver reads the whole agreement at once | Open (115033c) |
-| A11Y-31 | Low | best practice | VoiceOver pass: some spoken text runs together or reads a symbol: "Change 1 · replacesThis MNDA…" and "More ▾" | Open (115033c) |
+| A11Y-28 | Medium | 2.4.3 Focus Order, 3.2.1 On Focus | VoiceOver pass: about 0.5s after you leave a change's text editor, focus jumps back to its "Edit the text of Change N" button, even if you clicked or tabbed into another field | ✅ Fixed (880f1e5) |
+| A11Y-29 | Medium | 2.4.3 Focus Order, 4.1.3 Status Messages | VoiceOver pass: in the inbox, Archive and "Move to inbox" drop focus to the top of the page and announce nothing | Partly fixed (880f1e5): repeat messages are silent |
+| A11Y-30 | Low | best practice | VoiceOver pass: opening "Read the terms" focuses a 7,500-character container, so VoiceOver reads the whole agreement at once | ✅ Fixed (880f1e5) |
+| A11Y-31 | Low | best practice | VoiceOver pass: some spoken text runs together or reads a symbol: "Change 1 · replacesThis MNDA…" and "More ▾" | ✅ Fixed (880f1e5) |
 
 ---
 
@@ -489,6 +489,16 @@ Fix: focus the panel's heading ("Read the terms") or its close button instead of
 
 - In the "Read the terms" panel, a change's label is `<span class="mr-1 … uppercase">Change 1 · replaces</span><span>This MNDA…`. The gap comes from a margin, not a space, so speech runs the label into the text: "…REPLACESThis MNDA". Fix: put a real space or colon in the label text, for example "Change 1 · replaces: ".
 - The More button's name is "More ▾", so the triangle is part of the name, and some voices read it out as "down-pointing triangle". Fix: wrap the ▾ in `aria-hidden="true"`; the button already reports "menu pop up".
+
+## VoiceOver re-check of A11Y-28 to 31, 2026-12-10, commit `880f1e5`
+
+- **A11Y-28: fixed.** After opening a change's editor, clicking into Party 1 leaves focus there; VoiceOver reads Party 1, and the next Tab goes to "Remove the Party 1 field". Escape and Save still return focus to the Edit button.
+- **A11Y-30: fixed.** On open, VoiceOver says "Common Paper Mutual Non-Disclosure Agreement, dialog … heading level 2" and stops. Tab then goes to "Close (Esc)", then the named region. Escape returns focus to "Read the terms".
+- **A11Y-31: fixed.** The label now reads "Change 1 · replaces: This MNDA…", and the button reads "More, menu pop up, collapsed".
+- **A11Y-29: partly fixed.**
+  - What works: focus now moves correctly to the next item, the previous item if it was last, or `#main` when the list is empty. The first Archive is spoken as "Archived." and the first restore as "Moved to inbox.".
+  - What's still wrong: doing the same action again says nothing. The `role=status` region already holds "Archived.", so the second flash writes identical text, the DOM doesn't change, and nothing is announced. I confirmed this with a MutationObserver: one write over two archives. The old message also stays in the region until a different one replaces it.
+  - Fix: empty the region before writing each new message, for example set it to "" and write the message on the next tick. Or clear it when the toast is dismissed, or key the content on a per-flash id so React re-renders the text node.
 
 ---
 
