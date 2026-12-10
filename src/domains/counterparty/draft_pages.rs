@@ -18,6 +18,15 @@ pub struct DraftForm {
     draft: String,
 }
 
+/// (ai) Not a page of its own: a stray visit (a reload of an old address) goes to the review.
+pub async fn show(Params(token): Params<String>) -> Redirect {
+    Redirect::to(format!("/review/{token}"))
+}
+
+pub async fn show_signed_in(Params(invitation): Params<Uuid>) -> Redirect {
+    Redirect::to(format!("/review-requests/{invitation}"))
+}
+
 pub async fn update(Params(token): Params<String>, Valid(form): Valid<DraftForm>) -> laravel::Result<Page> {
     save(ReviewerKey::Token(&token), form).await
 }

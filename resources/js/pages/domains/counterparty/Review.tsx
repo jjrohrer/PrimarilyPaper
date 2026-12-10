@@ -549,6 +549,11 @@ function useAutosave(url: string, snapshot: string, enabled: boolean) {
                 showProgress: false,
                 preserveScroll: true,
                 preserveState: true,
+                // (ai) The page answers the save, but the address stays the review's own, so a reload works.
+                preserveUrl: true,
+                // (ai) A failed save is shown on the page ("not saved · Try again"), not raised as an error.
+                onNetworkError: () => false,
+                onHttpException: () => false,
                 onSuccess: () => {
                     ok = true;
                     lastSaved.current = sent;

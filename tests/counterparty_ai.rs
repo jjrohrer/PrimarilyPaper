@@ -1135,6 +1135,8 @@ async fn a_reviewers_draft_is_saved_on_the_server_and_reaches_no_one_until_sent(
         .json(json!({ "draft": "not json" }))
         .await
         .assert_invalid(&["draft"]);
+    // (ai) A reload of the draft address lands back on the review.
+    app.get(format!("{url}/draft")).await.assert_redirect_to(&url);
     app.put("/review/not-a-real-token/draft")
         .json(json!({ "draft": "{}" }))
         .await
