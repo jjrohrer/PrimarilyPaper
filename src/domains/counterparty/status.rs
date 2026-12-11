@@ -262,6 +262,7 @@ pub async fn for_reviewer(key: ReviewerKey<'_>) -> laravel::Result<Option<Review
             signed: false,
             draft: None,
             draft_saved_at: None,
+            newer_version: None,
         }));
     }
     let Some(view) = documents::status::view_at(invitation.document_id, invitation.version_id).await? else {
@@ -308,7 +309,11 @@ pub async fn for_reviewer(key: ReviewerKey<'_>) -> laravel::Result<Option<Review
     let signed = crate::domains::signing::status::signed_version(invitation.document_id)
         .await?
         .is_some_and(|signed| signed == invitation.version);
+    let newer_version = newer_than(&invitation)
+        .await?
+        .map(|published| short(&published.version));
     Ok(Some(ReviewerViewDto {
+        newer_version,
         signed,
         signatory,
         draft: invitation.draft.map(|draft| draft.0),
@@ -468,6 +473,15 @@ pub(super) async fn decisions(
 /// (ai) Text compared word by word, so spacing and line breaks don't count as a change.
 fn words(text: &str) -> Vec<&str> {
     text.split_whitespace().collect()
+}
+
+/// (ai) The newest published version, when it isn't the one this invitation is on.
+pub(super) async fn newer_than(invitation: &ReviewInvitation) -> laravel::Result<Option<documents::DocumentViewDto>> {
+    Ok(
+        documents::status::published_in_team(invitation.team_id, invitation.document_id)
+            .await?
+            .filter(|published| published.version_id != invitation.version_id),
+    )
 }
 
 pub(super) fn short(number: &str) -> String {

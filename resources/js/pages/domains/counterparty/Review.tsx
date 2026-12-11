@@ -3,6 +3,7 @@ import { useEffect, useRef, useState } from 'react';
 
 import {
     Button,
+    Callout,
     Card,
     ClauseText,
     HashFingerprint,
@@ -67,6 +68,8 @@ interface Props {
         /** (ai) Their unsent work, saved on the server as they go (not an answer; the sender sees none of it). */
         draft: Draft | null;
         draft_saved_at: string | null;
+        /** (ai) A newer published version they can move to; "ready to sign" waits until they do. */
+        newer_version: string | null;
     };
 }
 
@@ -137,6 +140,12 @@ function Reviewing({ review }: Props) {
         open,
     } satisfies Draft);
     const autosave = useAutosave(`${action}/draft`, snapshot, !review.signed);
+    const newer = review.newer_version;
+    const [moving, setMoving] = useState(false);
+    const moveToNewest = () => {
+        setMoving(true);
+        router.post(`${action}/newest`, {}, { onFinish: () => setMoving(false) });
+    };
     const send = (ready: boolean) => {
         autosave.hold();
         setSending(true);
@@ -183,6 +192,21 @@ function Reviewing({ review }: Props) {
                 <p className="mb-4 max-w-2xl border-l-2 border-line pl-3 text-sm text-ink-2">
                     <span className="font-medium">{sent_by}:</span> {message}
                 </p>
+            )}
+            {newer && !review.signed && (
+                <Callout
+                    tone="warning"
+                    title={`Version ${newer} was published after this one`}
+                    className="mb-4 max-w-2xl"
+                >
+                    <p>
+                        You are reading version {version}. Review version {newer} to see what changed and to answer on
+                        the current text.
+                    </p>
+                    <Button type="button" disabled={moving} onClick={moveToNewest}>
+                        Review version {newer}
+                    </Button>
+                </Callout>
             )}
             {responded && (
                 <p className="mb-4 rounded-md bg-success-soft px-4 py-3 text-sm text-success-ink ring-1 ring-success-line">
@@ -379,6 +403,11 @@ function Reviewing({ review }: Props) {
                                 {proposals.length > 0 ? (
                                     <Button type="button" disabled={sending} onClick={() => send(false)}>
                                         Send {proposals.length} proposal{proposals.length === 1 ? '' : 's'}
+                                    </Button>
+                                ) : newer ? (
+                                    // (ai) "Ready" here would approve text that is no longer current.
+                                    <Button type="button" disabled={moving} onClick={moveToNewest}>
+                                        Review version {newer}
                                     </Button>
                                 ) : (
                                     <Button

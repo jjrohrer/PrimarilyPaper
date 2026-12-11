@@ -174,6 +174,35 @@ pub async fn save_draft(key: ReviewerKey<'_>, draft: ReviewDraftDto) -> laravel:
     Ok(true)
 }
 
+/// (ai) The reviewer moves their review to the newest published version, as the sender's "send update" would, but
+/// keeping their link: what they answered last stays recorded as the version they reviewed, so the page shows what
+/// changed since. Returns the version they're now on; None when the link is unknown, withdrawn, or already current.
+pub async fn move_to_newest(key: ReviewerKey<'_>) -> laravel::Result<Option<String>> {
+    let Some(invitation) = status::find(key).await? else {
+        return Ok(None);
+    };
+    if invitation.withdrawn_at.is_some() {
+        return Ok(None);
+    }
+    let Some(published) = status::newer_than(&invitation).await? else {
+        return Ok(None);
+    };
+    let version = status::short(&published.version);
+    ReviewInvitation::query()
+        .filter(ReviewInvitation::id.eq(invitation.id))
+        .update()
+        .version_id(published.version_id)
+        .version(version.clone())
+        .content_hash(published.content_hash.clone())
+        .responded_at(None::<Timestamp>)
+        .ready_to_sign(false)
+        .proposals(0)
+        .response(None::<String>)
+        .await?;
+
+    Ok(Some(version))
+}
+
 /// (ai) The other side's answer: their proposals (as one suggestion cluster for the sender to decide on), a note,
 /// and whether they're ready to sign. They may answer again; the invitation keeps the latest answer, and each set of
 /// proposals is its own cluster. Returns how many changes were proposed. None when the link is unknown.
@@ -290,10 +319,19 @@ pub async fn respond(
             format!("/agreements/{}/suggestions", invitation.document_id),
         )
     } else {
-        (
-            format!("{} is ready to sign {}", invitation.who(), invitation.title),
-            format!("/agreements/{}/signatures", invitation.document_id),
-        )
+        // (ai) A "ready" on a version that has since been superseded (an open tab, or a race with publishing) is
+        // recorded as given, but never reads as approval of the current text.
+        let title = match status::newer_than(&invitation).await? {
+            Some(newest) => format!(
+                "{} is ready to sign version {} of {} ({} is current)",
+                invitation.who(),
+                invitation.version,
+                invitation.title,
+                status::short(&newest.version)
+            ),
+            None => format!("{} is ready to sign {}", invitation.who(), invitation.title),
+        };
+        (title, format!("/agreements/{}/signatures", invitation.document_id))
     };
     inbox::ops::deliver(
         inviter.id,

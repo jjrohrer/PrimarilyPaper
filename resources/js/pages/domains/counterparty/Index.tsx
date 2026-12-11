@@ -200,7 +200,16 @@ function Status({ invitation }: { invitation: Invitation }) {
             </Badge>
         );
     }
-    if (invitation.responded_at && invitation.ready_to_sign) return <Badge tone="info">✓ Ready to sign</Badge>;
+    if (invitation.responded_at && invitation.ready_to_sign) {
+        // (ai) An answer on a superseded version never reads as approval of the current one.
+        return invitation.newer_version ? (
+            <Badge tone="concern">
+                Ready to sign version {invitation.version} ({invitation.newer_version} is current)
+            </Badge>
+        ) : (
+            <Badge tone="info">✓ Ready to sign</Badge>
+        );
+    }
     if (invitation.viewed_at) return <Badge>Reading</Badge>;
     return <Badge>Not opened yet</Badge>;
 }

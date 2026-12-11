@@ -11,6 +11,7 @@ pub mod account_pages;
 pub mod draft_pages;
 pub mod mail;
 mod models;
+pub mod newest_pages;
 pub mod ops;
 pub mod pages;
 pub mod reminder_pages;
@@ -189,6 +190,9 @@ pub struct ReviewerViewDto {
     /// (ai) Their unsent work, saved on the server as they go, and when it was last saved.
     pub draft: Option<ReviewDraftDto>,
     pub draft_saved_at: Option<Timestamp>,
+    /// (ai) A version published after the one they were sent, which they may move their review to. While it's set,
+    /// "ready to sign" would approve an out-of-date version, so the page offers the newer one instead.
+    pub newer_version: Option<String>,
 }
 
 /// (ai) A comment from the sender's side on the other side's proposals.

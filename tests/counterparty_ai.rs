@@ -1153,3 +1153,66 @@ async fn a_reviewers_draft_is_saved_on_the_server_and_reaches_no_one_until_sent(
 
     Ok(())
 }
+
+#[laravel::test]
+async fn a_reviewer_on_an_old_version_moves_to_the_new_one_and_a_stale_ready_says_so(
+    app: Application,
+) -> laravel::Result<()> {
+    let mail = mail::fake();
+    let started = start_nda(&app).await?;
+    publish(&app, &started).await?;
+    invite(&app, &started).await.assert_redirect();
+    let token = token_of(&mail.queued::<ReviewInvitationEmail>()[0].mailable().url);
+    publish_with(&app, &started, "Acme Holdings, Inc.").await?;
+
+    // (ai) Their link still shows 1.0, and says 1.1 is out.
+    app.get(format!("/review/{token}"))
+        .await
+        .assert_inertia()
+        .equals("review.version", "1.0")
+        .equals("review.newer_version", "1.1");
+
+    // (ai) A "ready" from a tab opened before 1.1 is recorded, but never reads as approval of 1.1.
+    app.post(format!("/review/{token}"))
+        .json(json!({ "ready": true }))
+        .await
+        .assert_session_has("status", "Sent: ready to sign.");
+    app.get(format!("/agreements/{}/review-invitations", started.id))
+        .acting_as(&started.user)
+        .await
+        .assert_inertia()
+        .equals("review.invitations.0.ready_to_sign", true)
+        .equals("review.invitations.0.version", "1.0")
+        .equals("review.invitations.0.newer_version", "1.1");
+    let titles: Vec<String> = inbox::status::recent(&started.user, 10)
+        .await?
+        .into_iter()
+        .map(|item| item.title)
+        .collect();
+    assert!(
+        titles
+            .iter()
+            .any(|title| title == "Alex Kim (Globex) is ready to sign version 1.0 of Acme NDA (1.1 is current)"),
+        "{titles:?}"
+    );
+
+    // (ai) Moving keeps their link, clears the stale answer and shows what changed since 1.0.
+    app.post(format!("/review/{token}/newest"))
+        .await
+        .assert_session_has("status", "Now reviewing version 1.1.");
+    app.get(format!("/review/{token}"))
+        .await
+        .assert_inertia()
+        .equals("review.version", "1.1")
+        .equals("review.newer_version", json!(null))
+        .equals("review.responded", json!(null))
+        .equals("review.changes_since.since", "1.0");
+    app.get(format!("/agreements/{}/review-invitations", started.id))
+        .acting_as(&started.user)
+        .await
+        .assert_inertia()
+        .equals("review.invitations.0.ready_to_sign", false)
+        .equals("review.invitations.0.newer_version", json!(null));
+
+    Ok(())
+}
