@@ -236,15 +236,20 @@ export function findingFor(diagnosis: Diagnosis | null, check: PdfCheck | null, 
         };
     }
     if (issued?.issued) {
+        // (ai) Every byte is a file we issued, parties and signatures included, so it is the agreement it says it is:
+        // other agreements sharing a common title ("Cloud Service Agreement") are no reason for doubt.
         return {
-            level: lookalikesExist ? 'caution' : 'genuine',
-            headline: lookalikesExist
-                ? `An unaltered file we issued, for one of ${diagnosis.agreements_with_title} agreements with this title. Make sure it’s the one you mean.`
-                : `Verified: this is the exact file issued for ${versionPhrase(diagnosis)}.`,
-            explain: lookalikesExist
-                ? 'Every byte matches a PDF we handed out, so nobody changed it after we made it. That doesn’t tell you it’s the agreement you expect: only who signed it does.'
-                : 'Every byte matches a PDF we handed out, so its text, its signatures and what its pages show are exactly as we made them.',
-            next: whoSigned,
+            level: 'genuine',
+            headline: `Verified: this is the exact file issued for ${versionPhrase(diagnosis)}.`,
+            explain: (
+                <>
+                    Every byte matches a PDF we handed out, so its text, its signatures and what its pages show are
+                    exactly as we made them.
+                    {lookalikesExist &&
+                        ` ${diagnosis.agreements_with_title} agreements share this title; the parties and signers say which one this is.`}
+                </>
+            ),
+            next: [],
         };
     }
     if (issued?.same_text_issued_at) {
