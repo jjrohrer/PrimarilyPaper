@@ -148,10 +148,8 @@ export async function checkPdf(file: ArrayBuffer): Promise<PdfCheck> {
     for (const object of every.values()) {
         if (!object.body.includes('/EF') || !object.body.includes('/Filespec')) continue;
         const target = /\/EF\s*<<\s*\/F\s+(\d+)\s+\d+\s+R/.exec(object.body);
-        const name =
-            /\/UF\s*(\((?:\\.|[^\\)])*\)|<[0-9A-Fa-f]*>)/.exec(object.body) ??
-            /\/F\s*(\((?:\\.|[^\\)])*\)|<[0-9A-Fa-f]*>)/.exec(object.body);
-        if (target) names.set(Number(target[1]), name ? pdfString(name[1]) : 'attachment');
+        const name = namedString(object.body, 'UF') ?? namedString(object.body, 'F');
+        if (target) names.set(Number(target[1]), name ? pdfString(name) : 'attachment');
     }
 
     const attachments: PdfAttachment[] = [];
@@ -255,6 +253,53 @@ function unicodeMap(cmap: string): Map<number, string> {
     return found;
 }
 
+/**
+ * (ai) The PDF string token starting at `at` (after any spaces): a literal "(…)", whose balanced parentheses need no
+ * escape (so a glyph code that happens to be "(" or ")" must not end it early: a tester's signed copy lost "hird-Party"
+ * that way), or a hex "<…>". Null if neither.
+ */
+function stringAt(data: string, at: number): string | null {
+    while (at < data.length && /\s/.test(data[at])) at++;
+    if (data[at] === '<' && data[at + 1] !== '<') {
+        const end = data.indexOf('>', at);
+        return end === -1 ? null : data.slice(at, end + 1);
+    }
+    if (data[at] !== '(') return null;
+    let depth = 0;
+    for (let i = at; i < data.length; i++) {
+        if (data[i] === '\\') {
+            i++;
+            continue;
+        }
+        if (data[i] === '(') depth++;
+        else if (data[i] === ')' && --depth === 0) return data.slice(at, i + 1);
+    }
+    return null;
+}
+
+/** (ai) Every PDF string token in `data`, in order. */
+function strings(data: string): string[] {
+    const found: string[] = [];
+    for (let i = 0; i < data.length;) {
+        if (data[i] === '(' || (data[i] === '<' && data[i + 1] !== '<')) {
+            const token = stringAt(data, i);
+            if (token === null) break;
+            found.push(token);
+            i += token.length;
+        } else i += data[i] === '<' ? 2 : 1;
+    }
+    return found;
+}
+
+/** (ai) The string value of `/Key` in a dictionary, or null. */
+function namedString(body: string, key: string): string | null {
+    for (const match of body.matchAll(new RegExp(`/${key}(?![\\w])`, 'g'))) {
+        const token = stringAt(body, (match.index ?? 0) + match[0].length);
+        if (token !== null) return token;
+    }
+    return null;
+}
+
 /** (ai) A PDF literal string "(…)" as byte values, with its escapes undone. */
 function literal(token: string): number[] {
     const inner = token.slice(1, -1);
@@ -307,10 +352,10 @@ async function pageWords(pdf: Uint8Array, text: string, every: Map<number, PdfOb
             if (!font || !place) continue;
             const mapping = fonts.get(font[1]) ?? new Map<number, string>();
             const bytes: number[] = [];
-            for (const token of block[1].matchAll(/\((?:\\.|[^\\)])*\)|<[0-9A-Fa-f]*>/g)) {
-                if (token[0].startsWith('<')) {
-                    for (const pair of token[0].slice(1, -1).match(/../g) ?? []) bytes.push(parseInt(pair, 16));
-                } else bytes.push(...literal(token[0]));
+            for (const token of strings(block[1])) {
+                if (token.startsWith('<')) {
+                    for (const pair of token.slice(1, -1).match(/../g) ?? []) bytes.push(parseInt(pair, 16));
+                } else bytes.push(...literal(token));
             }
             let word = '';
             for (let i = 0; i + 1 < bytes.length; i += 2) word += mapping.get((bytes[i] << 8) | bytes[i + 1]) ?? '';

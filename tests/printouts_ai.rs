@@ -219,6 +219,35 @@ async fn part_labels_and_changed_by_notes_are_layout_the_checker_skips(_app: App
     check_rendered(blocks).await
 }
 
+#[test]
+fn the_checker_reads_glyph_codes_that_are_parentheses() {
+    // (ai) A PDF literal string may hold balanced parentheses unescaped. In a tester's signed CSA the glyphs for "T"
+    // and "h" were codes 0x28 and 0x29, written "(\000(\000))"; the checker ended the string at the first ")", read
+    // "Third-Party" as "T", and an untouched signed copy verified as "Modified". These are that file's exact bytes.
+    let script = r#"
+import sys
+sys.path.insert(0, "resources/checker")
+import check_pdf as c
+body = rb"/f1 10.5 Tf 1 0 0 -1 127.7 505.3 Tm[(\000(\000))4(\000\021\000\017)12(\000\r)]TJ"
+tokens = c.strings(body)
+assert tokens == [rb"(\000(\000))", rb"(\000\021\000\017)", rb"(\000\r)"], tokens
+assert c.literal(tokens[0]) == bytes([0, 0x28, 0, 0x29]), c.literal(tokens[0])
+assert c.named_string(rb"<< /Type /Filespec /F (a (b).txt) >>", b"F") == rb"(a (b).txt)"
+assert c.strings(rb"<< /K <00ff> >>") == [rb"<00ff>"]
+print("ok")
+"#;
+    let run = std::process::Command::new("python3")
+        .arg("-c")
+        .arg(script)
+        .output()
+        .expect("(ai) python3 runs the checker");
+    assert!(
+        run.status.success() && String::from_utf8_lossy(&run.stdout).contains("ok"),
+        "{}",
+        String::from_utf8_lossy(&run.stderr)
+    );
+}
+
 async fn check_rendered(blocks: Vec<app::domains::documents::blocks::Block>) -> laravel::Result<()> {
     let mut owner = User::factory().create().await?;
     let team = teams::ops::create_team(&mut owner, "Team", true).await?;

@@ -87,17 +87,68 @@ def pdf_string(raw):
     return data.decode("latin-1")
 
 
+def string_at(data, at):
+    """The PDF string token starting at `at` (after any spaces): a literal "(...)", whose balanced parentheses need no
+    escape (so a glyph code that happens to be "(" or ")" must not end it early), or a hex "<...>". None if neither."""
+    while at < len(data) and data[at : at + 1].isspace():
+        at += 1
+    if data[at : at + 1] == b"<" and data[at + 1 : at + 2] != b"<":
+        end = data.find(b">", at)
+        return data[at : end + 1] if end != -1 else None
+    if data[at : at + 1] != b"(":
+        return None
+    depth, i = 0, at
+    while i < len(data):
+        c = data[i : i + 1]
+        if c == b"\\":
+            i += 2
+            continue
+        if c == b"(":
+            depth += 1
+        elif c == b")":
+            depth -= 1
+            if depth == 0:
+                return data[at : i + 1]
+        i += 1
+    return None
+
+
+def strings(data):
+    """Every PDF string token in `data`, in order."""
+    found, i = [], 0
+    while i < len(data):
+        c = data[i : i + 1]
+        if c == b"(" or (c == b"<" and data[i + 1 : i + 2] != b"<"):
+            token = string_at(data, i)
+            if token is None:
+                break
+            found.append(token)
+            i += len(token)
+        elif c == b"<":
+            i += 2
+        else:
+            i += 1
+    return found
+
+
+def named_string(body, key):
+    """The string value of `/Key` in a dictionary, or None."""
+    for match in re.finditer(rb"/" + key + rb"(?![\w])", body):
+        token = string_at(body, match.end())
+        if token is not None:
+            return token
+    return None
+
+
 def attachments(every):
     """(file name, bytes) for each attached file."""
     names = {}
     for number, body in every.items():
         if b"/EF" in body and b"/Filespec" in body:
-            name = re.search(rb"/UF\s*(\((?:\\.|[^\\)])*\)|<[0-9A-Fa-f]*>)", body) or re.search(
-                rb"/F\s*(\((?:\\.|[^\\)])*\)|<[0-9A-Fa-f]*>)", body
-            )
+            name = named_string(body, b"UF") or named_string(body, b"F")
             target = re.search(rb"/EF\s*<<\s*/F\s+(\d+)\s+\d+\s+R", body)
             if target:
-                names[int(target.group(1))] = pdf_string(name.group(1)) if name else "attachment"
+                names[int(target.group(1))] = pdf_string(name) if name else "attachment"
     found = []
     for number, body in every.items():
         if b"/EmbeddedFile" in body.split(b"stream", 1)[0]:
@@ -296,7 +347,6 @@ def literal(token):
     return bytes(out)
 
 
-STRING = re.compile(rb"\((?:\\.|[^\\)])*\)|<[0-9A-Fa-f]*>")
 BLOCK = re.compile(rb"BT(.*?)ET", re.S)
 
 
@@ -336,7 +386,7 @@ def page_words(pdf, every):
             mapping = fonts.get(font.group(1), {})
             raw = b"".join(
                 bytes.fromhex(token[1:-1].decode()) if token.startswith(b"<") else literal(token)
-                for token in STRING.findall(body)
+                for token in strings(body)
             )
             text = "".join(mapping.get(int.from_bytes(raw[i : i + 2], "big"), "") for i in range(0, len(raw) - 1, 2))
             if y >= FOOTER_BAND:
