@@ -899,6 +899,24 @@ async fn counsel_names_the_signer_and_notice_addresses_come_from_the_cover_page(
         .await
         .assert_inertia()
         .equals("review.signatory.email", "alex@globex.test");
+
+    // (ai) Counsel who only proposes changes names no signer, even with the fields sent along (as the page once did).
+    let proposals =
+        json!([{ "section_id": "cover-party-1", "text": "Acme Holdings, Inc.", "reason": "Legal name." }]).to_string();
+    app.post(format!("/review/{token}"))
+        .json(json!({
+            "proposals": proposals,
+            "signatory_name": "Alex Kim",
+            "signatory_email": "alex@globex.test",
+        }))
+        .await
+        .assert_redirect();
+    app.get(format!("/agreements/{}/signatures", started.id))
+        .acting_as(&started.user)
+        .await
+        .assert_inertia()
+        .equals("signing.sendable.named_signer", json!(null));
+
     app.post(format!("/review/{token}"))
         .json(json!({
             "ready": true,

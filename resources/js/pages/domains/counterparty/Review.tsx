@@ -364,30 +364,34 @@ function Reviewing({ review }: Props) {
                 ) : (
                     <Card title="Your answer">
                         <div className="space-y-3">
-                            <fieldset className="grid gap-3 sm:grid-cols-3">
-                                <legend className="mb-2 text-sm font-medium text-ink-2">
-                                    Who will sign for your side
-                                </legend>
-                                <TextField
-                                    label="Name"
-                                    name="signatory_name"
-                                    value={signer.name}
-                                    onChange={(event) => setSigner({ ...signer, name: event.target.value })}
-                                />
-                                <TextField
-                                    label="Email"
-                                    name="signatory_email"
-                                    type="email"
-                                    value={signer.email}
-                                    onChange={(event) => setSigner({ ...signer, email: event.target.value })}
-                                />
-                                <TextField
-                                    label="Title (optional)"
-                                    name="signatory_title"
-                                    value={signer.title}
-                                    onChange={(event) => setSigner({ ...signer, title: event.target.value })}
-                                />
-                            </fieldset>
+                            {/* (ai) Only an answer that it's ready to sign names a signer: whoever proposes
+                                changes (often counsel) is not assumed to sign. */}
+                            {proposals.length === 0 && !newer && (
+                                <fieldset className="grid gap-3 sm:grid-cols-3">
+                                    <legend className="mb-2 text-sm font-medium text-ink-2">
+                                        Who will sign for your side
+                                    </legend>
+                                    <TextField
+                                        label="Name"
+                                        name="signatory_name"
+                                        value={signer.name}
+                                        onChange={(event) => setSigner({ ...signer, name: event.target.value })}
+                                    />
+                                    <TextField
+                                        label="Email"
+                                        name="signatory_email"
+                                        type="email"
+                                        value={signer.email}
+                                        onChange={(event) => setSigner({ ...signer, email: event.target.value })}
+                                    />
+                                    <TextField
+                                        label="Title (optional)"
+                                        name="signatory_title"
+                                        value={signer.title}
+                                        onChange={(event) => setSigner({ ...signer, title: event.target.value })}
+                                    />
+                                </fieldset>
+                            )}
                             <TextArea
                                 label={`A note for ${sent_by} (optional)`}
                                 name="response"

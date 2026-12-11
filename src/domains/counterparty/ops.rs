@@ -247,6 +247,9 @@ pub async fn respond(
     }
 
     let count = suggestions.len();
+    // (ai) Only a "ready to sign" answer names who signs: a reviewer who proposed changes (often counsel) is not the
+    // signer, and once was pre-filled as one on the send form.
+    let signatory = signatory.filter(|_| ready_to_sign && count == 0);
     let mut cluster_id = None;
     if count > 0 {
         let cluster = NewClusterDto {

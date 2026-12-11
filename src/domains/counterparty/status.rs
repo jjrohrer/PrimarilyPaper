@@ -508,6 +508,9 @@ pub async fn named_signatory(document_id: Uuid) -> laravel::Result<Option<(Signa
         .filter(ReviewInvitation::document_id.eq(document_id))
         .filter(ReviewInvitation::withdrawn_at.is_null())
         .filter(ReviewInvitation::signatory_email.is_not_null())
+        // (ai) Only from an answer that said it's ready to sign: earlier answers stored the reviewer as signer
+        // even when they only proposed changes.
+        .filter(ReviewInvitation::ready_to_sign.eq(true))
         .order_by(ReviewInvitation::responded_at.desc())
         .first()
         .await?
