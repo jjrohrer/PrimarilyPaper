@@ -478,6 +478,16 @@ fn words(text: &str) -> Vec<&str> {
     text.split_whitespace().collect()
 }
 
+/// (ai) The version a reviewer is on and the newer one published since, when there is one.
+pub(super) async fn stale(key: ReviewerKey<'_>) -> laravel::Result<Option<(String, String)>> {
+    let Some(invitation) = find(key).await? else {
+        return Ok(None);
+    };
+    Ok(newer_than(&invitation)
+        .await?
+        .map(|newest| (invitation.version.clone(), short(&newest.version))))
+}
+
 /// (ai) The newest published version, when it isn't the one this invitation is on.
 pub(super) async fn newer_than(invitation: &ReviewInvitation) -> laravel::Result<Option<documents::DocumentViewDto>> {
     Ok(

@@ -67,12 +67,19 @@ pub(super) async fn answer(key: ReviewerKey<'_>, form: Response) -> laravel::Res
         _ => invalid!(signatory_email => "Enter the signer's name and a full email address, or leave both blank."),
     };
 
+    let stale = status::stale(key).await?;
     let outcome = ops::respond(key, proposals, form.response.as_deref(), form.ready, signatory)
         .await?
         .or_abort(404)?;
 
     Ok(match outcome {
-        Ok(0) => Redirect::back().with("status", "Sent: ready to sign."),
+        Ok(0) => Redirect::back().with(
+            "status",
+            match stale {
+                Some((version, newest)) => format!("Sent: ready to sign version {version} ({newest} is current)."),
+                None => "Sent: ready to sign.".to_string(),
+            },
+        ),
         Ok(count) => Redirect::back().with(
             "status",
             format!("Sent: {count} proposed change{}.", if count == 1 { "" } else { "s" }),

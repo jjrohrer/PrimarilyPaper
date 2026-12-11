@@ -213,7 +213,9 @@ function Reviewing({ review }: Props) {
                     You answered on {when(responded.responded_at)}:{' '}
                     {responded.proposals > 0
                         ? `${responded.proposals} proposed change${responded.proposals === 1 ? '' : 's'}`
-                        : 'ready to sign'}
+                        : newer
+                          ? `ready to sign version ${version} (${newer} is current)`
+                          : 'ready to sign'}
                     . {sent_by} has been told. You can propose more below if you need to.
                 </p>
             )}

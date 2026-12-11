@@ -335,6 +335,11 @@ function CheckPdf({
         }
     };
 
+    // (ai) Every byte is a file we issued, so its pages are exactly as we drew them: a slip in this browser's reading
+    // of the page text must not call it modified (a tester's untouched signed copy read as "Modified").
+    const shown: PdfCheck | null =
+        check && issued?.issued && check.printed !== null ? { ...check, printed: 'same' } : check;
+
     return (
         <Card title="Check a PDF">
             <div className="space-y-3 text-sm">
@@ -343,7 +348,7 @@ function CheckPdf({
                     <span className="text-ink-3">or drop it here. It’s read in this browser, not uploaded.</span>
                 </FileDrop>
                 {problem && <p className="text-danger-ink">{problem}</p>}
-                {check?.text && <Verdict diagnosis={diagnosis} check={check} issued={issued} text={check.text} />}
+                {shown?.text && <Verdict diagnosis={diagnosis} check={shown} issued={issued} text={shown.text} />}
                 {check && check.attachments.length === 0 && (
                     <p className="text-ink-2">
                         &ldquo;{name}&rdquo; has no attached text, so it can’t be checked this way. PDFs made here carry
@@ -355,15 +360,15 @@ function CheckPdf({
                     <details className="space-y-2">
                         <summary className="cursor-pointer text-ink-2">Details of each check</summary>
                         <div className="mt-2 space-y-3">
-                            {check && check.printed && check.printed !== 'same' && (
+                            {shown && shown.printed && shown.printed !== 'same' && (
                                 <div className="space-y-1 rounded-md bg-danger-soft p-3 text-danger-ink ring-1 ring-danger-line">
                                     <p className="font-semibold">
                                         The printed pages don’t say what was signed. Trust the attached text, not the
                                         pages.
                                     </p>
                                     <p>Where they part ways (spaces removed):</p>
-                                    <p className="font-mono text-xs break-all">signed: …{check.printed.signed}…</p>
-                                    <p className="font-mono text-xs break-all">printed: …{check.printed.printed}…</p>
+                                    <p className="font-mono text-xs break-all">signed: …{shown.printed.signed}…</p>
+                                    <p className="font-mono text-xs break-all">printed: …{shown.printed.printed}…</p>
                                 </div>
                             )}
                             {check?.standard &&

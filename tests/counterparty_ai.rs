@@ -1172,7 +1172,7 @@ async fn a_reviewer_on_an_old_version_moves_to_the_new_one_and_a_stale_ready_say
     app.post(format!("/review/{token}"))
         .json(json!({ "ready": true }))
         .await
-        .assert_session_has("status", "Sent: ready to sign.");
+        .assert_session_has("status", "Sent: ready to sign version 1.0 (1.1 is current).");
     app.get(format!("/agreements/{}/review-invitations", started.id))
         .acting_as(&started.user)
         .await
