@@ -28,6 +28,8 @@ pub(super) struct Suggestion {
     pub rationale: String,
     pub status: SuggestionStatus,
     pub result_version_id: Option<Uuid>,
+    /// (ai) Why it wasn't accepted, when the person rejecting said.
+    pub decision_reason: Option<String>,
     pub created_at: Timestamp,
     pub updated_at: Timestamp,
 }

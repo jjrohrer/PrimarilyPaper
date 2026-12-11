@@ -432,6 +432,9 @@ pub async fn send_update(
             (Outcome::AcceptedNotPublished, _) => line.push_str(" (not yet published)"),
             _ => {}
         }
+        if let Some(answer) = &decision.answer {
+            line.push_str(&format!(" (reason: {})", clip(answer)));
+        }
         line
     };
     let pick = |wanted: &[Outcome]| -> Vec<String> {

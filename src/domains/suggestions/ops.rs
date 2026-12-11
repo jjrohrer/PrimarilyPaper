@@ -59,6 +59,7 @@ pub async fn propose(author: &User, document: &DocumentViewDto, cluster: NewClus
                 edit: Json(suggestion.edit),
                 rationale: suggestion.rationale,
                 status: SuggestionStatus::Open,
+                decision_reason: None::<String>,
             })
             .await?;
         }
@@ -119,9 +120,11 @@ pub async fn accept(team_id: Uuid, document_id: Uuid, accepter: &User, ids: &[Uu
         for (_, mut suggestion) in chosen {
             sections.push(suggestion.edit.0.section_id().to_string());
             let result_version_id = Some(revised.version_id);
+            let decision_reason = None::<String>;
             update!(suggestion {
                 status: SuggestionStatus::Accepted,
-                result_version_id
+                result_version_id,
+                decision_reason
             })
             .await?;
         }
@@ -151,8 +154,10 @@ pub async fn reject(team_id: Uuid, document_id: Uuid, ids: &[Uuid]) -> Outcome<u
 
     let count = chosen.len();
     for (_, mut suggestion) in chosen {
+        let decision_reason = None::<String>;
         update!(suggestion {
-            status: SuggestionStatus::Rejected
+            status: SuggestionStatus::Rejected,
+            decision_reason
         })
         .await?;
     }
@@ -160,57 +165,35 @@ pub async fn reject(team_id: Uuid, document_id: Uuid, ids: &[Uuid]) -> Outcome<u
     Ok(Ok(count))
 }
 
-/// (ai) Rejects with a reason, which goes on each affected cluster as a comment from the person who rejected, so
-/// the reviewer sees why (a lawyer found rejections silent).
-pub async fn reject_because(
-    team_id: Uuid,
-    document_id: Uuid,
-    ids: &[Uuid],
-    author: &str,
-    reason: &str,
-) -> Outcome<usize> {
+/// (ai) Rejects with a reason, kept on each rejected suggestion so the reviewer reads it under the proposal it
+/// answers (a lawyer found rejections silent; a tester found the reason adrift in a separate block).
+pub async fn reject_because(team_id: Uuid, document_id: Uuid, ids: &[Uuid], reason: &str) -> Outcome<usize> {
     let count = match reject(team_id, document_id, ids).await? {
         Ok(count) => count,
         Err(refusal) => return Ok(Err(refusal)),
     };
-    let mut clusters: Vec<Uuid> = flat(document_id)
-        .await?
-        .into_iter()
-        .filter(|(_, suggestion)| ids.contains(&suggestion.id))
-        .map(|(_, suggestion)| suggestion.suggestion_cluster_id)
-        .collect();
-    clusters.dedup();
-    for cluster in clusters {
-        if let Err(refusal) = comment(
-            team_id,
-            document_id,
-            cluster,
-            author,
-            &format!("Not accepted: {reason}"),
-        )
-        .await?
-        {
-            return Ok(Err(refusal));
+    for (_, mut suggestion) in flat(document_id).await? {
+        if ids.contains(&suggestion.id) && suggestion.status == SuggestionStatus::Rejected {
+            let decision_reason = Some(reason.trim().to_string());
+            update!(suggestion { decision_reason }).await?;
         }
     }
     Ok(Ok(count))
 }
 
-/// (ai) Undoes rejections: each rejected suggestion named by `ids` is open again, and its cluster gets a note saying
-/// so, so the reviewer isn't left reading an earlier "Not accepted" (a lawyer found it standing). Returns how many.
-pub async fn reopen(team_id: Uuid, document_id: Uuid, ids: &[Uuid], author: &str) -> Outcome<usize> {
+/// (ai) Undoes rejections: each rejected suggestion named by `ids` is open again and its reason is cleared, so the
+/// reviewer isn't left reading an earlier "Not accepted" (a lawyer found it standing). Returns how many.
+pub async fn reopen(team_id: Uuid, document_id: Uuid, ids: &[Uuid]) -> Outcome<usize> {
     if documents::status::team_of_document(document_id).await? != Some(team_id) {
         return Ok(Err(SuggestionRefusal::NotFound));
     }
     let mut count = 0;
-    let mut clusters = Vec::new();
     for (_, mut suggestion) in flat(document_id).await? {
         if ids.contains(&suggestion.id) && suggestion.status == SuggestionStatus::Rejected {
-            if !clusters.contains(&suggestion.suggestion_cluster_id) {
-                clusters.push(suggestion.suggestion_cluster_id);
-            }
+            let decision_reason = None::<String>;
             update!(suggestion {
-                status: SuggestionStatus::Open
+                status: SuggestionStatus::Open,
+                decision_reason
             })
             .await?;
             count += 1;
@@ -218,19 +201,6 @@ pub async fn reopen(team_id: Uuid, document_id: Uuid, ids: &[Uuid], author: &str
     }
     if count == 0 {
         return Ok(Err(SuggestionRefusal::NotFound));
-    }
-    for cluster in clusters {
-        if let Err(refusal) = comment(
-            team_id,
-            document_id,
-            cluster,
-            author,
-            "Rejection withdrawn; reconsidering.",
-        )
-        .await?
-        {
-            return Ok(Err(refusal));
-        }
     }
     Ok(Ok(count))
 }

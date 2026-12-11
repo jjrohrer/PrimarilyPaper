@@ -192,5 +192,6 @@ fn view(suggestion: Suggestion, against: &[Block], changed_since: bool) -> Sugge
         removes,
         renames,
         conflict,
+        decision_reason: suggestion.decision_reason,
     }
 }

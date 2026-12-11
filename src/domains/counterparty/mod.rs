@@ -92,6 +92,8 @@ pub struct DecisionDto {
     /// (ai) Their proposed text, as it would read.
     pub text: String,
     pub reason: String,
+    /// (ai) The sender's reason for not accepting it, shown under the proposal it answers.
+    pub answer: Option<String>,
     pub status: SuggestionStatus,
     /// (ai) What the newest published version actually says, judged against their proposal, so a decision never
     /// claims more than the agreement does (a lawyer found "Accepted: 3 years" beside a version that said 2).

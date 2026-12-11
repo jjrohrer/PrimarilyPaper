@@ -78,6 +78,8 @@ pub struct SuggestionViewDto {
     /// (ai) For a rename: what it renames and in how many places.
     pub renames: Option<String>,
     pub conflict: Option<String>,
+    /// (ai) Why it wasn't accepted, when the person rejecting said.
+    pub decision_reason: Option<String>,
 }
 
 #[derive(Clone, Debug, PartialEq, Serialize)]

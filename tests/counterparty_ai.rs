@@ -970,30 +970,26 @@ async fn a_rejection_can_say_why_and_be_undone(app: Application) -> laravel::Res
         ])
         .await
         .assert_session_has("status", "Rejected 1 suggestion.");
-    let notes = counterparty::status::for_reviewer(counterparty::ReviewerKey::Token(&token))
+    // (ai) The reason sits on the proposal it answers, not in a separate thread.
+    let review = counterparty::status::for_reviewer(counterparty::ReviewerKey::Token(&token))
         .await?
-        .unwrap()
-        .notes;
-    assert!(
-        notes
-            .iter()
-            .any(|note| note.body == "Not accepted: Acme, Inc. is the contracting entity.")
+        .unwrap();
+    assert_eq!(
+        review.decisions[0].answer.as_deref(),
+        Some("Acme, Inc. is the contracting entity.")
     );
+    assert!(review.notes.is_empty(), "{:?}", review.notes);
 
     app.put(&action)
         .acting_as(&started.user)
         .form([("decision", "reopen")])
         .await
         .assert_session_has("status", "Reopened 1 suggestion.");
-    let notes = counterparty::status::for_reviewer(counterparty::ReviewerKey::Token(&token))
+    let review = counterparty::status::for_reviewer(counterparty::ReviewerKey::Token(&token))
         .await?
-        .unwrap()
-        .notes;
-    assert!(
-        notes
-            .iter()
-            .any(|note| note.body == "Rejection withdrawn; reconsidering.")
-    );
+        .unwrap();
+    assert_eq!(review.decisions[0].answer, None);
+    assert_eq!(review.decisions[0].outcome, counterparty::Outcome::Open);
     let (_, clusters) = suggestions::status::for_document(started.team, started.id)
         .await?
         .unwrap();

@@ -19,6 +19,8 @@ interface Suggestion {
     removes: string[];
     renames: string | null;
     conflict: string | null;
+    /** (ai) Why it wasn't accepted, as the reviewer reads it. */
+    decision_reason: string | null;
 }
 
 interface Comment {
@@ -169,6 +171,12 @@ function SuggestionRow({ suggestion, action, editUrl }: { suggestion: Suggestion
             )}
 
             <p className="text-sm text-ink-2">{suggestion.rationale}</p>
+            {suggestion.status === 'rejected' && suggestion.decision_reason && (
+                <p className="border-l-2 border-line pl-3 text-sm whitespace-pre-wrap">
+                    <span className="text-ink-3">Not accepted because: </span>
+                    {suggestion.decision_reason}
+                </p>
+            )}
 
             {open && suggestion.conflict && (
                 <p className="rounded-md bg-warning-soft px-3 py-2 text-sm text-warning-ink ring-1 ring-warning-line">

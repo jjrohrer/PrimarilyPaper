@@ -67,14 +67,14 @@ pub(super) async fn decide(
             Err(refusal) => refusal.to_string(),
         },
         Decision::Reject => match match reason {
-            Some(reason) => ops::reject_because(team, agreement, ids, &user.name, reason).await?,
+            Some(reason) => ops::reject_because(team, agreement, ids, reason).await?,
             None => ops::reject(team, agreement, ids).await?,
         } {
             Ok(count) => format!("Rejected {}.", plural(count)),
             Err(SuggestionRefusal::NotFound) => return Err(laravel::abort(404)),
             Err(refusal) => refusal.to_string(),
         },
-        Decision::Reopen => match ops::reopen(team, agreement, ids, &user.name).await? {
+        Decision::Reopen => match ops::reopen(team, agreement, ids).await? {
             Ok(count) => format!("Reopened {}.", plural(count)),
             Err(SuggestionRefusal::NotFound) => return Err(laravel::abort(404)),
             Err(refusal) => refusal.to_string(),

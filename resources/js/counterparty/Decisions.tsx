@@ -5,6 +5,8 @@ export interface Decision {
     section: string;
     text: string;
     reason: string;
+    /** (ai) The sender's reason for not accepting it. */
+    answer: string | null;
     status: 'open' | 'accepted' | 'rejected' | 'superseded';
     /** (ai) Judged against the newest published version, so it never claims more than the agreement says. */
     outcome: 'accepted' | 'accepted_not_published' | 'accepted_with_changes' | 'adopted' | 'not_accepted' | 'open';
@@ -44,6 +46,12 @@ export function Decisions({ decisions }: { decisions: Decision[] }) {
                         </p>
                     )}
                     {decision.reason && <p className="text-ink-2">Reason: {decision.reason}</p>}
+                    {decision.answer && (
+                        <p className="border-l-2 border-line pl-3 whitespace-pre-wrap">
+                            <span className="text-ink-3">Not accepted because: </span>
+                            {decision.answer}
+                        </p>
+                    )}
                 </li>
             ))}
         </ul>
