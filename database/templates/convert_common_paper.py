@@ -74,6 +74,8 @@ SOURCES = [
         ],
         "file": "Pilot-Agreement_Pilot-Agreement.md",
         "repo": "Pilot-Agreement",
+        # (ai) An earlier import dropped the "posted at <url>" address; agreements made from it still read as standard.
+        "earlier_imports": ["589c659295b7933ab5ee656bd7c2f76d759382c9762c223145026dc5284f482e"],
         "title": "Pilot Agreement",
         "summary": "A customer tries a product for a limited time before buying.",
         "category": "Before a deal",
@@ -120,6 +122,8 @@ SOURCES = [
         ],
         "file": "CSA_CSA.md",
         "repo": "CSA",
+        # (ai) An earlier import dropped the "posted at <url>" address; agreements made from it still read as standard.
+        "earlier_imports": ["25eaf63b776d4722867f42944afb74dc8904555ee132b03c440b40c2751d89c7"],
         "title": "Cloud Service Agreement",
         "summary": "The main terms for selling software as a service: access, payment, privacy, warranties and liability.",
         "category": "Selling software",
@@ -170,6 +174,8 @@ SOURCES = [
         ],
         "file": "SLA.md",
         "repo": "SLA",
+        # (ai) An earlier import dropped the "posted at <url>" address; agreements made from it still read as standard.
+        "earlier_imports": ["0551e70ad2014ccd24d3b377cbceeffad93e5b0b4481192f72c19ea6c8a33d9e"],
         "title": "Service Level Agreement",
         "summary": "Uptime and support commitments, with service credits when they're missed.",
         "category": "Selling software",
@@ -183,6 +189,9 @@ SECTION = re.compile(r"\bSection (\d+(?:\.\d+)*)(?:\(([a-z])\))?")
 
 
 def clean(text):
+    # (ai) A Markdown autolink (<https://…>) is text to keep, not an HTML tag: stripping it as one left the CSA's
+    # "posted at ." with no address.
+    text = re.sub(r"<(https?://[^>\s]+)>", r"\1", text)
     text = re.sub(r"<[^>]+>", "", text)
     text = re.sub(r"\[([^\]]+)\]\([^)]+\)", r"\1", text)
     text = text.replace("**", "").replace("__", "")
@@ -325,6 +334,9 @@ def convert(source, folder):
         "license": "CC BY 4.0",
         "license_url": "https://creativecommons.org/licenses/by/4.0/",
         "source_heading": title,
+        # (ai) Standard Terms fingerprints of earlier conversions of this same source (fixed converter bugs), so
+        # agreements created from them still check as the standard.
+        "earlier_standard_sha256": source.get("earlier_imports", []),
         "blocks": tree,
     }
 

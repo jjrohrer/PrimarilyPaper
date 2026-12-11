@@ -366,6 +366,12 @@ fn every_template_publishes_a_standard_terms_fingerprint_the_checker_knows() {
             "check_pdf.py knows {name}"
         );
         assert!(checker.contains(&template.source_commit), "and its upstream commit");
+        for earlier in &template.earlier_standard_sha256 {
+            assert!(
+                checker.contains(&format!("\"{earlier}\": (\"{name}\"")),
+                "check_pdf.py still knows {name} as first imported"
+            );
+        }
     }
 }
 

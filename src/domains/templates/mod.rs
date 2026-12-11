@@ -28,6 +28,9 @@ pub struct TemplateSummaryDto {
     pub source_file_sha256: String,
     /// (ai) SHA-256 of its Standard Terms block as it reads in an agreement (`blocks::standard_terms`).
     pub standard_sha256: String,
+    /// (ai) The same, for earlier conversions of the same source before a converter fix: agreements made from them
+    /// still carry the standard as we offered it.
+    pub earlier_standard_sha256: Vec<String>,
 }
 
 /// (ai) How an agreement's Standard Terms compare with the published standard it names.
@@ -65,5 +68,8 @@ struct TemplateFile {
     source_file: String,
     source_commit: String,
     source_file_sha256: String,
+    /// (ai) Standard Terms fingerprints of earlier conversions of the same source, before a converter fix.
+    #[serde(default)]
+    earlier_standard_sha256: Vec<String>,
     blocks: Vec<Block>,
 }

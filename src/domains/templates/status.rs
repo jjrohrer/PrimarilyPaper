@@ -41,6 +41,7 @@ fn summary(file: &TemplateFile) -> TemplateSummaryDto {
             .ok()
             .and_then(|compiled| blocks::standard_terms_fingerprint(&compiled.canonical_text))
             .unwrap_or_default(),
+        earlier_standard_sha256: file.earlier_standard_sha256.clone(),
     }
 }
 
@@ -60,7 +61,12 @@ pub fn check_standard(standard: Option<&str>, canonical_text: &str) -> laravel::
     let actual = blocks::standard_terms_fingerprint(canonical_text);
     Ok(Some(StandardCheckDto {
         name: standard.to_string(),
-        matches: actual.as_deref() == Some(template.standard_sha256.as_str()),
+        // (ai) An agreement made before a converter fix carries that earlier conversion's text; it is still the
+        // standard as we offered it, so it doesn't read as edited.
+        matches: actual.as_deref().is_some_and(|actual| {
+            actual == template.standard_sha256
+                || template.earlier_standard_sha256.iter().any(|earlier| earlier == actual)
+        }),
         expected: template.standard_sha256,
         actual,
         source_url: template.source_url,

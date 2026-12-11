@@ -11,6 +11,7 @@
     "license": "CC BY 4.0",
     "license_url": "https://creativecommons.org/licenses/by/4.0/",
     "source_heading": "Cloud Service Agreement",
+    "earlier_standard_sha256": ["25eaf63b776d4722867f42944afb74dc8904555ee132b03c440b40c2751d89c7"],
     "blocks": [
         {
             "id": "title",
@@ -1589,7 +1590,7 @@
                     "content": [
                         {
                             "type": "text",
-                            "text": "\"Standard Terms\" means these Common Paper Cloud Service Agreement Standard Terms Version 3.0, which are posted at ."
+                            "text": "\"Standard Terms\" means these Common Paper Cloud Service Agreement Standard Terms Version 3.0, which are posted at https://commonpaper.com/standards/cloud-service-agreement/3.0/."
                         }
                     ],
                     "children": []

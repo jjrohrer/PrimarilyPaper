@@ -147,7 +147,13 @@ pub async fn diagnose(copy: CopyParts<'_>, viewer: Option<&User>) -> laravel::Re
     let terms_known_as = if reference.differs.iter().any(|part| part == "terms") {
         templates::status::all()?
             .into_iter()
-            .find(|template| template.standard_sha256 == copy.terms)
+            .find(|template| {
+                template.standard_sha256 == copy.terms
+                    || template
+                        .earlier_standard_sha256
+                        .iter()
+                        .any(|earlier| earlier == copy.terms)
+            })
             .map(|template| format!("{} {}", template.publisher, template.title))
     } else {
         None

@@ -26,6 +26,8 @@ interface Standard {
     source_file: string;
     source_commit: string;
     standard_sha256: string;
+    /** (ai) Earlier conversions of the same standard (before a converter fix) that agreements may still carry. */
+    earlier_standard_sha256: string[];
 }
 
 interface Props {
@@ -366,7 +368,11 @@ function CheckPdf({
                             )}
                             {check?.standard &&
                                 (() => {
-                                    const standard = standards.find((each) => each.standard_sha256 === check.standard);
+                                    const standard = standards.find(
+                                        (each) =>
+                                            each.standard_sha256 === check.standard ||
+                                            each.earlier_standard_sha256.includes(check.standard!),
+                                    );
                                     return standard ? (
                                         <StandardBadge
                                             check={{

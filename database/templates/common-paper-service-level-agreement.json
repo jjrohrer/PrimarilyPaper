@@ -11,6 +11,7 @@
     "license": "CC BY 4.0",
     "license_url": "https://creativecommons.org/licenses/by/4.0/",
     "source_heading": "Service Level Agreement",
+    "earlier_standard_sha256": ["0551e70ad2014ccd24d3b377cbceeffad93e5b0b4481192f72c19ea6c8a33d9e"],
     "blocks": [
         {
             "id": "title",
@@ -298,7 +299,7 @@
                     "content": [
                         {
                             "type": "text",
-                            "text": "\"SLA Standard Terms\" means these Common Paper Service Level Agreement Standard Terms Version 2.0, which are posted at ."
+                            "text": "\"SLA Standard Terms\" means these Common Paper Service Level Agreement Standard Terms Version 2.0, which are posted at https://commonpaper.com/standards/service-level-agreement/2.0/."
                         }
                     ],
                     "children": []

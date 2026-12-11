@@ -222,3 +222,64 @@ async fn a_cover_page_field_is_filled_in_as_a_draft(app: Application) -> laravel
 
     Ok(())
 }
+
+#[test]
+fn no_template_loses_words_in_conversion() {
+    // (ai) The converter once stripped Markdown autolinks (<https://…>) as if they were HTML tags, leaving the CSA's
+    // definition of "Standard Terms" ending "posted at ." in every agreement made from it.
+    // (ai) A space before punctuation is where words went missing.
+    let dangling = regex::Regex::new(r"\w\s+[.,;:]").unwrap();
+    for template in templates::status::all().unwrap() {
+        let (_, tree) = templates::status::find(&template.slug).unwrap().unwrap();
+        let text = blocks::compile(&tree).unwrap().canonical_text;
+        let found: Vec<&str> = dangling.find_iter(&text).map(|found| found.as_str()).collect();
+        assert!(found.is_empty(), "{}: {found:?}", template.slug);
+    }
+    let (_, csa) = templates::status::find("common-paper-cloud-service-agreement")
+        .unwrap()
+        .unwrap();
+    assert!(
+        blocks::compile(&csa)
+            .unwrap()
+            .canonical_text
+            .contains("posted at https://commonpaper.com/standards/cloud-service-agreement/3.0/.")
+    );
+}
+
+#[test]
+fn an_agreement_made_before_the_conversion_fix_still_checks_as_the_standard() {
+    let (_, mut csa) = templates::status::find("common-paper-cloud-service-agreement")
+        .unwrap()
+        .unwrap();
+    let name = "Common Paper Cloud Service Agreement";
+    let fixed = blocks::compile(&csa).unwrap().canonical_text;
+    assert!(
+        templates::status::check_standard(Some(name), &fixed)
+            .unwrap()
+            .unwrap()
+            .matches
+    );
+
+    // (ai) As the earlier import read: the address dropped.
+    let before = serde_json::to_string(&csa)
+        .unwrap()
+        .replace(" https://commonpaper.com/standards/cloud-service-agreement/3.0/.", " .");
+    csa = serde_json::from_str(&before).unwrap();
+    let earlier = blocks::compile(&csa).unwrap().canonical_text;
+    assert_ne!(earlier, fixed);
+    assert!(
+        templates::status::check_standard(Some(name), &earlier)
+            .unwrap()
+            .unwrap()
+            .matches
+    );
+
+    // (ai) Any other edit still doesn't.
+    let edited = earlier.replacen("Feedback", "Suggestions", 1);
+    assert!(
+        !templates::status::check_standard(Some(name), &edited)
+            .unwrap()
+            .unwrap()
+            .matches
+    );
+}

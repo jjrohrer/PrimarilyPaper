@@ -11,6 +11,7 @@
     "license": "CC BY 4.0",
     "license_url": "https://creativecommons.org/licenses/by/4.0/",
     "source_heading": "Pilot Agreement",
+    "earlier_standard_sha256": ["589c659295b7933ab5ee656bd7c2f76d759382c9762c223145026dc5284f482e"],
     "blocks": [
         {
             "id": "title",
@@ -960,7 +961,7 @@
                     "content": [
                         {
                             "type": "text",
-                            "text": "\"Standard Terms\" means these Common Paper Pilot Agreement Standard Terms Version 1.1, which are posted at ."
+                            "text": "\"Standard Terms\" means these Common Paper Pilot Agreement Standard Terms Version 1.1, which are posted at https://commonpaper.com/standards/pilot-agreement/1.1."
                         }
                     ],
                     "children": []
