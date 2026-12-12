@@ -36,17 +36,6 @@
             "content": []
         },
         {
-            "id": "cover-effective-date",
-            "kind": "field",
-            "heading": "Effective Date",
-            "content": [
-                {
-                    "type": "text",
-                    "text": "The date of the last signature on this agreement"
-                }
-            ]
-        },
-        {
             "id": "cover-provider-notice-address",
             "kind": "field",
             "heading": "Provider Notice Address",
@@ -57,6 +46,17 @@
             "kind": "field",
             "heading": "Customer Notice Address",
             "content": []
+        },
+        {
+            "id": "cover-effective-date",
+            "kind": "field",
+            "heading": "Effective Date",
+            "content": [
+                {
+                    "type": "text",
+                    "text": "The date of the last signature on this agreement"
+                }
+            ]
         },
         {
             "id": "cover-pilot-period",

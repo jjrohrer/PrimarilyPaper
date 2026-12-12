@@ -44,7 +44,7 @@ interface Props {
 const HINTS: [RegExp, string][] = [
     [/notice address/i, 'Email or postal address where this party receives notices under the agreement.'],
     [
-        /^party \d|^provider$|^customer$|^company$|^employee$/i,
+        /^party \d|^provider$|^customer$|^partner$|^company$|^employee$/i,
         'The full legal name of the person or company, e.g. “Lumen Labs, Inc.” or “Sam Ortiz”.',
     ],
     [
@@ -56,6 +56,12 @@ const HINTS: [RegExp, string][] = [
     [/jurisdiction/i, 'Where disputes are heard: the place only, e.g. “San Francisco County, California”.'],
     [/term of confidentiality/i, 'How long information remains confidential after the agreement ends.'],
     [/term$/i, 'How long the agreement lasts, e.g. “1 year from the Effective Date”.'],
+    // (ai) The Order Form values the service agreements leave to the Cover Page (lawyer round 4, item 4).
+    [/^cloud service$/i, 'What the customer gets access to, e.g. “Acme Analytics Platform, Enterprise tier”.'],
+    [/^fees$/i, 'What the customer pays, e.g. “$24,000 per year, billed annually in advance”.'],
+    [/^payment process$/i, 'How payment works, e.g. “Invoice; payment due 30 days from invoice date”.'],
+    [/^payment period$/i, 'How long the customer has to pay an invoice, e.g. “30 days from the invoice date”.'],
+    [/^deliverables$/i, 'What the provider hands over, e.g. “A migration plan and the migrated data set”.'],
 ];
 
 function hint(heading: string | null | undefined): string | null {

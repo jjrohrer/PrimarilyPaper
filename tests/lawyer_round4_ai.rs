@@ -117,7 +117,6 @@ async fn a_proposal_on_an_existing_change_names_it_by_number_not_its_id(app: App
             "review.invitations.0.decisions.0.section",
             "Change 1 (replaces Section 1)",
         );
-    let _ = started.team;
 
     Ok(())
 }
@@ -172,6 +171,12 @@ async fn a_reviewer_can_say_they_wont_proceed_and_the_review_closes(app: Applica
     let mail = mail::fake();
     let started = publish_nda(&app, &[]).await?;
     let token = invite(&app, &started, "Morgan Lee", "morgan@globex.test", &mail).await;
+    let first =
+        json!([{ "section_id": "cover-party-1", "text": "Acme Holdings, Inc.", "reason": "Name." }]).to_string();
+    app.post(format!("/review/{token}"))
+        .json(json!({ "proposals": first }))
+        .await
+        .assert_session_has("status", "Sent: 1 proposed change.");
 
     app.post(format!("/review/{token}/declines"))
         .from(&format!("/review/{token}"))
@@ -196,6 +201,17 @@ async fn a_reviewer_can_say_they_wont_proceed_and_the_review_closes(app: Applica
             .any(|note| note.title == "Morgan Lee won't proceed with Globex NDA")
     );
 
+    // (ai) Their open proposal is marked on Suggestions, so nobody accepts a change from a party that has left.
+    let (_, clusters) = app::domains::suggestions::status::for_document(started.team, started.id)
+        .await?
+        .unwrap();
+    assert!(
+        clusters[0]
+            .comments
+            .iter()
+            .any(|comment| comment.body.contains("won't proceed"))
+    );
+
     let review = app.get(format!("/review/{token}")).await;
     let review = review.assert_inertia();
     review.equals("review.declined_reason", "We went with another vendor.");
@@ -210,7 +226,6 @@ async fn a_reviewer_can_say_they_wont_proceed_and_the_review_closes(app: Applica
         .form([("reason", "")])
         .await
         .assert_invalid(&["reason"]);
-    let _ = started.team;
 
     Ok(())
 }

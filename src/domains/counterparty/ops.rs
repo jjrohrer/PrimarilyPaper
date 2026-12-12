@@ -422,6 +422,24 @@ pub async fn decline(
     if let Some(account) = User::first_where(User::email.eq(invitation.email.as_str())).await? {
         inbox::ops::settle_leading_to(account.id, &format!("/review-requests/{}", invitation.id)).await?;
     }
+    // (ai) Their proposals stay on Suggestions, now marked, so nobody accepts a change from a party that has left.
+    if let Some(cluster) = invitation.cluster_id {
+        let body = match &reason {
+            Some(reason) => format!(
+                "{} won't proceed with this agreement: \u{201c}{reason}\u{201d}",
+                invitation.who()
+            ),
+            None => format!("{} won't proceed with this agreement.", invitation.who()),
+        };
+        let _ = suggestions::ops::comment(
+            invitation.team_id,
+            invitation.document_id,
+            cluster,
+            &invitation.who(),
+            &body,
+        )
+        .await?;
+    }
     inbox::ops::deliver(
         inviter.id,
         NewInboxItemDto {

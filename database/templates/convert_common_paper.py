@@ -65,10 +65,10 @@ SOURCES = [
         "cover": [
             ("Provider", ""),
             ("Customer", ""),
-            ("Effective Date", "The date of the last signature on this agreement"),
             # (ai) Section 9 sends notices to "the Notice Address": each party's, as on Common Paper's Cover Page.
             ("Provider Notice Address", ""),
             ("Customer Notice Address", ""),
+            ("Effective Date", "The date of the last signature on this agreement"),
             ("Pilot Period", ""),
             ("General Cap Amount", ""),
             ("Governing Law", ""),
