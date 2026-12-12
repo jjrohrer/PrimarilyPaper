@@ -93,6 +93,10 @@ pub(super) fn view(document: Document, version: VersionDto) -> laravel::Result<D
     // (ai) A version is titled by its own text's title line: an unpublished rename mustn't relabel a published or
     // signed version (it once put the new name into a signature on text with the old one).
     let own_title = blocks::parts(&compiled.canonical_text).title;
+    let mut sections = compiled.sections;
+    if document.standard.is_some() {
+        blocks::recognise_typed_references(&mut sections);
+    }
     Ok(DocumentViewDto {
         id: document.id,
         team_id: document.team_id,
@@ -105,7 +109,7 @@ pub(super) fn view(document: Document, version: VersionDto) -> laravel::Result<D
         version_id: version.id,
         version: version.number,
         status: version.status,
-        sections: compiled.sections,
+        sections,
         canonical_text: compiled.canonical_text,
         content_hash: compiled.content_hash,
         standard: document.standard,
@@ -315,6 +319,17 @@ pub async fn editor(team_id: Uuid, id: Uuid) -> laravel::Result<Option<EditorDto
 pub fn term_issues(sections: &[SectionDto], on_standard: bool) -> Vec<terms::TermIssueDto> {
     terms::check(sections)
         .into_iter()
+        // (ai) On standard terms a typed "Section 5" that exists is already a reference (the sections never move), so
+        // only a number the standard doesn't have is still flagged, as that (ED-19).
+        .map(|mut issue| {
+            if on_standard && issue.kind == terms::TermIssueKind::Unlinked {
+                issue.message = format!(
+                    "\"{}\" doesn't match a section of the standard terms. Check the number.",
+                    issue.term
+                );
+            }
+            issue
+        })
         .filter(|issue| {
             !on_standard
                 || sections

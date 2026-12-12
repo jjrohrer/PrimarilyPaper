@@ -583,3 +583,55 @@ pub fn standard_fingerprint(blocks: &[Block]) -> String {
 
     hashing::sha256(&serde_json::to_string(&standard).unwrap_or_default())
 }
+
+/// (ai) "Section 4", "clause 2.1(a)", "Sections 3": a section number written as words.
+pub static TYPED_REFERENCE: std::sync::LazyLock<regex::Regex> = std::sync::LazyLock::new(|| {
+    regex::Regex::new(r"(?i)\b(?:sections?|clauses?)\s+(\d+(?:\.\d+)*(?:\([a-z0-9]{1,4}\))*)")
+        .expect("(ai) valid pattern")
+});
+
+/// (ai) On standard terms the sections never move, so a "Section 5" typed into a Cover Page field or a Change always
+/// means the standard's Section 5: it's shown and followed as a reference (ED-19, JJ). The text, and so every
+/// fingerprint, is unchanged; only how the page draws those words. Numbers the standard doesn't have stay words.
+pub fn recognise_typed_references(sections: &mut [SectionDto]) {
+    let by_reference: HashMap<String, String> = sections
+        .iter()
+        .filter(|section| matches!(section.kind, BlockKind::Clause | BlockKind::Paragraph))
+        .filter_map(|section| Some((section.reference.clone()?.to_lowercase(), section.id.clone())))
+        .collect();
+    for section in sections
+        .iter_mut()
+        .filter(|section| matches!(section.kind, BlockKind::Field | BlockKind::Change))
+    {
+        let mut spans = Vec::with_capacity(section.spans.len());
+        for span in std::mem::take(&mut section.spans) {
+            let ResolvedSpan::Text { text } = span else {
+                spans.push(span);
+                continue;
+            };
+            let mut rest = 0;
+            for found in TYPED_REFERENCE.captures_iter(&text) {
+                let whole = found.get(0).expect("(ai) a match has a whole");
+                let Some(target) = by_reference.get(&format!("section {}", found[1].to_lowercase())) else {
+                    continue;
+                };
+                if whole.start() > rest {
+                    spans.push(ResolvedSpan::Text {
+                        text: text[rest..whole.start()].to_string(),
+                    });
+                }
+                spans.push(ResolvedSpan::Ref {
+                    target: target.clone(),
+                    label: whole.as_str().to_string(),
+                });
+                rest = whole.end();
+            }
+            if rest < text.len() {
+                spans.push(ResolvedSpan::Text {
+                    text: text[rest..].to_string(),
+                });
+            }
+        }
+        section.spans = spans;
+    }
+}

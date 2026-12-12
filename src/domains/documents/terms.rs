@@ -22,10 +22,7 @@ pub enum TermIssueKind {
     Unlinked,
 }
 
-/// (ai) A section number written out in words rather than linked: "Section 4", "clause 2.1", "Sections 3".
-static TYPED_REFERENCE: LazyLock<Regex> = LazyLock::new(|| {
-    Regex::new(r"(?i)\b(?:sections?|clauses?)\s+\d+(?:\.\d+)*(?:\([a-z0-9]{1,4}\))*").expect("(ai) valid pattern")
-});
+use super::blocks::TYPED_REFERENCE;
 
 /// (ai) Every section number typed as words in the sections' own text (never inside a link), once per section.
 fn unlinked(sections: &[SectionDto]) -> Vec<TermIssueDto> {

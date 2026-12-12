@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
 
 import {
     AddButton,
@@ -51,10 +51,35 @@ export function ChangeSpans({
     const reference = (target: string) =>
         sections.find((section) => section.id === target)?.reference ?? 'a section that no longer exists';
 
+    // (ai) A "Section 5" typed as words is the standard's Section 5 (its sections never move), so it's shown and
+    // followed as a reference too (ED-19); a number the standard doesn't have stays words.
+    const typed = (text: string, key: number) => {
+        if (!link) return <span key={key}>{text}</span>;
+        const parts: ReactNode[] = [];
+        let rest = 0;
+        for (const found of text.matchAll(/\b(?:sections?|clauses?)\s+(\d+(?:\.\d+)*(?:\([a-z0-9]{1,4}\))*)/gi)) {
+            const target = sections.find(
+                (section) => section.reference?.toLowerCase() === `section ${found[1].toLowerCase()}`,
+            );
+            if (!target) continue;
+            if (found.index > rest) parts.push(text.slice(rest, found.index));
+            parts.push(
+                link === 'jump' ? (
+                    <SectionRef key={`${key}-${found.index}`} target={target.id} label={found[0]} />
+                ) : (
+                    <SectionRef key={`${key}-${found.index}`} target={target.id} label={found[0]} onGo={link} />
+                ),
+            );
+            rest = found.index + found[0].length;
+        }
+        if (rest < text.length) parts.push(text.slice(rest));
+        return <span key={key}>{parts}</span>;
+    };
+
     return (
         <>
             {content.map((span, index) => {
-                if (span.type === 'text') return <span key={index}>{span.text}</span>;
+                if (span.type === 'text') return typed(span.text, index);
                 if (link === 'jump')
                     return <SectionRef key={index} target={span.target} label={reference(span.target)} />;
                 if (link)
@@ -374,10 +399,19 @@ function NewChange({
     const [text, setText] = useState(stored?.text ?? '');
     const section = numbered.find((each) => each.id === target);
     const ready = target !== '' && (effect === 'removes' || text.trim() !== '');
+    const added = useRef(false);
     useEffect(() => {
+        // (ai) Once added, the copy is gone for good: it must never seed the next new Change.
+        if (added.current) return;
         storeDraft(target || text ? { target, effect, text } : null);
     }, [target, effect, text]);
-    const added = useRef(false);
+    // (ai) The latest values, so an add triggered from a timer uses what's in the boxes now, not when it was scheduled.
+    const latest = useRef({ target, effect, text, section });
+    latest.current = { target, effect, text, section };
+    const form = useRef<HTMLFormElement>(null);
+    // (ai) When someone last pressed inside the form: Safari doesn't focus a radio whose label is clicked, so a blur
+    // just after a press inside isn't clicking away.
+    const pressedInside = useRef(0);
     // (ai) Leaving the page also blurs the form: that must keep it for next time, not add it half-saved.
     const leaving = useRef(false);
     useEffect(() => {
@@ -390,24 +424,28 @@ function NewChange({
         };
     }, []);
     const add = () => {
-        if (!ready || added.current || leaving.current) return;
+        const now = latest.current;
+        const complete = now.target !== '' && (now.effect === 'removes' || now.text.trim() !== '');
+        if (!complete || added.current || leaving.current) return;
         added.current = true;
         storeDraft(null);
         onAdd(
             {
                 id: `change-${crypto.randomUUID().slice(0, 8)}`,
                 kind: 'change',
-                content: effect === 'removes' ? [] : tidy(fromText(text.trim(), pickable(numbered))),
+                content: now.effect === 'removes' ? [] : tidy(fromText(now.text.trim(), pickable(numbered))),
                 children: [],
-                amends: { target, effect },
+                amends: { target: now.target, effect: now.effect },
             },
-            `Added a change: ${effectWords(effect)} ${sectionName(section)}`,
+            `Added a change: ${effectWords(now.effect)} ${sectionName(now.section)}`,
         );
     };
 
     return (
         <Card title="New change" level={3}>
             <form
+                ref={form}
+                onPointerDown={() => (pressedInside.current = Date.now())}
                 className="space-y-3"
                 onSubmit={(event) => {
                     event.preventDefault();
@@ -421,9 +459,15 @@ function NewChange({
                 }}
                 onBlur={(event) => {
                     // (ai) Clicking away keeps it, as it does for a clause: complete, it's added; not yet, it waits.
+                    // Clicking a label inside (a choice card) blurs with nowhere focused for a moment, so this checks
+                    // where focus has landed a beat later rather than trusting the blur (ED-17 retest).
                     if (event.currentTarget.contains(event.relatedTarget as Node | null)) return;
-                    if (!event.relatedTarget && !document.hasFocus()) return;
-                    window.setTimeout(add, 50);
+                    window.setTimeout(() => {
+                        if (!document.hasFocus()) return;
+                        if (form.current?.contains(document.activeElement)) return;
+                        if (Date.now() - pressedInside.current < 400) return;
+                        add();
+                    }, 150);
                 }}
             >
                 <Select
@@ -488,7 +532,7 @@ function NewChange({
                     <p className="mr-auto text-xs text-ink-3">
                         {ready
                             ? 'Not added yet: ⌘Enter or clicking away adds it. Kept in this browser until then.'
-                            : 'Kept in this browser until it’s added.'}
+                            : 'Not added yet: choose a section and write the text. Kept in this browser until then.'}
                     </p>
                     <Button
                         variant="secondary"

@@ -385,3 +385,54 @@ fn a_section_a_change_amends_says_so_without_changing_its_text() {
     // (ai) The note is for the page: the standard section's own text is unchanged.
     assert_eq!(cap.text, plain.find("cap").unwrap().text);
 }
+
+#[laravel::test]
+async fn a_typed_section_number_on_standard_terms_is_a_reference(app: Application) -> laravel::Result<()> {
+    // (ai) ED-19 (JJ): standard sections never move, so "Section 2" in a Cover Page field means Section 2 for good.
+    let mut user = User::factory().create().await?;
+    let team = teams::ops::create_team(&mut user, "Mine", true).await?;
+    app.post("/templates/common-paper-mutual-nda/agreements")
+        .acting_as(&user)
+        .form([("name", "Typed refs")])
+        .await
+        .assert_redirect();
+    let id = documents::status::list_for_team(team.id).await?[0].id;
+    let view = documents::status::current_in_team(team.id, id).await?.unwrap();
+    let mut tree: Vec<Block> = documents::status::blocks_at(view.version_id).await?.unwrap();
+    tree.iter_mut()
+        .find(|block| block.id == "cover-purpose")
+        .unwrap()
+        .content = text("Evaluating a deal, subject to Section 2 and Section 14.");
+    app.post(format!("/agreements/{id}/drafts"))
+        .acting_as(&user)
+        .json(json!({
+            "base_version_id": view.version_id,
+            "blocks": serde_json::to_string(&tree).unwrap(),
+            "summary": "Purpose",
+        }))
+        .await
+        .assert_redirect();
+
+    let view = documents::status::current_in_team(team.id, id).await?.unwrap();
+    let purpose = view
+        .sections
+        .iter()
+        .find(|section| section.id == "cover-purpose")
+        .unwrap();
+    let second = view.find_section("2").unwrap().id.clone();
+    assert!(purpose.spans.iter().any(|span| matches!(
+        span,
+        blocks::ResolvedSpan::Ref { target, label } if *target == second && label == "Section 2"
+    )));
+    // (ai) Only the number the standard doesn't have is still flagged, and the text itself is unchanged.
+    let issues = documents::status::term_issues(&view.sections, true);
+    let unlinked: Vec<&str> = issues
+        .iter()
+        .filter(|issue| issue.kind == app::domains::documents::terms::TermIssueKind::Unlinked)
+        .map(|issue| issue.term.as_str())
+        .collect();
+    assert_eq!(unlinked, vec!["Section 14"]);
+    assert!(purpose.text.contains("subject to Section 2 and Section 14"));
+
+    Ok(())
+}

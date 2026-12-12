@@ -33,6 +33,25 @@ function AmendedBy({ section }: { section: Section }) {
     );
 }
 
+/**
+ * (ai) A section's words with its references as links. On standard terms that includes a "Section 5" typed into a
+ * Cover Page field or a Change, which the server recognised (ED-19): it looks like a reference because it is one.
+ */
+function Spans({ section }: { section: Section }) {
+    if (!section.spans?.length) return <>{section.text}</>;
+    return (
+        <>
+            {section.spans.map((span, index) =>
+                span.type === 'ref' ? (
+                    <SectionRef key={index} target={span.target} label={span.label} />
+                ) : (
+                    <span key={index}>{span.text}</span>
+                ),
+            )}
+        </>
+    );
+}
+
 export function ClauseText({ section, titleLevel = 2 }: { section: Section; titleLevel?: number }) {
     if (section.kind === 'title') {
         return <h2 className="text-lg font-semibold">{section.text}</h2>;
@@ -42,7 +61,7 @@ export function ClauseText({ section, titleLevel = 2 }: { section: Section; titl
         return (
             <p id={`block-${section.id}`} className="scroll-mt-6 leading-relaxed wrap-anywhere">
                 <span className="mr-1 font-semibold">{section.heading}:</span>
-                {section.text || <span className="text-warning-ink">not filled in</span>}
+                {section.text ? <Spans section={section} /> : <span className="text-warning-ink">not filled in</span>}
             </p>
         );
     }
@@ -61,7 +80,7 @@ export function ClauseText({ section, titleLevel = 2 }: { section: Section; titl
                 <p id={`block-${section.id}`} className="scroll-mt-6 leading-relaxed wrap-anywhere">
                     <span className="font-semibold">{section.label}</span> (<span>{effect} </span>
                     <SectionRef target={section.amends.target} label={section.amends.reference} />
-                    ). {section.text}
+                    ). <Spans section={section} />
                 </p>
             </>
         );
