@@ -10,15 +10,20 @@
 use std::sync::LazyLock;
 
 use krilla::color::rgb;
+use krilla::configure::{Accessibility, ConfigurationBuilder};
+use krilla::destination::XyzDestination;
 use krilla::embed::{AssociationKind, EmbeddedFile, MimeType};
 use krilla::geom::{PathBuilder, Point, Rect};
 use krilla::metadata::{DateTime, Metadata};
+use krilla::outline::{Outline, OutlineNode};
 use krilla::page::PageSettings;
 use krilla::paint::Fill;
 use krilla::surface::Surface;
+use krilla::tagging::{Artifact, ArtifactType, ContentTag, Identifier, SpanTag, Tag, TagGroup, TagKind, TagTree};
 use krilla::text::{Font, TextDirection};
-use krilla::{Data, Document};
+use krilla::{Data, Document, SerializeSettings};
 use laravel::time::{Dates, Timestamp};
+use std::num::NonZeroU16;
 
 use super::PrintoutDto;
 use crate::domains::documents::blocks::{BlockKind, CHANGES_INTRO, Effect, ResolvedSpan, SectionDto};
@@ -155,10 +160,25 @@ struct Word {
     text: String,
 }
 
-/// (ai) Lays content out top to bottom, starting a new page whenever the next thing wouldn't fit.
+/// (ai) What a run of content is, for the PDF's tag tree (A11Y-38): the agreement's title, a heading, a paragraph,
+/// or decoration (rules, boxes, colour chips, the randomart, the QR code) that a screen reader skips.
+#[derive(Clone, Copy, PartialEq)]
+enum Role {
+    Heading(u16),
+    Paragraph,
+    Decoration,
+}
+
+/// (ai) Lays content out top to bottom, starting a new page whenever the next thing wouldn't fit. Everything drawn
+/// belongs to the current block, and each block has a role; the tag tree is built from the blocks in order.
 struct Pager {
-    pages: Vec<Vec<Op>>,
+    pages: Vec<Vec<(usize, Op)>>,
     y: f32,
+    blocks: Vec<(Role, String)>,
+    /// (ai) The current block was just started for the next paragraph to join (a title, a step number).
+    leading: bool,
+    /// (ai) Each heading with where it starts (page, y), for the PDF's outline.
+    headings: Vec<(u16, String, usize, f32)>,
 }
 
 impl Pager {
@@ -166,19 +186,42 @@ impl Pager {
         Self {
             pages: vec![Vec::new()],
             y: TOP,
+            blocks: vec![(Role::Decoration, String::new())],
+            leading: false,
+            headings: Vec::new(),
         }
+    }
+
+    /// (ai) Starts a block for what's drawn next (a heading, a label, a decoration).
+    fn start(&mut self, role: Role, text: &str) {
+        if let Role::Heading(level) = role {
+            self.headings
+                .push((level, text.to_string(), self.pages.len() - 1, self.y));
+        }
+        self.blocks.push((role, text.to_string()));
+        self.leading = false;
+    }
+
+    /// (ai) Starts a block that the next paragraph continues (a step number, then its text; the title).
+    fn lead(&mut self, role: Role, text: &str) {
+        self.start(role, text);
+        self.leading = true;
     }
 
     /// (ai) Starts the next thing at the top of a new page (unless the current one is still empty).
     fn new_page(&mut self) {
-        if !self.ops().is_empty() {
+        if !self.pages.last().is_some_and(Vec::is_empty) {
             self.pages.push(Vec::new());
         }
         self.y = TOP;
     }
 
-    fn ops(&mut self) -> &mut Vec<Op> {
-        self.pages.last_mut().expect("(ai) there is always a page")
+    fn push(&mut self, op: Op) {
+        let block = self.blocks.len() - 1;
+        self.pages
+            .last_mut()
+            .expect("(ai) there is always a page")
+            .push((block, op));
     }
 
     fn room(&mut self, height: f32) {
@@ -190,7 +233,7 @@ impl Pager {
 
     fn text(&mut self, x: f32, face: Face, size: f32, colour: Colour, text: &str) {
         let y = self.y + size;
-        self.ops().push(Op::Text {
+        self.push(Op::Text {
             x,
             y,
             face,
@@ -202,6 +245,12 @@ impl Pager {
 
     /// (ai) Wraps words to the width between `left` and `right`; `size` sets the type and the line height.
     fn paragraph(&mut self, words: Vec<Word>, size: f32, left: f32, right: f32) {
+        if self.leading {
+            self.leading = false;
+        } else {
+            let text: Vec<&str> = words.iter().map(|word| word.text.as_str()).collect();
+            self.start(Role::Paragraph, &text.join(" "));
+        }
         let space = Face::Text.width(" ", size);
         let leading = size * 1.45;
         let mut line: Vec<(f32, &Word)> = Vec::new();
@@ -225,8 +274,20 @@ impl Pager {
         }
         for line in lines {
             self.room(leading);
+            // (ai) Words set alike go out as one run with real spaces, so text copied or read aloud from the PDF has
+            // its spaces ("Acme, Inc.", not "Acme,Inc."; A11Y-38).
+            let mut runs: Vec<(f32, Face, Colour, String)> = Vec::new();
             for (x, word) in line {
-                self.text(x, word.face, size, word.colour, &word.text);
+                match runs.last_mut() {
+                    Some((_, face, colour, text)) if *face == word.face && *colour == word.colour => {
+                        text.push(' ');
+                        text.push_str(&word.text);
+                    }
+                    _ => runs.push((x, word.face, word.colour, word.text.clone())),
+                }
+            }
+            for (x, face, colour, text) in runs {
+                self.text(x, face, size, colour, &text);
             }
             self.y += leading;
         }
@@ -348,6 +409,7 @@ fn render_stating(printout: &PrintoutDto, file_bytes: usize) -> laravel::Result<
             let indent = LEFT + section.depth.saturating_sub(1) as f32 * 18.0;
             pager.room(PART_LABEL + BODY * 2.0);
             pager.y += 2.0;
+            pager.start(Role::Paragraph, &format!("Changed by {}", changes.join(", ")));
             pager.text(
                 indent,
                 Face::Strong,
@@ -366,17 +428,51 @@ fn render_stating(printout: &PrintoutDto, file_bytes: usize) -> laravel::Result<
     }
     about_page(&mut pager, printout, file_bytes);
 
-    let mut document = Document::new();
+    // (ai) PDF/UA-1: tagged (headings, paragraphs; decoration marked as such), and viewers show the document's title
+    // rather than its file name (A11Y-38).
+    let configuration = ConfigurationBuilder::new()
+        .with_accessibility_validator(Accessibility::UA1)
+        .finish()
+        .map_err(|problem| laravel::Error::msg(format!("(ai) PDF configuration: {problem:?}")))?;
+    let mut document = Document::new_with(SerializeSettings {
+        configuration,
+        ..SerializeSettings::default()
+    });
     document.set_metadata(metadata(printout));
+    let mut leaves: Vec<Vec<Identifier>> = vec![Vec::new(); pager.blocks.len()];
+    let headings = std::mem::take(&mut pager.headings);
     let total = pager.pages.len();
     for (index, ops) in pager.pages.into_iter().enumerate() {
         let mut page = document.start_page_with(
             PageSettings::from_wh(WIDTH, HEIGHT).ok_or_else(|| laravel::Error::msg("(ai) a page size"))?,
         );
         let mut surface = page.surface();
-        for op in &ops {
+        // (ai) Each stretch of one block's text is one tagged run; rules, boxes and decoration are artifacts.
+        let mut open: Option<usize> = None;
+        for (block, op) in &ops {
+            let decoration = matches!(op, Op::Rect { .. }) || pager.blocks[*block].0 == Role::Decoration;
+            let wanted = (!decoration).then_some(*block);
+            if open != wanted || decoration {
+                if open.is_some() {
+                    surface.end_tagged();
+                }
+                open = None;
+                if let Some(block) = wanted {
+                    leaves[block].push(surface.start_tagged(ContentTag::Span(SpanTag::empty())));
+                    open = Some(block);
+                } else {
+                    surface.start_tagged(ContentTag::Artifact(Artifact::with_kind(ArtifactType::Layout)));
+                }
+            }
             draw(&mut surface, op);
+            if decoration {
+                surface.end_tagged();
+            }
         }
+        if open.is_some() {
+            surface.end_tagged();
+        }
+        surface.start_tagged(ContentTag::Artifact(Artifact::with_kind(ArtifactType::Footer)));
         let size = 7.0;
         let first = format!("{} \u{b7} version {}", printout.title, printout.version);
         let page_number = format!("page {} of {total}", index + 1);
@@ -415,9 +511,49 @@ fn render_stating(printout: &PrintoutDto, file_bytes: usize) -> laravel::Result<
                 text: format!("sha256 {}", printout.fingerprint.hash),
             },
         );
+        surface.end_tagged();
         surface.finish();
         page.finish();
     }
+    // (ai) The tag tree: every block in reading order, as a heading or a paragraph.
+    let mut tree = TagTree::new().with_lang(Some("en".to_string()));
+    for ((role, text), ids) in pager.blocks.iter().zip(leaves) {
+        if ids.is_empty() {
+            continue;
+        }
+        let tag: TagKind = match role {
+            Role::Heading(level) => {
+                Tag::Hn(NonZeroU16::new(*level).unwrap_or(NonZeroU16::MIN), Some(text.clone())).into()
+            }
+            Role::Paragraph | Role::Decoration => Tag::P.into(),
+        };
+        let mut group = TagGroup::new(tag);
+        for id in ids {
+            group.push(id);
+        }
+        tree.push(group);
+    }
+    document.set_tag_tree(tree);
+    // (ai) Bookmarks for the title, each part and each page of the About section (PDF/UA asks for an outline).
+    let mut outline = Outline::new();
+    let mut top: Option<OutlineNode> = None;
+    for (level, text, page, y) in headings {
+        let node = OutlineNode::new(text, XyzDestination::new(page, Point::from_xy(LEFT, y)));
+        if level <= 2 {
+            if let Some(done) = top.take() {
+                outline.push_child(done);
+            }
+            top = Some(node);
+        } else if let Some(parent) = top.as_mut() {
+            parent.push_child(node);
+        } else {
+            outline.push_child(node);
+        }
+    }
+    if let Some(done) = top {
+        outline.push_child(done);
+    }
+    document.set_outline(outline);
     document.embed_file(EmbeddedFile {
         path: printout.text_name.clone(),
         mime_type: MimeType::new("text/plain"),
@@ -462,6 +598,7 @@ fn signature_page(
     seals: &[crate::domains::signing::SealDto],
 ) {
     pager.new_page();
+    pager.start(Role::Heading(2), "Signatures");
     pager.text(LEFT, Face::Strong, 16.0, INK, "Signatures");
     pager.y += 26.0;
     let mut line = words("By signing below, each party agrees to enter into", Face::Text, INK);
@@ -479,6 +616,7 @@ fn signature_page(
             Some(organization) => format!("{} \u{b7} {organization}", signer.party),
             None => signer.party.clone(),
         };
+        pager.start(Role::Paragraph, &party);
         pager.text(LEFT, Face::Strong, 9.0, MUTED, &party);
         pager.y += 16.0;
         pager.text(
@@ -490,7 +628,7 @@ fn signature_page(
         );
         pager.y += 30.0;
         let y = pager.y;
-        pager.ops().push(Op::Rect {
+        pager.push(Op::Rect {
             x: LEFT,
             y,
             w: 260.0,
@@ -530,6 +668,7 @@ fn about_page(pager: &mut Pager, printout: &PrintoutDto, file_bytes: usize) {
     const CHECK: Colour = (87, 83, 78);
     let inner = LEFT + 12.0;
     pager.new_page();
+    pager.start(Role::Heading(2), "About this copy");
     pager.text(LEFT, Face::Strong, 16.0, INK, "About this copy");
     pager.y += 26.0;
     pager.paragraph(
@@ -614,6 +753,7 @@ fn about_page(pager: &mut Pager, printout: &PrintoutDto, file_bytes: usize) {
                 extend(&mut line, words(&side, Face::Text, INK));
                 extend(&mut line, words(&format!(", signed {}", seal.signed_at), Face::Text, INK));
                 pager.room(40.0);
+                pager.lead(Role::Paragraph, &signer.name);
                 pager.text(inner, Face::Text, 9.0, INK, "\u{2022}");
                 pager.paragraph(line, 9.0, inner + 10.0, RIGHT);
                 pager.text(inner + 10.0, Face::Mono, 6.5, MUTED, &format!("key  {}", seal.key));
@@ -702,10 +842,12 @@ fn about_page(pager: &mut Pager, printout: &PrintoutDto, file_bytes: usize) {
         super::CHECKER_SOURCE
     ));
     for (index, step) in steps.iter().enumerate() {
+        pager.lead(Role::Paragraph, step);
         pager.text(inner, Face::Text, 9.0, INK, &format!("{}.", index + 1));
         pager.paragraph(words(step, Face::Text, INK), 9.0, inner + 14.0, steps_right);
         pager.y += 3.0;
     }
+    pager.start(Role::Decoration, "");
     qr(pager, &printout.verify_url, RIGHT - qr_size, qr_top - 4.0, qr_size);
     pager.y = pager.y.max(qr_top + qr_size);
     close_box(pager, top, CHECK);
@@ -716,6 +858,7 @@ fn boxed_heading(pager: &mut Pager, heading: &str, colour: Colour) -> (usize, f3
     pager.room(90.0);
     pager.y += 8.0;
     let start = (pager.pages.len(), pager.y);
+    pager.start(Role::Heading(3), heading);
     pager.text(LEFT + 12.0, Face::Strong, 10.5, colour, heading);
     pager.y += 20.0;
     start
@@ -726,7 +869,7 @@ fn close_box(pager: &mut Pager, (page, top): (usize, f32), colour: Colour) {
     pager.y += 6.0;
     if pager.pages.len() == page {
         let height = pager.y - top;
-        pager.ops().push(Op::Rect {
+        pager.push(Op::Rect {
             x: LEFT,
             y: top,
             w: 3.0,
@@ -741,11 +884,13 @@ fn close_box(pager: &mut Pager, (page, top): (usize, f32), colour: Colour) {
 /// in the app show, so a printed copy can be compared with a screen at a glance.
 fn fingerprint(pager: &mut Pager, fingerprint: &FingerprintDto, left: f32) {
     let top = pager.y;
+    // (ai) The colour chips and randomart are pictures of the hash, not words; the hash itself is read out.
+    pager.start(Role::Decoration, "");
     let (w, h, gap) = (72.0, 15.0, 4.0);
     for (index, swatch) in fingerprint.swatches.iter().enumerate() {
         let x = left + (index % 4) as f32 * (w + gap);
         let y = top + (index / 4) as f32 * (h + gap);
-        pager.ops().push(Op::Rect {
+        pager.push(Op::Rect {
             x,
             y,
             w,
@@ -753,7 +898,7 @@ fn fingerprint(pager: &mut Pager, fingerprint: &FingerprintDto, left: f32) {
             colour: hex(&swatch.color),
         });
         let size = 7.5;
-        pager.ops().push(Op::Text {
+        pager.push(Op::Text {
             x: x + (w - Face::Mono.width(&swatch.hex, size)) / 2.0,
             y: y + 10.5,
             face: Face::Mono,
@@ -763,7 +908,8 @@ fn fingerprint(pager: &mut Pager, fingerprint: &FingerprintDto, left: f32) {
         });
     }
     let hash_y = top + 2.0 * (h + gap);
-    pager.ops().push(Op::Text {
+    pager.start(Role::Paragraph, &format!("sha256 {}", fingerprint.hash));
+    pager.push(Op::Text {
         x: left,
         y: hash_y + 6.5,
         face: Face::Mono,
@@ -774,8 +920,9 @@ fn fingerprint(pager: &mut Pager, fingerprint: &FingerprintDto, left: f32) {
 
     let (size, leading) = (5.8, 6.6);
     let art_left = left + 4.0 * (w + gap) + 8.0;
+    pager.start(Role::Decoration, "");
     for (line, text) in fingerprint.randomart.lines().enumerate() {
-        pager.ops().push(Op::Text {
+        pager.push(Op::Text {
             x: art_left,
             y: top + size + line as f32 * leading,
             face: Face::Mono,
@@ -798,7 +945,7 @@ fn qr(pager: &mut Pager, link: &str, left: f32, top: f32, size: f32) {
     for (index, colour) in code.to_colors().into_iter().enumerate() {
         if colour == qrcode::Color::Dark {
             let (column, row) = (index % width, index / width);
-            pager.ops().push(Op::Rect {
+            pager.push(Op::Rect {
                 x: left + (column + quiet) as f32 * module,
                 y: top + (row + quiet) as f32 * module,
                 w: module + 0.05,
@@ -818,7 +965,7 @@ fn part_label(pager: &mut Pager, label: &str) {
     pager.room(30.0 + BODY * 2.0);
     pager.y += 8.0;
     let y = pager.y;
-    pager.ops().push(Op::Rect {
+    pager.push(Op::Rect {
         x: LEFT,
         y,
         w: RIGHT - LEFT,
@@ -826,6 +973,7 @@ fn part_label(pager: &mut Pager, label: &str) {
         colour: RULE,
     });
     pager.y += 5.0;
+    pager.start(Role::Heading(2), label);
     pager.text(LEFT, Face::Strong, PART_LABEL, MUTED, label);
     pager.y += PART_LABEL + 6.0;
 }
@@ -836,6 +984,7 @@ fn section_text(pager: &mut Pager, section: &SectionDto) {
     match section.kind {
         BlockKind::Title => {
             pager.y += 4.0;
+            pager.lead(Role::Heading(1), &section.text);
             pager.paragraph(words(&section.text, Face::Strong, INK), 14.0, LEFT, RIGHT);
             pager.y += 4.0;
             return;
