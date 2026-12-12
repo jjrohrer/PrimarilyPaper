@@ -745,8 +745,8 @@ export function diffWords(before: string, after: string): WordChange[] {
     const a = tokens(before);
     const b = tokens(after);
     const longest = lcsTable(
-        a.map((token) => token.text),
-        b.map((token) => token.text),
+        a.map((token) => plainQuotes(token.text)),
+        b.map((token) => plainQuotes(token.text)),
     );
     const out: WordChange[] = [];
     const push = (change: WordChange['change'], token: Token) => {
@@ -757,7 +757,7 @@ export function diffWords(before: string, after: string): WordChange[] {
     let i = 0;
     let j = 0;
     while (i < a.length || j < b.length) {
-        if (i < a.length && j < b.length && a[i].text === b[j].text) {
+        if (i < a.length && j < b.length && plainQuotes(a[i].text) === plainQuotes(b[j].text)) {
             push('same', b[j]);
             i++;
             j++;
@@ -768,6 +768,11 @@ export function diffWords(before: string, after: string): WordChange[] {
 }
 
 type Token = { text: string; spaced: boolean };
+
+/** (ai) Curly and straight quotes compare as the same, as `documents::diff` does. */
+function plainQuotes(text: string) {
+    return text.replace(/[\u2018\u2019]/g, "'").replace(/[\u201c\u201d]/g, '"');
+}
 
 /** (ai) Words and punctuation as separate tokens, as `documents::diff` splits them on the server. */
 function tokens(text: string): Token[] {

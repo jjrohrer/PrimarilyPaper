@@ -26,3 +26,9 @@ fn punctuation_added_after_a_word_is_shown_as_added_not_the_word_retyped() {
         "General job advertisements, and hiring anyone who responds to them, are not solicitation."
     );
 }
+
+#[test]
+fn a_straight_apostrophe_matches_a_curly_one() {
+    let words = diff::words("Each party\u{2019}s obligations.", "Each party's obligations.");
+    assert!(words.iter().all(|word| word.change == Change::Same), "{words:?}");
+}

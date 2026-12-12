@@ -50,6 +50,16 @@ pub fn text_of(words: &[WordChangeDto], keep: impl Fn(Change) -> bool) -> String
     out
 }
 
+/// (ai) Curly and straight quotes count as the same: lawyers type straight ones, the standards use curly, and that
+/// alone isn't a change worth flagging.
+fn same(a: &str, b: &str) -> bool {
+    let plain = |text: &str| {
+        text.replace(['\u{2019}', '\u{2018}'], "'")
+            .replace(['\u{201c}', '\u{201d}'], "\"")
+    };
+    a == b || plain(a) == plain(b)
+}
+
 pub fn words(older: &str, newer: &str) -> Vec<WordChangeDto> {
     let old = tokens(older);
     let new = tokens(newer);
@@ -57,7 +67,7 @@ pub fn words(older: &str, newer: &str) -> Vec<WordChangeDto> {
 
     for i in (0..old.len()).rev() {
         for j in (0..new.len()).rev() {
-            longest[i][j] = if old[i].0 == new[j].0 {
+            longest[i][j] = if same(old[i].0, new[j].0) {
                 longest[i + 1][j + 1] + 1
             } else {
                 longest[i + 1][j].max(longest[i][j + 1])
@@ -68,7 +78,7 @@ pub fn words(older: &str, newer: &str) -> Vec<WordChangeDto> {
     let mut changes: Vec<WordChangeDto> = Vec::new();
     let (mut i, mut j) = (0, 0);
     while i < old.len() || j < new.len() {
-        let (change, (word, spaced)) = if i < old.len() && j < new.len() && old[i].0 == new[j].0 {
+        let (change, (word, spaced)) = if i < old.len() && j < new.len() && same(old[i].0, new[j].0) {
             i += 1;
             j += 1;
             (Change::Same, new[j - 1])

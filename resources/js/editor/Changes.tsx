@@ -99,7 +99,8 @@ interface Props {
  * section, and click away saves.
  */
 export function Changes({ changes, sections, locked = false, onChange, onShow }: Props) {
-    const [adding, setAdding] = useState(false);
+    // (ai) A new Change being written when the page last closed comes back open (ED-17).
+    const [adding, setAdding] = useState(() => storedDraft() !== null);
     // (ai) Removing a Change deletes the whole clause; it asks first, like a Cover Page field (lawyer round 4, item 9).
     const [removing, setRemoving] = useState<{ id: string; label: string; section: string } | null>(null);
     const byId = new Map(sections.map((section) => [section.id, section]));
@@ -337,7 +338,7 @@ function ChangeText({
                     <ChangeSpans content={content} sections={sections} link={onShow} />
                 )}
                 <span className="ml-2 text-xs text-ink-3 opacity-0 group-hover:opacity-100">
-                    Click to edit · Type {'{{'} to reference a section
+                    Click to edit · Type @ to link a section
                 </span>
             </div>
             {/* (ai) The only way to the change's text by keyboard, so it reads as an action, not a hint. */}
@@ -365,11 +366,44 @@ function NewChange({
     onCancel: () => void;
     onAdd: (block: Block, summary: string) => void;
 }) {
-    const [target, setTarget] = useState('');
-    const [effect, setEffect] = useState<Effect>('replaces');
-    const [text, setText] = useState('');
+    // (ai) Kept in this browser as it's written, so a reload or a closed tab doesn't lose it; it becomes a real Change
+    // (saved like every other edit) on ⌘Enter, "Add change", or clicking away once it's complete (ED-17).
+    const stored = storedDraft();
+    const [target, setTarget] = useState(stored?.target ?? '');
+    const [effect, setEffect] = useState<Effect>(stored?.effect ?? 'replaces');
+    const [text, setText] = useState(stored?.text ?? '');
     const section = numbered.find((each) => each.id === target);
     const ready = target !== '' && (effect === 'removes' || text.trim() !== '');
+    useEffect(() => {
+        storeDraft(target || text ? { target, effect, text } : null);
+    }, [target, effect, text]);
+    const added = useRef(false);
+    // (ai) Leaving the page also blurs the form: that must keep it for next time, not add it half-saved.
+    const leaving = useRef(false);
+    useEffect(() => {
+        const away = () => (leaving.current = true);
+        window.addEventListener('beforeunload', away);
+        window.addEventListener('pagehide', away);
+        return () => {
+            window.removeEventListener('beforeunload', away);
+            window.removeEventListener('pagehide', away);
+        };
+    }, []);
+    const add = () => {
+        if (!ready || added.current || leaving.current) return;
+        added.current = true;
+        storeDraft(null);
+        onAdd(
+            {
+                id: `change-${crypto.randomUUID().slice(0, 8)}`,
+                kind: 'change',
+                content: effect === 'removes' ? [] : tidy(fromText(text.trim(), pickable(numbered))),
+                children: [],
+                amends: { target, effect },
+            },
+            `Added a change: ${effectWords(effect)} ${sectionName(section)}`,
+        );
+    };
 
     return (
         <Card title="New change" level={3}>
@@ -377,17 +411,19 @@ function NewChange({
                 className="space-y-3"
                 onSubmit={(event) => {
                     event.preventDefault();
-                    if (!ready) return;
-                    onAdd(
-                        {
-                            id: `change-${crypto.randomUUID().slice(0, 8)}`,
-                            kind: 'change',
-                            content: effect === 'removes' ? [] : tidy(fromText(text.trim(), pickable(numbered))),
-                            children: [],
-                            amends: { target, effect },
-                        },
-                        `Added a change: ${effectWords(effect)} ${sectionName(section)}`,
-                    );
+                    add();
+                }}
+                onKeyDown={(event) => {
+                    if (event.key === 'Enter' && (event.metaKey || event.ctrlKey)) {
+                        event.preventDefault();
+                        add();
+                    }
+                }}
+                onBlur={(event) => {
+                    // (ai) Clicking away keeps it, as it does for a clause: complete, it's added; not yet, it waits.
+                    if (event.currentTarget.contains(event.relatedTarget as Node | null)) return;
+                    if (!event.relatedTarget && !document.hasFocus()) return;
+                    window.setTimeout(add, 50);
                 }}
             >
                 <Select
@@ -443,13 +479,26 @@ function NewChange({
                         hint={
                             <>
                                 To refer to another section, write its number in double braces, like {'{{4.3}}'}. Once
-                                added, click the text to edit it, and type {'{{'} to pick a section from a list.
+                                added, click the text to edit it, and type @ to pick a section from a list.
                             </>
                         }
                     />
                 )}
-                <div className="flex justify-end gap-2">
-                    <Button variant="secondary" type="button" onClick={onCancel}>
+                <div className="flex flex-wrap items-center justify-end gap-2">
+                    <p className="mr-auto text-xs text-ink-3">
+                        {ready
+                            ? 'Not added yet: ⌘Enter or clicking away adds it. Kept in this browser until then.'
+                            : 'Kept in this browser until it’s added.'}
+                    </p>
+                    <Button
+                        variant="secondary"
+                        type="button"
+                        onClick={() => {
+                            added.current = true;
+                            storeDraft(null);
+                            onCancel();
+                        }}
+                    >
                         Cancel
                     </Button>
                     <Button type="submit" disabled={!ready}>
@@ -459,4 +508,28 @@ function NewChange({
             </form>
         </Card>
     );
+}
+
+type NewChangeDraft = { target: string; effect: Effect; text: string };
+
+/** (ai) Where a new Change being written is kept in this browser: one per agreement page. */
+function draftKey() {
+    return `new-change:${window.location.pathname}`;
+}
+
+function storedDraft(): NewChangeDraft | null {
+    try {
+        return JSON.parse(window.localStorage.getItem(draftKey()) ?? 'null');
+    } catch {
+        return null;
+    }
+}
+
+function storeDraft(draft: NewChangeDraft | null) {
+    try {
+        if (draft) window.localStorage.setItem(draftKey(), JSON.stringify(draft));
+        else window.localStorage.removeItem(draftKey());
+    } catch {
+        // (ai) Storage refused: the form still works; it just won't survive a reload.
+    }
 }
