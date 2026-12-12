@@ -11,10 +11,11 @@ const tones = {
 type Tone = keyof typeof tones;
 
 /**
- * (ai) The note after an action ("Archived.", "Too many attempts…"), floating at the bottom right so it never pushes
- * the page down or moves the scroll. Confirmations fade after 6 seconds unless hovered or focused; warnings stay until
- * dismissed with ✕, since they say what to do next (A11Y-12). Screen readers hear it through live regions that are
- * always on the page, because some (VoiceOver) ignore a live region that appears with its text already in it.
+ * (ai) The note after an action ("Archived.", "Too many attempts…"), floating at the top right just under the app
+ * bar, where people expect notices (JJ, 2026-12-12), so it never pushes the page down or moves the scroll.
+ * Confirmations fade after 6 seconds unless hovered or focused; warnings stay until dismissed with ✕, since they say
+ * what to do next (A11Y-12). Screen readers hear it through live regions that are always on the page, because some
+ * (VoiceOver) ignore a live region that appears with its text already in it.
  */
 export function Toast({ sample }: { sample?: { text: string; tone: Tone } }) {
     if (sample) return <Note text={sample.text} tone={sample.tone} onClose={() => {}} />;
@@ -58,7 +59,7 @@ function LiveToast() {
                 {spoken?.tone === 'warning' ? spoken.text : ''}
             </div>
             {note && (
-                <div className="pointer-events-none fixed inset-x-4 bottom-6 z-50 flex justify-end sm:inset-x-auto sm:right-6">
+                <div className="pointer-events-none fixed inset-x-4 top-16 z-50 flex justify-end sm:inset-x-auto sm:right-6">
                     <Note text={note.text} tone={note.tone} onClose={() => setNote(null)} onHold={setHeld} />
                 </div>
             )}

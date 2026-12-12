@@ -83,6 +83,10 @@ Severity:
 | A11Y-48 | Medium | 4.1.3 Status Messages, 2.1.2 condition | Editor, Tab to indent (ED-7): after an indent or outdent the clause reopens with the caret at the end. VoiceOver re-reads it and never speaks "Indented…" or "Outdented…", and a second Tab or a Shift+Tab then leaves the clause instead of indenting or outdenting | ✅ Fixed (9d4fa5f) |
 | A11Y-49 | Medium | 2.4.3 Focus Order | Editor: closing a clause (Esc with no changes, or ⌘Enter) leaves focus on `body`. VoiceOver says only the page title, and the user's place is lost | ✅ Fixed (9d4fa5f) |
 | A11Y-50 | Low | 2.4.6 Headings and Labels | Editor: each section's version-history button is named "history", so a list of them is all "history" | ✅ Fixed (9d4fa5f) |
+| A11Y-51 | Medium | 2.4.3 Focus Order, 4.1.3 Status Messages | Signer page: after Sign (or Decline), focus drops to `body` and "You signed as …" isn't announced | Open |
+| A11Y-52 | Medium | 1.4.10 Reflow | Home page: the h1 word "Human-understandable." is 331px wide, so the page scrolls sideways at 320px | Open |
+| A11Y-53 | Low | 2.4.2, 1.3.1 | `/admin/ui`: the AuthCard sample sets the tab title to "Sign in" and adds a second `<main>` | Open |
+| A11Y-54 | Low | best practice | `/admin/users` at phone width: Access and the row buttons start off screen with no cue; emails cut mid-word | Open |
 
 ---
 
@@ -1066,6 +1070,108 @@ Both repeat the hash, which also appears as tagged text. Rules, boxes and the QR
 - The title's history button is "Version history of the title".
 
 **All 50 findings are now fixed.**
+
+## Remaining areas: PDF validator, signed copy, admin pages, phones, 2026-12-12, build `5cb0850`
+
+JJ asked for the untested areas to be covered, skipping emails.
+
+### PDFs: independent PDF/UA-1 check
+
+veraPDF 1.30.4 (`verapdf -f ua1`) **passes all seven PDFs**, freshly downloaded from the current build:
+- version PDFs: CSA, NDA (×2);
+- the reviewer's PDF;
+- signer PDFs for A and for B;
+- the **fully signed copy**. I made one by having A and B both sign "Bypasstest – CSA" (none existed before).
+
+In the signed copy, the Signatures page's names, signing times and seals are tagged text, not artifacts, and read in order.
+
+**Not run:** NVDA or JAWS with Acrobat on Windows. There's no Windows machine here. veraPDF covers the machine-checkable PDF/UA rules; how a Windows reader voices the PDF still needs a person.
+
+### A11Y-51: after Sign or Decline, focus drops to the page and the outcome isn't announced (Medium, 2.4.3 Focus Order, 4.1.3 Status Messages)
+
+**Where:** signer page (`/signatures/{id}`, `Sign.tsx`).
+
+**What happens:** I signed by keyboard as A and as B: Tab to the name field, type, Tab, Space, Tab to Sign, Enter.
+- The form is replaced by "You signed as “A11y Tester B” on Dec 12, 2026… All parties have signed…" (`Outcome`) at the top of the page.
+- Focus is on `body`.
+- The outcome isn't a live region and nothing moves to it, so a screen-reader user hears nothing after pressing Sign. A keyboard user's next Tab starts from the top of the page.
+- "Decline to sign" submits to the same page state ("You declined to sign…"), so it has the same problem. I didn't decline a real request to show it.
+
+**Suggested fix:** when the page comes back with an outcome, focus it, as the review page does after Add proposal. For example: give the `Outcome` paragraph `tabIndex={-1}` and an id, and focus it on load when it was reached by this form's submit. Or put it in a `role="status"` region that's already on the page. Focusing it is better, because it also fixes the keyboard position.
+
+### A11Y-52: the home page scrolls sideways on a 320px phone (Medium, 1.4.10 Reflow)
+
+**Where:** signed-out home page (`/`), iPhone SE (320px) in WebKit and Chromium. 400% zoom of a 1280px window gives the same width.
+
+**What happens:**
+- The h1's last line, "Human-understandable.", is one word at `text-3xl` and needs 331px. The page is 347px wide in a 320px window, so the whole page scrolls sideways.
+- In the screenshot the word is cut off as "Human-understandabl".
+- No other page or orientation scrolls sideways (see "Phones" below).
+
+**Suggested fix:**
+- a smaller base size for the h1 (`text-2xl sm:text-3xl`), or
+- `hyphens-auto` with `lang="en"` (already set), or `[overflow-wrap:anywhere]` on the h1.
+
+The home-page session owns this page.
+
+### A11Y-53: the design-language page is titled "Sign in" and has two `<main>` landmarks (Low, 2.4.2 Page Titled, 1.3.1)
+
+**Where:** `/admin/ui` (`Showcase.tsx`). I tested it on local Herd with a local admin account, because the preview test accounts aren't admins.
+
+**What happens:** the AuthCard sample renders the real `AuthCard`, which:
+- sets `<Head title="Sign in">`, so the tab reads "Sign in – …" instead of "Design language";
+- renders its own `<main>`, so axe reports `landmark-no-duplicate-main`, `landmark-main-is-top-level` and `landmark-unique`.
+
+**Suggested fix:** let the showcase render AuthCard without `Head` and with a `div` in place of `main`, for example with a `sample` prop.
+
+### A11Y-54: Admin → Users at phone width hides each row's controls off to the right (Low, best practice; data tables are a 1.4.10 exception)
+
+**Where:** `/admin/users` at 320px, or at 200% text on a 1280px window.
+
+**What happens:** the table scrolls sideways inside its card, which is allowed for a data table. But:
+- "Access", "Make admin" and "Disable" start out of view, with no visual sign that there's more;
+- email addresses are cut mid-word at the card edge.
+
+Keyboard users are fine: Tab scrolls the buttons into view.
+
+**Suggested fix:** do what A11Y-9 did for the team table, and stack each row at narrow widths. Or at least wrap emails with `break-all`.
+
+### Phones (emulated)
+
+No iOS Simulator is installed, so I ran WebKit with iPhone SE and iPhone 15 Pro Max profiles, and Chromium with a Pixel 7 profile (touch, mobile viewport), in **portrait and landscape**.
+
+**Pages (14):**
+- **A:** inbox, agreements, templates, editor, versions, signatures, signer page, verify, profile, teams, signed copy.
+- **B:** review page.
+- **Signed out:** home, login, register.
+
+**Results:**
+- **Sideways scroll:** none, apart from A11Y-52.
+- **Target size (2.5.8):** no control under 24px that's also closer than 24px to another control. Inline text links are excused.
+- **iOS zoom-on-focus:** no field's text is under 16px, so iOS won't zoom in when a field gets focus.
+- **Sticky and fixed bars:** none covers more than 25% of a landscape screen, including the signer page's reading bar.
+
+**Not done:** VoiceOver on a real iPhone and TalkBack on Android. Those need a device in hand.
+
+### Admin pages (local Herd, admin account)
+
+I checked 6 pages: users, design language, editor mockup, agreement mockup, explainers mockup, and emails, with axe, Tab order, 320px reflow and 200% text.
+- Apart from A11Y-53 and A11Y-54, axe is clean on users, the editor mockup and the agreement mockup.
+- The emails page wasn't looked at closely, because emails are skipped.
+- The design-language page's colour swatches show hex labels at under 4.5:1 on some swatch colours. These are colour samples, so I'm not counting them as a finding.
+
+### For information: explainer pictures (out of scope as agreed)
+
+The header puts explainer illustrations out of scope. These came up while checking the "How does this work?" carousel on `/templates`, the agreements list and the editor. JJ decides whether any are worth doing:
+- **Contrast:**
+  - "Like software": `[cover]` in the code sample is 1.6:1, so it's effectively invisible.
+  - "Pages to read": the "✓ Identical to the published Common Paper text" pill is white on green at 3.0:1.
+  - "Blanks": the field-name labels ("Provider", "Customer"…, `opacity-70`) are 3.6 to 4.25:1.
+- **UI bug:** on "Pages to read", the "Changes" tag sits on top of the "Cover" tag, which shows only as "Cove" at every width.
+- **Text-only enlargement:** at 200% text on a 1280px window, the "Layers" picture covers the first letters of "Bottom: Standard Terms…" in the column beside it. Page zoom (⌘+) is fine, because the layout stacks.
+- **Carousel UI:**
+  - The "1 of 5" position dots use `aria-label` on a plain `span`, which screen readers ignore. The selected radio already says which picture is showing, so nothing is lost.
+  - "Layers" says "Hover to pull the layers apart". Keyboard focus also works, but the words mention only the mouse.
 
 ---
 

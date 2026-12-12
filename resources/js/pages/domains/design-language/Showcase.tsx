@@ -517,7 +517,7 @@ export default function Showcase({ fingerprint }: { fingerprint: Fingerprint }) 
             </Entry>
             <Entry
                 name="Toast"
-                use="The note after an action, at the bottom right. Success fades after 4 s, warnings after 8 s."
+                use="The note after an action, at the top right under the app bar. Success fades after 4 s, warnings after 8 s."
             >
                 <div className="space-y-2">
                     <Toast sample={{ text: 'Archived.', tone: 'success' }} />
