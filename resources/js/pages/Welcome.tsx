@@ -52,6 +52,9 @@ export default function Welcome({ sample_clause, fingerprint, altered_clause, al
                         <a href="#how-it-works" className="hover:text-ink">
                             How it works
                         </a>
+                        <a href="#pricing" className="hover:text-ink">
+                            Pricing
+                        </a>
                         <Link href="/verify" className="hover:text-ink">
                             Verify a copy
                         </Link>
@@ -277,6 +280,40 @@ export default function Welcome({ sample_clause, fingerprint, altered_clause, al
                     </div>
                 </section>
 
+                <section id="pricing" className="mx-auto max-w-4xl scroll-mt-4 px-4 pt-20 sm:px-6">
+                    <BigHeading lead="Simple pricing." accent="Free to start." />
+                    <div className="mt-10 grid gap-4 sm:grid-cols-2">
+                        <Plan
+                            name="Free"
+                            price="$0"
+                            note="for your first 5 agreements"
+                            lines={[
+                                'Every standard form, or your own contract',
+                                'Review and signing by link',
+                                'Verified copies with a fingerprint on every page',
+                            ]}
+                        />
+                        <Plan
+                            name="Unlimited"
+                            price="$10"
+                            note="per month, after your first 5"
+                            lines={['Everything in Free', 'As many agreements as you need', 'Cancel any time']}
+                        />
+                    </div>
+                    <p className="mt-6 text-center text-ink-2">
+                        The people you sign with never pay, and don&apos;t need an account to review or sign.
+                    </p>
+                    <p className="mt-1 text-center text-sm text-ink-3">
+                        An agreement counts when you send it for signature. Everything is free during the preview; paid
+                        plans start when billing launches.
+                    </p>
+                    <div className="mt-6 flex justify-center">
+                        <LinkButton href={start} size="large">
+                            Start free
+                        </LinkButton>
+                    </div>
+                </section>
+
                 <div className="px-4 sm:px-6">
                     <Payoff scenario={example} href={formLink(example.slug)} />
                 </div>
@@ -396,6 +433,28 @@ function BigHeading({ lead, accent }: { lead: string; accent: string }) {
         <h2 className="mx-auto max-w-4xl text-center text-3xl font-semibold tracking-tight text-balance sm:text-4xl lg:text-5xl">
             {lead} <span className="text-accent">{accent}</span>
         </h2>
+    );
+}
+
+function Plan({ name, price, note, lines }: { name: string; price: string; note: string; lines: string[] }) {
+    return (
+        <div className="rounded-lg border border-line bg-surface p-6">
+            <h3 className="text-lg font-semibold">{name}</h3>
+            <p className="mt-2">
+                <span className="text-4xl font-semibold tracking-tight">{price}</span>{' '}
+                <span className="text-ink-2">{note}</span>
+            </p>
+            <ul className="mt-4 space-y-1.5 text-sm text-ink-2">
+                {lines.map((line) => (
+                    <li key={line} className="flex gap-2">
+                        <span aria-hidden className="font-semibold text-success-ink">
+                            +
+                        </span>
+                        {line}
+                    </li>
+                ))}
+            </ul>
+        </div>
     );
 }
 
