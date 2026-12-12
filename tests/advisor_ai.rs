@@ -86,6 +86,11 @@ async fn an_advisor_suggests_changes_without_being_asked_to_sign_and_sees_only_t
         inbox::status::recent(&dana, 10).await?[0].title,
         "Your advice on Acme CSA"
     );
+    app.get("/agreements")
+        .acting_as(&dana)
+        .await
+        .assert_inertia()
+        .equals("to_review.0.advisor", true);
 
     app.get(&page)
         .acting_as(&started.user)
