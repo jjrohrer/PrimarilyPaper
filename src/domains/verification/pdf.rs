@@ -245,12 +245,37 @@ impl Pager {
 
     /// (ai) Wraps words to the width between `left` and `right`; `size` sets the type and the line height.
     fn paragraph(&mut self, words: Vec<Word>, size: f32, left: f32, right: f32) {
-        if self.leading {
-            self.leading = false;
-        } else {
-            let text: Vec<&str> = words.iter().map(|word| word.text.as_str()).collect();
-            self.start(Role::Paragraph, &text.join(" "));
-        }
+        self.headed_paragraph(words, None, size, left, right);
+    }
+
+    /// (ai) A paragraph whose first `heading.1` words are a section's number and title ("4. Confidentiality."): they
+    /// are tagged as a heading of level `heading.0` and the rest as a paragraph, though they share a line, so a
+    /// screen reader can move section by section (A11Y-38 follow-up).
+    fn headed_paragraph(&mut self, words: Vec<Word>, heading: Option<(u16, usize)>, size: f32, left: f32, right: f32) {
+        let joined = |from: usize, to: usize| {
+            words[from.min(words.len())..to.min(words.len())]
+                .iter()
+                .map(|word| word.text.as_str())
+                .collect::<Vec<_>>()
+                .join(" ")
+        };
+        let body_from = match heading {
+            Some((level, count)) => {
+                self.leading = false;
+                self.start(Role::Heading(level), joined(0, count).trim_end_matches('.'));
+                Some(count)
+            }
+            None => {
+                if self.leading {
+                    self.leading = false;
+                } else {
+                    self.start(Role::Paragraph, &joined(0, words.len()));
+                }
+                None
+            }
+        };
+        let body_text = body_from.map(|from| joined(from, words.len()));
+        let mut body_started = false;
         let space = Face::Text.width(" ", size);
         let leading = size * 1.45;
         let mut line: Vec<(f32, &Word)> = Vec::new();
@@ -265,6 +290,7 @@ impl Pager {
             line.push((x, word));
             x += width + space;
         }
+        let mut index = 0;
         if !line.is_empty() {
             lines.push(line);
         }
@@ -276,17 +302,25 @@ impl Pager {
             self.room(leading);
             // (ai) Words set alike go out as one run with real spaces, so text copied or read aloud from the PDF has
             // its spaces ("Acme, Inc.", not "Acme,Inc."; A11Y-38).
-            let mut runs: Vec<(f32, Face, Colour, String)> = Vec::new();
+            let mut runs: Vec<(f32, Face, Colour, String, bool)> = Vec::new();
             for (x, word) in line {
+                let body = body_from.is_some_and(|from| index >= from);
+                index += 1;
                 match runs.last_mut() {
-                    Some((_, face, colour, text)) if *face == word.face && *colour == word.colour => {
+                    Some((_, face, colour, text, in_body))
+                        if *face == word.face && *colour == word.colour && *in_body == body =>
+                    {
                         text.push(' ');
                         text.push_str(&word.text);
                     }
-                    _ => runs.push((x, word.face, word.colour, word.text.clone())),
+                    _ => runs.push((x, word.face, word.colour, word.text.clone(), body)),
                 }
             }
-            for (x, face, colour, text) in runs {
+            for (x, face, colour, text, body) in runs {
+                if body && !body_started {
+                    body_started = true;
+                    self.start(Role::Paragraph, body_text.as_deref().unwrap_or(""));
+                }
                 self.text(x, face, size, colour, &text);
             }
             self.y += leading;
@@ -391,7 +425,7 @@ fn render_stating(printout: &PrintoutDto, file_bytes: usize) -> laravel::Result<
     for section in &printout.sections {
         let next = match section.kind {
             BlockKind::Field => "COVER PAGE",
-            BlockKind::Change if section.amends.is_some() => "CHANGES",
+            BlockKind::Change => "CHANGES",
             BlockKind::Clause if section.depth <= 1 => {
                 if standard {
                     "STANDARD TERMS"
@@ -538,6 +572,10 @@ fn render_stating(printout: &PrintoutDto, file_bytes: usize) -> laravel::Result<
     let mut outline = Outline::new();
     let mut top: Option<OutlineNode> = None;
     for (level, text, page, y) in headings {
+        // (ai) Sub-section headings are tagged for screen readers, but bookmarks stop at top-level sections.
+        if level > 3 {
+            continue;
+        }
         let node = OutlineNode::new(text, XyzDestination::new(page, Point::from_xy(LEFT, y)));
         if level <= 2 {
             if let Some(done) = top.take() {
@@ -987,6 +1025,7 @@ fn part_label(pager: &mut Pager, label: &str) {
 fn section_text(pager: &mut Pager, section: &SectionDto) {
     let indent = LEFT + section.depth.saturating_sub(1) as f32 * 18.0;
     let mut line = Vec::new();
+    let mut headed = None;
     match section.kind {
         BlockKind::Title => {
             pager.y += 4.0;
@@ -1007,13 +1046,24 @@ fn section_text(pager: &mut Pager, section: &SectionDto) {
                 line.extend(words(&section.text, Face::Text, INK));
             }
         }
-        BlockKind::Change if section.amends.is_some() => {
+        BlockKind::Change => {
             // (ai) The hashed text introduces the Changes with this sentence; print it, so every signed word shows.
             if section.label.as_deref() == Some("Change 1") {
                 pager.paragraph(words(CHANGES_INTRO, Face::Text, INK), BODY, indent, RIGHT);
                 pager.y += 5.0;
             }
-            let amends = section.amends.as_ref().expect("(ai) checked above");
+            // (ai) A published Change since deleted: "Change 2. [Deleted]", as in the signed text.
+            let Some(amends) = section.amends.as_ref() else {
+                line.extend(words(
+                    &format!("{}.", section.label.as_deref().unwrap_or("Change")),
+                    Face::Strong,
+                    INK,
+                ));
+                line.extend(words(&section.text, Face::Text, MUTED));
+                pager.paragraph(line, BODY, indent, RIGHT);
+                pager.y += 5.0;
+                return;
+            };
             let effect = match amends.effect {
                 Effect::Replaces => "replaces",
                 Effect::AddsTo => "adds to",
@@ -1029,6 +1079,10 @@ fn section_text(pager: &mut Pager, section: &SectionDto) {
             }
             if let Some(heading) = &section.heading {
                 line.extend(words(&format!("{heading}."), Face::Strong, INK));
+                // (ai) A titled section's number and title are its heading: H3 at the top level, H4 below it, and so
+                // on (the title is H1 and the parts H2).
+                let level = (section.depth as u16 + 2).min(6);
+                headed = Some((level, line.len()));
             }
             let text: String = section
                 .spans
@@ -1041,7 +1095,7 @@ fn section_text(pager: &mut Pager, section: &SectionDto) {
             line.extend(words(&text, Face::Text, INK));
         }
     }
-    pager.paragraph(line, BODY, indent, RIGHT);
+    pager.headed_paragraph(line, headed, BODY, indent, RIGHT);
     pager.y += 5.0;
 }
 
