@@ -69,13 +69,15 @@ Severity:
 | A11Y-34 | Medium | 1.4.10 Reflow, UI bug | The fingerprint badge's details panel runs off the left edge of the screen: signer page at every width, printout on phones, suggestions page at 400% | ✅ Fixed (2caaee6) |
 | A11Y-35 | Low | UI bug | Copy boxes: long text runs underneath the "Copy" button at widths up to 768px and at 200% zoom or text size (AI reviews, Profile) | ✅ Fixed (2caaee6) |
 | A11Y-36 | Medium | 2.4.3 Focus Order | Buttons that swap in an inline form drop focus to `body`: "Change email" and its Cancel; "Decline to sign" and its Back | ✅ Fixed (2caaee6) |
-| A11Y-37 | Medium | 4.1.3 Status Messages | Verify: the result of checking a PDF ("Verified with warnings…", "Not found", "…can't be checked") is not announced, and focus stays on the file picker | Open (9798ab7) |
+| A11Y-37 | Medium | 4.1.3 Status Messages | Verify: the result of checking a PDF ("Verified with warnings…", "Not found", "…can't be checked") is not announced, and focus stays on the file picker | ✅ Fixed (5afbfe9); see A11Y-44 |
 | A11Y-38 | Medium | 1.3.1, 1.3.2, 2.4.2 (PDF) | The PDFs are untagged (no structure tree, no headings), don't show their title, and their extracted text has broken spacing ("Acme A11y,Inc.", "Globex T estingLLC") | Open (9798ab7) |
-| A11Y-39 | Low | 2.4.1, 2.4.5, best practice | The 404 and 403 pages are bare "404 Not Found" text: no heading, no header and no link back | Open (9798ab7) |
-| A11Y-40 | Medium | 2.2.1 Timing Adjustable | Sessions end after 120 minutes idle with no warning. The next save sends you to the login page, loses what you typed and says nothing about why | Open (9798ab7) |
+| A11Y-39 | Low | 2.4.1, 2.4.5, best practice | The 404 and 403 pages are bare "404 Not Found" text: no heading, no header and no link back | ✅ Fixed (5afbfe9) |
+| A11Y-40 | Medium | 2.2.1 Timing Adjustable | Sessions end after 120 minutes idle with no warning. The next save sends you to the login page, loses what you typed and says nothing about why | ✅ Fixed (0710395); see A11Y-45 |
 | A11Y-41 | Low | best practice (2.1.1 effort) | Review page: one "Propose a change to …" button per clause (129 on a Cloud Service Agreement, 21 on an NDA), so a keyboard user presses Tab 173 times to reach "Your answer", with no shortcut to it | ✅ Fixed (e250817) |
 | A11Y-42 | Low | best practice | VoiceOver reads every clause heading in pieces: "heading level 4 1.3 level 3 level 3 User Accounts level 3 . level 3 4 items" | ✅ Fixed (e250817) |
 | A11Y-43 | Medium | 2.4.3 Focus Order, 2.1.1 Keyboard | Fingerprint badge: Tab from the badge moves to "Verify a copy" inside its panel, the panel closes on blur, and focus drops to `body`. The link can't be reached by keyboard. Every page with a badge | ✅ Fixed (e250817) |
+| A11Y-44 | Medium | UI bug, 4.1.3 Status Messages | Verify: while its checks run, the result shows, and is announced, as "Not found" and then "Verified with warnings" before the real verdict, "Verified". On a slow connection a screen reader speaks all three | Open (0710395) |
+| A11Y-45 | Medium | 2.4.3 Focus Order | Session warning: "Stay signed in" or Escape closes the dialog and drops focus to `body`, not back to the field you were typing in. Also "about 1 minutes" | Open (0710395) |
 
 ---
 
@@ -773,6 +775,72 @@ All four are fixed.
 - **A11Y-41 ("Go to your answer").** The link is tab stop 8 on the CSA review page, so it comes before the 129 "Propose a change" buttons. Enter moves focus to the "Your answer" card, which is visible, and the next Tab goes to its first field. axe finds no problems on the review page.
 
 A11Y-37 to 40 are still open.
+
+## Re-check of A11Y-37, 39 and 40, 2026-12-12, commits `5afbfe9` and `0710395`
+
+### A11Y-39 is fixed
+
+The error pages now use the normal page frame:
+- the site header and skip link;
+- "Error 404" above an h1, "Page not found";
+- a line of explanation;
+- a way back: "Go to the home page" when signed out, or the Agreements link when signed in;
+- the page title "Page not found · Error 404 – PrincipallyPaper".
+
+Checked signed out and as A on `/no-such-page-xyz`, as A on a missing agreement, and as B on one of A's agreements. B gets a 404, not a 403, so it doesn't reveal that the agreement exists. axe finds no problems on any of them.
+
+### A11Y-37 is fixed
+
+The "Check a PDF" result sits in a `role="status"` region that is on the page, empty, before any file is chosen. With VoiceOver and Chrome on a normal connection:
+- a signed PDF is read as "Verified Verified: this is the exact file issued for version 1.0. …";
+- a PDF with no attached text is read as "“bogus.pdf” has no attached text, so it can't be checked this way. …".
+
+Focus stays on the file picker. axe finds no problems.
+
+### A11Y-44: Verify shows and speaks wrong verdicts before the real one
+
+The PDF check runs three steps: reading the file, then `/verify/diagnose`, then `/verify/pdf/{sha}`. The status region shows each step's answer as it arrives:
+
+| Time after choosing the file | Shown in the status region |
+|---|---|
+| 47–66ms | "Not found. This isn't a version of any agreement we can find." |
+| 171–188ms | "Verified with warnings. The words are genuine…" |
+| 256–277ms | "Verified: this is the exact file issued…" |
+
+On a normal connection VoiceOver reads only the last one. With a 2-second delay on each request, standing in for a slow connection, VoiceOver spoke all three: "Not found… What to do next • Ask the person who sent it…", then "Verified with warnings…", then "Verified…".
+
+A sighted user on that connection sees a red "Not found" for about 2 seconds. That's wrong, and alarming on a page whose whole job is to say whether a contract is genuine.
+
+Fix: while the checks run, show and announce one line, "Checking “{file}”…". Fill in the verdict only when every check has finished, or failed, so the region changes once.
+
+### A11Y-40 is fixed
+
+The idle limit stays at 120 minutes, but the user is now warned in time and can extend it, which is what 2.2.1 asks for. Checked on the preview with Playwright's fake clock, on the CSA editor with focus in the "Provider" field:
+- at 117 minutes there's no dialog;
+- at 118.5 minutes the dialog "You'll be signed out soon" opens. It has a name and a heading, "…signed out in about 2 minutes", and a "Stay signed in" button. axe finds no problems.
+- "Stay signed in" sends `GET /session` (200) and closes the dialog. The next warning comes 118 minutes later.
+- Escape also renews it (`GET /session`, 200).
+- With no answer, at 120 minutes the dialog becomes "You've been signed out… Changes that were saved automatically are kept." with "Sign in again".
+- With the session cookie removed, "Sign in again" goes to `/login`, and signing in returns to the editor.
+
+That the server really extends the session wasn't checked: that would mean waiting two real hours.
+
+### A11Y-45: closing the session warning loses focus
+
+After "Stay signed in" or Escape, focus is on `body`. The user was typing in "Provider" when the warning appeared, and has to find their place again. That's the same pattern as A11Y-2, A11Y-29 and A11Y-36.
+
+Smaller points:
+- with less than 90 seconds left the text says "about 1 minutes";
+- focus lands on the dialog's ✕ rather than on "Stay signed in", which is the one thing the user needs to do.
+
+Fix:
+- remember `document.activeElement` when the warning opens, and focus it again when it closes, whether by the button or by Escape;
+- put initial focus on "Stay signed in";
+- write "about 1 minute" in the singular.
+
+### Not re-checked yet
+
+A11Y-38 (the PDFs) has no fix yet.
 
 ---
 

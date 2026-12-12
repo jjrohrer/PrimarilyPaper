@@ -8,6 +8,7 @@ import { Decoration, DecorationSet, type EditorView } from '@tiptap/pm/view';
 import { EditorContent, NodeViewWrapper, ReactNodeViewRenderer, useEditor, type NodeViewProps } from '@tiptap/react';
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { MenuItem, ToolButton } from '../ui';
+import { releaseKeys } from './keyBuffer';
 import { useKeeper } from './workingCopy';
 
 /**
@@ -161,6 +162,18 @@ export function ClauseEditor({
             keepTyping(fromDoc(editor.getJSON()));
         },
         onSelectionUpdate: () => detectQuery(),
+        // (ai) Keys pressed while the clause was opening are applied now, where the click put the cursor (ED-3/4).
+        onFocus: ({ editor }) => {
+            const keys = releaseKeys();
+            if (keys.length === 0) return;
+            for (const key of keys) {
+                const { from, empty } = editor.state.selection;
+                if (key.kind === 'all') editor.commands.selectAll();
+                else if (key.kind === 'text') editor.commands.insertContent({ type: 'text', text: key.text });
+                else if (!empty) editor.commands.deleteSelection();
+                else if (from > 1) editor.commands.deleteRange({ from: from - 1, to: from });
+            }
+        },
         onBlur: ({ event }) => {
             if (finished.current) return;
             if (box.current && event.relatedTarget instanceof window.Node && box.current.contains(event.relatedTarget))
@@ -217,7 +230,11 @@ export function ClauseEditor({
 
     // (ai) Opening on the heading (it was clicked, or "Add heading" was chosen) puts the cursor at its end.
     useEffect(() => {
-        if (startAt === 'heading') focusHeading('end');
+        if (startAt !== 'heading') return;
+        focusHeading('end');
+        for (const key of releaseKeys()) {
+            if (key.kind === 'text') document.execCommand('insertText', false, key.text);
+        }
         // eslint-disable-next-line react-hooks/exhaustive-deps
     }, []);
 

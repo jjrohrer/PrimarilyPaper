@@ -14,7 +14,13 @@ import { StandardAgreement } from '../../../editor/StandardAgreement';
 import { TermIssues, type DefinedTerm, type TermIssue } from '../../../editor/TermIssues';
 import { ExplainerCarousel } from '../../../explainers/ExplainerCarousel';
 import { Button, Callout, CopyBox, LinkButton, Page } from '../../../ui';
-import { KeeperProvider, useWorkingCopy, type WorkingEdit } from '../../../editor/workingCopy';
+import {
+    KeeperProvider,
+    typingKey,
+    useWorkingCopy,
+    type TypingState,
+    type WorkingEdit,
+} from '../../../editor/workingCopy';
 import type { Section } from '../../../ui';
 
 interface EditorProps {
@@ -77,6 +83,12 @@ export default function Edit({
     const base = useRef(editor.version_id);
     const pending = useRef<{ blocks: Block[]; summaries: string[] } | null>(null);
     const inFlight = useRef(false);
+    // (ai) A draft save that didn't reach the server (offline, or a server error) is kept, retried, and copied to this
+    // browser so a reload doesn't lose it; the status says so until it's through (editor review ED-1/2/5).
+    const [offline, setOffline] = useState(false);
+    const failing = useRef(false);
+    const [typing, setTyping] = useState<TypingState>('idle');
+    const unsavedKey = `editor-unsaved:${editor.id}`;
     const historyRef = useRef(historyFor);
     historyRef.current = historyFor;
     // (ai) The Cover Page fields are edited in their own panel; the block editor gets the rest of the tree, and each
@@ -115,6 +127,21 @@ export default function Edit({
         const sent = JSON.stringify(blocks);
         const expected = canonical(blocks);
         setState({ kind: 'saving' });
+        let failed = false;
+        const keep = () => {
+            failed = true;
+            failing.current = true;
+            // (ai) Newer changes made meanwhile are a whole tree too, so they win; their summaries follow these.
+            pending.current = pending.current
+                ? { blocks: pending.current.blocks, summaries: [...summaries, ...pending.current.summaries] }
+                : { blocks, summaries };
+            try {
+                window.localStorage.setItem(unsavedKey, JSON.stringify({ base: sentFrom, ...pending.current }));
+            } catch {
+                // (ai) Storage refused: the warning on screen still says it isn't saved.
+            }
+            setOffline(true);
+        };
 
         router.post(
             `/agreements/${editor.id}/drafts`,
@@ -130,7 +157,23 @@ export default function Edit({
                 preserveScroll: true,
                 preserveState: true,
                 only: historyRef.current ? ['editor', 'history'] : ['editor'],
+                onNetworkError: () => {
+                    keep();
+                    return false;
+                },
+                onHttpException: (response) => {
+                    if (response.status < 500) return;
+                    keep();
+                    return false;
+                },
                 onSuccess: (page) => {
+                    failing.current = false;
+                    setOffline(false);
+                    try {
+                        window.localStorage.removeItem(unsavedKey);
+                    } catch {
+                        // (ai) Nothing to clear.
+                    }
                     const saved = page.props.editor as EditorProps;
                     // (ai) A refused save leaves the server's newest tree different from the one this tab sent
                     // (someone else saved first, or the tree was invalid), so compare trees, not version numbers.
@@ -154,13 +197,26 @@ export default function Edit({
                 onError: () => setState({ kind: 'refused', message: 'Not saved: please try again.' }),
                 onFinish: () => {
                     inFlight.current = false;
-                    flush();
+                    if (!failed) flush();
                 },
             },
         );
     };
 
-    const keeper = useWorkingCopy(editor.id, () => base.current);
+    const flushRef = useRef(flush);
+    flushRef.current = flush;
+    // (ai) Back online, or every ten seconds while failing: send what's waiting.
+    useEffect(() => {
+        const retry = () => failing.current && flushRef.current();
+        window.addEventListener('online', retry);
+        const every = window.setInterval(retry, 10000);
+        return () => {
+            window.removeEventListener('online', retry);
+            window.clearInterval(every);
+        };
+    }, []);
+
+    const keeper = useWorkingCopy(editor.id, () => base.current, setTyping);
     const rebuildAfterSave = useRef(false);
     // (ai) What became of typing kept from last time: put back as a draft (with an undo), or shown to copy when the
     // agreement changed since and putting it back could overwrite someone's work.
@@ -168,6 +224,31 @@ export default function Edit({
         { kind: 'restored'; from: string; copy: WorkingCopy } | { kind: 'stale'; copy: WorkingCopy } | null
     >(null);
     const recoveredOnce = useRef(false);
+    // (ai) Changes this browser kept because the server never got them (the page was reloaded while offline): saved
+    // now when the agreement hasn't changed since, else reported rather than overwriting newer work.
+    const [restoredLocal, setRestoredLocal] = useState<'saved' | 'stale' | null>(null);
+    useEffect(() => {
+        let draft: { base: string; blocks: Block[]; summaries: string[] } | null = null;
+        let typed: { base: string; blockId: string; edit: WorkingEdit } | null = null;
+        try {
+            draft = JSON.parse(window.localStorage.getItem(unsavedKey) ?? 'null');
+            typed = JSON.parse(window.localStorage.getItem(typingKey(editor.id)) ?? 'null');
+            window.localStorage.removeItem(unsavedKey);
+            window.localStorage.removeItem(typingKey(editor.id));
+        } catch {
+            return;
+        }
+        if (!draft && !typed) return;
+        const from = draft?.base ?? typed?.base;
+        if (from !== editor.version_id) return setRestoredLocal('stale');
+        let blocks = draft?.blocks ?? editor.blocks;
+        if (typed && findBlock(blocks, typed.blockId)) blocks = replaceBlock(blocks, typed.blockId, typed.edit);
+        rebuildAfterSave.current = true;
+        save(blocks, 'Saved changes made while offline');
+        setRestoredLocal('saved');
+        // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, []);
+
     useEffect(() => {
         if (recoveredOnce.current || !working_copy) return;
         recoveredOnce.current = true;
@@ -236,10 +317,19 @@ export default function Edit({
                                 {editor.published ? 'Publish changes…' : 'Publish…'}
                             </LinkButton>
                         </div>
-                        <SaveStatus state={state} />
+                        <SaveStatus state={state} offline={offline || typing === 'failed'} typing={typing} />
                     </div>
                 }
             >
+                {restoredLocal && (
+                    <p
+                        className={`mb-4 rounded-md px-4 py-3 text-sm ring-1 ${restoredLocal === 'saved' ? 'bg-success-soft text-success-ink ring-success-line' : 'bg-warning-soft text-warning-ink ring-warning-line'}`}
+                    >
+                        {restoredLocal === 'saved'
+                            ? 'Changes you made while offline were kept in this browser and are now saved.'
+                            : 'Changes you made while offline couldn’t be saved: the agreement changed since.'}
+                    </p>
+                )}
                 {recovered?.kind === 'restored' && (
                     <div className="mb-4">
                         <Callout tone="success" title="Recovered your unsaved typing">
@@ -385,20 +475,31 @@ function replaceBlock(blocks: Block[], id: string, edit: WorkingEdit): Block[] {
     );
 }
 
-function SaveStatus({ state }: { state: SaveState }) {
-    // (ai) No draft numbers here: authors care that it's saved, and whether there's anything unpublished.
+function SaveStatus({ state, offline, typing }: { state: SaveState; offline: boolean; typing: TypingState }) {
+    // (ai) No draft numbers here: authors care that it's saved, and whether there's anything unpublished. It never
+    // says "Saved" unless the server has the text: typing in an open section counts once it's been kept (ED-2/5).
+    if (offline) {
+        return (
+            <p aria-live="polite" className="max-w-xs text-right text-xs font-medium text-danger-ink">
+                Not saved: you&apos;re offline or the server didn&apos;t answer. Keep this tab open; it saves when the
+                connection is back.
+            </p>
+        );
+    }
     const opened =
         state.kind === 'opened' && state.published && state.version === `${state.published}.0`
             ? `Published ${state.published} · No unpublished changes`
             : 'Unpublished changes';
     const text =
-        state.kind === 'opened'
-            ? opened
-            : state.kind === 'saving'
+        state.kind === 'refused'
+            ? state.message
+            : state.kind === 'saving' || typing === 'pending'
               ? 'Saving…'
               : state.kind === 'saved'
                 ? 'Saved · Visible to your team until published'
-                : state.message;
+                : typing === 'kept'
+                  ? 'Saved'
+                  : opened;
 
     return (
         <p

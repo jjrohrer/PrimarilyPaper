@@ -2,6 +2,7 @@ import { usePage } from '@inertiajs/react';
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type Dispatch, type SetStateAction } from 'react';
 
 import { changedWords, ClauseEditor, diffWords, shortcut, type Move, type Span, type Start } from './ClauseEditor';
+import { holdKeys } from './keyBuffer';
 import {
     Badge,
     Button,
@@ -727,6 +728,7 @@ function BlockRow({ block, ...props }: ListProps & { block: Block }) {
                             numbers={numbers}
                             terms={terms}
                             onEdit={(position) => {
+                                holdKeys();
                                 startAt.current[block.id] = position;
                                 select(block.id);
                                 if (editing) queueEdit(block.id);
