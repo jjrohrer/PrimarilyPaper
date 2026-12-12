@@ -280,6 +280,48 @@ export function AgreementEditor({ blocks: initial, view, persistence, resetTo, c
             );
             openSection(added.id, 1);
         },
+        // (ai) The first pasted paragraph joins this clause at the caret; each other becomes a clause of its own, nested
+        // under the one before when its level is deeper, and the text after the caret ends the last one (ED-9/10).
+        paste: (id, head, tail, heading, pasted) => {
+            const [first, ...rest] = pasted;
+            const joined = [
+                ...head,
+                ...(head.length > 0 ? [{ type: 'text', text: ' ' } as Span] : []),
+                ...first.content,
+            ];
+            const ownHeading = heading ?? (head.length === 0 ? first.heading : null);
+            const added = rest.map((each): Block => ({
+                id: newId(),
+                kind: 'clause',
+                ...(each.heading ? { heading: each.heading } : {}),
+                content: each.content,
+                children: [],
+            }));
+            const last = added.at(-1);
+            if (last && tail.length > 0) last.content = [...last.content, { type: 'text', text: ' ' }, ...tail];
+            act(
+                (current) => {
+                    let tree = replaceContent(current, id, last ? joined : [...joined, ...tail], ownHeading);
+                    const parents: Record<number, string> = { 1: id };
+                    rest.forEach((each, index) => {
+                        if (!tree) return;
+                        const parent = parents[each.level - 1];
+                        const block = added[index];
+                        tree =
+                            each.level > 1 && parent
+                                ? insert(tree, parent, 'last-child', block)
+                                : insert(tree, parents[Math.min(each.level, 1)], 'after', block);
+                        parents[each.level] = block.id;
+                        for (const deeper of Object.keys(parents).map(Number)) {
+                            if (deeper > each.level) delete parents[deeper];
+                        }
+                    });
+                    return tree;
+                },
+                `Pasted ${pasted.length} paragraphs into ${nameOf(id)} and ${rest.length} new clause${rest.length === 1 ? '' : 's'}.`,
+            );
+            setEditing(null);
+        },
         removeEmpty: (id) => {
             const previous = neighbour(id, -1);
             if (!clauses.discard(id)) act((current) => remove(current, id), `Deleted ${nameOf(id)}.`);
@@ -683,6 +725,12 @@ function BlockRow({ block, ...props }: ListProps & { block: Block }) {
                             onSplit={
                                 block.kind === 'clause'
                                     ? (head, tail, heading) => clauses.split(block.id, head, tail, heading)
+                                    : undefined
+                            }
+                            onPasteClauses={
+                                block.kind === 'clause'
+                                    ? (head, tail, heading, pasted) =>
+                                          clauses.paste(block.id, head, tail, heading, pasted)
                                     : undefined
                             }
                             onRemoveEmpty={
@@ -1258,8 +1306,11 @@ interface Clauses {
     /** (ai) Removes a clause that was added and never given text; false when `id` is not such a clause. */
     discard: (id: string) => boolean;
     split: (id: string, head: Span[], tail: Span[], heading: string | null) => void;
+    paste: (id: string, head: Span[], tail: Span[], heading: string | null, pasted: Pasted[]) => void;
     removeEmpty: (id: string) => void;
 }
+
+type Pasted = { level: number; heading: string | null; content: Span[] };
 
 type Act = (
     update: Block[] | null | ((current: Block[]) => Block[] | null),

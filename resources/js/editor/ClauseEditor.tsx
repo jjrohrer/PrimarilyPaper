@@ -9,6 +9,7 @@ import { EditorContent, NodeViewWrapper, ReactNodeViewRenderer, useEditor, type 
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { MenuItem, ToolButton } from '../ui';
 import { releaseKeys } from './keyBuffer';
+import { pastedClauses } from './pasteClauses';
 import { useKeeper } from './workingCopy';
 
 /**
@@ -54,6 +55,13 @@ interface Props {
     onLeave?: (direction: 'up' | 'down', spans: Span[], heading: string | null) => void;
     /** (ai) Enter: the text before the cursor stays, the text after it starts a new clause (empty at the end). */
     onSplit?: (before: Span[], after: Span[], heading: string | null) => void;
+    /** (ai) A paste of several paragraphs: the text before the caret, after it, the heading, and the new clauses. */
+    onPasteClauses?: (
+        before: Span[],
+        after: Span[],
+        heading: string | null,
+        pasted: { level: number; heading: string | null; content: Span[] }[],
+    ) => void;
     /** (ai) Backspace in an empty clause. */
     onRemoveEmpty?: () => void;
 }
@@ -78,6 +86,7 @@ export function ClauseEditor({
     onRestructure,
     onLeave,
     onSplit,
+    onPasteClauses,
     onRemoveEmpty,
 }: Props) {
     const canHead = heading !== undefined;
@@ -96,8 +105,8 @@ export function ClauseEditor({
     const cancelLink = useRef<HTMLButtonElement>(null);
     const saveLink = useRef<HTMLButtonElement>(null);
     // (ai) TipTap keeps the callbacks from the first render, so they reach the parent through this ref.
-    const handlers = useRef({ onSave, onCancel, onRestructure, onLeave, onSplit, onRemoveEmpty });
-    handlers.current = { onSave, onCancel, onRestructure, onLeave, onSplit, onRemoveEmpty };
+    const handlers = useRef({ onSave, onCancel, onRestructure, onLeave, onSplit, onRemoveEmpty, onPasteClauses });
+    handlers.current = { onSave, onCancel, onRestructure, onLeave, onSplit, onRemoveEmpty, onPasteClauses };
     const box = useRef<HTMLDivElement>(null);
     // (ai) Typing is kept as it happens, so a closed tab doesn't lose it; leaving the editor any way stops that (its
     // own save, a split, a move) and the committed draft takes over. TipTap keeps the first render's callbacks, so
@@ -148,6 +157,24 @@ export function ClauseEditor({
             attributes: { class: 'outline-none', 'aria-label': 'Clause text' },
             handleKeyDown: (view, event) => keyDown(event, view),
             handlePaste: (view, event) => {
+                // (ai) Several paragraphs (plain text, or a numbered list from Word) become several clauses (ED-9/10).
+                const many = event.clipboardData && pastedClauses(event.clipboardData);
+                if (many && handlers.current.onPasteClauses) {
+                    const { doc, selection } = view.state;
+                    finished.current = true;
+                    keeperRef.current.done(false);
+                    handlers.current.onPasteClauses(
+                        trimEdge(fromDoc(doc.cut(0, selection.from).toJSON()), 'end'),
+                        trimEdge(fromDoc(doc.cut(selection.to).toJSON()), 'start'),
+                        currentHeading(),
+                        many.map((each) => ({
+                            level: each.level,
+                            heading: each.heading,
+                            content: fromText(each.text, sections),
+                        })),
+                    );
+                    return true;
+                }
                 const text = event.clipboardData?.getData('text/plain');
                 if (!text) return false;
                 const nodes = toDoc(fromText(text, sections)).content?.[0]?.content ?? [];
