@@ -206,6 +206,7 @@ export function AgreementEditor({ blocks: initial, view, persistence, resetTo, c
         return order[order.indexOf(id) + step] ?? null;
     };
     const openSection = (id: string, at: Start) => {
+        holdKeys();
         startAt.current[id] = at;
         setSelected(id);
         setEditing(id);
@@ -542,6 +543,7 @@ function BlockRow({ block, ...props }: ListProps & { block: Block }) {
         [
             block.heading ? 'Edit heading' : 'Add heading',
             () => {
+                holdKeys();
                 startAt.current[block.id] = 'heading';
                 select(block.id);
                 setEditing(block.id);

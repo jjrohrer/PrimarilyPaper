@@ -495,18 +495,25 @@ function SaveStatus({ state, offline, typing }: { state: SaveState; offline: boo
             ? state.message
             : state.kind === 'saving' || typing === 'pending'
               ? 'Saving…'
-              : state.kind === 'saved'
-                ? 'Saved · Visible to your team until published'
-                : typing === 'kept'
-                  ? 'Saved'
+              : typing === 'kept'
+                ? 'Saved'
+                : state.kind === 'saved'
+                  ? 'Saved · Visible to your team until published'
                   : opened;
 
     return (
-        <p
-            aria-live="polite"
-            className={`max-w-xs text-right text-xs ${state.kind === 'refused' ? 'text-danger-ink' : 'text-ink-3'}`}
-        >
-            {text}
-        </p>
+        <>
+            {/* (ai) Shown, not spoken at every pause: "Saving… Saved" would talk over the typing echo. A screen reader
+                hears only what needs acting on, and a committed save (accessibility review of ED-5). */}
+            <p
+                aria-hidden
+                className={`max-w-xs text-right text-xs ${state.kind === 'refused' ? 'text-danger-ink' : 'text-ink-3'}`}
+            >
+                {text}
+            </p>
+            <p role="status" className="sr-only">
+                {state.kind === 'refused' ? state.message : state.kind === 'saved' ? text : ''}
+            </p>
+        </>
     );
 }

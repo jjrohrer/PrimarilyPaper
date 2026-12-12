@@ -16,6 +16,7 @@ import {
 import type { Section } from '../ui';
 import type { Block } from './AgreementEditor';
 import { ClauseEditor, fromText, type PickableSection, type Span } from './ClauseEditor';
+import { holdKeys } from './keyBuffer';
 
 export type Effect = 'replaces' | 'adds_to' | 'removes';
 
@@ -319,7 +320,13 @@ function ChangeText({
         // (ai) The text reads like a clause, so it's a box you click into; the references inside stay links of their
         // own. Keyboard and screen-reader users get a real "Edit" button beside it instead (A11Y-17).
         <div className="group mt-2 flex items-start gap-2 rounded-md px-3 py-2 leading-relaxed ring-1 ring-line-soft hover:ring-line-strong">
-            <div className="min-w-0 flex-1 cursor-text" onClick={() => setEditing(true)}>
+            <div
+                className="min-w-0 flex-1 cursor-text"
+                onClick={() => {
+                    holdKeys();
+                    setEditing(true);
+                }}
+            >
                 {blank(content) ? (
                     <span className="text-ink-3">
                         {optional
@@ -336,7 +343,10 @@ function ChangeText({
             {/* (ai) The only way to the change's text by keyboard, so it reads as an action, not a hint. */}
             <TextButton
                 id={`edit-change-${id}`}
-                onClick={() => setEditing(true)}
+                onClick={() => {
+                    holdKeys();
+                    setEditing(true);
+                }}
                 aria-label={`Edit the text of ${label}`}
                 className="text-sm font-medium"
             >

@@ -76,8 +76,8 @@ Severity:
 | A11Y-41 | Low | best practice (2.1.1 effort) | Review page: one "Propose a change to …" button per clause (129 on a Cloud Service Agreement, 21 on an NDA), so a keyboard user presses Tab 173 times to reach "Your answer", with no shortcut to it | ✅ Fixed (e250817) |
 | A11Y-42 | Low | best practice | VoiceOver reads every clause heading in pieces: "heading level 4 1.3 level 3 level 3 User Accounts level 3 . level 3 4 items" | ✅ Fixed (e250817) |
 | A11Y-43 | Medium | 2.4.3 Focus Order, 2.1.1 Keyboard | Fingerprint badge: Tab from the badge moves to "Verify a copy" inside its panel, the panel closes on blur, and focus drops to `body`. The link can't be reached by keyboard. Every page with a badge | ✅ Fixed (e250817) |
-| A11Y-44 | Medium | UI bug, 4.1.3 Status Messages | Verify: while its checks run, the result shows, and is announced, as "Not found" and then "Verified with warnings" before the real verdict, "Verified". On a slow connection a screen reader speaks all three | Open (0710395) |
-| A11Y-45 | Medium | 2.4.3 Focus Order | Session warning: "Stay signed in" or Escape closes the dialog and drops focus to `body`, not back to the field you were typing in. Also "about 1 minutes" | Open (0710395) |
+| A11Y-44 | Medium | UI bug, 4.1.3 Status Messages | Verify: while its checks run, the result shows, and is announced, as "Not found" and then "Verified with warnings" before the real verdict, "Verified". On a slow connection a screen reader speaks all three | ✅ Fixed (af81b1b) |
+| A11Y-45 | Medium | 2.4.3 Focus Order | Session warning: "Stay signed in" or Escape closes the dialog and drops focus to `body`, not back to the field you were typing in. Also "about 1 minutes" | ✅ Fixed (af81b1b) |
 
 ---
 
@@ -841,6 +841,49 @@ Fix:
 ### Not re-checked yet
 
 A11Y-38 (the PDFs) has no fix yet.
+
+## Editor save changes, screen-reader check, 2026-12-12, commit `cac3aad`
+
+The build session asked for this check after the editor review's save fixes (ED-1 to 5). Checked with VoiceOver and Chrome on Change 1 of "Globex – NDA". The text was restored afterwards.
+
+**Works:**
+- Saving an open clause while offline announces "Not saved: you're offline or the server didn't answer. Keep this tab open; it saves when the connection is back."
+- Back online, it announces "Saved · Visible to your team until published", and the change reaches the server.
+- Focus returns to "Edit the text of Change 1".
+
+**Not accessibility findings, but bugs. Reported to the build session against the editor review:**
+- **ED-3/4, the held keys, don't work in Chrome.** Keys typed right after opening a clause still go missing: the first key, sometimes the first two. Out of 6 tries each, with "QZ" typed at 25ms a key:
+  - opening with Enter lost keys 5 times;
+  - opening with Space, 6 times;
+  - opening with a click, 6 times.
+
+  WebKit kept every key. It also happened in real Chrome with VoiceOver running: " vo" became "vo". A keyboard user who opens a clause and starts typing straight away loses characters without noticing.
+- **ED-5, "Saving…" then "Saved" while typing in an open clause, didn't appear.** The status stayed "Unpublished changes" for over 6 seconds of typing and pausing, and no save request was sent until the clause was closed.
+
+  If it is added, the screen-reader side needs care. A polite region that says "Saving…" and "Saved" at every pause in typing will interrupt the user's own typing echo. Announce only failures, or only the first save of an editing session.
+
+## Re-check of A11Y-44 and 45, 2026-12-12, build `af81b1b`
+
+Both are fixed. The build id was read from `document.documentElement.dataset.build`.
+
+**A11Y-44 (Verify).** The result region now changes once: "Checking “file”…", then the verdict.
+
+| File | Delay on each request | Region over time |
+|---|---|---|
+| signed PDF | none | "Checking “signer_b.pdf”…" at 28ms, "Verified…" at 408ms |
+| signed PDF | 2s | "Checking…" at 22ms, "Verified…" at 4.3s |
+| version PDF | 2s | "Checking…" at 26ms, "Verified…" at 4.3s |
+| PDF with no attached text | 2s | "Checking…" at 22ms, "…has no attached text…" at 2.1s |
+
+There's no longer any "Not found" or "Verified with warnings" along the way.
+
+**A11Y-45 (session warning).** Checked with a fake clock on the CSA editor, with focus in "Provider":
+- the warning opens with focus on "Stay signed in";
+- the countdown reads "about 2 minutes", "about 55 seconds", then "about 25 seconds". The singular forms "1 minute" and "1 second" are in the code;
+- Enter on "Stay signed in" closes it and returns focus to "Provider";
+- a second warning, closed with Escape, also returns focus to "Provider".
+
+**Open now: A11Y-38 (the PDFs).** Everything else is fixed and re-checked.
 
 ---
 
