@@ -231,7 +231,18 @@ function Printout({
                     {fields.map((field) => (
                         <div key={field.id} className="contents">
                             <dt className="font-medium">{field.heading}</dt>
-                            <dd>{fieldValue(field) || <span className="text-warning-ink">not filled in</span>}</dd>
+                            <dd>
+                                {/* (ai) A "Section 5" typed here is the standard's Section 5, so it links (ED-19). */}
+                                {fieldValue(field) ? (
+                                    <ChangeSpans
+                                        content={[{ type: 'text', text: fieldValue(field) }]}
+                                        sections={terms}
+                                        link="jump"
+                                    />
+                                ) : (
+                                    <span className="text-warning-ink">not filled in</span>
+                                )}
+                            </dd>
                         </div>
                     ))}
                 </dl>
@@ -248,7 +259,7 @@ function Printout({
                                 <span className="font-semibold">Change {index + 1}</span> (
                                 {effectWords(change.amends!.effect as Effect)}{' '}
                                 {sectionName(terms.find((section) => section.id === change.amends!.target))}).{' '}
-                                <ChangeSpans content={change.content} sections={terms} />
+                                <ChangeSpans content={change.content} sections={terms} link="jump" />
                             </li>
                         ))}
                     </ol>
