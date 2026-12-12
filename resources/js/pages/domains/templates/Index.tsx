@@ -1,7 +1,7 @@
 import { router } from '@inertiajs/react';
 import { useState } from 'react';
 
-import { Badge, Button, Card, ExternalLink, flash, Page, SlideOver } from '../../../ui';
+import { Badge, Button, Card, flash, Page, SlideOver } from '../../../ui';
 import { ExplainerCarousel } from '../../../explainers/ExplainerCarousel';
 import { StartDialog } from './StartDialog';
 import { TemplatePreview, type Preview } from './TemplatePreview';
@@ -49,39 +49,6 @@ export default function TemplatesIndex({ templates, preview }: { templates: Temp
             </p>
 
             <ExplainerCarousel />
-
-            {/* (ai) JJ's call (2026-12-09): we point employers to well-known free forms rather than write employee
-                terms ourselves. The Mutual NDA here is business to business. */}
-            <section className="mb-8">
-                <Card title="Employment agreements">
-                    <div className="space-y-2 text-sm text-ink-2">
-                        <p>
-                            The Mutual NDA below is for business-to-business discussions. It is not an employee
-                            agreement: it has no invention assignment and no whistleblower notice under the US Defend
-                            Trade Secrets Act.
-                        </p>
-                        <p>
-                            For employees, these widely used forms from Cooley GO are a common starting point. Have
-                            counsel review them for your jurisdiction.
-                        </p>
-                        <ul className="list-disc space-y-1 pl-5">
-                            <li>
-                                <ExternalLink href="https://www.cooleygo.com/documents/form-employee-confidential-information-inventions-assignment-agreement/">
-                                    Employee Confidential Information and Inventions Assignment Agreement
-                                </ExternalLink>{' '}
-                                <span className="text-ink-3">(Cooley GO)</span>
-                            </li>
-                            <li>
-                                <ExternalLink href="https://www.cooleygo.com/documents/form-employee-offer-letter/">
-                                    Employee offer letter
-                                </ExternalLink>{' '}
-                                <span className="text-ink-3">(Cooley GO)</span>
-                            </li>
-                        </ul>
-                        <p className="text-ink-3">External links.</p>
-                    </div>
-                </Card>
-            </section>
 
             {categories.map((category) => (
                 <section key={category} className="mb-8">
