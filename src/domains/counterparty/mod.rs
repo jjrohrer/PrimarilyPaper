@@ -12,6 +12,7 @@
 //! ready to sign or who signs. They see only the agreement they were asked about, never the team's others.
 
 pub mod account_pages;
+pub mod decline_pages;
 pub mod draft_pages;
 pub mod mail;
 mod models;
@@ -78,6 +79,8 @@ pub struct InvitationDto {
     pub can_remind: bool,
     pub withdrawn_at: Option<Timestamp>,
     pub advisor: bool,
+    /// (ai) When they said they won't proceed (their reason is `response`).
+    pub declined_at: Option<Timestamp>,
 }
 
 /// (ai) For someone asked to sign a version after they reviewed an earlier one: what changed since the version they
@@ -208,6 +211,9 @@ pub struct ReviewerViewDto {
     pub newer_version: Option<String>,
     /// (ai) They advise the sender: the page offers proposals and a note, never "ready to sign" or who signs.
     pub advisor: bool,
+    /// (ai) When they said they won't proceed: the page then shows only that, with their reason.
+    pub declined_at: Option<Timestamp>,
+    pub declined_reason: Option<String>,
 }
 
 /// (ai) A comment from the sender's side on the other side's proposals.
@@ -284,6 +290,8 @@ pub enum RespondRefusal {
     Empty,
     #[error("Propose at least one change, or write a note.")]
     EmptyAdvice,
+    #[error("You told {0} you won't proceed, so this review is closed.")]
+    Declined(String),
     #[error("Proposal {position}: {problem}")]
     Invalid { position: usize, problem: String },
 }

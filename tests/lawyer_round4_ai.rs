@@ -166,3 +166,51 @@ async fn accepting_one_of_two_clashing_proposals_says_so_and_tells_the_other_rev
 
     Ok(())
 }
+
+#[laravel::test]
+async fn a_reviewer_can_say_they_wont_proceed_and_the_review_closes(app: Application) -> laravel::Result<()> {
+    let mail = mail::fake();
+    let started = publish_nda(&app, &[]).await?;
+    let token = invite(&app, &started, "Morgan Lee", "morgan@globex.test", &mail).await;
+
+    app.post(format!("/review/{token}/declines"))
+        .from(&format!("/review/{token}"))
+        .form([("reason", "We went with another vendor.")])
+        .await
+        .assert_session_has(
+            "status",
+            format!("Sent: {} knows you won't proceed.", started.user.name),
+        );
+
+    let page = app
+        .get(format!("/agreements/{}/review-invitations", started.id))
+        .acting_as(&started.user)
+        .await;
+    let page = page.assert_inertia();
+    page.equals("review.invitations.0.response", "We went with another vendor.");
+    page.equals("review.invitations.0.ready_to_sign", false);
+    assert!(
+        app::domains::inbox::status::recent(&started.user, 10)
+            .await?
+            .iter()
+            .any(|note| note.title == "Morgan Lee won't proceed with Globex NDA")
+    );
+
+    let review = app.get(format!("/review/{token}")).await;
+    let review = review.assert_inertia();
+    review.equals("review.declined_reason", "We went with another vendor.");
+    review.has_count("review.sections", 0);
+    // (ai) Closed: no more answers, and no second decline.
+    let proposals = json!([{ "section_id": "cover-party-1", "text": "Globex, Inc.", "reason": "x" }]).to_string();
+    app.post(format!("/review/{token}"))
+        .json(json!({ "proposals": proposals }))
+        .await
+        .assert_invalid(&["proposals"]);
+    app.post(format!("/review/{token}/declines"))
+        .form([("reason", "")])
+        .await
+        .assert_invalid(&["reason"]);
+    let _ = started.team;
+
+    Ok(())
+}

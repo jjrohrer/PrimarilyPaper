@@ -72,6 +72,9 @@ interface Props {
         newer_version: string | null;
         /** (ai) The sender's own advisor: proposals and a note only, never "ready to sign" or who signs. */
         advisor: boolean;
+        /** (ai) When they said they won't proceed, and why: the page then shows only that. */
+        declined_at: string | null;
+        declined_reason: string | null;
     };
 }
 
@@ -88,6 +91,7 @@ const effects: { value: Effect; label: string; field: string }[] = [
  */
 export default function Review({ review }: Props) {
     if (review.withdrawn_at) return <Withdrawn review={review} />;
+    if (review.declined_at) return <Declined review={review} />;
     return <Reviewing review={review} />;
 }
 
@@ -102,6 +106,29 @@ function Withdrawn({ review }: Props) {
                 <p className="text-sm text-ink-2">
                     {review.sent_by} withdrew the request for review on {when(review.withdrawn_at!)}, so there&apos;s
                     nothing more you need to do. If you think this is a mistake, contact {review.sent_by} directly.
+                </p>
+            </Card>
+        </Page>
+    );
+}
+
+/** (ai) After they said they won't proceed: that, with their reason, and nothing left to answer. */
+function Declined({ review }: Props) {
+    return (
+        <Page eyebrow={`${review.sent_by} asked you to review · version ${review.version}`} title={review.title}>
+            <Card title="You won't proceed with this agreement">
+                <p className="text-sm text-ink-2">
+                    You told {review.sent_by} on {when(review.declined_at!)} that you won&apos;t proceed, so this review
+                    is closed.
+                </p>
+                {review.declined_reason && (
+                    <p className="mt-2 border-l-2 border-line pl-3 text-sm whitespace-pre-wrap">
+                        <span className="text-ink-3">Your reason: </span>
+                        {review.declined_reason}
+                    </p>
+                )}
+                <p className="mt-2 text-sm text-ink-2">
+                    If {review.sent_by} sends a new version, you&apos;ll get a new request.
                 </p>
             </Card>
         </Page>
@@ -128,6 +155,10 @@ function Reviewing({ review }: Props) {
     };
     const [note, setNote] = useState(saved?.note ?? '');
     const [confirmReady, setConfirmReady] = useState(0);
+    // (ai) Walking away is an answer too (lawyer round 4, item 2): it asks first, with an optional reason.
+    const [declining, setDeclining] = useState(false);
+    const [declineReason, setDeclineReason] = useState('');
+    const [declineError, setDeclineError] = useState<string | null>(null);
     const [error, setError] = useState<string | null>(null);
     const [sending, setSending] = useState(false);
     const [signer, setSigner] = useState({
@@ -467,11 +498,60 @@ function Reviewing({ review }: Props) {
                                         </Button>
                                     )}
                                 </div>
+                                {!review.advisor && (
+                                    <p className="border-t border-line-soft pt-3 text-sm text-ink-3">
+                                        Not going ahead?{' '}
+                                        <TextButton onClick={() => setDeclining(true)} className="text-ink-2">
+                                            We won&apos;t proceed…
+                                        </TextButton>
+                                    </p>
+                                )}
                             </div>
                         </Card>
                     </div>
                 )}
             </div>
+
+            <Modal open={declining} onClose={() => setDeclining(false)} title="Tell them you won't proceed?">
+                <div className="space-y-3">
+                    <p className="text-sm text-ink-2">
+                        {sent_by} hears at once, and this review closes. Any proposals you haven&apos;t sent are
+                        dropped.
+                    </p>
+                    <TextArea
+                        label={`Reason for ${sent_by} (optional)`}
+                        name="reason"
+                        rows={3}
+                        value={declineReason}
+                        error={declineError ?? undefined}
+                        onChange={(event) => setDeclineReason(event.target.value)}
+                    />
+                    <div className="flex justify-end gap-2">
+                        <Button variant="secondary" onClick={() => setDeclining(false)} data-autofocus>
+                            Keep reviewing
+                        </Button>
+                        <Button
+                            variant="danger"
+                            disabled={sending}
+                            onClick={() => {
+                                setSending(true);
+                                router.post(
+                                    `${action}/declines`,
+                                    { reason: declineReason },
+                                    {
+                                        preserveScroll: true,
+                                        onSuccess: () => setDeclining(false),
+                                        onError: (errors) => setDeclineError(errors.reason ?? null),
+                                        onFinish: () => setSending(false),
+                                    },
+                                );
+                            }}
+                        >
+                            We won&apos;t proceed
+                        </Button>
+                    </div>
+                </div>
+            </Modal>
 
             <Modal open={confirmReady > 0} onClose={() => setConfirmReady(0)} title="Ready to sign as it stands?">
                 <p className="text-sm text-ink-2">

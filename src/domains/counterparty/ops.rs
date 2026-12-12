@@ -231,6 +231,9 @@ pub async fn respond(
     if invitation.withdrawn_at.is_some() {
         return Ok(Some(Err(RespondRefusal::Withdrawn(inviter.name))));
     }
+    if invitation.declined_at.is_some() {
+        return Ok(Some(Err(RespondRefusal::Declined(inviter.name))));
+    }
     let response = response.map(str::trim).filter(|text| !text.is_empty());
     // (ai) An advisor answers with proposals or a note; whether it's ready to sign is the other side's call.
     let ready_to_sign = ready_to_sign && !invitation.advisor;
@@ -379,6 +382,60 @@ pub async fn respond(
     Ok(Some(Ok(count)))
 }
 
+/// (ai) The other side won't proceed (lawyer round 4, item 2): the review closes, their reason is kept as their answer,
+/// and the sender hears at once. Returns the sender's name. None when the link is unknown, or it's the sender's own
+/// advisor, whose part is advice, not whether the deal goes ahead.
+pub async fn decline(
+    key: ReviewerKey<'_>,
+    reason: Option<&str>,
+) -> laravel::Result<Option<Result<String, RespondRefusal>>> {
+    let Some(invitation) = status::find(key).await? else {
+        return Ok(None);
+    };
+    if invitation.advisor {
+        return Ok(None);
+    }
+    let inviter = User::find(invitation.invited_by)
+        .await?
+        .ok_or_else(|| laravel::Error::msg("(ai) an invitation's sender exists (cascade on delete)"))?;
+    if invitation.withdrawn_at.is_some() {
+        return Ok(Some(Err(RespondRefusal::Withdrawn(inviter.name))));
+    }
+    if invitation.declined_at.is_some() {
+        return Ok(Some(Err(RespondRefusal::Declined(inviter.name))));
+    }
+    let reason = reason
+        .map(str::trim)
+        .filter(|text| !text.is_empty())
+        .map(str::to_string);
+    ReviewInvitation::query()
+        .filter(ReviewInvitation::id.eq(invitation.id))
+        .update()
+        .declined_at(Some(laravel::now()))
+        .responded_at(laravel::now())
+        .ready_to_sign(false)
+        .proposals(0)
+        .response(reason.clone())
+        .draft(None::<Json<ReviewDraftDto>>)
+        .draft_saved_at(None::<Timestamp>)
+        .await?;
+    if let Some(account) = User::first_where(User::email.eq(invitation.email.as_str())).await? {
+        inbox::ops::settle_leading_to(account.id, &format!("/review-requests/{}", invitation.id)).await?;
+    }
+    inbox::ops::deliver(
+        inviter.id,
+        NewInboxItemDto {
+            tone: InboxTone::Warning,
+            title: format!("{} won't proceed with {}", invitation.who(), invitation.title),
+            body: reason.map(|text| format!("\u{201c}{text}\u{201d}")),
+            link: Some(format!("/agreements/{}/review-invitations", invitation.document_id)),
+        },
+    )
+    .await?;
+
+    Ok(Some(Ok(inviter.name)))
+}
+
 /// (ai) Tells the other side what was decided on their proposals, by email with a fresh link (the old one stops
 /// working, since only link hashes are kept). If a newer version has been published, their link moves to it and
 /// their earlier answer is cleared, so they review it afresh. None when the invitation isn't this agreement's.
@@ -425,6 +482,8 @@ pub async fn send_update(
             .version(version.clone())
             .content_hash(published.content_hash.clone())
             .viewed_at(None::<Timestamp>)
+            // (ai) A new version sent to someone who walked away asks them again.
+            .declined_at(None::<Timestamp>)
             .responded_at(None::<Timestamp>)
             .ready_to_sign(false)
             .proposals(0)

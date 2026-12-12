@@ -26,6 +26,7 @@ interface Invitation {
     can_remind: boolean;
     withdrawn_at: string | null;
     advisor: boolean;
+    declined_at: string | null;
 }
 
 interface Props {
@@ -231,6 +232,7 @@ function Status({ invitation }: { invitation: Invitation }) {
             </Badge>
         );
     }
+    if (invitation.declined_at) return <Badge tone="concern">Won&apos;t proceed</Badge>;
     if (invitation.responded_at && invitation.advisor) return <Badge>Answered with a note</Badge>;
     if (invitation.responded_at && invitation.ready_to_sign) {
         // (ai) An answer on a superseded version never reads as approval of the current one.

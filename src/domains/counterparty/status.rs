@@ -40,6 +40,7 @@ pub async fn page(team_id: Uuid, document_id: Uuid) -> laravel::Result<Option<Re
         let newer_version = sendable.clone().filter(|newest| *newest != invitation.version);
         let can_remind = invitation.remindable();
         invitations.push(InvitationDto {
+            declined_at: invitation.declined_at,
             advisor: invitation.advisor,
             can_remind,
             reminded_at: invitation.reminded_at,
@@ -151,6 +152,8 @@ pub async fn shared_with(user: &User) -> laravel::Result<Vec<super::SharedDto>> 
             format!("Signed by all parties (version {version})")
         } else if invitation.withdrawn_at.is_some() {
             "Review withdrawn".to_string()
+        } else if invitation.declined_at.is_some() {
+            "You said you won't proceed".to_string()
         } else if invitation.responded_at.is_some() && invitation.proposals > 0 {
             format!(
                 "You proposed {} change{}",
@@ -270,6 +273,35 @@ pub async fn for_reviewer(key: ReviewerKey<'_>) -> laravel::Result<Option<Review
             draft_saved_at: None,
             newer_version: None,
             advisor: invitation.advisor,
+            declined_at: None,
+            declined_reason: None,
+        }));
+    }
+    // (ai) They walked away: the page shows that and their reason, not the text to review.
+    if invitation.declined_at.is_some() {
+        return Ok(Some(ReviewerViewDto {
+            action,
+            title: invitation.title,
+            version: invitation.version,
+            sent_by,
+            message: None,
+            standard: None,
+            sections: Vec::new(),
+            fingerprint: hashing::fingerprint(&invitation.content_hash),
+            responded: None,
+            decisions: Vec::new(),
+            withdrawn_at: None,
+            notes: Vec::new(),
+            changes_since: None,
+            standard_check: None,
+            signatory: SignatoryDto::default(),
+            signed: false,
+            draft: None,
+            draft_saved_at: None,
+            newer_version: None,
+            advisor: invitation.advisor,
+            declined_at: invitation.declined_at,
+            declined_reason: invitation.response,
         }));
     }
     let Some(view) = documents::status::view_at(invitation.document_id, invitation.version_id).await? else {
@@ -320,6 +352,8 @@ pub async fn for_reviewer(key: ReviewerKey<'_>) -> laravel::Result<Option<Review
         .await?
         .map(|published| short(&published.version));
     Ok(Some(ReviewerViewDto {
+        declined_at: None,
+        declined_reason: None,
         advisor: invitation.advisor,
         newer_version,
         signed,

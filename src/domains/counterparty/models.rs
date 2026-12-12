@@ -38,6 +38,7 @@ pub(super) struct ReviewInvitation {
     pub draft_saved_at: Option<Timestamp>,
     #[default]
     pub advisor: bool,
+    pub declined_at: Option<Timestamp>,
     pub created_at: Timestamp,
     pub updated_at: Timestamp,
 }
