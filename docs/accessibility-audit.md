@@ -65,7 +65,7 @@ Severity:
 | A11Y-30 | Low | best practice | VoiceOver pass: opening "Read the terms" focuses a 7,500-character container, so VoiceOver reads the whole agreement at once | ✅ Fixed (880f1e5) |
 | A11Y-31 | Low | best practice | VoiceOver pass: some spoken text runs together or reads a symbol: "Change 1 · replacesThis MNDA…" and "More ▾" | ✅ Fixed (880f1e5) |
 | A11Y-32 | High | 1.4.10 Reflow | Inbox rows break at phone widths (320–375px) and at 400% zoom: the title wraps one word per line, and the date overlaps the title and "Mark unread" | ✅ Fixed (2caaee6) |
-| A11Y-33 | Medium | 1.4.10 Reflow, UI bug | The agreements table's More menu is clipped by the table's `overflow-x-auto`: only 2 of its 4 items show | ◐ Partly fixed (2caaee6): still off screen at 400% zoom |
+| A11Y-33 | Medium | 1.4.10 Reflow, UI bug | The agreements table's More menu is clipped by the table's `overflow-x-auto`: only 2 of its 4 items show | ✅ Fixed (e250817) |
 | A11Y-34 | Medium | 1.4.10 Reflow, UI bug | The fingerprint badge's details panel runs off the left edge of the screen: signer page at every width, printout on phones, suggestions page at 400% | ✅ Fixed (2caaee6) |
 | A11Y-35 | Low | UI bug | Copy boxes: long text runs underneath the "Copy" button at widths up to 768px and at 200% zoom or text size (AI reviews, Profile) | ✅ Fixed (2caaee6) |
 | A11Y-36 | Medium | 2.4.3 Focus Order | Buttons that swap in an inline form drop focus to `body`: "Change email" and its Cancel; "Decline to sign" and its Back | ✅ Fixed (2caaee6) |
@@ -73,9 +73,9 @@ Severity:
 | A11Y-38 | Medium | 1.3.1, 1.3.2, 2.4.2 (PDF) | The PDFs are untagged (no structure tree, no headings), don't show their title, and their extracted text has broken spacing ("Acme A11y,Inc.", "Globex T estingLLC") | Open (9798ab7) |
 | A11Y-39 | Low | 2.4.1, 2.4.5, best practice | The 404 and 403 pages are bare "404 Not Found" text: no heading, no header and no link back | Open (9798ab7) |
 | A11Y-40 | Medium | 2.2.1 Timing Adjustable | Sessions end after 120 minutes idle with no warning. The next save sends you to the login page, loses what you typed and says nothing about why | Open (9798ab7) |
-| A11Y-41 | Low | best practice (2.1.1 effort) | Review page: one "Propose a change to …" button per clause (129 on a Cloud Service Agreement, 21 on an NDA), so a keyboard user presses Tab 173 times to reach "Your answer", with no shortcut to it | Open (2caaee6) |
-| A11Y-42 | Low | best practice | VoiceOver reads every clause heading in pieces: "heading level 4 1.3 level 3 level 3 User Accounts level 3 . level 3 4 items" | Open (2caaee6) |
-| A11Y-43 | Medium | 2.4.3 Focus Order, 2.1.1 Keyboard | Fingerprint badge: Tab from the badge moves to "Verify a copy" inside its panel, the panel closes on blur, and focus drops to `body`. The link can't be reached by keyboard. Every page with a badge | Open (2caaee6) |
+| A11Y-41 | Low | best practice (2.1.1 effort) | Review page: one "Propose a change to …" button per clause (129 on a Cloud Service Agreement, 21 on an NDA), so a keyboard user presses Tab 173 times to reach "Your answer", with no shortcut to it | ✅ Fixed (e250817) |
+| A11Y-42 | Low | best practice | VoiceOver reads every clause heading in pieces: "heading level 4 1.3 level 3 level 3 User Accounts level 3 . level 3 4 items" | ✅ Fixed (e250817) |
+| A11Y-43 | Medium | 2.4.3 Focus Order, 2.1.1 Keyboard | Fingerprint badge: Tab from the badge moves to "Verify a copy" inside its panel, the panel closes on blur, and focus drops to `body`. The link can't be reached by keyboard. Every page with a badge | ✅ Fixed (e250817) |
 
 ---
 
@@ -754,6 +754,25 @@ Hover can still open it. Or keep a text-only tooltip and move "Verify a copy" ou
 A11Y-37 to 40 have no fix yet.
 
 Test data: I created "Focustest – NDA" and "Bypasstest – CSA", published both with blank fields, and sent both to B. They are left pending so focus and review checks can be repeated.
+
+## Re-check of A11Y-33, 41, 42 and 43, 2026-12-12, commit `e250817`
+
+All four are fixed.
+
+- **A11Y-33 (More menu).** At 400% zoom (320×256) the menu sits at 8 to 168px across and 154 to 248px down, inside the window. It scrolls inside itself, and the arrow keys reach all 4 items in Chrome and WebKit, Safari's engine. It also opens fully at 1280px and at 200% in both engines.
+
+  A note, not a finding: in WebKit, opening the menu within a few milliseconds of scrolling the page means the late scroll event closes it again. My script hit this by pressing Enter straight after scrolling the button into view. With a 0.5s pause, as a person would take, it stays open every time.
+- **A11Y-43 (fingerprint badge).** Checked on the signer page at 1280px and 200%, and on the printout at 375px and 400%:
+  - focus alone no longer opens it, and Tab moves straight on to the next control;
+  - Enter opens it (`aria-expanded="true"`, with no tooltip role), and Tab then lands on "Verify a copy", which is visible;
+  - Tab again closes it and moves on;
+  - Escape from the link closes it and returns focus to the badge.
+
+  axe finds no problems on the signer page.
+- **A11Y-42 (clause headings).** VoiceOver with Chrome now says "heading level 4 1.3 User Accounts." and "heading level 4 1.4 Feedback and Usage Data.": one phrase per heading, with no stray "level 3" or "4 items".
+- **A11Y-41 ("Go to your answer").** The link is tab stop 8 on the CSA review page, so it comes before the 129 "Propose a change" buttons. Enter moves focus to the "Your answer" card, which is visible, and the next Tab goes to its first field. axe finds no problems on the review page.
+
+A11Y-37 to 40 are still open.
 
 ---
 

@@ -253,9 +253,11 @@ function CheckCopy({ expected }: { expected: string | null }) {
                         void check(event.target.value);
                     }}
                 />
-                {diagnosis && diagnosis.text === text && (
-                    <Verdict diagnosis={diagnosis.found} check={null} issued={null} text={text} />
-                )}
+                <div role="status">
+                    {diagnosis && diagnosis.text === text && (
+                        <Verdict diagnosis={diagnosis.found} check={null} issued={null} text={text} />
+                    )}
+                </div>
                 {result && (
                     <div className="space-y-1">
                         <p className="font-mono text-xs break-all text-ink-2">Your copy: sha256 {result}</p>
@@ -347,15 +349,19 @@ function CheckPdf({
                     <span className="font-medium text-ink">Choose the PDF you were sent</span>
                     <span className="text-ink-3">or drop it here. It’s read in this browser, not uploaded.</span>
                 </FileDrop>
-                {problem && <p className="text-danger-ink">{problem}</p>}
-                {shown?.text && <Verdict diagnosis={diagnosis} check={shown} issued={issued} text={shown.text} />}
-                {check && check.attachments.length === 0 && (
-                    <p className="text-ink-2">
-                        &ldquo;{name}&rdquo; has no attached text, so it can’t be checked this way. PDFs made here carry
-                        the exact text inside them; a PDF printed from a browser doesn’t. Check its printed fingerprint
-                        instead.
-                    </p>
-                )}
+                {/* (ai) A live region, so a screen reader hears the result while focus stays on the file picker
+                    (A11Y-37). */}
+                <div role="status" className="space-y-3">
+                    {problem && <p className="text-danger-ink">{problem}</p>}
+                    {shown?.text && <Verdict diagnosis={diagnosis} check={shown} issued={issued} text={shown.text} />}
+                    {check && check.attachments.length === 0 && (
+                        <p className="text-ink-2">
+                            &ldquo;{name}&rdquo; has no attached text, so it can’t be checked this way. PDFs made here
+                            carry the exact text inside them; a PDF printed from a browser doesn’t. Check its printed
+                            fingerprint instead.
+                        </p>
+                    )}
+                </div>
                 {check && check.attachments.length > 0 && (
                     <details className="space-y-2">
                         <summary className="cursor-pointer text-ink-2">Details of each check</summary>
