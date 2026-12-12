@@ -6,7 +6,7 @@ use laravel::rate_limit::{self, Limit};
 use laravel::validation::{ValidRequest, invalid};
 
 use super::ops;
-use crate::domains::documents;
+use crate::domains::{documents, templates};
 use crate::models::User;
 
 #[laravel::input]
@@ -82,8 +82,21 @@ pub async fn login(auth: Auth<User>, login: ValidRequest<Login>) -> laravel::Res
     Ok(Redirect::intended(documents::pages::index, ()))
 }
 
-pub async fn show_register() -> Page {
-    inertia::render("domains/users/Register", props! {})
+#[laravel::query]
+pub struct Chosen {
+    template: Option<String>,
+}
+
+/// (ai) `/register?template=<slug>`: a form chosen on the home page opens after sign-up and verification. The
+/// framework's `Redirect::intended` (used on verify and sign-in) reads the page from `url.intended`.
+pub async fn show_register(session: Session, Query(Chosen { template }): Query<Chosen>) -> laravel::Result<Page> {
+    if let Some(slug) = template
+        && templates::status::preview(&slug)?.is_some()
+    {
+        session.put("url.intended", format!("/templates/{slug}"));
+    }
+
+    Ok(inertia::render("domains/users/Register", props! {}))
 }
 
 pub async fn register(

@@ -174,3 +174,47 @@ async fn a_form_left_open_until_its_session_expired_says_so(app: Application) ->
 
     Ok(())
 }
+
+// (ai) A form card on the home page sends a guest to `/register?template=<slug>`; once signed up and confirmed,
+// they land on that form's preview instead of the agreements list. The session cookie carries the choice.
+#[laravel::test]
+async fn a_form_chosen_before_sign_up_opens_after_confirming_the_email(app: Application) -> laravel::Result<()> {
+    assert_eq!(
+        sign_up_and_confirm(&app, "/register?template=common-paper-mutual-nda").await,
+        "/templates/common-paper-mutual-nda"
+    );
+
+    Ok(())
+}
+
+#[laravel::test]
+async fn an_unknown_form_on_the_sign_up_link_is_ignored(app: Application) -> laravel::Result<()> {
+    assert_eq!(
+        sign_up_and_confirm(&app, "/register?template=no-such-form").await,
+        "/agreements"
+    );
+
+    Ok(())
+}
+
+/// (ai) Opens the sign-up link, signs up and confirms the email; returns the path the confirmation redirects to.
+async fn sign_up_and_confirm(app: &Application, link: &str) -> String {
+    let page = app.get(link).await;
+    page.assert_ok();
+    let signed_up = app
+        .post("/register")
+        .with_cookies_from(&page)
+        .form([
+            ("name", "Chooser"),
+            ("email", "chooser@example.com"),
+            ("password", PASSWORD),
+            ("password_confirmation", PASSWORD),
+        ])
+        .await;
+    signed_up.assert_redirect_to("/verify-email");
+    let confirmed = app.post("/verify-email/bypass").with_cookies_from(&signed_up).await;
+    let location = confirmed.header("location").unwrap_or_default();
+    location
+        .trim_start_matches(laravel::config().app.url.trim_end_matches('/'))
+        .to_string()
+}
