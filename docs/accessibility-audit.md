@@ -78,6 +78,7 @@ Severity:
 | A11Y-43 | Medium | 2.4.3 Focus Order, 2.1.1 Keyboard | Fingerprint badge: Tab from the badge moves to "Verify a copy" inside its panel, the panel closes on blur, and focus drops to `body`. The link can't be reached by keyboard. Every page with a badge | ✅ Fixed (e250817) |
 | A11Y-44 | Medium | UI bug, 4.1.3 Status Messages | Verify: while its checks run, the result shows, and is announced, as "Not found" and then "Verified with warnings" before the real verdict, "Verified". On a slow connection a screen reader speaks all three | ✅ Fixed (af81b1b) |
 | A11Y-45 | Medium | 2.4.3 Focus Order | Session warning: "Stay signed in" or Escape closes the dialog and drops focus to `body`, not back to the field you were typing in. Also "about 1 minutes" | ✅ Fixed (af81b1b) |
+| A11Y-46 | Medium | 4.1.3 Status Messages | Editor: after 60facfa, "Not saved: you're offline…" and the later "Saved · Visible to your team…" once back online are not spoken. The save-status live region is swapped for a new element when the state changes | Open (60facfa) |
 
 ---
 
@@ -884,6 +885,30 @@ There's no longer any "Not found" or "Verified with warnings" along the way.
 - a second warning, closed with Escape, also returns focus to "Provider".
 
 **Open now: A11Y-38 (the PDFs).** Everything else is fixed and re-checked.
+
+## Editor re-check, 2026-12-12, build `60facfa`
+
+**ED-3/4 (dropped keys) is fixed.** "QZ" was typed at 25ms a key straight after opening Change 1 with Enter, Space and a click, 6 times each in Chrome and in WebKit. All 36 tries kept both keys.
+
+**ED-5 (status while typing) is fixed, and doesn't interrupt typing.** Typing sends `PUT /working-copy`, and the visible status reads "Saved". With VoiceOver only the typing echo was heard: no "Saving…" or "Saved" at the pauses. Closing the clause with Enter, online, announced "Saved · Visible to your team until published".
+
+### A11Y-46: the offline and reconnect save messages are no longer spoken
+
+Twice with VoiceOver and Chrome, I went offline, typed in Change 1 and pressed Enter:
+- the visible "Not saved: you're offline…" line appeared about 1.5s later, but VoiceOver said only "Edit the text of Change 1 button";
+- back online, the change was saved, and the region ran "Saving…", then "", then "Saved · Visible to your team until published", but VoiceOver said nothing.
+
+On `cac3aad` both messages were spoken. A screen-reader user now gets no word that their work didn't save.
+
+Cause: `SaveStatus` in `pages/domains/documents/Edit.tsx` returns a different element in each state. Offline, it unmounts the `role="status"` paragraph and mounts a new `aria-live` paragraph that already holds the text. Back online, it mounts a fresh `role="status"` paragraph. Screen readers announce changes inside a live region that was already on the page. They usually ignore a region that is inserted with its text, and often the first change to a new one.
+
+Fix: render one `role="status"` element (`sr-only`) that stays mounted for the life of the page. Only its text changes:
+- offline: "Not saved: you're offline…";
+- refused: the message;
+- committed: "Saved · Visible to your team until published";
+- otherwise: empty.
+
+Keep the visible line `aria-hidden`, in both the offline and online states.
 
 ---
 

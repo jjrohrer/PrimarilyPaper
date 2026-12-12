@@ -478,41 +478,39 @@ function replaceBlock(blocks: Block[], id: string, edit: WorkingEdit): Block[] {
 function SaveStatus({ state, offline, typing }: { state: SaveState; offline: boolean; typing: TypingState }) {
     // (ai) No draft numbers here: authors care that it's saved, and whether there's anything unpublished. It never
     // says "Saved" unless the server has the text: typing in an open section counts once it's been kept (ED-2/5).
-    if (offline) {
-        return (
-            <p aria-live="polite" className="max-w-xs text-right text-xs font-medium text-danger-ink">
-                Not saved: you&apos;re offline or the server didn&apos;t answer. Keep this tab open; it saves when the
-                connection is back.
-            </p>
-        );
-    }
+    const notSaved =
+        'Not saved: you’re offline or the server didn’t answer. Keep this tab open; it saves when the connection is back.';
     const opened =
         state.kind === 'opened' && state.published && state.version === `${state.published}.0`
             ? `Published ${state.published} · No unpublished changes`
             : 'Unpublished changes';
-    const text =
-        state.kind === 'refused'
-            ? state.message
-            : state.kind === 'saving' || typing === 'pending'
-              ? 'Saving…'
-              : typing === 'kept'
-                ? 'Saved'
-                : state.kind === 'saved'
-                  ? 'Saved · Visible to your team until published'
-                  : opened;
+    const text = offline
+        ? notSaved
+        : state.kind === 'refused'
+          ? state.message
+          : state.kind === 'saving' || typing === 'pending'
+            ? 'Saving…'
+            : typing === 'kept'
+              ? 'Saved'
+              : state.kind === 'saved'
+                ? 'Saved · Visible to your team until published'
+                : opened;
+    const spoken = offline ? notSaved : state.kind === 'refused' ? state.message : state.kind === 'saved' ? text : '';
+    const danger = offline || state.kind === 'refused';
 
     return (
         <>
-            {/* (ai) Shown, not spoken at every pause: "Saving… Saved" would talk over the typing echo. A screen reader
-                hears only what needs acting on, and a committed save (accessibility review of ED-5). */}
+            {/* (ai) Shown, not spoken at every pause: "Saving… Saved" would talk over the typing echo. One status
+                element stays mounted for the page's life and only its text changes, so a screen reader hears "Not
+                saved", a refusal and a committed save (ED-5 review, A11Y-46). */}
             <p
                 aria-hidden
-                className={`max-w-xs text-right text-xs ${state.kind === 'refused' ? 'text-danger-ink' : 'text-ink-3'}`}
+                className={`max-w-xs text-right text-xs ${danger ? 'font-medium text-danger-ink' : 'text-ink-3'}`}
             >
                 {text}
             </p>
             <p role="status" className="sr-only">
-                {state.kind === 'refused' ? state.message : state.kind === 'saved' ? text : ''}
+                {spoken}
             </p>
         </>
     );
