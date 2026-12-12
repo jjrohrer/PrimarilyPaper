@@ -21,7 +21,7 @@ pub async fn protected_resource() -> Json<Value> {
         "authorization_servers": [base()],
         "bearer_methods_supported": ["header"],
         "scopes_supported": ["mcp"],
-        "resource_name": laravel::config().app.name.clone(),
+        "resource_name": crate::config::product_name(),
     }))
 }
 

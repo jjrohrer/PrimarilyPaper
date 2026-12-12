@@ -26,7 +26,10 @@ fn the_product_name_is_never_typed_into_the_code() {
         let source = fs::read_to_string(&file).unwrap();
         for (number, line) in source.lines().enumerate() {
             if let Some(name) = NAMES.iter().find(|name| line.contains(*name)) {
-                problems.push(format!("{path}:{}: \"{name}\" is typed in; read the configured name", number + 1));
+                problems.push(format!(
+                    "{path}:{}: \"{name}\" is typed in; read the configured name",
+                    number + 1
+                ));
             }
         }
     }
@@ -42,8 +45,24 @@ fn source_files(dir: &Path, out: &mut Vec<PathBuf>) {
                 continue;
             }
             source_files(&path, out);
-        } else if matches!(path.extension().and_then(|e| e.to_str()), Some("rs" | "tsx" | "ts" | "html" | "py")) {
+        } else if matches!(
+            path.extension().and_then(|e| e.to_str()),
+            Some("rs" | "tsx" | "ts" | "html" | "py")
+        ) {
             out.push(path);
         }
     }
+}
+
+#[tokio::test]
+async fn a_blank_app_name_falls_back_to_the_product_name_not_the_framework_default() {
+    let blank = laravel::Application::configure()
+        .for_testing(env!("CARGO_MANIFEST_DIR"))
+        .with_envs([("APP_NAME", " ")])
+        .create();
+
+    assert_eq!(
+        blank.scope(async || app::config::product_name()).await,
+        "Principled Paper"
+    );
 }

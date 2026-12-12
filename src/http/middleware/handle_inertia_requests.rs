@@ -20,7 +20,7 @@ impl inertia::Middleware for HandleInertiaRequests {
         };
 
         Ok(props! {
-            name => laravel::config().app.name.clone(),
+            name => crate::config::product_name(),
             session_minutes => users::session_pages::session_minutes(),
             status => request.session().ok().and_then(|session| session.get::<String>("status")),
             warning => request.session().ok().and_then(|session| session.get::<String>("warning")),

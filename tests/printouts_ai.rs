@@ -86,7 +86,7 @@ async fn a_published_version_prints_with_its_fingerprint_and_anyone_can_check_it
     app.get("/verify/check_pdf.py")
         .await
         .assert_ok()
-        .assert_see("Check a PrincipallyPaper PDF");
+        .assert_see("Check a signed agreement PDF");
 
     let mut stranger = User::factory().create().await?;
     teams::ops::create_team(&mut stranger, "Elsewhere", true).await?;

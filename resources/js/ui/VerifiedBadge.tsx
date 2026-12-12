@@ -124,7 +124,7 @@ export function VerifiedBadge({
                 </span>
                 <span className="mt-1 block">
                     {check === 'verified' &&
-                        `Your browser computed the SHA-256 fingerprint of the text of ${what} that this page loaded from PrincipallyPaper, and it matches the recorded fingerprint. This checks the page's data, not a copy, a screenshot or a saved page; to check a copy you were sent, use Verify a copy.`}
+                        `Your browser computed the SHA-256 fingerprint of the text of ${what} that this page loaded from this site, and it matches the recorded fingerprint. This checks the page's data, not a copy, a screenshot or a saved page; to check a copy you were sent, use Verify a copy.`}
                     {check === 'mismatch' &&
                         `The text of ${what} that this page loaded does not produce its recorded SHA-256 fingerprint. Do not rely on this page; contact the sender.`}
                     {check === 'checking' && 'Computing the SHA-256 fingerprint of the text in your browser.'}

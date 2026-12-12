@@ -84,7 +84,7 @@ pub async fn invite(team_id: Uuid, inviter: &User, email: &str, role: TeamRole) 
             .queue(TeamInvitationEmail {
                 inviter: inviter.name.clone(),
                 team: team_name,
-                app: laravel::config().app.name.clone(),
+                app: crate::config::product_name(),
                 url: url::to("/register"),
             })
             .await?;

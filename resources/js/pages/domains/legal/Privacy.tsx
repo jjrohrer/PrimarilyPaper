@@ -1,17 +1,21 @@
+import { usePage } from '@inertiajs/react';
+
 import { LEGAL } from '../../../legal/details';
 import { LegalPage } from '../../../legal/LegalPage';
+import type { SharedProps } from '../../../ui';
 
 /**
  * (ai) Privacy Policy. Describes what the app actually stores and shares (checked against the code on 2026-12-09):
  * keep it in step when that changes.
  */
 export default function Privacy() {
+    const { name } = usePage<SharedProps>().props;
     return (
         <LegalPage title="Privacy Policy">
             <section>
                 <p>
-                    This policy explains what personal information {LEGAL.company} collects through PrincipallyPaper,
-                    how it is used and who receives it.
+                    This policy explains what personal information {LEGAL.company} collects through {name}, how it is
+                    used and who receives it.
                 </p>
             </section>
             <section>

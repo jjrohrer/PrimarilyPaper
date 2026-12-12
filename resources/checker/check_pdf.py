@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Check a PrincipallyPaper PDF on your own computer.
+"""Check a signed agreement PDF on your own computer.
 
 Each PDF it makes carries the agreement's exact text as an attached file, and
 writes that text's SHA-256 into the PDF (a "sha256:..." keyword: the text

@@ -1,18 +1,20 @@
-import { Link } from '@inertiajs/react';
+import { Link, usePage } from '@inertiajs/react';
 
 import { LEGAL } from '../../../legal/details';
 import { LegalPage } from '../../../legal/LegalPage';
+import type { SharedProps } from '../../../ui';
 
 /** (ai) Terms of Service. A draft for legal review: placeholders come from `legal/details.ts`. */
 export default function Terms() {
+    const { name } = usePage<SharedProps>().props;
     return (
         <LegalPage title="Terms of Service">
             <section>
                 <h2>1. Agreement</h2>
                 <p>
-                    These terms govern your use of PrincipallyPaper (the &ldquo;Service&rdquo;), operated by{' '}
-                    {LEGAL.company} (&ldquo;we&rdquo;, &ldquo;us&rdquo;). By creating an account, or by reviewing or
-                    signing an agreement through the Service, you accept these terms.
+                    These terms govern your use of {name} (the &ldquo;Service&rdquo;), operated by {LEGAL.company}{' '}
+                    (&ldquo;we&rdquo;, &ldquo;us&rdquo;). By creating an account, or by reviewing or signing an
+                    agreement through the Service, you accept these terms.
                 </p>
             </section>
             <section>

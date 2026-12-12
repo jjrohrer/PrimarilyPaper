@@ -1128,7 +1128,7 @@ fn metadata(printout: &PrintoutDto) -> Metadata {
             .flatten()
             .collect(),
         )
-        .creator(laravel::config().app.name.clone())
+        .creator(crate::config::product_name())
         .creation_date(date(printout.published_at))
         .language("en".to_string())
 }

@@ -180,7 +180,7 @@ fn sample(slug: &str) -> laravel::Result<Email> {
         "team-invitation" => mail::render(TeamInvitationEmail {
             inviter: "Sam Rivera".to_string(),
             team: "Acme Legal".to_string(),
-            app: laravel::config().app.name.clone(),
+            app: crate::config::product_name(),
             url: url::to("/register"),
         }),
         "reset-password" => mail::render(ResetPasswordEmail {

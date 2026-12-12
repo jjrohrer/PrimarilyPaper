@@ -4,10 +4,23 @@ import { createInertiaApp, router } from '@inertiajs/react';
 declare const __BUILD__: string;
 document.documentElement.dataset.build = __BUILD__;
 
+const productName = readProductName();
+
+function readProductName(): string {
+    if (typeof document === 'undefined') return '';
+    try {
+        const page = JSON.parse(document.querySelector('script[data-page]')?.textContent ?? '{}');
+        return typeof page.props?.name === 'string' ? page.props.name : '';
+    } catch {
+        return '';
+    }
+}
+
 void createInertiaApp({
     serverHead: true,
-    // (ai) Every page names itself (A11Y-1): "Signatures · Globex – NDA – PrincipallyPaper".
-    title: (title) => (title ? `${title} – PrincipallyPaper` : 'PrincipallyPaper'),
+    // (ai) Every page names itself (A11Y-1): "Signatures · Globex – NDA – <product name>". The name is APP_NAME, read
+    // once from the first page's shared props, so renaming the product never needs a code change.
+    title: (title) => (title && productName ? `${title} – ${productName}` : title || productName),
     progress: {
         // (ai) The page-load bar takes the accent token, so it follows the theme.
         color: 'var(--color-accent)',

@@ -1,6 +1,6 @@
 # UI design playbook
 
-(ai) How PrincipallyPaper screens look and behave. The components live in `resources/js/ui` and are shown with sample data
+(ai) How the app's screens look and behave. The components live in `resources/js/ui` and are shown with sample data
 on `/admin/ui`. This page holds the rules behind them. When a rule changes, update this page and the showcase together.
 
 ## Principles
