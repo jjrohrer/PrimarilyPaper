@@ -47,6 +47,18 @@
             ]
         },
         {
+            "id": "cover-provider-notice-address",
+            "kind": "field",
+            "heading": "Provider Notice Address",
+            "content": []
+        },
+        {
+            "id": "cover-customer-notice-address",
+            "kind": "field",
+            "heading": "Customer Notice Address",
+            "content": []
+        },
+        {
             "id": "cover-pilot-period",
             "kind": "field",
             "heading": "Pilot Period",
@@ -68,12 +80,6 @@
             "id": "cover-chosen-courts",
             "kind": "field",
             "heading": "Chosen Courts",
-            "content": []
-        },
-        {
-            "id": "cover-notice-address",
-            "kind": "field",
-            "heading": "Notice Address",
             "content": []
         },
         {

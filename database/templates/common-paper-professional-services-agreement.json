@@ -36,6 +36,18 @@
             "content": []
         },
         {
+            "id": "cover-provider-notice-address",
+            "kind": "field",
+            "heading": "Provider Notice Address",
+            "content": []
+        },
+        {
+            "id": "cover-customer-notice-address",
+            "kind": "field",
+            "heading": "Customer Notice Address",
+            "content": []
+        },
+        {
             "id": "cover-effective-date",
             "kind": "field",
             "heading": "Effective Date",
@@ -50,6 +62,48 @@
             "id": "cover-sow-term",
             "kind": "field",
             "heading": "SOW Term",
+            "content": []
+        },
+        {
+            "id": "cover-deliverables",
+            "kind": "field",
+            "heading": "Deliverables",
+            "content": []
+        },
+        {
+            "id": "cover-fees",
+            "kind": "field",
+            "heading": "Fees",
+            "content": []
+        },
+        {
+            "id": "cover-payment-period",
+            "kind": "field",
+            "heading": "Payment Period",
+            "content": []
+        },
+        {
+            "id": "cover-customer-obligations",
+            "kind": "field",
+            "heading": "Customer Obligations",
+            "content": []
+        },
+        {
+            "id": "cover-rejection-period",
+            "kind": "field",
+            "heading": "Rejection Period",
+            "content": []
+        },
+        {
+            "id": "cover-resubmission-period",
+            "kind": "field",
+            "heading": "Resubmission Period",
+            "content": []
+        },
+        {
+            "id": "cover-time-of-assignment",
+            "kind": "field",
+            "heading": "Time of Assignment",
             "content": []
         },
         {

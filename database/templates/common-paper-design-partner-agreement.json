@@ -36,6 +36,18 @@
             "content": []
         },
         {
+            "id": "cover-provider-notice-address",
+            "kind": "field",
+            "heading": "Provider Notice Address",
+            "content": []
+        },
+        {
+            "id": "cover-partner-notice-address",
+            "kind": "field",
+            "heading": "Partner Notice Address",
+            "content": []
+        },
+        {
             "id": "cover-effective-date",
             "kind": "field",
             "heading": "Effective Date",
@@ -74,12 +86,6 @@
             "id": "cover-chosen-courts",
             "kind": "field",
             "heading": "Chosen Courts",
-            "content": []
-        },
-        {
-            "id": "cover-notice-address",
-            "kind": "field",
-            "heading": "Notice Address",
             "content": []
         },
         {

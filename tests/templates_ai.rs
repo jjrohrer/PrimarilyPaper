@@ -306,3 +306,35 @@ async fn a_blank_agreement_starts_with_an_empty_clause_and_no_heading(app: Appli
 
     Ok(())
 }
+
+#[test]
+fn service_agreements_have_room_for_the_product_the_fees_and_where_notices_go() {
+    // (ai) Lawyer round 4, item 4: the CSA published as a SaaS contract with no price and no notice address.
+    let fields = |slug: &str| -> Vec<String> {
+        let (_, tree) = templates::status::find(slug).unwrap().unwrap();
+        tree.into_iter()
+            .filter(|block| block.kind == blocks::BlockKind::Field)
+            .filter_map(|block| block.heading)
+            .collect()
+    };
+    let csa = fields("common-paper-cloud-service-agreement");
+    for wanted in [
+        "Cloud Service",
+        "Fees",
+        "Payment Process",
+        "Provider Notice Address",
+        "Customer Notice Address",
+    ] {
+        assert!(csa.iter().any(|field| field == wanted), "CSA lacks {wanted}");
+    }
+    let psa = fields("common-paper-professional-services-agreement");
+    for wanted in ["Fees", "Payment Period", "Deliverables", "Customer Notice Address"] {
+        assert!(psa.iter().any(|field| field == wanted), "PSA lacks {wanted}");
+    }
+    for slug in ["common-paper-pilot-agreement", "common-paper-design-partner-agreement"] {
+        assert!(
+            fields(slug).iter().any(|field| field == "Provider Notice Address"),
+            "{slug} lacks a notice address per party"
+        );
+    }
+}

@@ -36,6 +36,18 @@
             "content": []
         },
         {
+            "id": "cover-provider-notice-address",
+            "kind": "field",
+            "heading": "Provider Notice Address",
+            "content": []
+        },
+        {
+            "id": "cover-customer-notice-address",
+            "kind": "field",
+            "heading": "Customer Notice Address",
+            "content": []
+        },
+        {
             "id": "cover-effective-date",
             "kind": "field",
             "heading": "Effective Date",
@@ -45,6 +57,12 @@
                     "text": "The date of the last signature on this agreement"
                 }
             ]
+        },
+        {
+            "id": "cover-cloud-service",
+            "kind": "field",
+            "heading": "Cloud Service",
+            "content": []
         },
         {
             "id": "cover-order-date",
@@ -62,6 +80,18 @@
             "id": "cover-non-renewal-notice-date",
             "kind": "field",
             "heading": "Non-Renewal Notice Date",
+            "content": []
+        },
+        {
+            "id": "cover-fees",
+            "kind": "field",
+            "heading": "Fees",
+            "content": []
+        },
+        {
+            "id": "cover-payment-process",
+            "kind": "field",
+            "heading": "Payment Process",
             "content": []
         },
         {
