@@ -12,7 +12,11 @@
     {% if open %}<p><strong>Still being considered</strong></p><ul>{% for item in open %}<li>{{ item }}</li>{% endfor %}</ul>{% endif %}
 
     {% if newer %}
+    {% if advisor %}
+    <p>They've published version {{ version }}, which your review page now shows. You can propose changes to it too.</p>
+    {% else %}
     <p>They've published version {{ version }}, which your link now shows. You can review it again, or say it's ready to sign.</p>
+    {% endif %}
     {{ mail.button("Review version " ~ version, url) }}
     {% else %}
     {{ mail.button("Open the agreement", url) }}
@@ -20,7 +24,11 @@
 
     <p>The version behind this link has this SHA-256 fingerprint:</p>
     <p style="font-family: ui-monospace, Menlo, monospace; font-size: 12px; word-break: break-all;">{{ hash }}</p>
+    {% if advisor %}
+    <p>Sign in with this email address to open it.</p>
+    {% else %}
     <p>This new link replaces the one in earlier emails, which no longer works. It's yours alone, so please don't forward it.</p>
+    {% endif %}
     <p>Thanks,<br>The {{ app_name }} team</p>
 {% endblock %}
 

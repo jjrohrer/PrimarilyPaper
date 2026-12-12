@@ -70,6 +70,8 @@ interface Props {
         draft_saved_at: string | null;
         /** (ai) A newer published version they can move to; "ready to sign" waits until they do. */
         newer_version: string | null;
+        /** (ai) The sender's own advisor: proposals and a note only, never "ready to sign" or who signs. */
+        advisor: boolean;
     };
 }
 
@@ -92,7 +94,10 @@ export default function Review({ review }: Props) {
 /** (ai) After the sender withdraws the request: only that, not the text. */
 function Withdrawn({ review }: Props) {
     return (
-        <Page eyebrow={`${review.sent_by} asked you to review · version ${review.version}`} title={review.title}>
+        <Page
+            eyebrow={`${review.sent_by} ${review.advisor ? 'asked for your advice' : 'asked you to review'} · version ${review.version}`}
+            title={review.title}
+        >
             <Card title="This request was withdrawn">
                 <p className="text-sm text-ink-2">
                     {review.sent_by} withdrew the request for review on {when(review.withdrawn_at!)}, so there&apos;s
@@ -184,7 +189,10 @@ function Reviewing({ review }: Props) {
     };
 
     return (
-        <Page eyebrow={`${sent_by} asks you to review · version ${version}`} title={title}>
+        <Page
+            eyebrow={`${sent_by} ${review.advisor ? 'asks for your advice' : 'asks you to review'} · version ${version}`}
+            title={title}
+        >
             <p role="status" className="sr-only">
                 {announcement}
             </p>
@@ -213,9 +221,11 @@ function Reviewing({ review }: Props) {
                     You answered on {when(responded.responded_at)}:{' '}
                     {responded.proposals > 0
                         ? `${responded.proposals} proposed change${responded.proposals === 1 ? '' : 's'}`
-                        : newer
-                          ? `ready to sign version ${version} (${newer} is current)`
-                          : 'ready to sign'}
+                        : review.advisor
+                          ? 'a note'
+                          : newer
+                            ? `ready to sign version ${version} (${newer} is current)`
+                            : 'ready to sign'}
                     . {sent_by} has been told. You can propose more below if you need to.
                 </p>
             )}
@@ -366,7 +376,7 @@ function Reviewing({ review }: Props) {
                         <div className="space-y-3">
                             {/* (ai) Only an answer that it's ready to sign names a signer: whoever proposes
                                 changes (often counsel) is not assumed to sign. */}
-                            {proposals.length === 0 && !newer && (
+                            {proposals.length === 0 && !newer && !review.advisor && (
                                 <fieldset className="grid gap-3 sm:grid-cols-3">
                                     <legend className="mb-2 text-sm font-medium text-ink-2">
                                         Who will sign for your side
@@ -409,6 +419,15 @@ function Reviewing({ review }: Props) {
                                 {proposals.length > 0 ? (
                                     <Button type="button" disabled={sending} onClick={() => send(false)}>
                                         Send {proposals.length} proposal{proposals.length === 1 ? '' : 's'}
+                                    </Button>
+                                ) : review.advisor ? (
+                                    // (ai) Whether it's ready to sign is the other side's call; an advisor sends a note.
+                                    <Button
+                                        type="button"
+                                        disabled={sending || note.trim() === ''}
+                                        onClick={() => send(false)}
+                                    >
+                                        Send note
                                     </Button>
                                 ) : newer ? (
                                     // (ai) "Ready" here would approve text that is no longer current.

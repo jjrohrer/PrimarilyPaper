@@ -3,10 +3,11 @@ use laravel::mail;
 use laravel::model::create;
 use laravel::str::{self, Uuid};
 use laravel::time::{Dates, Timestamp, ToSpan};
-use laravel::url;
 
 use super::Outcome;
-use super::mail::{ReviewInvitationEmail, ReviewReminderEmail, ReviewUpdateEmail, ReviewWithdrawnEmail};
+use super::mail::{
+    AdvisorInvitationEmail, ReviewInvitationEmail, ReviewReminderEmail, ReviewUpdateEmail, ReviewWithdrawnEmail,
+};
 use super::models::ReviewInvitation;
 use super::{
     InviteRefusal, NewInvitationDto, ProposalDto, RemindRefusal, RespondRefusal, ReviewDraftDto, ReviewerKey,
@@ -113,29 +114,34 @@ async fn invite_with_token(
         ready_to_sign: false,
         proposals: 0,
         reminders: 0,
+        advisor: invitation.advisor,
     })
     .await?;
 
-    tell_invitee(
-        &row,
-        InboxTone::Info,
-        format!("Please review {}", current.title),
-        format!(
-            "{} asks you to review version {version}: propose changes, or confirm it is ready to sign.",
-            sender.name
-        ),
-    )
-    .await?;
-    mail::to(row.email.as_str())
-        .queue(ReviewInvitationEmail {
-            sender: sender.name.clone(),
-            title: current.title.clone(),
-            version,
-            hash: published.content_hash.clone(),
-            message,
-            url: url::to(&format!("/review/{token}")),
-        })
-        .await?;
+    tell_invitee(&row, InboxTone::Info, asked_title(&row), asked_body(&row, &sender.name)).await?;
+    if row.advisor {
+        mail::to(row.email.as_str())
+            .queue(AdvisorInvitationEmail {
+                sender: sender.name.clone(),
+                title: current.title.clone(),
+                version,
+                hash: published.content_hash.clone(),
+                message,
+                url: row.link(&token),
+            })
+            .await?;
+    } else {
+        mail::to(row.email.as_str())
+            .queue(ReviewInvitationEmail {
+                sender: sender.name.clone(),
+                title: current.title.clone(),
+                version,
+                hash: published.content_hash.clone(),
+                message,
+                url: row.link(&token),
+            })
+            .await?;
+    }
 
     Ok(Some(Ok((row.id, token))))
 }
@@ -226,7 +232,12 @@ pub async fn respond(
         return Ok(Some(Err(RespondRefusal::Withdrawn(inviter.name))));
     }
     let response = response.map(str::trim).filter(|text| !text.is_empty());
-    if proposals.is_empty() && !ready_to_sign {
+    // (ai) An advisor answers with proposals or a note; whether it's ready to sign is the other side's call.
+    let ready_to_sign = ready_to_sign && !invitation.advisor;
+    if invitation.advisor && proposals.is_empty() && response.is_none() {
+        return Ok(Some(Err(RespondRefusal::EmptyAdvice)));
+    }
+    if !invitation.advisor && proposals.is_empty() && !ready_to_sign {
         return Ok(Some(Err(RespondRefusal::Empty)));
     }
 
@@ -254,7 +265,12 @@ pub async fn respond(
     if count > 0 {
         let cluster = NewClusterDto {
             reviewer: invitation.who(),
-            client: "counterparty review".to_string(),
+            client: if invitation.advisor {
+                "advisor review"
+            } else {
+                "counterparty review"
+            }
+            .to_string(),
             reviewed_hash: view.content_hash.clone(),
             summary: response
                 .map(str::to_string)
@@ -321,6 +337,15 @@ pub async fn respond(
             ),
             format!("/agreements/{}/suggestions", invitation.document_id),
         )
+    } else if invitation.advisor {
+        (
+            format!(
+                "{} reviewed {} and proposed no changes",
+                invitation.who(),
+                invitation.title
+            ),
+            format!("/agreements/{}/review-invitations", invitation.document_id),
+        )
     } else {
         // (ai) A "ready" on a version that has since been superseded (an open tab, or a race with publishing) is
         // recorded as given, but never reads as approval of the current text.
@@ -339,7 +364,7 @@ pub async fn respond(
     inbox::ops::deliver(
         inviter.id,
         NewInboxItemDto {
-            tone: if count > 0 {
+            tone: if count > 0 || invitation.advisor {
                 InboxTone::Warning
             } else {
                 InboxTone::Success
@@ -478,7 +503,8 @@ pub async fn send_update(
             declined: pick(&[Outcome::NotAccepted]),
             open: pick(&[Outcome::Open]),
             note: note.map(str::trim).filter(|note| !note.is_empty()).map(str::to_string),
-            url: url::to(&format!("/review/{token}")),
+            advisor: invitation.advisor,
+            url: invitation.link(&token),
         })
         .await?;
 
@@ -549,7 +575,8 @@ async fn send_reminder(invitation: &ReviewInvitation) -> laravel::Result<()> {
             title: invitation.title.clone(),
             version: invitation.version.clone(),
             hash: invitation.content_hash.clone(),
-            url: url::to(&format!("/review/{token}")),
+            advisor: invitation.advisor,
+            url: invitation.link(&token),
             sent_on: invitation.created_at.format("%b %-d, %Y"),
         })
         .await
@@ -613,15 +640,35 @@ pub async fn claim_waiting(account: &User) -> laravel::Result<usize> {
         tell_invitee(
             invitation,
             InboxTone::Info,
-            format!("Please review {}", invitation.title),
-            format!(
-                "{sender} asks you to review version {}: propose changes, or confirm it is ready to sign.",
-                invitation.version
-            ),
+            asked_title(invitation),
+            asked_body(invitation, &sender),
         )
         .await?;
     }
     Ok(waiting.len())
+}
+
+/// (ai) The inbox note asking them to review: advice for the sender's advisor, an answer for the other side.
+fn asked_title(invitation: &ReviewInvitation) -> String {
+    if invitation.advisor {
+        format!("Your advice on {}", invitation.title)
+    } else {
+        format!("Please review {}", invitation.title)
+    }
+}
+
+fn asked_body(invitation: &ReviewInvitation, sender: &str) -> String {
+    if invitation.advisor {
+        format!(
+            "{sender} asks for your advice on version {}: propose changes, each with a reason.",
+            invitation.version
+        )
+    } else {
+        format!(
+            "{sender} asks you to review version {}: propose changes, or confirm it is ready to sign.",
+            invitation.version
+        )
+    }
 }
 
 /// (ai) A note in the invitee's inbox when they have an account with the invited email; it opens their review page.

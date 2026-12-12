@@ -21,6 +21,8 @@ pub struct NewInvitation {
     organization: Option<String>,
     #[validate(max_length(2000))]
     message: Option<String>,
+    #[serde(default)]
+    advisor: bool,
 }
 
 pub async fn index(Authenticated(user): Authenticated<User>, Params(agreement): Params<Uuid>) -> laravel::Result<Page> {
@@ -47,14 +49,19 @@ pub async fn store(
         };
         return Ok(Redirect::back().with("status", message));
     }
+    let advisor = form.advisor.then(|| form.name.trim().to_string());
     let invitation = NewInvitationDto {
         name: form.name,
         email: form.email,
         organization: form.organization,
         message: form.message,
+        advisor: form.advisor,
     };
     let message = match ops::invite(team, agreement, &user, invitation).await?.or_abort(404)? {
-        Ok(_) => "Review request sent.".to_string(),
+        Ok(_) => match advisor {
+            Some(name) => format!("Asked {name} for advice."),
+            None => "Review request sent.".to_string(),
+        },
         Err(refusal) => refusal.to_string(),
     };
 

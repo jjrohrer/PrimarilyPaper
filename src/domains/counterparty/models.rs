@@ -36,16 +36,32 @@ pub(super) struct ReviewInvitation {
     pub signatory_title: Option<String>,
     pub draft: Option<Json<super::ReviewDraftDto>>,
     pub draft_saved_at: Option<Timestamp>,
+    #[default]
+    pub advisor: bool,
     pub created_at: Timestamp,
     pub updated_at: Timestamp,
 }
 
 impl ReviewInvitation {
-    /// (ai) "Jane Doe (Acme, Inc.)": how the other side is named on suggestions and notes.
+    /// (ai) "Jane Doe (Acme, Inc.)": how the other side is named on suggestions and notes. The sender's own advisor
+    /// reads "Dana Lee (your advisor)", since only the sender's team sees those names.
     pub(super) fn who(&self) -> String {
+        if self.advisor {
+            return format!("{} (your advisor)", self.name);
+        }
         match &self.organization {
             Some(organization) => format!("{} ({organization})", self.name),
             None => self.name.clone(),
+        }
+    }
+
+    /// (ai) Where their emails send them: the emailed link for the other side; the in-app page for an advisor, who
+    /// works from a signed-in account.
+    pub(super) fn link(&self, token: &str) -> String {
+        if self.advisor {
+            laravel::url::to(&format!("/review-requests/{}", self.id))
+        } else {
+            laravel::url::to(&format!("/review/{token}"))
         }
     }
 

@@ -9,7 +9,7 @@ use laravel::url;
 use serde::Serialize;
 
 use crate::domains::counterparty::mail::{
-    ReviewInvitationEmail, ReviewReminderEmail, ReviewUpdateEmail, ReviewWithdrawnEmail,
+    AdvisorInvitationEmail, ReviewInvitationEmail, ReviewReminderEmail, ReviewUpdateEmail, ReviewWithdrawnEmail,
 };
 use crate::domains::signing::mail::{SignatureReminderEmail, SignatureRequestEmail, SignedCopyEmail};
 use crate::domains::teams::mail::{AddedToTeamEmail, TeamInvitationEmail};
@@ -23,7 +23,7 @@ struct PreviewDto {
     subject: String,
 }
 
-const SLUGS: [(&str, &str); 11] = [
+const SLUGS: [(&str, &str); 12] = [
     (
         "verify-email",
         "Verify your email (sent at sign-up and after changing your email)",
@@ -37,6 +37,10 @@ const SLUGS: [(&str, &str); 11] = [
     (
         "review-invitation",
         "Please review (to the other side, before signing; with their own link)",
+    ),
+    (
+        "advisor-invitation",
+        "Your advice on (to the sender's own advisor; opens from their account)",
     ),
     (
         "review-update",
@@ -112,7 +116,16 @@ fn sample(slug: &str) -> laravel::Result<Email> {
             message: Some("Here's our standard agreement. Flag anything your legal team needs changed.".to_string()),
             url: url::to("/review/sample"),
         }),
+        "advisor-invitation" => mail::render(AdvisorInvitationEmail {
+            sender: "Sam Rivera".to_string(),
+            title: "Acme – Cloud Service Agreement".to_string(),
+            version: "1.0".to_string(),
+            hash: SAMPLE_HASH.to_string(),
+            message: Some("Before this goes to the university, can you check the liability cap?".to_string()),
+            url: url::to("/review-requests/sample"),
+        }),
         "review-update" => mail::render(ReviewUpdateEmail {
+            advisor: false,
             sender: "Sam Rivera".to_string(),
             title: "Acme – Cloud Service Agreement".to_string(),
             version: "1.1".to_string(),
@@ -127,6 +140,7 @@ fn sample(slug: &str) -> laravel::Result<Email> {
             url: url::to("/review/sample"),
         }),
         "review-reminder" => mail::render(ReviewReminderEmail {
+            advisor: false,
             sender: "Sam Rivera".to_string(),
             title: "Acme – Cloud Service Agreement".to_string(),
             version: "1.0".to_string(),

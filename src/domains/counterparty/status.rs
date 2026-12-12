@@ -40,6 +40,7 @@ pub async fn page(team_id: Uuid, document_id: Uuid) -> laravel::Result<Option<Re
         let newer_version = sendable.clone().filter(|newest| *newest != invitation.version);
         let can_remind = invitation.remindable();
         invitations.push(InvitationDto {
+            advisor: invitation.advisor,
             can_remind,
             reminded_at: invitation.reminded_at,
             reminders: invitation.reminders,
@@ -92,6 +93,8 @@ pub async fn since_review(document_id: Uuid, email: &str, version_id: Uuid) -> l
         .filter(ReviewInvitation::document_id.eq(document_id))
         .filter(ReviewInvitation::email.eq(email.trim().to_lowercase()))
         .filter(ReviewInvitation::reviewed_version_id.is_not_null())
+        // (ai) The sender's advisor answers for the sender, so their review isn't the signer's.
+        .filter(ReviewInvitation::advisor.eq(false))
         .order_by(ReviewInvitation::created_at.desc())
         .first()
         .await?
@@ -154,6 +157,8 @@ pub async fn shared_with(user: &User) -> laravel::Result<Vec<super::SharedDto>> 
                 invitation.proposals,
                 if invitation.proposals == 1 { "" } else { "s" }
             )
+        } else if invitation.responded_at.is_some() && invitation.advisor {
+            "You answered with a note".to_string()
         } else if invitation.responded_at.is_some() {
             "You said it's ready to sign".to_string()
         } else {
@@ -263,6 +268,7 @@ pub async fn for_reviewer(key: ReviewerKey<'_>) -> laravel::Result<Option<Review
             draft: None,
             draft_saved_at: None,
             newer_version: None,
+            advisor: invitation.advisor,
         }));
     }
     let Some(view) = documents::status::view_at(invitation.document_id, invitation.version_id).await? else {
@@ -313,6 +319,7 @@ pub async fn for_reviewer(key: ReviewerKey<'_>) -> laravel::Result<Option<Review
         .await?
         .map(|published| short(&published.version));
     Ok(Some(ReviewerViewDto {
+        advisor: invitation.advisor,
         newer_version,
         signed,
         signatory,
@@ -358,7 +365,12 @@ pub async fn reviewer_document(key: ReviewerKey<'_>) -> laravel::Result<Option<(
 pub(super) async fn find(key: ReviewerKey<'_>) -> laravel::Result<Option<ReviewInvitation>> {
     match key {
         ReviewerKey::Token(token) => {
-            ReviewInvitation::first_where(ReviewInvitation::token_hash.eq(hashing::sha256(token))).await
+            // (ai) An advisor works only from their account: a link token never opens their request.
+            ReviewInvitation::query()
+                .filter(ReviewInvitation::token_hash.eq(hashing::sha256(token)))
+                .filter(ReviewInvitation::advisor.eq(false))
+                .first()
+                .await
         }
         ReviewerKey::Account(user, id) => {
             ReviewInvitation::query()

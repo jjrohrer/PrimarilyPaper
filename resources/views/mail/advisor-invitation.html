@@ -1,0 +1,20 @@
+{#- (ai) `AdvisorInvitationEmail`: the sender asks their own advisor to propose changes. Opens from an account. -#}
+{% extends "laravel::mail.message" %}
+{% import "laravel::mail.components" as mail %}
+
+{% block content %}
+    <h1>Your advice on {{ title }}</h1>
+    <p>{{ sender }} asks for your advice on <strong>{{ title }}</strong>, version {{ version }}.</p>
+    {% if message %}<p style="border-left: 3px solid #d5d9e0; padding-left: 12px; color: #4b5263;">{{ message }}</p>{% endif %}
+
+    {{ mail.button("Read and advise", url) }}
+
+    <p>You can propose changes to any section, each with a reason, and add a note. Your proposals go to {{ sender }}, who decides on each; the other side doesn't see them. The version you'll read has this SHA-256 fingerprint:</p>
+    <p style="font-family: ui-monospace, Menlo, monospace; font-size: 12px; word-break: break-all;">{{ hash }}</p>
+    <p>Sign in with this email address to open it, or create an account with it if you don't have one.</p>
+    <p>Thanks,<br>The {{ app_name }} team</p>
+{% endblock %}
+
+{% block subcopy %}
+    {% call mail.subcopy() %}If the button doesn't work, paste this link into your browser: <a href="{{ url }}">{{ url }}</a>{% endcall %}
+{% endblock %}

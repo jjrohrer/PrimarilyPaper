@@ -6,6 +6,10 @@
 //! once a day, or automatically after three quiet days, twice at most), and an invitation can be withdrawn, after
 //! which their link only says so. Someone invited who has an account with that email also hears about it in the app
 //! and can review at `/review-requests/{id}`, without the emailed link.
+//!
+//! The sender's own advisor (their lawyer, usually) is invited the same way but works only from a signed-in account:
+//! their proposals land on the Suggestions page as "Dana Lee (your advisor)", and they're never asked whether it's
+//! ready to sign or who signs. They see only the agreement they were asked about, never the team's others.
 
 pub mod account_pages;
 pub mod draft_pages;
@@ -44,6 +48,8 @@ pub struct NewInvitationDto {
     pub email: String,
     pub organization: Option<String>,
     pub message: Option<String>,
+    /// (ai) The sender's own advisor, not the other side: suggests changes only.
+    pub advisor: bool,
 }
 
 /// (ai) One invitation as the sender follows it.
@@ -71,6 +77,7 @@ pub struct InvitationDto {
     /// (ai) Whether the sender's team can send a reminder now: they haven't answered, and weren't emailed today.
     pub can_remind: bool,
     pub withdrawn_at: Option<Timestamp>,
+    pub advisor: bool,
 }
 
 /// (ai) For someone asked to sign a version after they reviewed an earlier one: what changed since the version they
@@ -195,6 +202,8 @@ pub struct ReviewerViewDto {
     /// (ai) A version published after the one they were sent, which they may move their review to. While it's set,
     /// "ready to sign" would approve an out-of-date version, so the page offers the newer one instead.
     pub newer_version: Option<String>,
+    /// (ai) They advise the sender: the page offers proposals and a note, never "ready to sign" or who signs.
+    pub advisor: bool,
 }
 
 /// (ai) A comment from the sender's side on the other side's proposals.
@@ -269,6 +278,8 @@ pub enum RespondRefusal {
     Withdrawn(String),
     #[error("Propose at least one change, or say it's ready to sign.")]
     Empty,
+    #[error("Propose at least one change, or write a note.")]
+    EmptyAdvice,
     #[error("Proposal {position}: {problem}")]
     Invalid { position: usize, problem: String },
 }

@@ -1,7 +1,7 @@
 import { Form, Link } from '@inertiajs/react';
 import { useState } from 'react';
 
-import { Badge, Button, Card, Page, TextArea, TextButton, TextField } from '../../../ui';
+import { Badge, Button, Card, Page, RadioCard, TextArea, TextButton, TextField } from '../../../ui';
 import { Decisions, type Decision } from '../../../counterparty/Decisions';
 import { when } from '../../../signing/SignerList';
 
@@ -25,6 +25,7 @@ interface Invitation {
     reminders: number;
     can_remind: boolean;
     withdrawn_at: string | null;
+    advisor: boolean;
 }
 
 interface Props {
@@ -40,14 +41,18 @@ interface Props {
 /**
  * (ai) Counterparty review: before anyone signs, the other side reads the published version through their own link
  * and proposes changes or says it's ready to sign. Their proposals land on the Suggestions page to accept or reject.
+ * The sender's own advisor (their lawyer) is asked here too: they sign in, see only this agreement, and propose
+ * changes, but are never asked whether it's ready to sign or who signs.
  */
 export default function Index({ review }: Props) {
     const { id, title, sendable, signed_version, invitations } = review;
+    const [advisor, setAdvisor] = useState(false);
 
     return (
         <Page eyebrow="Counterparty review" title={title}>
             <p className="mb-6 max-w-2xl text-sm text-ink-2">
-                The counterparty can propose changes without creating an account. Proposals appear under{' '}
+                The counterparty can propose changes without creating an account. Your advisor signs in and sees only
+                this agreement. Proposals appear under{' '}
                 <Link href={`/agreements/${id}/suggestions`} className="underline">
                     Suggestions
                 </Link>
@@ -75,6 +80,26 @@ export default function Index({ review }: Props) {
                         >
                             {({ errors, processing }) => (
                                 <>
+                                    <fieldset className="text-sm">
+                                        <legend className="font-medium text-ink-2">Who is reviewing</legend>
+                                        <div className="mt-1 grid gap-2 sm:grid-cols-2">
+                                            <RadioCard
+                                                name="reviewer_kind"
+                                                checked={!advisor}
+                                                onChange={() => setAdvisor(false)}
+                                                title="The other side"
+                                                hint="Proposes changes or says it's ready to sign. No account needed."
+                                            />
+                                            <RadioCard
+                                                name="reviewer_kind"
+                                                checked={advisor}
+                                                onChange={() => setAdvisor(true)}
+                                                title="Your advisor"
+                                                hint="Your lawyer, for example. Proposes changes for you to decide on; signs in to see this agreement only."
+                                            />
+                                        </div>
+                                        {advisor && <input type="hidden" name="advisor" value="1" />}
+                                    </fieldset>
                                     <div className="grid gap-3 sm:grid-cols-2">
                                         <TextField
                                             label="Name"
@@ -91,12 +116,14 @@ export default function Index({ review }: Props) {
                                             autoComplete="off"
                                             required
                                         />
-                                        <TextField
-                                            label="Organization (optional)"
-                                            name="organization"
-                                            error={errors.organization}
-                                            autoComplete="off"
-                                        />
+                                        {!advisor && (
+                                            <TextField
+                                                label="Organization (optional)"
+                                                name="organization"
+                                                error={errors.organization}
+                                                autoComplete="off"
+                                            />
+                                        )}
                                     </div>
                                     <TextArea
                                         label="Message (optional)"
@@ -106,7 +133,7 @@ export default function Index({ review }: Props) {
                                     />
                                     <div className="flex justify-end">
                                         <Button type="submit" disabled={processing}>
-                                            Send for review
+                                            {advisor ? 'Ask for advice' : 'Send for review'}
                                         </Button>
                                     </div>
                                 </>
@@ -161,6 +188,7 @@ function InvitationRow({
                     {invitation.organization && ` (${invitation.organization})`}
                 </span>
                 <span className="text-ink-3">{invitation.email}</span>
+                {invitation.advisor && <Badge tone="info">Your advisor</Badge>}
                 {closed ? <Badge>Closed: signed</Badge> : <Status invitation={invitation} />}
             </div>
             <p className="text-ink-3">
@@ -200,6 +228,7 @@ function Status({ invitation }: { invitation: Invitation }) {
             </Badge>
         );
     }
+    if (invitation.responded_at && invitation.advisor) return <Badge>Answered with a note</Badge>;
     if (invitation.responded_at && invitation.ready_to_sign) {
         // (ai) An answer on a superseded version never reads as approval of the current one.
         return invitation.newer_version ? (
@@ -270,8 +299,10 @@ function Actions({ agreement, invitation }: { agreement: string; invitation: Inv
                 {({ errors, processing }) => (
                     <>
                         <p className="text-ink-2">
-                            Withdraw this request? {invitation.name}&apos;s link will stop opening the agreement, and
-                            they&apos;ll get an email saying so. Anything they already proposed stays on Suggestions.
+                            {invitation.advisor
+                                ? `Remove ${invitation.name} as your advisor? They will no longer be able to open this agreement, and they'll get an email saying so.`
+                                : `Withdraw this request? ${invitation.name}'s link will stop opening the agreement, and they'll get an email saying so.`}{' '}
+                            Anything they already proposed stays on Suggestions.
                         </p>
                         <TextArea label="A note for them (optional)" name="note" rows={2} error={errors.note} />
                         <div className="flex justify-end gap-2">
@@ -279,7 +310,7 @@ function Actions({ agreement, invitation }: { agreement: string; invitation: Inv
                                 Keep it
                             </Button>
                             <Button type="submit" variant="danger" disabled={processing}>
-                                Withdraw
+                                {invitation.advisor ? 'Remove' : 'Withdraw'}
                             </Button>
                         </div>
                     </>
@@ -303,7 +334,9 @@ function Actions({ agreement, invitation }: { agreement: string; invitation: Inv
                     )}
                 </Form>
             )}
-            <TextButton onClick={() => setWithdrawing(true)}>Withdraw</TextButton>
+            <TextButton onClick={() => setWithdrawing(true)}>
+                {invitation.advisor ? 'Remove advisor' : 'Withdraw'}
+            </TextButton>
         </div>
     );
 }

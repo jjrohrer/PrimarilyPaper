@@ -68,11 +68,13 @@ pub(super) async fn answer(key: ReviewerKey<'_>, form: Response) -> laravel::Res
     };
 
     let stale = status::stale(key).await?;
+    let advisor = status::find(key).await?.is_some_and(|invitation| invitation.advisor);
     let outcome = ops::respond(key, proposals, form.response.as_deref(), form.ready, signatory)
         .await?
         .or_abort(404)?;
 
     Ok(match outcome {
+        Ok(0) if advisor => Redirect::back().with("status", "Sent: your note."),
         Ok(0) => Redirect::back().with(
             "status",
             match stale {
