@@ -2,16 +2,16 @@ import { Link, usePage } from '@inertiajs/react';
 
 import type { SharedProps } from './types';
 
-/** (ai) The product name as a link home. Large on signed-out screens, small in the app bar. */
+/** (ai) The mark and the product name as a link home. Large on signed-out screens, small in the app bar. */
 export function Wordmark({ href = '/', size = 'small' }: { href?: string; size?: 'small' | 'large' }) {
     const { name } = usePage<SharedProps>().props;
 
     return (
         <Link
             href={href}
-            className={`font-semibold tracking-tight text-ink ${size === 'large' ? 'text-3xl' : 'text-sm'}`}
+            className={`inline-flex items-center font-semibold tracking-tight text-ink ${size === 'large' ? 'gap-1 text-3xl' : 'gap-0.5 text-sm'}`}
         >
-            <span aria-hidden className="mr-1.5 inline-block size-2.5 rounded-sm bg-action align-middle" />
+            <img src="/mark.svg" alt="" className={size === 'large' ? 'size-10' : 'size-6'} />
             {name}
         </Link>
     );

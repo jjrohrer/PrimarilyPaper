@@ -15,6 +15,7 @@ pub fn routes(route: &mut Router) {
     route.get("/terms", legal::pages::terms);
     route.get("/privacy", legal::pages::privacy);
     route.get("/contact", legal::pages::contact);
+    route.get("/site.webmanifest", design_language::manifest::show);
     route.get("/.well-known/oauth-protected-resource", access::protected_resource);
     route.get(
         "/.well-known/oauth-protected-resource/api/mcp",
