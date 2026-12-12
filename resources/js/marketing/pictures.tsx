@@ -82,23 +82,21 @@ export function ShareLinkPicture() {
 export function ChangePicture() {
     return (
         <div className="rounded-lg border border-line bg-surface p-4 text-sm shadow-raised">
-            <p className="text-xs text-ink-3">
-                Northfield University proposed a Change to Return of Confidential Information
-            </p>
+            <p className="text-xs text-ink-3">Northwind Logistics proposed a Change to Payment</p>
             <p className="mt-2 font-serif text-base">
                 <WordDiff
                     words={[
-                        { change: 'same', text: 'Return or destroy it within' },
+                        { change: 'same', text: 'Customer will pay each invoice within' },
                         { change: 'removed', text: '30 days' },
-                        { change: 'added', text: '10 days' },
-                        { change: 'same', text: 'of a written request.' },
+                        { change: 'added', text: '45 days' },
+                        { change: 'same', text: 'of receipt.' },
                     ]}
                 />
             </p>
             <div className="mt-3 flex flex-wrap items-center gap-2">
                 <FakeButton primary>Accept</FakeButton>
                 <FakeButton>Decline</FakeButton>
-                <span className="text-xs text-ink-3">Reason: our records policy requires 10 days.</span>
+                <span className="text-xs text-ink-3">Reason: our accounts payable runs monthly.</span>
             </div>
         </div>
     );
@@ -161,8 +159,8 @@ function Fill({ children }: { children: ReactNode }) {
 export function BlanksPicture() {
     return (
         <div className="rounded-sm border border-line bg-surface p-4 font-serif text-sm leading-7 text-ink-2 shadow-raised">
-            The Recipient shall protect Confidential Information for <Fill>1 year</Fill> after the{' '}
-            <Fill>Effective Date</Fill>, under the laws of <Fill>Delaware</Fill>.
+            Provider will provide the Cloud Service to <Fill>Northwind Logistics</Fill> for the <Fill>12-month</Fill>{' '}
+            Subscription Period, under the laws of <Fill>Delaware</Fill>.
             <p className="mt-3 border-t border-line-soft pt-2 font-sans text-xs leading-4 text-ink-3">
                 Values from the Cover Page. The words around them never change.
             </p>
@@ -222,7 +220,7 @@ export function LayersPicture() {
                 <p className="absolute bottom-2 left-3 font-medium">Changes · these win</p>
             </div>
             <div className="absolute top-2 right-1 w-28 rotate-3 rounded-sm bg-warning-line p-2 text-xs leading-snug text-warning-ink shadow-pop">
-                <span className="font-semibold">Return of information</span> 10 days, not 30.
+                <span className="font-semibold">Payment</span> 45 days, not 30.
             </div>
         </div>
     );
@@ -231,15 +229,15 @@ export function LayersPicture() {
 /** (ai) Page one of a printout: the Cover Page, both signatures and the fingerprint footer. */
 export function PrintoutSheet({ hash }: { hash: string }) {
     const rows = [
-        ['Parties', 'Rivera Software LLC and Northfield University'],
-        ['Purpose', 'Evaluating a software development engagement'],
-        ['Effective Date', 'January 6, 2027'],
-        ['NDA Term', '1 year'],
+        ['Provider', 'Rivera Software LLC'],
+        ['Customer', 'Northwind Logistics, Inc.'],
+        ['Subscription Period', '12 months from January 6, 2027'],
+        ['Fees', '$4,800 per year'],
         ['Governing Law', 'Delaware'],
     ];
     return (
         <div className="rounded-sm border border-line bg-surface p-6 font-serif shadow-raised">
-            <p className="font-sans text-xs font-medium text-ink-3">Mutual Non-Disclosure Agreement</p>
+            <p className="font-sans text-xs font-medium text-ink-3">Cloud Service Agreement</p>
             <p className="text-2xl">Cover Page</p>
             <dl className="mt-3 grid grid-cols-[7rem_1fr] border-t border-line-soft text-sm">
                 {rows.map(([term, value]) => (
@@ -250,13 +248,13 @@ export function PrintoutSheet({ hash }: { hash: string }) {
                 ))}
             </dl>
             <p className="mt-3 text-sm text-ink-2">
-                This Cover Page incorporates the Common Paper Mutual NDA Standard Terms, version 1.0, with the Change on
-                page 2.
+                This Cover Page incorporates the Common Paper Cloud Service Agreement Standard Terms, version 3.0, with
+                the Change on page 2.
             </p>
             <div className="mt-4 grid grid-cols-2 gap-5">
                 {[
                     ['Alex Rivera', 'Rivera Software LLC'],
-                    ['Jordan Lee', 'Northfield University'],
+                    ['Jordan Lee', 'Northwind Logistics'],
                 ].map(([signer, company]) => (
                     <div key={signer}>
                         <p className="border-b border-ink-3 text-2xl text-signature-ink italic">{signer}</p>
@@ -279,8 +277,8 @@ export function AppPreview({ name, hash }: { name: string; hash: string }) {
     return (
         <figure className="overflow-hidden rounded-t-lg border border-b-0 border-line bg-paper text-left shadow-modal">
             <figcaption className="sr-only">
-                The agreement screen for a signed NDA: the Cover Page, one accepted Change, both signatures, and the
-                printout with its verified fingerprint.
+                The agreement screen for a signed cloud service agreement: the Cover Page, one accepted Change, both
+                signatures, and the printout with its verified fingerprint.
             </figcaption>
             <div aria-hidden>
                 <div className="flex items-center gap-5 border-b border-line bg-surface px-5 py-2.5 text-sm text-ink-2">
@@ -293,9 +291,9 @@ export function AppPreview({ name, hash }: { name: string; hash: string }) {
                     <span className="ml-auto">Alex Rivera</span>
                 </div>
                 <div className="p-4 sm:p-6">
-                    <p className="text-xs text-ink-3">Agreements / Mutual NDA</p>
+                    <p className="text-xs text-ink-3">Agreements / Cloud Service Agreement</p>
                     <div className="mt-1 flex flex-wrap items-center gap-2">
-                        <p className="mr-2 text-lg font-semibold">Mutual NDA with Northfield University</p>
+                        <p className="mr-2 text-lg font-semibold">Cloud Service Agreement with Northwind Logistics</p>
                         <Badge tone="success">Signed</Badge>
                         <Badge tone="info">1 Change to the standard terms</Badge>
                     </div>
@@ -306,23 +304,23 @@ export function AppPreview({ name, hash }: { name: string; hash: string }) {
                                     Cover Page <span className="text-xs font-normal text-ink-3">5 of 5 filled in</span>
                                 </p>
                                 <dl className="grid grid-cols-[6.5rem_1fr] gap-x-2 gap-y-1">
-                                    <dt className="text-ink-3">Effective Date</dt>
-                                    <dd>January 6, 2027</dd>
-                                    <dt className="text-ink-3">NDA Term</dt>
-                                    <dd>1 year</dd>
+                                    <dt className="text-ink-3">Customer</dt>
+                                    <dd>Northwind Logistics</dd>
+                                    <dt className="text-ink-3">Fees</dt>
+                                    <dd>$4,800 per year</dd>
                                     <dt className="text-ink-3">Governing Law</dt>
                                     <dd>Delaware</dd>
                                 </dl>
                             </div>
                             <div className="rounded-lg border border-line bg-surface p-4 text-sm">
                                 <p className="mb-2 flex justify-between font-semibold text-ink-2">
-                                    Changes <span className="text-xs font-normal text-ink-3">From Northfield</span>
+                                    Changes <span className="text-xs font-normal text-ink-3">From Northwind</span>
                                 </p>
-                                <p className="font-medium">Return of Confidential Information</p>
+                                <p className="font-medium">Payment</p>
                                 <WordDiff
                                     words={[
                                         { change: 'removed', text: '30 days' },
-                                        { change: 'added', text: '10 days' },
+                                        { change: 'added', text: '45 days' },
                                     ]}
                                 />
                                 <p className="mt-2 flex items-center gap-1.5 text-xs text-success-ink">

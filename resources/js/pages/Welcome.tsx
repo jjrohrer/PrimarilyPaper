@@ -66,7 +66,7 @@ export default function Welcome({ sample_clause, fingerprint, altered_clause, al
                         className="inline-flex items-center gap-1.5 rounded-full bg-surface/70 px-3 py-1 text-sm text-ink-2 ring-1 ring-accent-line hover:text-ink"
                     >
                         <span className="font-semibold text-action">Plain on purpose</span>
-                        <span className="hidden sm:inline">· Good software for any contract</span>
+                        <span className="hidden sm:inline">· For indie builders</span>
                         <span aria-hidden>→</span>
                     </a>
                     <h1 className="mx-auto mt-6 max-w-5xl text-2xl font-semibold tracking-tight text-balance min-[400px]:text-3xl sm:text-5xl lg:text-6xl">
@@ -74,15 +74,16 @@ export default function Welcome({ sample_clause, fingerprint, altered_clause, al
                         Human&#8209;understandable.
                     </h1>
                     <p className="mx-auto mt-5 max-w-2xl text-lg text-ink-2">
-                        Bring any contract, or start from a published standard. Every version, change and signature
-                        stays in plain view, with proof on every page.
+                        The contracts you need early, from the first NDA to the data terms a bigger customer asks for.
+                        Start from published, lawyer-written standards. You don&apos;t need a lawyer for these; bring
+                        yours if you have one.
                     </p>
                     <div className="mt-8 flex flex-wrap items-center justify-center gap-x-6 gap-y-3">
                         <LinkButton href={start} size="large">
                             Start an agreement
                         </LinkButton>
                     </div>
-                    <p className="mt-5 text-sm text-ink-3">For anyone who signs agreements.</p>
+                    <p className="mt-5 text-sm text-ink-3">For indie developers, small teams and early startups.</p>
 
                     <div className="mt-12">
                         <AppPreview name={name} hash={fingerprint.hash} />
@@ -91,6 +92,40 @@ export default function Welcome({ sample_clause, fingerprint, altered_clause, al
             </div>
 
             <main>
+                <section id="forms" className="mx-auto max-w-6xl scroll-mt-4 px-4 pt-20 sm:px-6">
+                    <BigHeading lead="The contract for" accent="the moment you're in." />
+                    <p className="mx-auto mt-3 max-w-2xl text-center text-lg text-ink-2">
+                        Most early deals run on standard terms. Pick the moment and start from the form made for it.
+                    </p>
+                    <ul className="mt-10 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+                        {MOMENTS.map((moment) => (
+                            <li
+                                key={moment.title}
+                                className="flex flex-col rounded-lg border border-line bg-surface p-5"
+                            >
+                                <p className="text-lg font-semibold">{moment.title}</p>
+                                <p className="mt-1 text-sm text-ink-2">{moment.text}</p>
+                                <ul className="mt-4 flex flex-wrap gap-1.5">
+                                    {moment.forms.map((form) => (
+                                        <li
+                                            key={form}
+                                            className="rounded-sm bg-accent-soft px-2 py-0.5 text-xs font-medium text-accent-strong ring-1 ring-accent-line"
+                                        >
+                                            {form}
+                                        </li>
+                                    ))}
+                                </ul>
+                                <Link
+                                    href={start}
+                                    className="mt-auto pt-4 text-sm font-medium text-action hover:underline"
+                                >
+                                    {moment.action} →
+                                </Link>
+                            </li>
+                        ))}
+                    </ul>
+                </section>
+
                 <section id="how-it-works" className="mx-auto max-w-6xl scroll-mt-4 px-4 pt-20 sm:px-6">
                     <BigHeading lead="Easy to send. Easy to read." accent="Easy to sign." />
                     <p className="mx-auto mt-3 max-w-2xl text-center text-lg text-ink-2">
@@ -213,18 +248,18 @@ export default function Welcome({ sample_clause, fingerprint, altered_clause, al
                 <section className="mx-auto max-w-6xl px-4 pt-20 sm:px-6">
                     <BigHeading lead="Give contracts the care they deserve," accent="and not a minute more." />
                     <p className="mx-auto mt-3 max-w-2xl text-center text-lg text-ink-2">
-                        Most agreements are routine. Save your lawyer&apos;s time, and your budget, for the ones that
-                        aren&apos;t.
+                        An NDA shouldn&apos;t cost $4,000. Most early agreements are routine: spend your time on the
+                        product, and save your lawyer for the deals that need one.
                     </p>
                     <div className="mt-10 grid gap-4 md:grid-cols-2">
                         <Way
                             title="Start from a standard form"
                             badge="Fastest"
-                            text="Published, lawyer-written terms, such as Common Paper's NDA, pilot and services agreements."
+                            text="Published, lawyer-written terms from Common Paper: NDA, pilot, cloud service, data processing and more."
                             good={[
                                 'Most of the drafting is already done: fill in one Cover Page.',
                                 'The other side reads 2 pages, not 24.',
-                                'Terms many businesses already know.',
+                                "Terms bigger customers' lawyers often already know.",
                             ]}
                             mind={['Covers common deals, not every deal.']}
                             action={
@@ -248,9 +283,9 @@ export default function Welcome({ sample_clause, fingerprint, altered_clause, al
                 </section>
 
                 <section className="home-wash mt-20 px-4 py-24 text-center sm:px-6">
-                    <BigHeading lead="Your next agreement," accent="signed this week." />
+                    <BigHeading lead="Your first agreement," accent="signed this week." />
                     <p className="mx-auto mt-4 max-w-xl text-lg text-ink-2">
-                        Start from terms the other side may already know, and keep a copy anyone can check.
+                        Start from terms your customer&apos;s lawyer may already know, and keep a copy anyone can check.
                     </p>
                     <div className="mt-8 flex justify-center">
                         <LinkButton href={start} size="large">
@@ -267,6 +302,45 @@ export default function Welcome({ sample_clause, fingerprint, altered_clause, al
         </div>
     );
 }
+
+const MOMENTS = [
+    {
+        title: 'Before the first demo',
+        text: 'Talk freely with a prospect, partner or investor.',
+        forms: ['Mutual NDA'],
+        action: 'Start an NDA',
+    },
+    {
+        title: 'Trying it out together',
+        text: 'A trial run with early customers, with room for their feedback.',
+        forms: ['Pilot Agreement', 'Design Partner Agreement'],
+        action: 'Start a pilot',
+    },
+    {
+        title: 'Your first paying customer',
+        text: 'Subscription, uptime and license terms for what you sell.',
+        forms: ['Cloud Service Agreement', 'Service Level Agreement', 'Software License'],
+        action: 'Start a customer agreement',
+    },
+    {
+        title: "A bigger customer's checklist",
+        text: 'When their security or legal team sends a list of what they need.',
+        forms: ['Data Processing Agreement', 'AI Addendum', 'Business Associate Agreement'],
+        action: 'Start the add-ons',
+    },
+    {
+        title: 'Client work and collaborators',
+        text: 'Freelance projects, contractors and partners.',
+        forms: ['Professional Services', 'Independent Contractor', 'Partnership'],
+        action: 'Start a services agreement',
+    },
+    {
+        title: 'Something else',
+        text: 'Bring your own contract, or start from a blank page.',
+        forms: ['Your own contract', 'Blank'],
+        action: 'Bring your own',
+    },
+];
 
 type Who = 'you' | 'advisor' | 'other' | 'everyone';
 
