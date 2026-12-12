@@ -233,6 +233,12 @@ export default function Showcase({ fingerprint }: { fingerprint: Fingerprint }) 
                     </tr>
                 </Table>
             </Entry>
+            <Entry
+                name="SessionTimer"
+                use="Page shows it for a signed-in viewer: two minutes before an idle session ends, a dialog offers Stay signed in; once it has ended, Sign in again. Call touchSession() after a plain fetch to the app (autosave) so it counts as activity."
+            >
+                <p className="text-sm text-ink-2">Appears only near the end of an idle session.</p>
+            </Entry>
             <Entry name="AuthCard" use="The frame for signed-out screens (sign in, sign up, reset password).">
                 <p className="text-sm text-ink-2">See /login.</p>
             </Entry>
