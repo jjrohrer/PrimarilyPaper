@@ -24,6 +24,7 @@ import {
     BlankFields,
     Button,
     Card,
+    ConfirmModal,
     CheckCopyLink,
     ClauseText,
     HashFingerprint,
@@ -255,6 +256,12 @@ export default function Showcase({ fingerprint }: { fingerprint: Fingerprint }) 
                 use="Settings pages: data shown read-only, with Edit opening the form in a Modal (ModalButtons at the foot)."
             >
                 <ViewThenEdit />
+            </Entry>
+            <Entry
+                name="ConfirmModal"
+                use="Asks before something destructive or hard to undo (remove a Change, roll back). Never the browser's confirm() box. Focus starts on Cancel."
+            >
+                <ConfirmDemo />
             </Entry>
             <Entry
                 name="SegmentedControl"
@@ -535,5 +542,26 @@ export default function Showcase({ fingerprint }: { fingerprint: Fingerprint }) 
                 </div>
             </Entry>
         </Page>
+    );
+}
+
+function ConfirmDemo() {
+    const [open, setOpen] = useState(false);
+    return (
+        <>
+            <Button variant="secondary" onClick={() => setOpen(true)}>
+                Remove Change 2…
+            </Button>
+            <ConfirmModal
+                open={open}
+                title="Remove Change 2?"
+                confirm="Remove Change 2"
+                danger
+                onCancel={() => setOpen(false)}
+                onConfirm={() => setOpen(false)}
+            >
+                Its text is deleted from the draft, and Section 7 applies as published again.
+            </ConfirmModal>
+        </>
     );
 }

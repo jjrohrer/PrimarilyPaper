@@ -7,6 +7,7 @@ export { Button, LinkButton } from './Button';
 export { Callout } from './Callout';
 export { Checkbox, Radio } from './Checkbox';
 export { Card } from './Card';
+export { ConfirmModal } from './ConfirmModal';
 export { DefinedTerm } from './DefinedTerm';
 export { DetailList } from './DetailList';
 export { EmptyState } from './EmptyState';

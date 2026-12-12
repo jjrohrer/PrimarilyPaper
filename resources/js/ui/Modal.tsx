@@ -22,8 +22,9 @@ export function Modal({
         if (!element) return;
         if (open && !element.open) {
             element.showModal();
-            // (ai) <dialog> focuses its first focusable element (the close button); start in the first field instead.
-            element.querySelector<HTMLElement>('input:not([type=hidden]), textarea, select')?.focus();
+            // (ai) <dialog> focuses its first focusable element (the close button); start in the first field instead, or
+            // on whatever the content marks with data-autofocus (Cancel, in a confirmation).
+            element.querySelector<HTMLElement>('[data-autofocus], input:not([type=hidden]), textarea, select')?.focus();
         }
         if (!open && element.open) element.close();
     }, [open]);

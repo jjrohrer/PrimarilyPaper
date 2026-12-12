@@ -1,7 +1,7 @@
 import { useState } from 'react';
 
 import type { Block } from './AgreementEditor';
-import { AddButton, Button, TextArea, TextField, ToolButton } from '../ui';
+import { AddButton, Button, ConfirmModal, TextArea, TextField, ToolButton } from '../ui';
 import { useKeeper } from './workingCopy';
 
 /** (ai) A field's value as plain text (fields hold text only; references belong in clauses). */
@@ -104,19 +104,10 @@ export function CoverPage({ fields, locked = false, bare = false, onChange }: Pr
         );
     };
 
-    const remove = (field: Block) => {
-        // (ai) The ✕ looked like "clear this box"; removing a field the terms refer to deserves a second thought.
-        if (
-            !window.confirm(
-                `Remove the “${field.heading}” field from the Cover Page? The terms refer to it by name. To empty it instead, just delete its text.`,
-            )
-        )
-            return;
-        onChange(
-            fields.filter((each) => each.id !== field.id),
-            `Cover Page: removed ${field.heading}`,
-        );
-    };
+    // (ai) The ✕ looked like "clear this box"; removing a field the terms refer to deserves a second thought, asked in
+    // the app's own dialog.
+    const [removing, setRemoving] = useState<Block | null>(null);
+    const remove = (field: Block) => setRemoving(field);
 
     return (
         <section
@@ -231,6 +222,24 @@ export function CoverPage({ fields, locked = false, bare = false, onChange }: Pr
                         Add field
                     </AddButton>
                 ))}
+            <ConfirmModal
+                open={removing !== null}
+                title={`Remove the “${removing?.heading ?? ''}” field?`}
+                confirm="Remove field"
+                danger
+                onCancel={() => setRemoving(null)}
+                onConfirm={() => {
+                    if (removing) {
+                        onChange(
+                            fields.filter((each) => each.id !== removing.id),
+                            `Cover Page: removed ${removing.heading}`,
+                        );
+                    }
+                    setRemoving(null);
+                }}
+            >
+                The terms refer to it by name. To empty it instead, delete its text.
+            </ConfirmModal>
         </section>
     );
 }

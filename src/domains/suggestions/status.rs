@@ -118,9 +118,18 @@ fn view(suggestion: Suggestion, against: &[Block], changed_since: bool) -> Sugge
         // (ai) Cover Page fields have no number; they are named by the field instead.
         _ => before.as_ref().and_then(|compiled| {
             compiled.find(edit.section_id()).and_then(|section| {
-                section.reference.clone().or_else(|| {
-                    (section.kind == BlockKind::Field)
-                        .then(|| format!("Cover Page: {}", section.heading.as_deref().unwrap_or("a field")))
+                section.reference.clone().or_else(|| match section.kind {
+                    BlockKind::Field => Some(format!(
+                        "Cover Page: {}",
+                        section.heading.as_deref().unwrap_or("a field")
+                    )),
+                    // (ai) A Change is named by its number and what it amends, never its id ("change-0de22a7e"),
+                    // which outsiders saw on their review and sign pages (lawyer round 4, item 8).
+                    BlockKind::Change => section.label.clone().map(|label| match &section.amends {
+                        Some(amends) => format!("{label} ({} {})", amends.effect.words(), amends.reference),
+                        None => label,
+                    }),
+                    _ => None,
                 })
             })
         }),

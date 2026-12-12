@@ -1,7 +1,7 @@
 import { Form, Link, router } from '@inertiajs/react';
 import { useState } from 'react';
 
-import { Badge, BlankFields, Button, Card, LinkButton, Page, Radio, Select, TextArea } from '../../../ui';
+import { Badge, BlankFields, Button, Card, ConfirmModal, LinkButton, Page, Radio, Select, TextArea } from '../../../ui';
 import { when } from '../../../signing/SignerList';
 import { NetChanges, type NetChange } from '../../../versions/NetChanges';
 
@@ -289,30 +289,38 @@ export default function Versions({ publications, signed_version, blank_fields }:
  * versions in between stay in the history, and readers see it only once it is published again.
  */
 function RollBack({ agreement, base, publication }: { agreement: string; base: string; publication: Publication }) {
+    const [asking, setAsking] = useState(false);
+    const [processing, setProcessing] = useState(false);
+    const roll = () => {
+        setAsking(false);
+        setProcessing(true);
+        router.post(
+            `/agreements/${agreement}/restores`,
+            { base_version_id: base, from_version_id: publication.version_id },
+            { preserveScroll: true, onFinish: () => setProcessing(false) },
+        );
+    };
+
     return (
-        <Form action={`/agreements/${agreement}/restores`} method="post" options={{ preserveScroll: true }}>
-            {({ processing }) => (
-                <>
-                    <input type="hidden" name="base_version_id" value={base} />
-                    <input type="hidden" name="from_version_id" value={publication.version_id} />
-                    <Button
-                        type="submit"
-                        variant="secondary"
-                        disabled={processing}
-                        onClick={(event) => {
-                            if (
-                                !window.confirm(
-                                    `Bring back version ${publication.number}'s text as a new draft? Your current text stays in the history, and nothing changes for anyone until you publish.`,
-                                )
-                            )
-                                event.preventDefault();
-                        }}
-                        title={`Saves version ${publication.number}'s text as a new draft; publish it to make it official`}
-                    >
-                        Roll back to {publication.number}
-                    </Button>
-                </>
-            )}
-        </Form>
+        <>
+            <Button
+                variant="secondary"
+                disabled={processing}
+                onClick={() => setAsking(true)}
+                title={`Saves version ${publication.number}'s text as a new draft; publish it to make it official`}
+            >
+                Roll back to {publication.number}
+            </Button>
+            <ConfirmModal
+                open={asking}
+                title={`Roll back to version ${publication.number}?`}
+                confirm={`Roll back to ${publication.number}`}
+                onCancel={() => setAsking(false)}
+                onConfirm={roll}
+            >
+                Version {publication.number}&apos;s text becomes a new draft. Your current text stays in the history,
+                and nothing changes for anyone until you publish.
+            </ConfirmModal>
+        </>
     );
 }

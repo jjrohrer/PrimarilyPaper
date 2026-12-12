@@ -1,6 +1,18 @@
 import { useEffect, useRef, useState } from 'react';
 
-import { AddButton, Badge, Button, Card, RadioCard, SectionRef, Select, TextArea, TextButton, ToolButton } from '../ui';
+import {
+    AddButton,
+    Badge,
+    Button,
+    Card,
+    ConfirmModal,
+    RadioCard,
+    SectionRef,
+    Select,
+    TextArea,
+    TextButton,
+    ToolButton,
+} from '../ui';
 import type { Section } from '../ui';
 import type { Block } from './AgreementEditor';
 import { ClauseEditor, fromText, type PickableSection, type Span } from './ClauseEditor';
@@ -87,6 +99,8 @@ interface Props {
  */
 export function Changes({ changes, sections, locked = false, onChange, onShow }: Props) {
     const [adding, setAdding] = useState(false);
+    // (ai) Removing a Change deletes the whole clause; it asks first, like a Cover Page field (lawyer round 4, item 9).
+    const [removing, setRemoving] = useState<{ id: string; label: string; section: string } | null>(null);
     const byId = new Map(sections.map((section) => [section.id, section]));
     const numbered = sections.filter((section) => section.kind === 'clause' && section.reference);
 
@@ -152,12 +166,13 @@ export function Changes({ changes, sections, locked = false, onChange, onShow }:
                                     <ToolButton
                                         tone="danger"
                                         aria-label={`Remove ${label}`}
-                                        title={`Remove ${label}`}
+                                        title={`Remove ${label} (asks first)`}
                                         onClick={() =>
-                                            onChange(
-                                                changes.filter((each) => each.id !== change.id),
-                                                `Removed ${label} (${sectionName(target)})`,
-                                            )
+                                            setRemoving({
+                                                id: change.id,
+                                                label,
+                                                section: sectionName(target),
+                                            })
                                         }
                                         className="ml-auto"
                                     >
@@ -212,6 +227,25 @@ export function Changes({ changes, sections, locked = false, onChange, onShow }:
                 ) : (
                     <AddButton onClick={() => setAdding(true)}>Add change</AddButton>
                 ))}
+            <ConfirmModal
+                open={removing !== null}
+                title={`Remove ${removing?.label ?? 'this Change'}?`}
+                confirm={`Remove ${removing?.label ?? 'Change'}`}
+                danger
+                onCancel={() => setRemoving(null)}
+                onConfirm={() => {
+                    if (removing) {
+                        onChange(
+                            changes.filter((each) => each.id !== removing.id),
+                            `Removed ${removing.label} (${removing.section})`,
+                        );
+                    }
+                    setRemoving(null);
+                }}
+            >
+                Its text is deleted from the draft, and Section {removing?.section} applies as published again. Earlier
+                versions keep it in the history.
+            </ConfirmModal>
         </div>
     );
 }
