@@ -31,3 +31,22 @@ async fn signed_in_people_still_reach_the_landing_page(app: Application) -> lara
 
     Ok(())
 }
+
+// (ai) The home page links each moment to its standard form by slug; a renamed or removed form would leave a link that
+// quietly falls back to the agreements list.
+#[test]
+fn every_form_the_home_page_links_to_exists() {
+    let root = env!("CARGO_MANIFEST_DIR");
+    let page = std::fs::read_to_string(format!("{root}/resources/js/pages/Welcome.tsx")).unwrap();
+    let slugs: Vec<&str> = page
+        .split('\'')
+        .filter(|piece| piece.starts_with("common-paper-") && !piece.contains(' '))
+        .collect();
+    assert!(slugs.len() >= 12, "expected the moments' forms, found {slugs:?}");
+    for slug in slugs {
+        assert!(
+            std::path::Path::new(&format!("{root}/database/templates/{slug}.json")).exists(),
+            "the home page links to `{slug}`, which is not in database/templates"
+        );
+    }
+}

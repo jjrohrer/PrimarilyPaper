@@ -30,6 +30,8 @@ interface Props {
 export default function Welcome({ sample_clause, fingerprint, altered_clause, altered_fingerprint }: Props) {
     const { viewer, name } = usePage<SharedProps>().props;
     const start = viewer ? '/templates' : '/register';
+    const formLink = (slug: string | null) =>
+        slug === null ? start : viewer ? `/templates/${slug}` : `/register?template=${slug}`;
 
     return (
         <div className="min-h-screen bg-surface text-ink">
@@ -106,17 +108,19 @@ export default function Welcome({ sample_clause, fingerprint, altered_clause, al
                                 <p className="text-lg font-semibold">{moment.title}</p>
                                 <p className="mt-1 text-sm text-ink-2">{moment.text}</p>
                                 <ul className="mt-4 flex flex-wrap gap-1.5">
-                                    {moment.forms.map((form) => (
-                                        <li
-                                            key={form}
-                                            className="rounded-sm bg-accent-soft px-2 py-0.5 text-xs font-medium text-accent-strong ring-1 ring-accent-line"
-                                        >
-                                            {form}
+                                    {moment.forms.map(([form, slug]) => (
+                                        <li key={form}>
+                                            <Link
+                                                href={formLink(slug)}
+                                                className="inline-block rounded-sm bg-accent-soft px-2 py-0.5 text-xs font-medium text-accent-strong ring-1 ring-accent-line hover:underline"
+                                            >
+                                                {form}
+                                            </Link>
                                         </li>
                                     ))}
                                 </ul>
                                 <Link
-                                    href={start}
+                                    href={formLink(moment.forms[0][1])}
                                     className="mt-auto pt-4 text-sm font-medium text-action hover:underline"
                                 >
                                     {moment.action} →
@@ -303,41 +307,59 @@ export default function Welcome({ sample_clause, fingerprint, altered_clause, al
     );
 }
 
-const MOMENTS = [
+const MOMENTS: { title: string; text: string; forms: [string, string | null][]; action: string }[] = [
     {
         title: 'Before the first demo',
         text: 'Talk freely with a prospect, partner or investor.',
-        forms: ['Mutual NDA'],
+        forms: [['Mutual NDA', 'common-paper-mutual-nda']],
         action: 'Start an NDA',
     },
     {
         title: 'Trying it out together',
         text: 'A trial run with early customers, with room for their feedback.',
-        forms: ['Pilot Agreement', 'Design Partner Agreement'],
+        forms: [
+            ['Pilot Agreement', 'common-paper-pilot-agreement'],
+            ['Design Partner Agreement', 'common-paper-design-partner-agreement'],
+        ],
         action: 'Start a pilot',
     },
     {
         title: 'Your first paying customer',
         text: 'Subscription, uptime and license terms for what you sell.',
-        forms: ['Cloud Service Agreement', 'Service Level Agreement', 'Software License'],
+        forms: [
+            ['Cloud Service Agreement', 'common-paper-cloud-service-agreement'],
+            ['Service Level Agreement', 'common-paper-service-level-agreement'],
+            ['Software License', 'common-paper-software-license-agreement'],
+        ],
         action: 'Start a customer agreement',
     },
     {
         title: "A bigger customer's checklist",
         text: 'When their security or legal team sends a list of what they need.',
-        forms: ['Data Processing Agreement', 'AI Addendum', 'Business Associate Agreement'],
-        action: 'Start the add-ons',
+        forms: [
+            ['Data Processing Agreement', 'common-paper-data-processing-agreement'],
+            ['AI Addendum', 'common-paper-ai-addendum'],
+            ['Business Associate Agreement', 'common-paper-business-associate-agreement'],
+        ],
+        action: 'Start a data processing agreement',
     },
     {
         title: 'Client work and collaborators',
         text: 'Freelance projects, contractors and partners.',
-        forms: ['Professional Services', 'Independent Contractor', 'Partnership'],
+        forms: [
+            ['Professional Services', 'common-paper-professional-services-agreement'],
+            ['Independent Contractor', 'common-paper-independent-contractor-agreement'],
+            ['Partnership', 'common-paper-partnership-agreement'],
+        ],
         action: 'Start a services agreement',
     },
     {
         title: 'Something else',
         text: 'Bring your own contract, or start from a blank page.',
-        forms: ['Your own contract', 'Blank'],
+        forms: [
+            ['Your own contract', null],
+            ['Blank', null],
+        ],
         action: 'Bring your own',
     },
 ];
