@@ -42,10 +42,16 @@ fn unlinked(sections: &[SectionDto]) -> Vec<TermIssueDto> {
                     continue;
                 }
                 let reference = place(section);
+                // (ai) Cover Page values are plain text: they can't hold a link, so the advice differs there.
+                let advice = if section.kind == BlockKind::Field {
+                    "Cover Page fields can't link to a section, so check this number if clauses move."
+                } else {
+                    "Type @ and pick the section to link it."
+                };
                 issues.push(TermIssueDto {
                     kind: TermIssueKind::Unlinked,
                     message: format!(
-                        "\"{words}\"{} is typed as words, so it won't follow if clauses move. Type @ and pick the section to link it.",
+                        "\"{words}\"{} is typed as words, so it won't follow if clauses move. {advice}",
                         at(&reference)
                     ),
                     term: words,

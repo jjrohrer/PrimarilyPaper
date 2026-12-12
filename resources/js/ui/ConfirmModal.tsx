@@ -26,8 +26,7 @@ export function ConfirmModal({
     onCancel: () => void;
 }) {
     return (
-        <Modal open={open} onClose={onCancel} title={title}>
-            <div className="text-sm text-ink-2">{children}</div>
+        <Modal open={open} onClose={onCancel} title={title} description={children}>
             <div className="mt-6 flex justify-end gap-2">
                 <Button variant="secondary" onClick={onCancel} data-autofocus>
                     Cancel

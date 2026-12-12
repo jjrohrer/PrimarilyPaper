@@ -79,6 +79,7 @@ Severity:
 | A11Y-44 | Medium | UI bug, 4.1.3 Status Messages | Verify: while its checks run, the result shows, and is announced, as "Not found" and then "Verified with warnings" before the real verdict, "Verified". On a slow connection a screen reader speaks all three | ✅ Fixed (af81b1b) |
 | A11Y-45 | Medium | 2.4.3 Focus Order | Session warning: "Stay signed in" or Escape closes the dialog and drops focus to `body`, not back to the field you were typing in. Also "about 1 minutes" | ✅ Fixed (af81b1b) |
 | A11Y-46 | Medium | 4.1.3 Status Messages | Editor: after 60facfa, "Not saved: you're offline…" and the later "Saved · Visible to your team…" once back online are not spoken. The save-status live region is swapped for a new element when the state changes | ✅ Fixed (a75f0f9) |
+| A11Y-47 | Low | best practice (3.3.4 spirit) | Review page, "Tell them you won't proceed?" dialog: VoiceOver hears the title and the reason box, but not the warning that the review closes and unsent proposals are dropped | Open (b6def19) |
 
 ---
 
@@ -919,6 +920,36 @@ Keep the visible line `aria-hidden`, in both the offline and online states.
 The `role="status"` region now stays on the page and only its text changes. Typing pauses are still not announced. Change 1 was restored afterwards.
 
 **Open now: A11Y-38 (the PDFs).** "Not linked" (ED-8, 182031e) was not checked in this pass.
+
+## Checks of ED-8 "Not linked" and the "We won't proceed" dialog, 2026-12-12, build `b6def19`
+
+### ED-8 "Not linked" (182031e)
+
+I typed "As described in Section 4." into the CSA's "Technical Support" Cover Page field:
+- the Defined terms card showed "1 to check";
+- the list item reads as one sentence: "Not linked "Section 4" in Cover Page: Technical Support is typed as words…";
+- its button, "Go to Cover Page: Technical Support", moves focus into that field;
+- axe finds no problems.
+
+The field was cleared afterwards.
+
+**UI bug, not accessibility:** the message ends "Type @ and pick the section to link it", but Cover Page fields hold plain text only. Typing "@" there opens nothing (`CoverPage.tsx`: "references belong in clauses"), so on a Cover Page field the advice can't be followed. Either don't flag Cover Page fields, or say something that applies to them, such as "Cover Page fields can't link to a section; check this number if clauses move."
+
+### "We won't proceed…" on the review page (b6def19)
+
+Tested as B on "Focustest – NDA", where I sent the decline, and on "Bypasstest – CSA", where I only opened the dialog. With the keyboard, axe and VoiceOver:
+- the trigger is a button, "We won't proceed…", under "Your answer";
+- the dialog is named "Tell them you won't proceed?", and axe finds no problems;
+- Escape and "Keep reviewing" both return focus to the trigger;
+- sending announces "Sent: A11y Tester A knows you won't proceed.";
+- the page then shows an h2, "You won't proceed with this agreement", and the reason, and axe finds no problems;
+- the sender's inbox shows "A11y Tester B won't proceed with Focustest – NDA" with the reason, and their review-invitations page shows "Won't proceed" and the reason. axe finds no problems.
+
+Initial focus goes to the reason box, not to "Keep reviewing" as intended: `data-autofocus` isn't taking effect. Either is acceptable. The reason box lets people type straight away; "Keep reviewing" is the safer default for an action that can't be undone.
+
+**A11Y-47 (Low):** when the dialog opens, VoiceOver says "Tell them you won't proceed? dialog with 7 items Reason for A11y Tester A (optional) edit text". It doesn't say what will happen: "A11y Tester A hears at once, and this review closes. Any proposals you haven't sent are dropped."
+
+A screen-reader user can confirm without hearing that their unsent proposals will be lost. Fix: give the dialog `aria-describedby` pointing at that paragraph. If the shared `Modal` has a description prop, use it.
 
 ---
 

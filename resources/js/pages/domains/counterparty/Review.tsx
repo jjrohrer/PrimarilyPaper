@@ -512,12 +512,13 @@ function Reviewing({ review }: Props) {
                 )}
             </div>
 
-            <Modal open={declining} onClose={() => setDeclining(false)} title="Tell them you won't proceed?">
+            <Modal
+                open={declining}
+                onClose={() => setDeclining(false)}
+                title="Tell them you won't proceed?"
+                description={`${sent_by} hears at once, and this review closes. Any proposals you haven’t sent are dropped.`}
+            >
                 <div className="space-y-3">
-                    <p className="text-sm text-ink-2">
-                        {sent_by} hears at once, and this review closes. Any proposals you haven&apos;t sent are
-                        dropped.
-                    </p>
                     <TextArea
                         label={`Reason for ${sent_by} (optional)`}
                         name="reason"

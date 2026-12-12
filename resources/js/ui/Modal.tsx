@@ -8,15 +8,19 @@ export function Modal({
     open,
     onClose,
     title,
+    description,
     children,
 }: {
     open: boolean;
     onClose: () => void;
     title: string;
+    /** (ai) What the dialog is about, read out with its name when it opens (A11Y-47). */
+    description?: ReactNode;
     children: ReactNode;
 }) {
     const dialog = useRef<HTMLDialogElement>(null);
     const heading = useId();
+    const about = useId();
     useEffect(() => {
         const element = dialog.current;
         if (!element) return;
@@ -24,7 +28,10 @@ export function Modal({
             element.showModal();
             // (ai) <dialog> focuses its first focusable element (the close button); start in the first field instead, or
             // on whatever the content marks with data-autofocus (Cancel, in a confirmation).
-            element.querySelector<HTMLElement>('[data-autofocus], input:not([type=hidden]), textarea, select')?.focus();
+            (
+                element.querySelector<HTMLElement>('[data-autofocus]') ??
+                element.querySelector<HTMLElement>('input:not([type=hidden]), textarea, select')
+            )?.focus();
         }
         if (!open && element.open) element.close();
     }, [open]);
@@ -33,6 +40,7 @@ export function Modal({
         <dialog
             ref={dialog}
             aria-labelledby={heading}
+            aria-describedby={description ? about : undefined}
             onClose={onClose}
             onClick={(event) => {
                 if (event.target === dialog.current) onClose();
@@ -54,6 +62,11 @@ export function Modal({
                             ✕
                         </button>
                     </div>
+                    {description && (
+                        <div id={about} className="mb-3 text-sm text-ink-2">
+                            {description}
+                        </div>
+                    )}
                     {children}
                 </div>
             )}
