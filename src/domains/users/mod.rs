@@ -6,6 +6,7 @@ pub mod admin;
 pub mod auth_pages;
 pub mod ops;
 pub mod profile;
+pub mod session_pages;
 pub mod status;
 pub mod verification_pages;
 

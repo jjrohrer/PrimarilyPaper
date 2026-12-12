@@ -64,5 +64,7 @@ export interface SharedProps {
     teams: Team[];
     /** (ai) How many inbox notes the viewer hasn't opened yet (the bell's badge). */
     inbox_unread: number;
+    /** (ai) How long an idle session lasts, for the warning before it ends. */
+    session_minutes: number;
     [key: string]: unknown;
 }

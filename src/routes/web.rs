@@ -3,7 +3,7 @@ use laravel::http::middleware::Throttle;
 use laravel::prelude::*;
 use laravel::rate_limit::Limit;
 
-use crate::domains::users::{admin, auth_pages, profile, verification_pages};
+use crate::domains::users::{admin, auth_pages, profile, session_pages, verification_pages};
 use crate::domains::{
     access, counterparty, design_language, documents, inbox, legal, reviews, signing, suggestions, teams, templates,
     verification,
@@ -119,6 +119,7 @@ pub fn routes(route: &mut Router) {
         route
             .get("/verify-email/{id}/{hash}", verification_pages::verify)
             .middleware(Throttle::per_minute(6).bucket("verification-verify"));
+        route.get("/session", session_pages::show);
         route.get("/profile", profile::show);
         route.put("/profile", profile::update);
         route.put("/profile/password", profile::update_password);

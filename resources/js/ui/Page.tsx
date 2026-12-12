@@ -2,6 +2,7 @@ import { Head, Link, usePage } from '@inertiajs/react';
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 
 import { LinkButton } from './Button';
+import { SessionTimer } from './SessionTimer';
 import { Toast } from './Toast';
 import type { SharedProps } from './types';
 import { Wordmark } from './Wordmark';
@@ -18,12 +19,13 @@ interface Props {
  * floating note after actions, then one title with an optional line above it and an optional block beside it.
  */
 export function Page({ title, eyebrow, aside, children }: Props) {
-    const { viewer, current_team, teams, inbox_unread } = usePage<SharedProps>().props;
+    const { viewer, current_team, teams, inbox_unread, session_minutes } = usePage<SharedProps>().props;
 
     return (
         <div className="min-h-screen bg-paper text-ink">
             <Head title={eyebrow && eyebrow !== title ? `${title} · ${eyebrow}` : title} />
             <SkipLink />
+            {viewer && session_minutes > 0 && <SessionTimer minutes={session_minutes} />}
             {viewer && (
                 <header className="border-b border-line-soft bg-surface">
                     <nav

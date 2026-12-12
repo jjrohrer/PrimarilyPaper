@@ -1,5 +1,6 @@
 import { createContext, useContext, useEffect, useMemo, useRef } from 'react';
 
+import { touchSession } from '../ui/session';
 import type { Span } from './ClauseEditor';
 
 /** (ai) What someone is typing into one section: its words, and its heading when the section can have one. */
@@ -51,9 +52,12 @@ export function useWorkingCopy(agreement: string, base: () => string): Keeper {
             credentials: 'same-origin',
             headers: { 'Content-Type': 'application/json', Accept: 'application/json', ...xsrf() },
             body: JSON.stringify({ base_version_id: base(), block_id: next.blockId, edit: JSON.stringify(next.edit) }),
-        }).catch(() => {
-            // (ai) Best effort: the next pause tries again, and committing the edit saves it properly anyway.
-        });
+        })
+            // (ai) The server saw a signed-in request, so the session was renewed (the sign-out warning counts it).
+            .then((response) => response.ok && touchSession())
+            .catch(() => {
+                // (ai) Best effort: the next pause tries again, and committing the edit saves it properly anyway.
+            });
     };
     const sendRef = useRef(send);
     sendRef.current = send;
