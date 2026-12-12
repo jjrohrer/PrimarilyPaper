@@ -69,7 +69,7 @@ export default function Welcome({ sample_clause, fingerprint, altered_clause, al
                         <span className="hidden sm:inline">· Good software for any contract</span>
                         <span aria-hidden>→</span>
                     </a>
-                    <h1 className="mx-auto mt-6 max-w-5xl text-3xl font-semibold tracking-tight text-balance sm:text-5xl lg:text-6xl">
+                    <h1 className="mx-auto mt-6 max-w-5xl text-2xl font-semibold tracking-tight text-balance min-[400px]:text-3xl sm:text-5xl lg:text-6xl">
                         Modern contract software. <span className="text-accent">Lawyer&#8209;ready.</span>{' '}
                         Human&#8209;understandable.
                     </h1>

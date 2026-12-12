@@ -205,7 +205,7 @@ export function PagesPicture() {
 }
 
 export function LayersPicture() {
-    const layer = 'absolute h-24 w-56 rounded-md border p-3 text-xs shadow-raised';
+    const layer = 'absolute h-24 w-4/5 rounded-md border p-3 text-xs shadow-raised';
     return (
         <div className="relative mx-auto h-48 w-full max-w-xs">
             <div className={`${layer} top-20 left-0 border-line bg-surface-muted`}>
@@ -221,7 +221,7 @@ export function LayersPicture() {
             <div className={`${layer} top-0 left-10 border-accent-line bg-accent-soft text-accent-strong`}>
                 <p className="absolute bottom-2 left-3 font-medium">Changes · these win</p>
             </div>
-            <div className="absolute top-2 right-0 w-28 rotate-3 rounded-sm bg-warning-line p-2 text-xs leading-snug text-warning-ink shadow-pop">
+            <div className="absolute top-2 right-1 w-28 rotate-3 rounded-sm bg-warning-line p-2 text-xs leading-snug text-warning-ink shadow-pop">
                 <span className="font-semibold">Return of information</span> 10 days, not 30.
             </div>
         </div>
