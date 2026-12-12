@@ -1,6 +1,9 @@
 import '../css/app.css';
 import { createInertiaApp, router } from '@inertiajs/react';
 
+declare const __BUILD__: string;
+document.documentElement.dataset.build = __BUILD__;
+
 void createInertiaApp({
     serverHead: true,
     // (ai) Every page names itself (A11Y-1): "Signatures · Globex – NDA – PrincipallyPaper".

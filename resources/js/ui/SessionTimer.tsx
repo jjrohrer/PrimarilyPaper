@@ -16,6 +16,26 @@ export function SessionTimer({ minutes }: { minutes: number }) {
     const [state, setState] = useState<'fine' | 'warning' | 'ended'>('fine');
     const touched = useRef(Date.now());
     const [left, setLeft] = useState(minutes * 60 * 1000);
+    // (ai) Where focus was before the warning opened (the last focus outside any dialog), to put it back when it
+    // closes, by either button or Escape (A11Y-45).
+    const lastFocus = useRef<HTMLElement | null>(null);
+    useEffect(() => {
+        const seen = (event: FocusEvent) => {
+            const target = event.target as HTMLElement | null;
+            if (target && !target.closest('dialog')) lastFocus.current = target;
+        };
+        document.addEventListener('focusin', seen);
+        return () => document.removeEventListener('focusin', seen);
+    }, []);
+    const shown = useRef(false);
+    useEffect(() => {
+        if (state === 'warning') shown.current = true;
+        if (state === 'fine' && shown.current) {
+            shown.current = false;
+            const back = lastFocus.current;
+            if (back?.isConnected) window.setTimeout(() => back.focus(), 0);
+        }
+    }, [state]);
 
     useEffect(() => {
         const note = (at = Date.now()) => {
@@ -77,10 +97,15 @@ export function SessionTimer({ minutes }: { minutes: number }) {
             <Modal open onClose={stay} title="You’ll be signed out soon">
                 <p className="text-sm text-ink-2">
                     You’ve been inactive for a while. For security, you’ll be signed out in about{' '}
-                    {seconds >= 60 ? `${Math.ceil(seconds / 60)} minutes` : `${seconds} seconds`}.
+                    {seconds >= 60
+                        ? `${Math.ceil(seconds / 60)} minute${Math.ceil(seconds / 60) === 1 ? '' : 's'}`
+                        : `${seconds} second${seconds === 1 ? '' : 's'}`}
+                    .
                 </p>
                 <div className="mt-6 flex justify-end">
-                    <Button onClick={stay}>Stay signed in</Button>
+                    <Button onClick={stay} data-autofocus>
+                        Stay signed in
+                    </Button>
                 </div>
             </Modal>
         );

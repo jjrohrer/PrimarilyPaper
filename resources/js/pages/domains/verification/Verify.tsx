@@ -308,8 +308,12 @@ function CheckPdf({
     // look like, since a PDF can draw different shapes for the text it encodes.
     const [issued, setIssued] = useState<Issued | null>(null);
     const [diagnosis, setDiagnosis] = useState<Diagnosis | null>(null);
+    // (ai) The verdict shows once every check has answered (or failed), not stepping through "Not found" and
+    // "Verified with warnings" on the way, which sighted users saw in red and screen readers spoke (A11Y-44).
+    const [settled, setSettled] = useState(true);
 
     const read = async (file: File) => {
+        setSettled(false);
         setName(file.name);
         setCheck(null);
         setProblem(null);
@@ -334,6 +338,8 @@ function CheckPdf({
             onSigned(result.attachments.find((attachment) => attachment.signed)?.signed ?? null);
         } catch {
             setProblem('That file couldn’t be read as a PDF.');
+        } finally {
+            setSettled(true);
         }
     };
 
@@ -352,9 +358,12 @@ function CheckPdf({
                 {/* (ai) A live region, so a screen reader hears the result while focus stays on the file picker
                     (A11Y-37). */}
                 <div role="status" className="space-y-3">
-                    {problem && <p className="text-danger-ink">{problem}</p>}
-                    {shown?.text && <Verdict diagnosis={diagnosis} check={shown} issued={issued} text={shown.text} />}
-                    {check && check.attachments.length === 0 && (
+                    {!settled && <p className="text-ink-2">Checking &ldquo;{name}&rdquo;…</p>}
+                    {settled && problem && <p className="text-danger-ink">{problem}</p>}
+                    {settled && shown?.text && (
+                        <Verdict diagnosis={diagnosis} check={shown} issued={issued} text={shown.text} />
+                    )}
+                    {settled && check && check.attachments.length === 0 && (
                         <p className="text-ink-2">
                             &ldquo;{name}&rdquo; has no attached text, so it can’t be checked this way. PDFs made here
                             carry the exact text inside them; a PDF printed from a browser doesn’t. Check its printed
@@ -362,7 +371,7 @@ function CheckPdf({
                         </p>
                     )}
                 </div>
-                {check && check.attachments.length > 0 && (
+                {settled && check && check.attachments.length > 0 && (
                     <details className="space-y-2">
                         <summary className="cursor-pointer text-ink-2">Details of each check</summary>
                         <div className="mt-2 space-y-3">
