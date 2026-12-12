@@ -24,7 +24,7 @@ interface Props {
 /**
  * (ai) The home page (JJ, 2026-12-12; mockups in the design language artifact, "Home page", round 3). Three messages,
  * one per headline: the real deal (professional, plain on purpose, proof on every page), a breeze (easy for both
- * parties), and time well spent (care, not hours). The software works with any contract; standard forms are the
+ * sides), and time well spent (care, not hours). The software works with any contract; standard forms are the
  * fast way in. The wash, the blue key phrase and the larger headlines are home-page-only exceptions JJ approved.
  */
 export default function Welcome({ sample_clause, fingerprint, altered_clause, altered_fingerprint }: Props) {
@@ -74,17 +74,13 @@ export default function Welcome({ sample_clause, fingerprint, altered_clause, al
                         Human&#8209;understandable.
                     </h1>
                     <p className="mx-auto mt-5 max-w-2xl text-lg text-ink-2">
-                        Plain on purpose. Bring any contract, or start from a published standard. Every version, change
-                        and signature stays in plain view, with proof on every page.
+                        Bring any contract, or start from a published standard. Every version, change and signature
+                        stays in plain view, with proof on every page.
                     </p>
                     <div className="mt-8 flex flex-wrap items-center justify-center gap-x-6 gap-y-3">
                         <LinkButton href={start} size="large">
                             Start an agreement
                         </LinkButton>
-                        <a href="#video" className="inline-flex items-center gap-2 text-sm font-medium hover:underline">
-                            <PlayIcon />
-                            Watch the two-minute overview
-                        </a>
                     </div>
                     <p className="mt-5 text-sm text-ink-3">For anyone who signs agreements.</p>
 
@@ -98,12 +94,14 @@ export default function Welcome({ sample_clause, fingerprint, altered_clause, al
                 <section id="how-it-works" className="mx-auto max-w-6xl scroll-mt-4 px-4 pt-20 sm:px-6">
                     <BigHeading lead="Easy to send. Easy to read." accent="Easy to sign." />
                     <p className="mx-auto mt-3 max-w-2xl text-center text-lg text-ink-2">
-                        Your counterparty opens a link, reads only what&apos;s new and signs. No account needed to
-                        review or sign.
+                        The people you&apos;re signing with open a link, read only what&apos;s new and sign. No account
+                        needed to review or sign.
                     </p>
 
                     <h3 className="mt-14 text-2xl font-semibold tracking-tight">From draft to signed copy</h3>
-                    <p className="mt-1 text-ink-2">Two parties, one text, four steps.</p>
+                    <p className="mt-1 text-ink-2">
+                        You, your advisor or reviewers, and the people you&apos;re signing with all read the same text.
+                    </p>
                     <ol className="mt-6 grid gap-8 sm:grid-cols-2 lg:grid-cols-4">
                         {STEPS.map((step, index) => (
                             <li key={step.title}>
@@ -130,15 +128,14 @@ export default function Welcome({ sample_clause, fingerprint, altered_clause, al
                             title="Send a link, or an email"
                             picture={<ShareLinkPicture />}
                         >
-                            Share for review over email, chat or text. Your counterparty opens the agreement in a
-                            browser.
+                            Share for review over email, chat or text. The other side opens the agreement in a browser.
                         </PictureCard>
                         <PictureCard
                             tag="Easy to agree"
                             title="Changes you accept or decline"
                             picture={<ChangePicture />}
                         >
-                            Your counterparty proposes Changes with reasons. Nothing changes until you accept.
+                            The other side proposes Changes with reasons. Nothing changes until you accept.
                         </PictureCard>
                         <PictureCard
                             tag="See for yourself"
@@ -184,7 +181,7 @@ export default function Welcome({ sample_clause, fingerprint, altered_clause, al
                     <div className="mx-auto max-w-6xl px-4 sm:px-6">
                         <BigHeading lead="See it from draft" accent="to signature" />
                         <p className="mx-auto mt-3 max-w-2xl text-center text-lg text-ink-2">
-                            Two minutes, one real agreement, both parties&apos; screens.
+                            Two minutes, one real agreement, seen from both sides.
                         </p>
                         <div className="mt-10 grid items-start gap-8 lg:grid-cols-[1fr_18rem]">
                             <div className="relative grid aspect-video place-items-center overflow-hidden rounded-lg bg-ink">
@@ -195,7 +192,7 @@ export default function Welcome({ sample_clause, fingerprint, altered_clause, al
                                     aria-hidden
                                     className="grid size-20 place-items-center rounded-full bg-surface shadow-modal"
                                 >
-                                    <PlayIcon large />
+                                    <PlayIcon />
                                 </span>
                             </div>
                             <ol className="border-t border-line">
@@ -226,8 +223,8 @@ export default function Welcome({ sample_clause, fingerprint, altered_clause, al
                             text="Published, lawyer-written terms, such as Common Paper's NDA, pilot and services agreements."
                             good={[
                                 'Most of the drafting is already done: fill in one Cover Page.',
-                                'Your counterparty reads 2 pages, not 24.',
-                                'Terms many counterparties already know.',
+                                'The other side reads 2 pages, not 24.',
+                                'Terms many businesses already know.',
                             ]}
                             mind={['Covers common deals, not every deal.']}
                             action={
@@ -237,10 +234,10 @@ export default function Welcome({ sample_clause, fingerprint, altered_clause, al
                             }
                         />
                         <Way
-                            title="Bring your own contract"
-                            text="Paste, upload or write any agreement. Numbering and cross-references are handled for you."
+                            title="Bring your own, or start blank"
+                            text="Paste or upload any agreement, or start from a blank page. Numbering and cross-references are handled for you."
                             good={['Any deal, in your own words.', 'Works with the agreements you already use.']}
-                            mind={['Every clause needs review by both parties.']}
+                            mind={['Every clause needs review by both sides.']}
                             action={
                                 <LinkButton href={start} size="large" variant="secondary">
                                     Bring your own contract
@@ -253,7 +250,7 @@ export default function Welcome({ sample_clause, fingerprint, altered_clause, al
                 <section className="home-wash mt-20 px-4 py-24 text-center sm:px-6">
                     <BigHeading lead="Your next agreement," accent="signed this week." />
                     <p className="mx-auto mt-4 max-w-xl text-lg text-ink-2">
-                        Start from terms your counterparty may already know, and keep a copy anyone can check.
+                        Start from terms the other side may already know, and keep a copy anyone can check.
                     </p>
                     <div className="mt-8 flex justify-center">
                         <LinkButton href={start} size="large">
@@ -271,41 +268,42 @@ export default function Welcome({ sample_clause, fingerprint, altered_clause, al
     );
 }
 
-type Who = 'you' | 'counterparty' | 'both';
+type Who = 'you' | 'advisor' | 'other' | 'everyone';
 
 const STEPS: { who: Who; title: string; text: string }[] = [
     { who: 'you', title: 'Choose a starting point', text: 'A published standard form, or your own contract.' },
     {
-        who: 'you',
+        who: 'advisor',
         title: 'Complete the Cover Page',
         text: 'Names, dates and deal terms go on one page. The standard terms stay word for word.',
     },
     {
-        who: 'counterparty',
+        who: 'other',
         title: 'Review and propose Changes',
-        text: 'The counterparty reads the same text and proposes Changes. You accept or decline each one.',
+        text: 'The people you are signing with, and their advisors, read the same text and propose Changes. You accept or decline each one.',
     },
     {
-        who: 'both',
+        who: 'everyone',
         title: 'Sign and keep the same copy',
-        text: 'Each party receives the signed PDF, with its fingerprint on every page.',
+        text: 'Each signer signs from their own emailed link. The signed copy records who signed, for whom and when, with the fingerprint on every page.',
     },
 ];
 
 const CHAPTERS = [
     ['0:00', 'Choose a standard form'],
     ['0:20', 'Fill in the Cover Page'],
-    ['0:45', 'Send to the counterparty'],
-    ['1:05', 'The counterparty proposes a Change'],
-    ['1:30', 'Both parties sign'],
+    ['0:45', 'Send to the other side'],
+    ['1:05', 'The other side proposes a Change'],
+    ['1:30', 'Everyone signs'],
     ['1:45', 'Verify a copy'],
 ];
 
 function WhoTag({ who }: { who: Who }) {
     const [label, tone] = {
         you: ['You', 'bg-accent-soft text-accent-strong ring-accent-line'],
-        counterparty: ['Counterparty', 'bg-warning-soft text-warning-ink ring-warning-line'],
-        both: ['Both parties', 'bg-success-soft text-success-ink ring-success-line'],
+        advisor: ['You, with your advisor or reviewers', 'bg-accent-soft text-accent-strong ring-accent-line'],
+        other: ['The other side', 'bg-warning-soft text-warning-ink ring-warning-line'],
+        everyone: ['Everyone who signs', 'bg-success-soft text-success-ink ring-success-line'],
     }[who];
     return <span className={`inline-flex rounded-full px-2 py-0.5 text-xs font-medium ring-1 ${tone}`}>{label}</span>;
 }
@@ -374,16 +372,9 @@ function Way({
     );
 }
 
-function PlayIcon({ large = false }: { large?: boolean }) {
+function PlayIcon() {
     return (
-        <svg
-            aria-hidden
-            viewBox="0 0 24 24"
-            className={
-                large ? 'ml-1 size-8 text-action' : 'size-8 rounded-full bg-surface p-2 text-action ring-1 ring-line'
-            }
-            fill="currentColor"
-        >
+        <svg aria-hidden viewBox="0 0 24 24" className="ml-1 size-8 text-action" fill="currentColor">
             <path d="M8 5.5v13l11-6.5z" />
         </svg>
     );

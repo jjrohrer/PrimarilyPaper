@@ -82,23 +82,38 @@ export function ShareLinkPicture() {
 export function ChangePicture() {
     return (
         <div className="rounded-lg border border-line bg-surface p-4 text-sm shadow-raised">
-            <p className="text-xs text-ink-3">Northfield University proposed a Change to § 4.3 Payment</p>
+            <p className="text-xs text-ink-3">
+                Northfield University proposed a Change to Return of Confidential Information
+            </p>
             <p className="mt-2 font-serif text-base">
                 <WordDiff
                     words={[
-                        { change: 'same', text: 'Invoices are due within' },
+                        { change: 'same', text: 'Return or destroy it within' },
                         { change: 'removed', text: '30 days' },
-                        { change: 'added', text: '45 days' },
-                        { change: 'same', text: 'of receipt.' },
+                        { change: 'added', text: '10 days' },
+                        { change: 'same', text: 'of a written request.' },
                     ]}
                 />
             </p>
             <div className="mt-3 flex flex-wrap items-center gap-2">
                 <FakeButton primary>Accept</FakeButton>
                 <FakeButton>Decline</FakeButton>
-                <span className="text-xs text-ink-3">Reason: our payment cycle is 45 days.</span>
+                <span className="text-xs text-ink-3">Reason: our records policy requires 10 days.</span>
             </div>
         </div>
+    );
+}
+
+/** (ai) The altered clause with a red caret where the letter went, so it reads as a demonstration, not a typo. */
+function MissingLetter({ original, altered }: { original: string; altered: string }) {
+    let at = 0;
+    while (at < altered.length && original[at] === altered[at]) at++;
+    return (
+        <>
+            {altered.slice(0, at)}
+            <span className="font-sans font-semibold text-danger-ink">‸</span>
+            {altered.slice(at)}
+        </>
     );
 }
 
@@ -123,7 +138,9 @@ export function FingerprintPicture({
                 </p>
             </div>
             <div className="rounded-md border border-line bg-surface p-3">
-                <p className="font-serif text-sm">{altered}</p>
+                <p className="font-serif text-sm">
+                    <MissingLetter original={clause} altered={altered} />
+                </p>
                 <p className="mt-1 font-mono text-xs text-ink-3">sha256 {alteredFingerprint.hash}</p>
                 <p className="mt-1 flex items-center gap-1 text-xs font-medium text-danger-ink">
                     <Cross /> One letter missing: a different fingerprint
@@ -144,7 +161,7 @@ function Fill({ children }: { children: ReactNode }) {
 export function BlanksPicture() {
     return (
         <div className="rounded-sm border border-line bg-surface p-4 font-serif text-sm leading-7 text-ink-2 shadow-raised">
-            The Recipient shall protect Confidential Information for <Fill>2 years</Fill> after the{' '}
+            The Recipient shall protect Confidential Information for <Fill>1 year</Fill> after the{' '}
             <Fill>Effective Date</Fill>, under the laws of <Fill>Delaware</Fill>.
             <p className="mt-3 border-t border-line-soft pt-2 font-sans text-xs leading-4 text-ink-3">
                 Values from the Cover Page. The words around them never change.
@@ -205,7 +222,7 @@ export function LayersPicture() {
                 <p className="absolute bottom-2 left-3 font-medium">Changes · these win</p>
             </div>
             <div className="absolute top-2 right-0 w-28 rotate-3 rounded-sm bg-warning-line p-2 text-xs leading-snug text-warning-ink shadow-pop">
-                <span className="font-semibold">§ 4.3 Payment</span> 45 days, not 30.
+                <span className="font-semibold">Return of information</span> 10 days, not 30.
             </div>
         </div>
     );
@@ -233,7 +250,8 @@ export function PrintoutSheet({ hash }: { hash: string }) {
                 ))}
             </dl>
             <p className="mt-3 text-sm text-ink-2">
-                This Cover Page incorporates the Common Paper Mutual NDA Standard Terms, version 1.0, without changes.
+                This Cover Page incorporates the Common Paper Mutual NDA Standard Terms, version 1.0, with the Change on
+                page 2.
             </p>
             <div className="mt-4 grid grid-cols-2 gap-5">
                 {[
@@ -261,7 +279,7 @@ export function AppPreview({ name, hash }: { name: string; hash: string }) {
     return (
         <figure className="overflow-hidden rounded-t-lg border border-b-0 border-line bg-paper text-left shadow-modal">
             <figcaption className="sr-only">
-                The agreement screen: a Cover Page, a proposed Change to accept or decline, the signatures, and the
+                The agreement screen for a signed NDA: the Cover Page, one accepted Change, both signatures, and the
                 printout with its verified fingerprint.
             </figcaption>
             <div aria-hidden>
@@ -278,8 +296,8 @@ export function AppPreview({ name, hash }: { name: string; hash: string }) {
                     <p className="text-xs text-ink-3">Agreements / Mutual NDA</p>
                     <div className="mt-1 flex flex-wrap items-center gap-2">
                         <p className="mr-2 text-lg font-semibold">Mutual NDA with Northfield University</p>
-                        <Badge tone="info">Out for signature</Badge>
-                        <Badge tone="success">Standard terms unchanged</Badge>
+                        <Badge tone="success">Signed</Badge>
+                        <Badge tone="info">1 Change to the standard terms</Badge>
                     </div>
                     <div className="mt-4 grid gap-4 lg:grid-cols-[22rem_1fr]">
                         <div className="grid content-start gap-3">
@@ -300,26 +318,24 @@ export function AppPreview({ name, hash }: { name: string; hash: string }) {
                                 <p className="mb-2 flex justify-between font-semibold text-ink-2">
                                     Changes <span className="text-xs font-normal text-ink-3">From Northfield</span>
                                 </p>
-                                <p className="font-medium">§ 4.3 Payment</p>
+                                <p className="font-medium">Return of Confidential Information</p>
                                 <WordDiff
                                     words={[
                                         { change: 'removed', text: '30 days' },
-                                        { change: 'added', text: '45 days' },
+                                        { change: 'added', text: '10 days' },
                                     ]}
                                 />
-                                <div className="mt-2 flex gap-2">
-                                    <FakeButton primary>Accept</FakeButton>
-                                    <FakeButton>Decline</FakeButton>
-                                </div>
+                                <p className="mt-2 flex items-center gap-1.5 text-xs text-success-ink">
+                                    <Check className="size-3.5" /> Accepted by Alex Rivera
+                                </p>
                             </div>
                             <div className="rounded-lg border border-line bg-surface p-4 text-sm">
                                 <p className="mb-2 font-semibold text-ink-2">Signatures</p>
                                 <p className="flex items-center gap-2">
                                     <Check className="size-3.5 text-success-ink" /> Alex Rivera
                                 </p>
-                                <p className="flex items-center gap-2 text-ink-3">
-                                    <span className="inline-block size-3.5 rounded-full border border-line-strong" />{' '}
-                                    Jordan Lee
+                                <p className="flex items-center gap-2">
+                                    <Check className="size-3.5 text-success-ink" /> Jordan Lee
                                 </p>
                             </div>
                         </div>
