@@ -535,7 +535,7 @@ export default function Showcase({ fingerprint }: { fingerprint: Fingerprint }) 
             </Entry>
             <Entry name="AuthCard" use="The frame for sign-in, sign-up and password pages.">
                 <div className="max-h-96 overflow-auto rounded-lg border border-line">
-                    <AuthCard title="Sign in" footer="New here? Create an account">
+                    <AuthCard title="Sign in" footer="New here? Create an account" sample>
                         <TextField label="Email" name="sample_email" type="email" />
                     </AuthCard>
                 </div>

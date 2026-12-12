@@ -46,6 +46,13 @@ interface Props {
 export default function Sign({ signing }: Props) {
     const { action, title, version, sent_by, sent_by_me, state, me, signers, sections, fingerprint, files } = signing;
     const canSign = state === 'open' && me.state !== 'signed' && me.state !== 'declined';
+    // (ai) Signing or declining brings the page back without the form; focus then goes to what happened, which a
+    // screen reader reads, instead of falling to the page body (A11Y-51).
+    const couldSign = useRef(canSign);
+    const answered = couldSign.current && !canSign;
+    useEffect(() => {
+        couldSign.current = canSign;
+    }, [canSign]);
 
     return (
         <Page
@@ -56,7 +63,7 @@ export default function Sign({ signing }: Props) {
             }
             title={title}
         >
-            {!canSign && <Outcome state={state} me={me} />}
+            {!canSign && <Outcome state={state} me={me} focus={answered} />}
             {signing.standard_check && (
                 <div className="mb-4">
                     <StandardBadge check={signing.standard_check} />
@@ -150,7 +157,12 @@ export default function Sign({ signing }: Props) {
     );
 }
 
-function Outcome({ state, me }: { state: Props['signing']['state']; me: Signer }) {
+function Outcome({ state, me, focus }: { state: Props['signing']['state']; me: Signer; focus: boolean }) {
+    const ref = useRef<HTMLParagraphElement>(null);
+    useEffect(() => {
+        if (focus) ref.current?.focus();
+    }, [focus]);
+
     const text =
         me.state === 'signed' && me.signed_at
             ? `You signed as “${me.signed_name}” on ${when(me.signed_at)}.${state === 'completed' ? ' All parties have signed; the signed copy was emailed to you.' : ' You will receive the signed copy by email once all parties have signed.'}`
@@ -165,7 +177,9 @@ function Outcome({ state, me }: { state: Props['signing']['state']; me: Signer }
 
     return (
         <p
-            className={`mb-6 rounded-md px-4 py-3 text-sm ring-1 ${good ? 'bg-success-soft text-success-ink ring-success-line' : 'bg-surface-muted text-ink-2 ring-line-soft'}`}
+            ref={ref}
+            tabIndex={-1}
+            className={`mb-6 rounded-md px-4 py-3 text-sm ring-1 outline-none focus-visible:outline-2 focus-visible:outline-accent ${good ? 'bg-success-soft text-success-ink ring-success-line' : 'bg-surface-muted text-ink-2 ring-line-soft'}`}
         >
             {text}
         </p>
