@@ -218,7 +218,7 @@ export default function Welcome({ sample_clause, fingerprint, altered_clause, al
                                 <PictureCard
                                     tag="Less to write"
                                     title="The words stay, the blanks change"
-                                    picture={<BlanksPicture />}
+                                    picture={<BlanksPicture sentence={example.blanks} />}
                                 >
                                     Fill in the Cover Page, and each value appears wherever the terms use it.
                                 </PictureCard>
@@ -232,7 +232,7 @@ export default function Welcome({ sample_clause, fingerprint, altered_clause, al
                                 <PictureCard
                                     tag="Changes you can see"
                                     title="Three layers: the top one wins"
-                                    picture={<LayersPicture change={example.change} />}
+                                    picture={<LayersPicture change={example.slug ? example.change : undefined} />}
                                 >
                                     Nobody edits the standard. Changes sit on top, each pinned to a section.
                                 </PictureCard>
@@ -300,9 +300,7 @@ export default function Welcome({ sample_clause, fingerprint, altered_clause, al
                             lines={['Everything in Free', 'As many agreements as you need', 'Cancel any time']}
                         />
                     </div>
-                    <p className="mt-6 text-center text-ink-2">
-                        The people you sign with never pay, and don&apos;t need an account to review or sign.
-                    </p>
+                    <p className="mt-6 text-center text-ink-2">The people you sign with never pay.</p>
                     <p className="mt-1 text-center text-sm text-ink-3">
                         An agreement counts when you send it for signature. Everything is free during the preview; paid
                         plans start when billing launches.

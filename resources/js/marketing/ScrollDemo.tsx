@@ -1,7 +1,7 @@
 import { useEffect, useState, type ReactNode, type RefObject } from 'react';
 
 import { LinkButton, Select, TextButton, WordDiff } from '../ui';
-import type { ExampleChange } from './pictures';
+import type { BlankSentence, ExampleChange } from './pictures';
 
 /**
  * (ai) Phase 2 of the home page (JJ, 2026-12-12; HomeV3 in the design language artifact): a live example beside
@@ -20,6 +20,8 @@ export interface Scenario {
     elapsed: string;
     fields: [string, string][];
     change?: ExampleChange;
+    /** (ai) For the blanks card; standard forms only. */
+    blanks?: BlankSentence;
     steps: { text: string; minutes: number; screen: Screen }[];
 }
 
@@ -33,6 +35,15 @@ export const SCENARIOS: Scenario[] = [
         slug: 'common-paper-mutual-nda',
         other: OTHER,
         elapsed: 'Same day, once they reply',
+        blanks: [
+            'The Recipient will protect Confidential Information for ',
+            ['1 year'],
+            ' after the ',
+            ['Effective Date'],
+            ', under the laws of ',
+            ['Delaware'],
+            '.',
+        ],
         fields: [
             ['Purpose', 'Evaluating a pilot'],
             ['NDA Term', '1 year'],
@@ -54,6 +65,15 @@ export const SCENARIOS: Scenario[] = [
         slug: 'common-paper-pilot-agreement',
         other: OTHER,
         elapsed: 'A few days',
+        blanks: [
+            'The pilot runs for ',
+            ['60 days'],
+            ' for a fee of ',
+            ['$2,000'],
+            ', under the laws of ',
+            ['Delaware'],
+            '.',
+        ],
         fields: [
             ['Pilot Period', '60 days'],
             ['Fees', '$2,000'],
@@ -85,6 +105,15 @@ export const SCENARIOS: Scenario[] = [
         slug: 'common-paper-data-processing-agreement',
         other: "Northwind's legal team",
         elapsed: 'About a week, depending on their legal team',
+        blanks: [
+            'Processor will process ',
+            ['contact details'],
+            ' and store it in the ',
+            ['United States'],
+            ', using the Subprocessors listed on ',
+            ['page 3'],
+            '.',
+        ],
         fields: [
             ['Personal data', 'Contact details'],
             ['Subprocessors', 'Listed on page 3'],

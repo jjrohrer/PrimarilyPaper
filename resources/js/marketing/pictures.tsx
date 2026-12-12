@@ -179,11 +179,23 @@ function Fill({ children }: { children: ReactNode }) {
     );
 }
 
-export function BlanksPicture() {
+/** (ai) A sentence from the standard terms: plain strings are the fixed words, one-item arrays are Cover Page values. */
+export type BlankSentence = (string | [string])[];
+
+export const DEFAULT_BLANKS: BlankSentence = [
+    'Provider will provide the Cloud Service to ',
+    ['Northwind Logistics'],
+    ' for the ',
+    ['12-month'],
+    ' Subscription Period, under the laws of ',
+    ['Delaware'],
+    '.',
+];
+
+export function BlanksPicture({ sentence = DEFAULT_BLANKS }: { sentence?: BlankSentence }) {
     return (
         <div className="rounded-sm border border-line bg-surface p-4 font-serif text-sm leading-7 text-ink-2 shadow-raised">
-            Provider will provide the Cloud Service to <Fill>Northwind Logistics</Fill> for the <Fill>12-month</Fill>{' '}
-            Subscription Period, under the laws of <Fill>Delaware</Fill>.
+            {sentence.map((part, index) => (typeof part === 'string' ? part : <Fill key={index}>{part[0]}</Fill>))}
             <p className="mt-3 border-t border-line-soft pt-2 font-sans text-xs leading-4 text-ink-3">
                 Values from the Cover Page. The words around them never change.
             </p>
