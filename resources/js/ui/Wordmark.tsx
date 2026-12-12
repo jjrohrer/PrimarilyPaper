@@ -11,7 +11,11 @@ export function Wordmark({ href = '/', size = 'small' }: { href?: string; size?:
             href={href}
             className={`inline-flex items-center font-semibold tracking-tight text-ink ${size === 'large' ? 'gap-1 text-3xl' : 'gap-0.5 text-sm'}`}
         >
-            <img src="/mark.svg" alt="" className={size === 'large' ? 'size-10' : 'size-6'} />
+            <img
+                src="/mark.svg"
+                alt=""
+                className={size === 'large' ? '-my-2 size-13 translate-y-1' : '-my-1 size-8 translate-y-0.5'}
+            />
             {name}
         </Link>
     );
