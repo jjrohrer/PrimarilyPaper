@@ -2,7 +2,7 @@ use super::{StandardCheckDto, TemplateFile, TemplatePreviewDto, TemplateSummaryD
 use crate::domains::documents::blocks::{self, Block, BlockKind};
 
 /// (ai) Compiled in, so every deployment offers the same, reviewed texts. Order is the order people see.
-const FILES: [&str; 11] = [
+const FILES: [&str; 12] = [
     include_str!("../../../database/templates/common-paper-mutual-nda.json"),
     include_str!("../../../database/templates/common-paper-ai-addendum.json"),
     include_str!("../../../database/templates/common-paper-cloud-service-agreement.json"),
@@ -14,6 +14,7 @@ const FILES: [&str; 11] = [
     include_str!("../../../database/templates/common-paper-data-processing-agreement.json"),
     include_str!("../../../database/templates/common-paper-business-associate-agreement.json"),
     include_str!("../../../database/templates/common-paper-partnership-agreement.json"),
+    include_str!("../../../database/templates/common-paper-independent-contractor-agreement.json"),
 ];
 
 fn files() -> laravel::Result<Vec<TemplateFile>> {
@@ -41,6 +42,7 @@ fn summary(file: &TemplateFile) -> TemplateSummaryDto {
         source_file: file.source_file.clone(),
         source_commit: file.source_commit.clone(),
         source_file_sha256: file.source_file_sha256.clone(),
+        source_pending: file.source_commit == super::PENDING_SOURCE,
         standard_sha256: blocks::compile(&file.blocks)
             .ok()
             .and_then(|compiled| blocks::standard_terms_fingerprint(&compiled.canonical_text))

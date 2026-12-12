@@ -18,6 +18,7 @@ export interface Template {
     clauses: number;
     source_file: string;
     source_commit: string;
+    source_pending: boolean;
     standard_sha256: string;
 }
 
@@ -67,6 +68,9 @@ export default function TemplatesIndex({ templates, preview }: { templates: Temp
                                             <p className="flex flex-wrap items-center gap-2 text-xs text-ink-3">
                                                 <span>{template.publisher}</span>
                                                 <Badge>{template.license}</Badge>
+                                                {template.source_pending && (
+                                                    <Badge tone="concern">Source pending</Badge>
+                                                )}
                                                 <span>{template.clauses} sections</span>
                                             </p>
                                             <div className="mt-auto flex gap-2">

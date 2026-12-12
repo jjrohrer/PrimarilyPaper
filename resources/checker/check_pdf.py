@@ -210,6 +210,7 @@ KNOWN_STANDARDS = {
     "3d0f8fe9a3bea66342346669eda71711cdebfc153b3407ac47391c1aa6598456": ("Common Paper Data Processing Agreement", "CommonPaper/DPA", "DPA.md", "9f1c40d3fb0bb900397a919d058a9c0870f6b0f0", "b4aa93c94bcb4da763fc2338406d3aec2ac1f0a6e32612f114121d609dece05a"),
     "f5976340d0e9d0c88ece01fc1ca156a2f15bd402a7dc896f9e3f0f46ed0ffdef": ("Common Paper Business Associate Agreement", "CommonPaper/BAA", "BAA.md", "5f1fd992df1d0c78bf69997e1881e4107fa75695", "2f8f61068ea5284a7cc8857c3fa049ec10a12bed83aa93ed27991f917f338a8c"),
     "e8cfdbd94dc4ed9bbef30b002fb1cf6915f894111ee2612265a1a2a71970ac57": ("Common Paper Partnership Agreement", "CommonPaper/Partnership-Agreement", "Partnership-Agreement.md", "6edeb5a285206893cfd0ac482267db44d90f317c", "87400796568ab676c324b9a5f561432dd3f0f8114ef68a748ab188f642912da3"),
+    "4c7a460e62ee29543dfe7cbaed6589428c8dd38f1ba43423169052c3743ad03d": ("Common Paper Independent Contractor Agreement", "CommonPaper/Independent-Contractor-Agreement", "Independent-Contractor-Agreement.md", "pending", "df9ce59a97ad3993f01fd06c6fb133b303a032075bfa6e85580b7dd7cf8ceb31"),  # (ai) from the Google Doc; GitHub copy pending
 }
 
 
@@ -261,6 +262,9 @@ def upstream_comparison(standard, block):
     import urllib.request
 
     name, repo, path, commit, file_sha = standard
+    if commit == "pending":
+        # (ai) Converted from the publisher's Google Doc; there's no pinned file on GitHub to compare with yet.
+        return False, ["%s isn't on GitHub yet (its copy there is pending), so there's no upstream file to compare." % name]
     url = "https://raw.githubusercontent.com/%s/%s/%s" % (repo, commit, path)
     try:
         raw = fetch(url)
@@ -552,7 +556,10 @@ def main(argv):
                 standard = KNOWN_STANDARDS.get(standard_sha)
                 if standard:
                     print("Its Standard Terms match %s (sha256 %s)," % (standard[0], standard_sha))
-                    print("  as converted from github.com/%s/blob/%s/%s." % (standard[1], standard[3], standard[2]))
+                    if standard[3] == "pending":
+                        print("  as converted from the publisher's Google Doc (its GitHub copy is pending).")
+                    else:
+                        print("  as converted from github.com/%s/blob/%s/%s." % (standard[1], standard[3], standard[2]))
                     if "--upstream" not in argv:
                         print("  (That fingerprint comes from the table in this script. To check against the")
                         print("  publisher's own file without trusting us, run again with --upstream.)")

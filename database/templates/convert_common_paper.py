@@ -314,6 +314,36 @@ SOURCES = [
         "summary": "Referral, co-marketing and sponsorship deals between two companies.",
         "category": "Partnerships",
     },
+    {
+        # (ai) Pending: Common Paper publishes this one only as a Google Doc and a Word file, not on GitHub. Our
+        # Markdown copy (database/templates/pending/) was made from the Google Doc's export on 2026-12-12 and is
+        # meant to move to a GitHub fork of their text; until then `commit` is "pending" and the checker can't
+        # compare it with an upstream file.
+        "slug": "common-paper-independent-contractor-agreement",
+        "path": "Independent-Contractor-Agreement.md",
+        "commit": "pending",
+        "local": "database/templates/pending/Independent-Contractor-Agreement.md",
+        "url": "https://docs.google.com/document/d/1man8-QH7eTpgX-JUCI95iX6RfyYVe69Z9HWBowdH2n0",
+        "cover": [
+            ("Company", ""),
+            ("Contractor", ""),
+            # (ai) Section 9.6 sends notices to "the email address or address set forth in the SOW".
+            ("Company Notice Address", ""),
+            ("Contractor Notice Address", ""),
+            ("Effective Date", "The date of the last signature on this agreement"),
+            ("Services", ""),
+            ("Schedule", ""),
+            ("Rate", ""),
+            ("Payment Terms", ""),
+            ("Governing Law", ""),
+            ("Chosen Courts", ""),
+            ("Other Terms", ""),
+        ],
+        "repo": "Independent-Contractor-Agreement",
+        "title": "Independent Contractor Agreement",
+        "summary": "Hire a freelancer or contractor: the services, rate and payment, with the work product owned by the company.",
+        "category": "Services",
+    },
 ]
 
 ITEM = re.compile(r"^(\s*)(\d+|[a-z]|[ivx]+)\.\s+(.*)$")
@@ -417,11 +447,11 @@ def blocks(nodes, paths):
 
 
 def convert(source, folder):
-    raw = (folder / source["file"]).read_bytes()
+    raw = (Path(source["local"]) if source.get("local") else folder / source["file"]).read_bytes()
     title, preamble, roots = parse(raw.decode("utf-8"))
     number(roots)
     paths = index_by_path(roots, {})
-    url = f"https://github.com/CommonPaper/{source['repo']}"
+    url = source.get("url") or f"https://github.com/CommonPaper/{source['repo']}"
     tree = [{"id": "title", "kind": "title", "content": [{"type": "text", "text": source["title"]}]}]
     # (ai) The Cover Page values the standard terms refer to by name (Common Paper marks them coverpage_link,
     # keyterms_link or orderform_link). Defaults follow Common Paper's own cover page; the rest start blank.

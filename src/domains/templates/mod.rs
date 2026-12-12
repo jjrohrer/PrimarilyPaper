@@ -10,6 +10,10 @@ use serde::{Deserialize, Serialize};
 
 use crate::domains::documents::blocks::{Block, SectionDto};
 
+/// (ai) The `source_commit` of a template whose source isn't on GitHub yet: converted from the publisher's Google Doc
+/// and waiting to move to a fork of their text there.
+pub const PENDING_SOURCE: &str = "pending";
+
 /// (ai) A template as listed: what it is for, who published it and under which licence.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 pub struct TemplateSummaryDto {
@@ -26,6 +30,8 @@ pub struct TemplateSummaryDto {
     pub source_file: String,
     pub source_commit: String,
     pub source_file_sha256: String,
+    /// (ai) Its source isn't pinned on GitHub yet (`PENDING_SOURCE`).
+    pub source_pending: bool,
     /// (ai) SHA-256 of its Standard Terms block as it reads in an agreement (`blocks::standard_terms`).
     pub standard_sha256: String,
     /// (ai) The same, for earlier conversions of the same source before a converter fix: agreements made from them

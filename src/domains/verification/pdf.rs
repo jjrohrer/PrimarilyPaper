@@ -708,10 +708,16 @@ fn about_page(pager: &mut Pager, printout: &PrintoutDto, file_bytes: usize) {
         // against the published standard's fingerprint, pinned to the publisher's file at a commit.
         pager.y += 4.0;
         let commit: String = check.source_commit.chars().take(12).collect();
+        // (ai) A source not yet forked to GitHub has no commit to pin (`templates::PENDING_SOURCE`).
+        let pinned = if check.source_commit == crate::domains::templates::PENDING_SOURCE {
+            format!("{}; its copy on GitHub is pending", check.source_file)
+        } else {
+            format!("{} at commit {commit}", check.source_file)
+        };
         let line = if check.matches {
             format!(
-                "\u{2713} The Standard Terms are word for word {}, as converted from {} ({} at commit {commit}). Their SHA-256 is {}. Everything this agreement does differently is on the Cover Page and in the Changes.",
-                check.name, check.source_url, check.source_file, check.expected
+                "\u{2713} The Standard Terms are word for word {}, as converted from {} ({pinned}). Their SHA-256 is {}. Everything this agreement does differently is on the Cover Page and in the Changes.",
+                check.name, check.source_url, check.expected
             )
         } else {
             format!(

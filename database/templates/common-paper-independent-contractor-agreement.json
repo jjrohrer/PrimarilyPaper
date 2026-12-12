@@ -1,0 +1,964 @@
+{
+    "slug": "common-paper-independent-contractor-agreement",
+    "title": "Independent Contractor Agreement",
+    "summary": "Hire a freelancer or contractor: the services, rate and payment, with the work product owned by the company.",
+    "category": "Services",
+    "publisher": "Common Paper",
+    "source_url": "https://docs.google.com/document/d/1man8-QH7eTpgX-JUCI95iX6RfyYVe69Z9HWBowdH2n0",
+    "source_file": "Independent-Contractor-Agreement.md",
+    "source_commit": "pending",
+    "source_file_sha256": "df9ce59a97ad3993f01fd06c6fb133b303a032075bfa6e85580b7dd7cf8ceb31",
+    "license": "CC BY 4.0",
+    "license_url": "https://creativecommons.org/licenses/by/4.0/",
+    "source_heading": "Independent Contractor Agreement",
+    "earlier_standard_sha256": [],
+    "blocks": [
+        {
+            "id": "title",
+            "kind": "title",
+            "content": [
+                {
+                    "type": "text",
+                    "text": "Independent Contractor Agreement"
+                }
+            ]
+        },
+        {
+            "id": "cover-company",
+            "kind": "field",
+            "heading": "Company",
+            "content": []
+        },
+        {
+            "id": "cover-contractor",
+            "kind": "field",
+            "heading": "Contractor",
+            "content": []
+        },
+        {
+            "id": "cover-company-notice-address",
+            "kind": "field",
+            "heading": "Company Notice Address",
+            "content": []
+        },
+        {
+            "id": "cover-contractor-notice-address",
+            "kind": "field",
+            "heading": "Contractor Notice Address",
+            "content": []
+        },
+        {
+            "id": "cover-effective-date",
+            "kind": "field",
+            "heading": "Effective Date",
+            "content": [
+                {
+                    "type": "text",
+                    "text": "The date of the last signature on this agreement"
+                }
+            ]
+        },
+        {
+            "id": "cover-services",
+            "kind": "field",
+            "heading": "Services",
+            "content": []
+        },
+        {
+            "id": "cover-schedule",
+            "kind": "field",
+            "heading": "Schedule",
+            "content": []
+        },
+        {
+            "id": "cover-rate",
+            "kind": "field",
+            "heading": "Rate",
+            "content": []
+        },
+        {
+            "id": "cover-payment-terms",
+            "kind": "field",
+            "heading": "Payment Terms",
+            "content": []
+        },
+        {
+            "id": "cover-governing-law",
+            "kind": "field",
+            "heading": "Governing Law",
+            "content": []
+        },
+        {
+            "id": "cover-chosen-courts",
+            "kind": "field",
+            "heading": "Chosen Courts",
+            "content": []
+        },
+        {
+            "id": "cover-other-terms",
+            "kind": "field",
+            "heading": "Other Terms",
+            "content": []
+        },
+        {
+            "id": "intro-1",
+            "kind": "paragraph",
+            "content": [
+                {
+                    "type": "text",
+                    "text": "This Independent Contractor Agreement is entered into as of the Effective Date, by and between Company and Contractor, each as identified on the SOW. Company and Contractor desire to have Contractor perform the Services in the SOW for Company, subject to and in accordance with the terms and conditions below."
+                }
+            ]
+        },
+        {
+            "id": "s1",
+            "kind": "clause",
+            "content": [],
+            "heading": "Services & Restrictions",
+            "children": [
+                {
+                    "id": "s1-1",
+                    "kind": "clause",
+                    "content": [
+                        {
+                            "type": "text",
+                            "text": "Contractor will perform the Services described on the SOW in accordance with the terms and conditions in the Agreement. Contractor and Company may amend the SOW upon mutual written agreement."
+                        }
+                    ],
+                    "heading": "Performing Services",
+                    "children": []
+                },
+                {
+                    "id": "s1-2",
+                    "kind": "clause",
+                    "content": [
+                        {
+                            "type": "text",
+                            "text": "During the term of this Agreement and for a period of one (1) year thereafter, Contractor will not directly or indirectly solicit the services of any Company personnel for Contractor’s own benefit or for the benefit of any other person or entity."
+                        }
+                    ],
+                    "heading": "Non-Solicitation",
+                    "children": []
+                },
+                {
+                    "id": "s1-3",
+                    "kind": "clause",
+                    "content": [
+                        {
+                            "type": "text",
+                            "text": "Contractor is an independent contractor providing the Services, which is outside the Company’s usual course of business. Nothing in this Agreement will be construed as establishing an employment or agency relationship between Company and Contractor. Contractor has no authority to bind Company by contract or otherwise. Contractor will perform Services under the general direction of Company, but Contractor will determine the manner and means by which Services are accomplished."
+                        }
+                    ],
+                    "heading": "Independent Contractor",
+                    "children": []
+                },
+                {
+                    "id": "s1-4",
+                    "kind": "clause",
+                    "content": [
+                        {
+                            "type": "text",
+                            "text": "Contractor acknowledges that Company will not carry any liability insurance on behalf of Contractor. Contractor will maintain adequate liability insurance to protect Contractor from: (a) claims under workers’ compensation and state disability acts; and (b) claims of personal injury (or death) or tangible or intangible property damage (including loss of use) that arise out of any act or omission of Contractor."
+                        }
+                    ],
+                    "heading": "Insurance",
+                    "children": []
+                },
+                {
+                    "id": "s1-5",
+                    "kind": "clause",
+                    "content": [
+                        {
+                            "type": "text",
+                            "text": "Contractor will supply, at its own expense, all materials, supplies, equipment, and tools required to provide the Services and accomplish the work agreed to be performed in accordance with this Agreement."
+                        }
+                    ],
+                    "heading": "Material, Supplies, Equipment and Tools",
+                    "children": []
+                }
+            ]
+        },
+        {
+            "id": "s2",
+            "kind": "clause",
+            "content": [],
+            "heading": "Payment & Taxes",
+            "children": [
+                {
+                    "id": "s2-1",
+                    "kind": "clause",
+                    "content": [
+                        {
+                            "type": "text",
+                            "text": "Company will pay Contractor the fees set forth and in accordance with the terms in the SOW. If the SOW requires Contractor to complete certain milestones, Company’s payment obligation is subject to Contractor’s completion of such milestones to Company’s reasonable satisfaction. Unless otherwise specified in the SOW, Company will not reimburse Contractor for any expenses incurred by Contractor in connection with performing Services."
+                        }
+                    ],
+                    "heading": "Payment",
+                    "children": []
+                },
+                {
+                    "id": "s2-2",
+                    "kind": "clause",
+                    "content": [
+                        {
+                            "type": "text",
+                            "text": "Payroll taxes, including federal, state and local taxes, will not be withheld or paid by the Company on behalf of Contractor. Contractor will not be treated as an employee for federal or state tax purposes with respect to the Services. Contractor is responsible for paying all taxes as mandated by law. Contractor is not eligible for and may not participate in any employee benefit of Company. Contractor will indemnify and hold Company harmless from and against all damages, liabilities, losses, penalties, fines, expenses and costs (including reasonable attorneys’ fees and expenses) arising out of or relating to any obligation imposed by law on Company to pay any withholding taxes, social security, unemployment or disability insurance, or similar items in connection with the compensation received by Contractor pursuant to this Agreement. Contractor agrees to provide Company with a W-9 for tax reporting purposes."
+                        }
+                    ],
+                    "heading": "Taxes",
+                    "children": []
+                }
+            ]
+        },
+        {
+            "id": "s3",
+            "kind": "clause",
+            "content": [],
+            "heading": "Intellectual Property",
+            "children": [
+                {
+                    "id": "s3-1",
+                    "kind": "clause",
+                    "content": [
+                        {
+                            "type": "text",
+                            "text": "Contractor agrees to disclose in writing to Company all Work Product. Contractor and Company agree that, to the fullest extent legally possible, all Work Product will be works made for hire owned exclusively by Company. Contractor agrees that, regardless of whether the Work Product are legally works made for hire, all Work Product will be the sole and exclusive property of Company. Contractor hereby irrevocably transfers and assigns to Company, and agrees to irrevocably transfer and assign to Company, all right, title, and interest in and to the Work Product, including all worldwide patent rights (including patent applications and disclosures), copyright rights, mask work rights, trade secret rights, know-how, and any and all other intellectual property or proprietary rights therein. At Company’s request and expense, during and after the term of this Agreement, Contractor will assist and cooperate with Company in all respects and will execute documents, and, subject to the reasonable availability of Contractor, give testimony and take such further acts reasonably requested by Company to enable Company to acquire, transfer, maintain, perfect and enforce its rights and other legal protections for the Work Product. Contractor hereby appoints the officers of Company as Contractor’s attorney-in-fact to execute documents on behalf of Contractor for this limited purpose."
+                        }
+                    ],
+                    "heading": "Work Product",
+                    "children": []
+                },
+                {
+                    "id": "s3-2",
+                    "kind": "clause",
+                    "content": [
+                        {
+                            "type": "text",
+                            "text": "Contractor hereby irrevocably transfers and assigns to Company, and agrees to irrevocably transfer and assign to Company, and waives and agrees never to assert, any and all Moral Rights that Contractor may have in or with respect to any Work Product, during and after the term of this Agreement."
+                        }
+                    ],
+                    "heading": "Moral Rights",
+                    "children": []
+                }
+            ]
+        },
+        {
+            "id": "s4",
+            "kind": "clause",
+            "content": [],
+            "heading": "Term & Termination",
+            "children": [
+                {
+                    "id": "s4-1",
+                    "kind": "clause",
+                    "content": [
+                        {
+                            "type": "text",
+                            "text": "This Agreement will commence on the Effective Date and, unless terminated earlier in accordance with the terms of this Agreement, will remain in full force and effect for as long as Contractor is performing Services pursuant to the SOW."
+                        }
+                    ],
+                    "heading": "Term",
+                    "children": []
+                },
+                {
+                    "id": "s4-2",
+                    "kind": "clause",
+                    "content": [],
+                    "heading": "Termination",
+                    "children": [
+                        {
+                            "id": "s4-2-1",
+                            "kind": "clause",
+                            "content": [
+                                {
+                                    "type": "text",
+                                    "text": "Either party may terminate this Agreement or an SOW immediately if the other party (i) fails to cure a material breach of the Agreement within 15 days after receiving notice of the breach; (ii) materially breaches the Agreement in a manner that cannot be cured; (iii) dissolves or stops conducting business without a successor; (iv) makes an assignment for the benefit of creditors; or (v) becomes the debtor in insolvency, receivership, or bankruptcy proceedings that continue for more than 60 days."
+                                }
+                            ],
+                            "children": []
+                        },
+                        {
+                            "id": "s4-2-2",
+                            "kind": "clause",
+                            "content": [
+                                {
+                                    "type": "text",
+                                    "text": "Company may immediately terminate this Agreement (including the SOW) at any time, for any reason or no reason, by giving thirty (30) days’ prior written notice to Contractor. During this notice period, the parties will continue performing the Agreement in good faith."
+                                }
+                            ],
+                            "children": []
+                        },
+                        {
+                            "id": "s4-2-3",
+                            "kind": "clause",
+                            "content": [
+                                {
+                                    "type": "text",
+                                    "text": "Company and Contractor may terminate the Agreement at any time upon written mutual consent."
+                                }
+                            ],
+                            "children": []
+                        }
+                    ]
+                },
+                {
+                    "id": "s4-3",
+                    "kind": "clause",
+                    "content": [
+                        {
+                            "type": "text",
+                            "text": "Upon any expiration or termination:"
+                        }
+                    ],
+                    "heading": "Effect of Termination",
+                    "children": [
+                        {
+                            "id": "s4-3-1",
+                            "kind": "clause",
+                            "content": [
+                                {
+                                    "type": "text",
+                                    "text": "Contractor will promptly deliver all Work Product to Company, including all work in progress on any Work Product and all version and portions thereof."
+                                }
+                            ],
+                            "children": []
+                        },
+                        {
+                            "id": "s4-3-2",
+                            "kind": "clause",
+                            "content": [
+                                {
+                                    "type": "text",
+                                    "text": "Contractor will no longer provide the Services."
+                                }
+                            ],
+                            "children": []
+                        },
+                        {
+                            "id": "s4-3-3",
+                            "kind": "clause",
+                            "content": [
+                                {
+                                    "type": "text",
+                                    "text": "Contractor will return, or at Company’s election destroy, Confidential Information in its possession or control."
+                                }
+                            ],
+                            "children": []
+                        },
+                        {
+                            "id": "s4-3-4",
+                            "kind": "clause",
+                            "content": [
+                                {
+                                    "type": "text",
+                                    "text": "Except where Company terminates for cause pursuant to "
+                                },
+                                {
+                                    "type": "ref",
+                                    "target": "s4-2-1"
+                                },
+                                {
+                                    "type": "text",
+                                    "text": ", Contractor will submit a final invoice for all outstanding fees accrued before termination and Company will pay the invoice according to "
+                                },
+                                {
+                                    "type": "ref",
+                                    "target": "s2"
+                                },
+                                {
+                                    "type": "text",
+                                    "text": " (Payment & Taxes)."
+                                }
+                            ],
+                            "children": []
+                        },
+                        {
+                            "id": "s4-3-5",
+                            "kind": "clause",
+                            "content": [
+                                {
+                                    "type": "text",
+                                    "text": "Except where Contractor terminates for cause pursuant to "
+                                },
+                                {
+                                    "type": "ref",
+                                    "target": "s4-2-1"
+                                },
+                                {
+                                    "type": "text",
+                                    "text": ", Contractor will issue a refund for any prepaid fees for Services not performed."
+                                }
+                            ],
+                            "children": []
+                        }
+                    ]
+                },
+                {
+                    "id": "s4-4",
+                    "kind": "clause",
+                    "content": [
+                        {
+                            "type": "text",
+                            "text": "The following sections will survive expiration or termination of the Agreement: Sections 1.2 (Non-Solicitation) for the time period specified, 3 (Intellectual Property), 4.3 (Effect of Termination), 4.4 (Survival), 5 (Confidentiality), 7 (Indemnification), 8 (Limitation of Liability), 9 (General Terms), and 10 (Definitions)."
+                        }
+                    ],
+                    "heading": "Survival",
+                    "children": []
+                }
+            ]
+        },
+        {
+            "id": "s5",
+            "kind": "clause",
+            "content": [],
+            "heading": "Confidentiality",
+            "children": [
+                {
+                    "id": "s5-1",
+                    "kind": "clause",
+                    "content": [
+                        {
+                            "type": "text",
+                            "text": "Unless otherwise authorized in the Agreement, Contractor will (a) only use Confidential Information to fulfill its obligations under this Agreement; and (b) not disclose Confidential Information to anyone else. In addition, Contractor will protect Confidential Information in strict confidence using at least the same protections it uses for its own similar information but no less than a reasonable standard of care."
+                        }
+                    ],
+                    "heading": "Non-Use and Non-Disclosure",
+                    "children": []
+                },
+                {
+                    "id": "s5-2",
+                    "kind": "clause",
+                    "content": [
+                        {
+                            "type": "text",
+                            "text": "Confidential Information does not include information that (a) Contractor knew without any obligation of confidentiality before disclosure by Company; (b) is or becomes publicly known and generally available through no fault of Contractor; (c) Contractor receives under no obligation of confidentiality from someone else who is authorized to make the disclosure; or (d) Contractor independently developed without use of or reference to Confidential Information."
+                        }
+                    ],
+                    "heading": "Exclusions",
+                    "children": []
+                },
+                {
+                    "id": "s5-3",
+                    "kind": "clause",
+                    "content": [
+                        {
+                            "type": "text",
+                            "text": "Contractor may disclose Confidential Information to the extent required by Applicable Laws if, unless prohibited by Applicable Laws, Recipient provides the Discloser reasonable advance notice of the required disclosure and reasonably cooperates, at the Discloser’s expense, with the Discloser’s efforts to obtain confidential treatment for the Confidential Information."
+                        }
+                    ],
+                    "heading": "Required Disclosures",
+                    "children": []
+                },
+                {
+                    "id": "s5-4",
+                    "kind": "clause",
+                    "content": [
+                        {
+                            "type": "text",
+                            "text": "Contractor recognizes that breach of this "
+                        },
+                        {
+                            "type": "ref",
+                            "target": "s5"
+                        },
+                        {
+                            "type": "text",
+                            "text": " (Confidentiality) could cause irreparable harm for which monetary damages cannot adequately compensate Company. As a result, upon the actual or threatened breach of this "
+                        },
+                        {
+                            "type": "ref",
+                            "target": "s5"
+                        },
+                        {
+                            "type": "text",
+                            "text": " (Confidentiality), Company may seek appropriate equitable relief, including an injunction, in any court of competent jurisdiction without the need to post a bond and without limiting its other rights or remedies."
+                        }
+                    ],
+                    "heading": "Injunctive Relief",
+                    "children": []
+                }
+            ]
+        },
+        {
+            "id": "s6",
+            "kind": "clause",
+            "content": [],
+            "heading": "Representations & Warranties",
+            "children": [
+                {
+                    "id": "s6-1",
+                    "kind": "clause",
+                    "content": [
+                        {
+                            "type": "text",
+                            "text": "Each party represents and warrants to the other that: (a) it has the legal power and authority to enter into this Agreement; and (b) it will comply with all Applicable Laws in performing its obligations in this Agreement."
+                        }
+                    ],
+                    "heading": "Mutual",
+                    "children": []
+                },
+                {
+                    "id": "s6-2",
+                    "kind": "clause",
+                    "content": [
+                        {
+                            "type": "text",
+                            "text": "Contractor represents and warrants to Company that:"
+                        }
+                    ],
+                    "heading": "From Contractor",
+                    "children": [
+                        {
+                            "id": "s6-2-1",
+                            "kind": "clause",
+                            "content": [
+                                {
+                                    "type": "text",
+                                    "text": "it will perform the Services in a timely, competent, and professional manner, consistent with high professional and industry standards with the requisite training, background, experience, technical knowledge, and skills to perform the Services;"
+                                }
+                            ],
+                            "children": []
+                        },
+                        {
+                            "id": "s6-2-2",
+                            "kind": "clause",
+                            "content": [
+                                {
+                                    "type": "text",
+                                    "text": "it has no pre-existing obligations or commitments (and will not assume or otherwise undertake any obligations or commitments) that would be in conflict or inconsistent with, or that would hinder Contractor’s performance of, its obligations under this Agreement;"
+                                }
+                            ],
+                            "children": []
+                        },
+                        {
+                            "id": "s6-2-3",
+                            "kind": "clause",
+                            "content": [
+                                {
+                                    "type": "text",
+                                    "text": "the Work Product does not and will not infringe or misappropriate anyone else’s patent, copyright, trademark, trade secret, right of privacy or publicity, or other intellectual or proprietary right;"
+                                }
+                            ],
+                            "children": []
+                        },
+                        {
+                            "id": "s6-2-4",
+                            "kind": "clause",
+                            "content": [
+                                {
+                                    "type": "text",
+                                    "text": "the Work Product will conform to the requirements in the SOW; and"
+                                }
+                            ],
+                            "children": []
+                        },
+                        {
+                            "id": "s6-2-5",
+                            "kind": "clause",
+                            "content": [
+                                {
+                                    "type": "text",
+                                    "text": "it has all rights necessary—including all federal, state, and local laws regarding business permits and licenses—to perform the Services and convey the Work Product under "
+                                },
+                                {
+                                    "type": "ref",
+                                    "target": "s3"
+                                },
+                                {
+                                    "type": "text",
+                                    "text": " (Intellectual Property)."
+                                }
+                            ],
+                            "children": []
+                        }
+                    ]
+                }
+            ]
+        },
+        {
+            "id": "s7",
+            "kind": "clause",
+            "content": [],
+            "heading": "Indemnification",
+            "children": [
+                {
+                    "id": "s7-1",
+                    "kind": "clause",
+                    "content": [
+                        {
+                            "type": "text",
+                            "text": "Contractor will indemnify and hold harmless Company from and against all claims, damages, losses and expenses, including court costs and reasonable attorneys’ fees, arising out of or resulting from, and, at Company’s option, Contractor will defend Company against any action by a third party against Company that is based on:"
+                        }
+                    ],
+                    "heading": "Protection by Contractor",
+                    "children": [
+                        {
+                            "id": "s7-1-1",
+                            "kind": "clause",
+                            "content": [
+                                {
+                                    "type": "text",
+                                    "text": "a claim that any Service, the results of any Service (including any Work Product), or Company’s use thereof, infringe, misappropriate or violate a third party’s intellectual property rights;"
+                                }
+                            ],
+                            "children": []
+                        },
+                        {
+                            "id": "s7-1-2",
+                            "kind": "clause",
+                            "content": [
+                                {
+                                    "type": "text",
+                                    "text": "a breach or alleged breach by Contractor of "
+                                },
+                                {
+                                    "type": "ref",
+                                    "target": "s6"
+                                },
+                                {
+                                    "type": "text",
+                                    "text": " (Representations & Warranties); or"
+                                }
+                            ],
+                            "children": []
+                        },
+                        {
+                            "id": "s7-1-3",
+                            "kind": "clause",
+                            "content": [
+                                {
+                                    "type": "text",
+                                    "text": "any negligent act or omission or reckless or willful conduct of Contractor that results in (i) bodily injury, sickness, disease or death; (ii) injury or destruction to tangible or intangible property (including computer programs and data) or any loss of use resulting therefrom; or (iii) the violation of any Applicable Laws."
+                                }
+                            ],
+                            "children": []
+                        }
+                    ]
+                }
+            ]
+        },
+        {
+            "id": "s8",
+            "kind": "clause",
+            "content": [],
+            "heading": "Limitation of Liability",
+            "children": [
+                {
+                    "id": "s8-1",
+                    "kind": "clause",
+                    "content": [
+                        {
+                            "type": "text",
+                            "text": "Under no circumstances will Company be liable for lost profits or revenues (whether direct or indirect), or for consequential, special, indirect, exemplary, punitive, or incidental damages relating to this Agreement, even if Company is informed of the possibility of these types of damages in advance."
+                        }
+                    ],
+                    "heading": "Damages Waiver",
+                    "children": []
+                },
+                {
+                    "id": "s8-2",
+                    "kind": "clause",
+                    "content": [
+                        {
+                            "type": "text",
+                            "text": "Company’s total cumulative liability for all claims arising out of or relating to this Agreement will not be more than the fees paid or payable to Contractor in the twelve (12) month period preceding the events giving rise to such claim."
+                        }
+                    ],
+                    "heading": "Liability Cap",
+                    "children": []
+                },
+                {
+                    "id": "s8-3",
+                    "kind": "clause",
+                    "content": [
+                        {
+                            "type": "text",
+                            "text": "The limitations and waivers contained in Sections 8.1 (Damages Waiver) and 8.2 (Liability Cap) apply to all liability, whether in tort (including negligence), contract, breach of statutory duty, or otherwise."
+                        }
+                    ],
+                    "heading": "Applicability",
+                    "children": []
+                },
+                {
+                    "id": "s8-4",
+                    "kind": "clause",
+                    "content": [
+                        {
+                            "type": "text",
+                            "text": "Nothing in this Agreement will limit, exclude, or restrict a party's liability to the extent prohibited by Applicable Laws."
+                        }
+                    ],
+                    "heading": "Exceptions",
+                    "children": []
+                }
+            ]
+        },
+        {
+            "id": "s9",
+            "kind": "clause",
+            "content": [],
+            "heading": "General Terms",
+            "children": [
+                {
+                    "id": "s9-1",
+                    "kind": "clause",
+                    "content": [
+                        {
+                            "type": "text",
+                            "text": "This Agreement is the only agreement between the parties about its subject and this Agreement supersedes all prior or contemporaneous statements (whether in writing or not) about its subject."
+                        }
+                    ],
+                    "heading": "Entire Agreement",
+                    "children": []
+                },
+                {
+                    "id": "s9-2",
+                    "kind": "clause",
+                    "content": [
+                        {
+                            "type": "text",
+                            "text": "Any waiver, modification, or change to the Agreement must be in writing and signed or electronically accepted by each party. If any term of this Agreement is determined to be invalid or unenforceable by a relevant court or governing body, the remaining terms of this Agreement will remain in full force and effect. The failure of a party to enforce a term or to exercise an option or right in this Agreement will not constitute a waiver by that party of the term, option, or right."
+                        }
+                    ],
+                    "heading": "Modifications, Severability, and Waiver",
+                    "children": []
+                },
+                {
+                    "id": "s9-3",
+                    "kind": "clause",
+                    "content": [
+                        {
+                            "type": "text",
+                            "text": "Contractor may not assign or transfer any of Contractor’s rights or delegate any of Contractor’s obligations under this Agreement, in whole or in part, without Company’s express prior written consent. Any attempted assignment, transfer or delegation, without such consent, will be void. Company may assign or transfer this Agreement in connection with the sale of all or substantially all of its business or assets to which this Agreement relates. Subject to the foregoing, this Agreement will be binding upon and will inure to the benefit of the parties permitted successors and assigns."
+                        }
+                    ],
+                    "heading": "Assignment",
+                    "children": []
+                },
+                {
+                    "id": "s9-4",
+                    "kind": "clause",
+                    "content": [
+                        {
+                            "type": "text",
+                            "text": "The Governing Law identified in the SOW will govern all interpretations and disputes about this Agreement, without regard to its conflict of laws provisions. The parties will bring any legal suit, action, or proceeding about this Agreement in the Chosen Courts identified in the SOW and each party irrevocably submits to the exclusive jurisdiction of such Chosen Courts."
+                        }
+                    ],
+                    "heading": "Governing Law and Chosen Courts",
+                    "children": []
+                },
+                {
+                    "id": "s9-5",
+                    "kind": "clause",
+                    "content": [
+                        {
+                            "type": "text",
+                            "text": "Except where the Agreement provides for an exclusive remedy, seeking or exercising a remedy does not limit the other rights or remedies available to a party."
+                        }
+                    ],
+                    "heading": "Non-Exhaustive Remedies",
+                    "children": []
+                },
+                {
+                    "id": "s9-6",
+                    "kind": "clause",
+                    "content": [
+                        {
+                            "type": "text",
+                            "text": "Any notice, request, or approval about the Agreement must be in writing and sent to the email address or address set forth in the SOW. Notices will be deemed given (a) upon confirmed delivery if by email, registered or certified mail, or personal delivery; or (b) two days after mailing if by overnight commercial delivery."
+                        }
+                    ],
+                    "heading": "Notices",
+                    "children": []
+                },
+                {
+                    "id": "s9-7",
+                    "kind": "clause",
+                    "content": [
+                        {
+                            "type": "text",
+                            "text": "There are no third-party beneficiaries of this Agreement."
+                        }
+                    ],
+                    "heading": "No Third-Party Beneficiary",
+                    "children": []
+                },
+                {
+                    "id": "s9-8",
+                    "kind": "clause",
+                    "content": [
+                        {
+                            "type": "text",
+                            "text": "Neither party will take any action that would be a violation of any Applicable Laws that prohibit the offering, giving, promising to offer or give, or receiving, directly or indirectly, money or anything of value to any third party to assist Company or Contractor in retaining or obtaining business. Examples of these kinds of laws include the U.S. Foreign Corrupt Practices Act and the UK Bribery Act 2010."
+                        }
+                    ],
+                    "heading": "Anti-Bribery",
+                    "children": []
+                },
+                {
+                    "id": "s9-9",
+                    "kind": "clause",
+                    "content": [
+                        {
+                            "type": "text",
+                            "text": "Section titles are for convenience and reference only. All uses of “including” and similar phrases are non-exhaustive and without limitation."
+                        }
+                    ],
+                    "heading": "Titles and Interpretation",
+                    "children": []
+                },
+                {
+                    "id": "s9-10",
+                    "kind": "clause",
+                    "content": [
+                        {
+                            "type": "text",
+                            "text": "This Agreement may be signed in counterparts, including by electronic copies or acceptance mechanism. Each copy will be deemed an original and all copies, when taken together, will be considered one agreement."
+                        }
+                    ],
+                    "heading": "Signature",
+                    "children": []
+                }
+            ]
+        },
+        {
+            "id": "s10",
+            "kind": "clause",
+            "content": [],
+            "heading": "Definitions",
+            "children": [
+                {
+                    "id": "s10-1",
+                    "kind": "clause",
+                    "content": [
+                        {
+                            "type": "text",
+                            "text": "\"Agreement\" means the SOW together with the incorporated Terms."
+                        }
+                    ],
+                    "children": []
+                },
+                {
+                    "id": "s10-2",
+                    "kind": "clause",
+                    "content": [
+                        {
+                            "type": "text",
+                            "text": "\"Applicable Laws\" means the laws, rules, regulations, court orders, and other binding requirements of a relevant government authority."
+                        }
+                    ],
+                    "children": []
+                },
+                {
+                    "id": "s10-3",
+                    "kind": "clause",
+                    "content": [
+                        {
+                            "type": "text",
+                            "text": "\"Company\" means the entity engaging Contractor to provide Services, as identified on the SOW."
+                        }
+                    ],
+                    "children": []
+                },
+                {
+                    "id": "s10-4",
+                    "kind": "clause",
+                    "content": [
+                        {
+                            "type": "text",
+                            "text": "\"Confidential Information\" means information in any form disclosed by or on behalf of Company, including before the Effective Date, to Contractor in connection with this Agreement that (a) the Company identifies as “confidential”, “proprietary”, or the like; or (b) should be reasonably understood as confidential or proprietary due to its nature and the circumstances of its disclosure. Confidential Information includes the existence of this Agreement and the information on each Cover Page."
+                        }
+                    ],
+                    "children": []
+                },
+                {
+                    "id": "s10-5",
+                    "kind": "clause",
+                    "content": [
+                        {
+                            "type": "text",
+                            "text": "\"Contractor\" means the individual providing Services, as identified on the SOW."
+                        }
+                    ],
+                    "children": []
+                },
+                {
+                    "id": "s10-6",
+                    "kind": "clause",
+                    "content": [
+                        {
+                            "type": "text",
+                            "text": "\"Effective Date\" means the date of last signature on the SOW."
+                        }
+                    ],
+                    "children": []
+                },
+                {
+                    "id": "s10-7",
+                    "kind": "clause",
+                    "content": [
+                        {
+                            "type": "text",
+                            "text": "“Moral Rights” mean any rights to claim authorship of any Work Product, to object to or prevent the modification or destruction of any Innovation, to withdraw from circulation or control the publication or distribution of any innovation, and any similar right, existing under judicial or statutory law of any country in the world, or under any treaty, regardless of whether or not such right is called or generally referred to as a “moral right”."
+                        }
+                    ],
+                    "children": []
+                },
+                {
+                    "id": "s10-8",
+                    "kind": "clause",
+                    "content": [
+                        {
+                            "type": "text",
+                            "text": "\"Services\" means the services described in the SOW."
+                        }
+                    ],
+                    "children": []
+                },
+                {
+                    "id": "s10-9",
+                    "kind": "clause",
+                    "content": [
+                        {
+                            "type": "text",
+                            "text": "\"SOW\" means the ordering document that incorporates these Terms, identifies Contractor, Company, Services, and details relevant to the provision of Services such as project schedule, rate, and payment terms."
+                        }
+                    ],
+                    "children": []
+                },
+                {
+                    "id": "s10-10",
+                    "kind": "clause",
+                    "content": [
+                        {
+                            "type": "text",
+                            "text": "\"Terms\" means these terms and conditions."
+                        }
+                    ],
+                    "children": []
+                },
+                {
+                    "id": "s10-11",
+                    "kind": "clause",
+                    "content": [
+                        {
+                            "type": "text",
+                            "text": "\"Work Product\" means all inventions, products, designs, drawings, notes, information, documentation, works of authorship, processes, techniques, know-how, algorithms, technical and business plans, specifications, computer programs, interfaces, encoding techniques, and other materials or innovations of any kind that Contractor may make, conceive, develop or reduce to practice, alone or jointly with others, in connection with performing Services or that result from or that are related to such Services, whether or not they are eligible for patent, copyright, mask work, trade secret, trademark or other legal protection."
+                        }
+                    ],
+                    "children": []
+                }
+            ]
+        },
+        {
+            "id": "attribution",
+            "kind": "paragraph",
+            "content": [
+                {
+                    "type": "text",
+                    "text": "Based on the Common Paper Independent Contractor Agreement (https://docs.google.com/document/d/1man8-QH7eTpgX-JUCI95iX6RfyYVe69Z9HWBowdH2n0), used under the Creative Commons Attribution 4.0 license (https://creativecommons.org/licenses/by/4.0/). Changes made since are recorded in this agreement's version history."
+                }
+            ]
+        }
+    ]
+}

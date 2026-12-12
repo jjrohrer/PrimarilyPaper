@@ -16,7 +16,11 @@ export interface StandardCheck {
  * where people read the agreement, so "you only need to read the Cover Page and the Changes" holds as they sign.
  */
 export function StandardBadge({ check }: { check: StandardCheck }) {
-    const upstream = `${check.source_url}/blob/${check.source_commit}/${check.source_file}`;
+    // (ai) "pending": converted from the publisher's Google Doc, not yet pinned to a commit on GitHub.
+    const pending = check.source_commit === 'pending';
+    const upstream = pending
+        ? check.source_url
+        : `${check.source_url}/blob/${check.source_commit}/${check.source_file}`;
 
     if (!check.matches) {
         return (
@@ -36,7 +40,8 @@ export function StandardBadge({ check }: { check: StandardCheck }) {
             <details className="mt-1 text-xs text-success-ink">
                 <summary>Details</summary>
                 <p className="mt-1 font-mono break-all">
-                    Standard Terms sha256 {check.expected} · {check.source_file} @ {check.source_commit.slice(0, 12)}
+                    Standard Terms sha256 {check.expected} · {check.source_file}{' '}
+                    {pending ? '(GitHub copy pending)' : `@ ${check.source_commit.slice(0, 12)}`}
                 </p>
             </details>
         </div>
