@@ -64,6 +64,8 @@ interface Props {
     ) => void;
     /** (ai) Backspace in an empty clause. */
     onRemoveEmpty?: () => void;
+    /** (ai) Backspace at the very start of a clause with text: join it to the clause before (ED-11). */
+    onJoinPrevious?: (content: Span[]) => void;
 }
 
 const TINT = 'rgb(255 252 240)';
@@ -87,6 +89,7 @@ export function ClauseEditor({
     onLeave,
     onSplit,
     onPasteClauses,
+    onJoinPrevious,
     onRemoveEmpty,
 }: Props) {
     const canHead = heading !== undefined;
@@ -105,8 +108,26 @@ export function ClauseEditor({
     const cancelLink = useRef<HTMLButtonElement>(null);
     const saveLink = useRef<HTMLButtonElement>(null);
     // (ai) TipTap keeps the callbacks from the first render, so they reach the parent through this ref.
-    const handlers = useRef({ onSave, onCancel, onRestructure, onLeave, onSplit, onRemoveEmpty, onPasteClauses });
-    handlers.current = { onSave, onCancel, onRestructure, onLeave, onSplit, onRemoveEmpty, onPasteClauses };
+    const handlers = useRef({
+        onSave,
+        onCancel,
+        onRestructure,
+        onLeave,
+        onSplit,
+        onRemoveEmpty,
+        onPasteClauses,
+        onJoinPrevious,
+    });
+    handlers.current = {
+        onSave,
+        onCancel,
+        onRestructure,
+        onLeave,
+        onSplit,
+        onRemoveEmpty,
+        onPasteClauses,
+        onJoinPrevious,
+    };
     const box = useRef<HTMLDivElement>(null);
     // (ai) Typing is kept as it happens, so a closed tab doesn't lose it; leaving the editor any way stops that (its
     // own save, a split, a move) and the committed draft takes over. TipTap keeps the first render's callbacks, so
@@ -365,6 +386,19 @@ export function ClauseEditor({
         if (event.key === 'Backspace' && empty && !state.titled && handlers.current.onRemoveEmpty) {
             finished.current = true;
             handlers.current.onRemoveEmpty();
+            return true;
+        }
+        if (
+            event.key === 'Backspace' &&
+            !empty &&
+            !state.titled &&
+            view.state.selection.empty &&
+            view.state.selection.from <= 1 &&
+            handlers.current.onJoinPrevious
+        ) {
+            finished.current = true;
+            keeperRef.current.done(false);
+            handlers.current.onJoinPrevious(current());
             return true;
         }
         const leaving = event.key === 'ArrowUp' ? 'up' : event.key === 'ArrowDown' ? 'down' : null;

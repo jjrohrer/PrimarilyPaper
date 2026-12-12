@@ -322,6 +322,31 @@ export function AgreementEditor({ blocks: initial, view, persistence, resetTo, c
             );
             setEditing(null);
         },
+        // (ai) Backspace at the start: this clause's text joins the end of the one before, its sub-clauses go with it,
+        // and the cursor sits where the two meet, as in Word (ED-11). A clause with a heading isn't joined.
+        join: (id, content) => {
+            const previous = neighbour(id, -1);
+            const before = previous ? locate(latest.current, previous) : null;
+            const here = locate(latest.current, id);
+            const prior = before?.list[before.index];
+            const self = here?.list[here.index];
+            if (!previous || !prior || !self) return setEditing(null);
+            const meet = 1 + prior.content.reduce((at, span) => at + (span.type === 'text' ? span.text.length : 1), 0);
+            const space: Span[] = prior.content.length > 0 && content.length > 0 ? [{ type: 'text', text: ' ' }] : [];
+            act(
+                (current) => {
+                    const tree = replaceContent(current, previous, [...prior.content, ...space, ...content]);
+                    const without = tree && remove(tree, id);
+                    if (!without) return null;
+                    return self.children.reduce<Block[] | null>(
+                        (built, child) => (built ? insert(built, previous, 'last-child', child) : built),
+                        without,
+                    );
+                },
+                `Joined ${nameOf(id)} to ${nameOf(previous)}.`,
+            );
+            openSection(previous, meet + space.length);
+        },
         removeEmpty: (id) => {
             const previous = neighbour(id, -1);
             if (!clauses.discard(id)) act((current) => remove(current, id), `Deleted ${nameOf(id)}.`);
@@ -731,6 +756,11 @@ function BlockRow({ block, ...props }: ListProps & { block: Block }) {
                                 block.kind === 'clause'
                                     ? (head, tail, heading, pasted) =>
                                           clauses.paste(block.id, head, tail, heading, pasted)
+                                    : undefined
+                            }
+                            onJoinPrevious={
+                                block.kind === 'clause' && !block.heading
+                                    ? (content) => clauses.join(block.id, content)
                                     : undefined
                             }
                             onRemoveEmpty={
@@ -1307,6 +1337,7 @@ interface Clauses {
     discard: (id: string) => boolean;
     split: (id: string, head: Span[], tail: Span[], heading: string | null) => void;
     paste: (id: string, head: Span[], tail: Span[], heading: string | null, pasted: Pasted[]) => void;
+    join: (id: string, content: Span[]) => void;
     removeEmpty: (id: string) => void;
 }
 
