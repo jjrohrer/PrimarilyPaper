@@ -1,4 +1,4 @@
-"""(ai) Converts Common Paper's standard agreements (Markdown, CC BY 4.0) into PrimarilyPaper block trees.
+"""(ai) Converts Common Paper's standard agreements (Markdown, CC BY 4.0) into PrincipallyPaper block trees.
 
 Usage: python3 -I database/templates/convert_common_paper.py <downloaded-md-dir> database/templates
 Reads the files listed in SOURCES from <downloaded-md-dir> (each fetched from

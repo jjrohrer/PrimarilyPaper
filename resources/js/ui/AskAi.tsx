@@ -6,11 +6,11 @@ import { CopyBox } from './CopyBox';
  */
 export function AskAi({ title, task }: { title: string; task: 'review' | 'suggest' }) {
     const endpoint = typeof window === 'undefined' ? '/api/mcp' : `${window.location.origin}/api/mcp`;
-    const connect = `claude mcp add --transport http primarilypaper ${endpoint}`;
+    const connect = `claude mcp add --transport http principallypaper ${endpoint}`;
     const request =
         task === 'review'
-            ? `Use the primarilypaper MCP server to review the agreement “${title}”. Read it with get_agreement, then call post_review with your findings: for each, name the section, say how serious it is, and explain why.`
-            : `Use the primarilypaper MCP server to suggest improvements to the agreement “${title}”. Read it with get_agreement, then call suggest_changes for wording that is unclear, one-sided or risky, with a short reason for each change.`;
+            ? `Use the principallypaper MCP server to review the agreement “${title}”. Read it with get_agreement, then call post_review with your findings: for each, name the section, say how serious it is, and explain why.`
+            : `Use the principallypaper MCP server to suggest improvements to the agreement “${title}”. Read it with get_agreement, then call suggest_changes for wording that is unclear, one-sided or risky, with a short reason for each change.`;
 
     return (
         <div className="rounded-lg border border-accent-line bg-accent-soft/60 p-4 text-sm text-ink-2">

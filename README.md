@@ -1,4 +1,6 @@
-# PrimarilyPaper
+# PrincipallyPaper
+
+(ai) The repository is named PrimarilyPaper; the product is PrincipallyPaper everywhere people see it.
 
 Lightweight contract server for indie developers.
 

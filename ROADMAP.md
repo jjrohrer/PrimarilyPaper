@@ -20,7 +20,7 @@
 | Settings: view, then Edit | Profile, password, tokens, new team and invite show data first; forms open in a Modal |
 | Account menu and team banner | Name opens Profile / Switch team / Sign out; Switch team page; team banner with more than one team; Editor/Printout segmented control |
 | Inbox and invitation emails | A bell with unread count and an inbox page; joining a team (added, or by signing up after an invitation) leaves a note; invitations send branded emails (also previewed at `/admin/ui/mail`) |
-| MCP browser sign-in | `claude mcp add --transport http primarilypaper <app>/api/mcp`, then approve in the browser and pick a team (OAuth 2.1 + PKCE, dynamic registration); hour-long tokens that renew; disconnect on the profile |
+| MCP browser sign-in | `claude mcp add --transport http principallypaper <app>/api/mcp`, then approve in the browser and pick a team (OAuth 2.1 + PKCE, dynamic registration); hour-long tokens that renew; disconnect on the profile |
 | Email verification and rate limits | New accounts confirm their email before using the app (and after changing it); limits on sign-in, sign-up, reset and verification emails, and 120 MCP calls a minute per user; amber "please wait" notes; branded emails previewed at `/admin/ui/mail` |
 | Teams | Personal team on sign-up, more teams, invites by email, switching; teams own agreements and tokens |
 | Admin | `/admin/users` (make admin, disable); admin-only design page |
@@ -58,7 +58,7 @@
 | Live numbering from the server | The editor shows the server compiler's numbers (the ones hashed and signed) for every saved draft; its own guess fills in only while a change is on its way |
 | Roll back from the Versions page | "Roll back to 1.0" on each published version saves its text as a new draft (nothing lost; publish to make it official); "Current text" marks the version the agreement reads as |
 | Older template agreements locked | Agreements started from a template before the lock are locked too (a migration), as long as their standard terms are untouched; any edited before the lock are logged and left editable |
-| Brand name | `APP_NAME` (PrincipallyPaper) is the header wordmark, page titles and email sender; PrimarilyPaper stays the code name |
+| Brand name | PrincipallyPaper everywhere people see it (JJ, 2026-12-12): `APP_NAME` drives the wordmark, page titles and email sender. Only the repository and the preview host keep the old name PrimarilyPaper |
 | Signing log | Each completed request's signature record is kept exactly as sent, numbered per agreement, and names the previous record's SHA-256; its own SHA-256 is in the completion email. The Signatures page checks the chain ("✓ Every record checks out") and marks where it breaks |
 | Signing reminders | "Send a reminder" beside each unsigned signer, once a day at most; anyone unsigned 3 days after their last email is reminded automatically (hourly scheduler, up to 3 reminders). A reminder carries a fresh link that replaces the old one, since only link hashes are stored |
 | Explainers | Five pictures of "standard terms + Cover Page + Changes" in one carousel (remembers the last one, folds away) on templates, an empty agreement list and the agreement page; also `/admin/ui/explainers` |

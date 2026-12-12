@@ -21,7 +21,7 @@ pub async fn issue_token(user: &User, team_id: Uuid, name: &str) -> laravel::Res
 
     let endpoint = format!("{}/api/mcp", laravel::config().app.url.trim_end_matches('/'));
     let connect_command = format!(
-        "claude mcp add --transport http primarilypaper {endpoint} --header \"Authorization: Bearer {plain_token}\""
+        "claude mcp add --transport http principallypaper {endpoint} --header \"Authorization: Bearer {plain_token}\""
     );
 
     Ok(IssuedTokenDto {

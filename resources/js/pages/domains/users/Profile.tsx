@@ -152,7 +152,7 @@ export default function Profile({ profile, tokens, teams, mcp_url }: Props) {
                 </p>
                 <div className="mb-2 max-w-2xl">
                     <CopyBox
-                        text={`claude mcp add --transport http primarilypaper ${mcp_url}`}
+                        text={`claude mcp add --transport http principallypaper ${mcp_url}`}
                         name="Claude Code command"
                     />
                 </div>
