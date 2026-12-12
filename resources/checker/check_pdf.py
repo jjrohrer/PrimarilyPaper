@@ -206,6 +206,10 @@ KNOWN_STANDARDS = {
     "589c659295b7933ab5ee656bd7c2f76d759382c9762c223145026dc5284f482e": ("Common Paper Pilot Agreement", "CommonPaper/Pilot-Agreement", "Pilot-Agreement.md", "5e7cdd4678cd9d6b3178872cce4a01d632f41f14", "a7cf8decf157093a0d0acd1f35668980c7667e06de6aae3798b996397752b0c3"),  # (ai) earlier import, before the "posted at <url>" fix
     "c85b58787cc0a17029c62ef46a2e0b446a3a351079b5e6bac89ee7612e3db803": ("Common Paper Design Partner Agreement", "CommonPaper/Design-Partner-Agreement", "design-partner-agreement.md", "ab676a7a4b68ae84f1cfdba9f49a514d3aaa6694", "778f8432394241e37157cb3951a5b048edbf40aac8a6a3948a1c78bc44fc6bab"),
     "0f2636c34726eaaca445587497c56eb146cda28e797e3f0f55a22edc7fe24bb1": ("Common Paper Professional Services Agreement", "CommonPaper/PSA", "psa.md", "3fb650a72d229f6d6e6d64abebae5e83c6699535", "cc11a7dd556e0c1512aed33516dd9d283e5db276e55123a142706ef3ec7f0f1e"),
+    "eaf8c8ae83773905bac4c046faeeae6742568a99dcf0b15c4dcd25ec3925394d": ("Common Paper Software License Agreement", "CommonPaper/Software-License-Agreement", "Software-License-Agreement.md", "8ea7de38148a8a0c235b7aaf31487028c2e519ca", "808bc3662d7e65b9d52ae3b76cf0a0b71a4c5be2e41191871b37453895840365"),
+    "3d0f8fe9a3bea66342346669eda71711cdebfc153b3407ac47391c1aa6598456": ("Common Paper Data Processing Agreement", "CommonPaper/DPA", "DPA.md", "9f1c40d3fb0bb900397a919d058a9c0870f6b0f0", "b4aa93c94bcb4da763fc2338406d3aec2ac1f0a6e32612f114121d609dece05a"),
+    "f5976340d0e9d0c88ece01fc1ca156a2f15bd402a7dc896f9e3f0f46ed0ffdef": ("Common Paper Business Associate Agreement", "CommonPaper/BAA", "BAA.md", "5f1fd992df1d0c78bf69997e1881e4107fa75695", "2f8f61068ea5284a7cc8857c3fa049ec10a12bed83aa93ed27991f917f338a8c"),
+    "e8cfdbd94dc4ed9bbef30b002fb1cf6915f894111ee2612265a1a2a71970ac57": ("Common Paper Partnership Agreement", "CommonPaper/Partnership-Agreement", "Partnership-Agreement.md", "6edeb5a285206893cfd0ac482267db44d90f317c", "87400796568ab676c324b9a5f561432dd3f0f8114ef68a748ab188f642912da3"),
 }
 
 

@@ -1,0 +1,934 @@
+{
+    "slug": "common-paper-data-processing-agreement",
+    "title": "Data Processing Agreement",
+    "summary": "How a provider handles a customer's personal data under GDPR, with the EU and UK transfer terms.",
+    "category": "Privacy and data",
+    "publisher": "Common Paper",
+    "source_url": "https://github.com/CommonPaper/DPA",
+    "source_file": "DPA.md",
+    "source_commit": "9f1c40d3fb0bb900397a919d058a9c0870f6b0f0",
+    "source_file_sha256": "b4aa93c94bcb4da763fc2338406d3aec2ac1f0a6e32612f114121d609dece05a",
+    "license": "CC BY 4.0",
+    "license_url": "https://creativecommons.org/licenses/by/4.0/",
+    "source_heading": "Data Processing Agreement",
+    "earlier_standard_sha256": [],
+    "blocks": [
+        {
+            "id": "title",
+            "kind": "title",
+            "content": [
+                {
+                    "type": "text",
+                    "text": "Data Processing Agreement"
+                }
+            ]
+        },
+        {
+            "id": "cover-provider",
+            "kind": "field",
+            "heading": "Provider",
+            "content": []
+        },
+        {
+            "id": "cover-customer",
+            "kind": "field",
+            "heading": "Customer",
+            "content": []
+        },
+        {
+            "id": "cover-agreement",
+            "kind": "field",
+            "heading": "Agreement",
+            "content": []
+        },
+        {
+            "id": "cover-categories-of-data-subjects",
+            "kind": "field",
+            "heading": "Categories of Data Subjects",
+            "content": []
+        },
+        {
+            "id": "cover-categories-of-personal-data",
+            "kind": "field",
+            "heading": "Categories of Personal Data",
+            "content": []
+        },
+        {
+            "id": "cover-special-category-data",
+            "kind": "field",
+            "heading": "Special Category Data",
+            "content": []
+        },
+        {
+            "id": "cover-special-category-data-restrictions-or-safeguards",
+            "kind": "field",
+            "heading": "Special Category Data Restrictions or Safeguards",
+            "content": []
+        },
+        {
+            "id": "cover-nature-and-purpose-of-processing",
+            "kind": "field",
+            "heading": "Nature and Purpose of Processing",
+            "content": []
+        },
+        {
+            "id": "cover-duration-of-processing",
+            "kind": "field",
+            "heading": "Duration of Processing",
+            "content": []
+        },
+        {
+            "id": "cover-frequency-of-transfer",
+            "kind": "field",
+            "heading": "Frequency of Transfer",
+            "content": []
+        },
+        {
+            "id": "cover-approved-subprocessors",
+            "kind": "field",
+            "heading": "Approved Subprocessors",
+            "content": []
+        },
+        {
+            "id": "cover-provider-security-contact",
+            "kind": "field",
+            "heading": "Provider Security Contact",
+            "content": []
+        },
+        {
+            "id": "cover-security-policy",
+            "kind": "field",
+            "heading": "Security Policy",
+            "content": []
+        },
+        {
+            "id": "cover-governing-member-state",
+            "kind": "field",
+            "heading": "Governing Member State",
+            "content": []
+        },
+        {
+            "id": "s1",
+            "kind": "clause",
+            "content": [],
+            "heading": "Processor and Subprocessor Relationships",
+            "children": [
+                {
+                    "id": "s1-1",
+                    "kind": "clause",
+                    "content": [
+                        {
+                            "type": "text",
+                            "text": "In situations where Customer is a Controller of the Customer Personal Data, Provider will be deemed a Processor that is Processing Personal Data on behalf of Customer."
+                        }
+                    ],
+                    "heading": "Provider as Processor",
+                    "children": []
+                },
+                {
+                    "id": "s1-2",
+                    "kind": "clause",
+                    "content": [
+                        {
+                            "type": "text",
+                            "text": "In situations where Customer is a Processor of the Customer Personal Data, Provider will be deemed a Subprocessor of the Customer Personal Data."
+                        }
+                    ],
+                    "heading": "Provider as Subprocessor",
+                    "children": []
+                }
+            ]
+        },
+        {
+            "id": "s2",
+            "kind": "clause",
+            "content": [],
+            "heading": "Processing",
+            "children": [
+                {
+                    "id": "s2-1",
+                    "kind": "clause",
+                    "content": [
+                        {
+                            "type": "text",
+                            "text": "Annex I(B) on the Cover Page describes the subject matter, nature, purpose, and duration of this Processing, as well as the Categories of Personal Data collected and Categories of Data Subjects."
+                        }
+                    ],
+                    "heading": "Processing Details",
+                    "children": []
+                },
+                {
+                    "id": "s2-2",
+                    "kind": "clause",
+                    "content": [
+                        {
+                            "type": "text",
+                            "text": "Customer instructs Provider to Process Customer Personal Data: (a) to provide and maintain the Service; (b) as may be further specified through Customer’s use of the Service; (c) as documented in the Agreement; and (d) as documented in any other written instructions given by Customer and acknowledged by Provider about Processing Customer Personal Data under this DPA. Provider will abide by these instructions unless prohibited from doing so by Applicable Laws. Provider will immediately inform Customer if it is unable to follow the Processing instructions. Customer has given and will only give instructions that comply with Applicable Laws."
+                        }
+                    ],
+                    "heading": "Processing Instructions",
+                    "children": []
+                },
+                {
+                    "id": "s2-3",
+                    "kind": "clause",
+                    "content": [
+                        {
+                            "type": "text",
+                            "text": "Provider will only Process Customer Personal Data in accordance with this DPA, including the details in the Cover Page. If Provider updates the Service to update existing or include new products, features, or functionality, Provider may change the Categories of Data Subjects, Categories of Personal Data, Special Category Data, Special Category Data Restrictions or Safeguards, Frequency of Transfer, Nature and Purpose of Processing, and Duration of Processing as needed to reflect the updates by notifying Customer of the updates and changes."
+                        }
+                    ],
+                    "heading": "Processing by Provider",
+                    "children": []
+                },
+                {
+                    "id": "s2-4",
+                    "kind": "clause",
+                    "content": [
+                        {
+                            "type": "text",
+                            "text": "Where Customer is a Processor and Provider is a Subprocessor, Customer will comply with all Applicable Laws that apply to Customer’s Processing of Customer Personal Data. Customer’s agreement with its Controller will similarly require Customer to comply with all Applicable Laws that apply to Customer as a Processor. In addition, Customer will comply with the Subprocessor requirements in Customer’s agreement with its Controller."
+                        }
+                    ],
+                    "heading": "Customer Processing",
+                    "children": []
+                },
+                {
+                    "id": "s2-5",
+                    "kind": "clause",
+                    "content": [
+                        {
+                            "type": "text",
+                            "text": "Customer has complied with and will continue to comply with all Applicable Data Protection Laws concerning its provision of Customer Personal Data to Provider and/or the Service, including making all disclosures, obtaining all consents, providing adequate choice, and implementing relevant safeguards required under Applicable Data Protection Laws."
+                        }
+                    ],
+                    "heading": "Consent to Processing",
+                    "children": []
+                },
+                {
+                    "id": "s2-6",
+                    "kind": "clause",
+                    "content": [],
+                    "heading": "Subprocessors",
+                    "children": [
+                        {
+                            "id": "s2-6-1",
+                            "kind": "clause",
+                            "content": [
+                                {
+                                    "type": "text",
+                                    "text": "Provider will not provide, transfer, or hand over any Customer Personal Data to a Subprocessor unless Customer has approved the Subprocessor. The current list of Approved Subprocessors includes the identities of the Subprocessors, their country of location, and their anticipated Processing tasks. Provider will inform Customer at least 10 business days in advance and in writing of any intended changes to the Approved Subprocessors whether by addition or replacement of a Subprocessor, which allows Customer to have enough time to object to the changes before the Provider begins using the new Subprocessor(s). Provider will give Customer the information necessary to allow Customer to exercise its right to object to the change to Approved Subprocessors. Customer has 30 days after notice of a change to the Approved Subprocessors to object, otherwise Customer will be deemed to accept the changes. If Customer objects to the change within 30 days of notice, Customer and Provider will cooperate in good faith to resolve Customer’s objection or concern."
+                                }
+                            ],
+                            "children": []
+                        },
+                        {
+                            "id": "s2-6-2",
+                            "kind": "clause",
+                            "content": [
+                                {
+                                    "type": "text",
+                                    "text": "When engaging a Subprocessor, Provider will have a written agreement with the Subprocessor that ensures the Subprocessor only accesses and uses Customer Personal Data (i) to the extent required to perform the obligations subcontracted to it, and (ii) consistent with the terms of Agreement."
+                                }
+                            ],
+                            "children": []
+                        },
+                        {
+                            "id": "s2-6-3",
+                            "kind": "clause",
+                            "content": [
+                                {
+                                    "type": "text",
+                                    "text": "If the GDPR applies to the Processing of Customer Personal Data, (i) the data protection obligations described in this DPA (as referred to in Article 28(3) of the GDPR, if applicable) are also imposed on the Subprocessor, and (ii) Provider’s agreement with the Subprocessor will incorporate these obligations, including details about how Provider and its Subprocessor will coordinate to respond to inquiries or requests about the Processing of Customer Personal Data. In addition, Provider will share, at Customer’s request, a copy of its agreements (including any amendments) with its Subprocessors. To the extent necessary to protect business secrets or other confidential information, including personal data, Provider may redact the text of its agreement with its Subprocessor prior to sharing a copy."
+                                }
+                            ],
+                            "children": []
+                        },
+                        {
+                            "id": "s2-6-4",
+                            "kind": "clause",
+                            "content": [
+                                {
+                                    "type": "text",
+                                    "text": "Provider remains fully liable for all obligations subcontracted to its Subprocessors, including the acts and omissions of its Subprocessors in Processing Customer Personal Data. Provider will notify Customer of any failure by its Subprocessors to fulfill a material obligation about Customer Personal Data under the agreement between Provider and the Subprocessor."
+                                }
+                            ],
+                            "children": []
+                        }
+                    ]
+                }
+            ]
+        },
+        {
+            "id": "s3",
+            "kind": "clause",
+            "content": [],
+            "heading": "Restricted Transfers",
+            "children": [
+                {
+                    "id": "s3-1",
+                    "kind": "clause",
+                    "content": [
+                        {
+                            "type": "text",
+                            "text": "Customer agrees that Provider may transfer Customer Personal Data outside the EEA, the United Kingdom, or other relevant geographic territory as necessary to provide the Service. If Provider transfers Customer Personal Data to a territory for which the European Commission or other relevant supervisory authority has not issued an adequacy decision, Provider will implement appropriate safeguards for the transfer of Customer Personal Data to that territory consistent with Applicable Data Protection Laws."
+                        }
+                    ],
+                    "heading": "Authorization",
+                    "children": []
+                },
+                {
+                    "id": "s3-2",
+                    "kind": "clause",
+                    "content": [
+                        {
+                            "type": "text",
+                            "text": "Customer and Provider agree that if the GDPR protects the transfer of Customer Personal Data, the transfer is from Customer from within the EEA to Provider outside of the EEA, and the transfer is not governed by an adequacy decision made by the European Commission, then by entering into this DPA, Customer and Provider are deemed to have signed the EEA SCCs and their Annexes, which are incorporated by reference. Any such transfer is made pursuant to the EEA SCCs, which are completed as follows:"
+                        }
+                    ],
+                    "heading": "Ex-EEA Transfers",
+                    "children": [
+                        {
+                            "id": "s3-2-1",
+                            "kind": "clause",
+                            "content": [
+                                {
+                                    "type": "text",
+                                    "text": "Module Two (Controller to Processor) of the EEA SCCs apply when Customer is a Controller and Provider is Processing Customer Personal Data for Customer as a Processor."
+                                }
+                            ],
+                            "children": []
+                        },
+                        {
+                            "id": "s3-2-2",
+                            "kind": "clause",
+                            "content": [
+                                {
+                                    "type": "text",
+                                    "text": "Module Three (Processor to Sub-Processor) of the EEA SCCs apply when Customer is a Processor and Provider is Processing Customer Personal Data on behalf of Customer as a Subprocessor."
+                                }
+                            ],
+                            "children": []
+                        },
+                        {
+                            "id": "s3-2-3",
+                            "kind": "clause",
+                            "content": [
+                                {
+                                    "type": "text",
+                                    "text": "For each module, the following applies (when applicable):"
+                                }
+                            ],
+                            "children": [
+                                {
+                                    "id": "s3-2-3-1",
+                                    "kind": "clause",
+                                    "content": [
+                                        {
+                                            "type": "text",
+                                            "text": "The optional docking clause in Clause 7 does not apply;"
+                                        }
+                                    ],
+                                    "children": []
+                                },
+                                {
+                                    "id": "s3-2-3-2",
+                                    "kind": "clause",
+                                    "content": [
+                                        {
+                                            "type": "text",
+                                            "text": "In Clause 9, Option 2 (general written authorization) applies, and the minimum time period for prior notice of Subprocessor changes is 10 business days;"
+                                        }
+                                    ],
+                                    "children": []
+                                },
+                                {
+                                    "id": "s3-2-3-3",
+                                    "kind": "clause",
+                                    "content": [
+                                        {
+                                            "type": "text",
+                                            "text": "In Clause 11, the optional language does not apply;"
+                                        }
+                                    ],
+                                    "children": []
+                                },
+                                {
+                                    "id": "s3-2-3-4",
+                                    "kind": "clause",
+                                    "content": [
+                                        {
+                                            "type": "text",
+                                            "text": "All square brackets in Clause 13 are removed;"
+                                        }
+                                    ],
+                                    "children": []
+                                },
+                                {
+                                    "id": "s3-2-3-5",
+                                    "kind": "clause",
+                                    "content": [
+                                        {
+                                            "type": "text",
+                                            "text": "In Clause 17 (Option 1), the EEA SCCs will be governed by the laws of Governing Member State;"
+                                        }
+                                    ],
+                                    "children": []
+                                },
+                                {
+                                    "id": "s3-2-3-6",
+                                    "kind": "clause",
+                                    "content": [
+                                        {
+                                            "type": "text",
+                                            "text": "In Clause 18(b), disputes will be resolved in the courts of the Governing Member State; and"
+                                        }
+                                    ],
+                                    "children": []
+                                },
+                                {
+                                    "id": "s3-2-3-7",
+                                    "kind": "clause",
+                                    "content": [
+                                        {
+                                            "type": "text",
+                                            "text": "The Cover Page to this DPA contains the information required in Annex I, Annex II, and Annex III of the EEA SCCs."
+                                        }
+                                    ],
+                                    "children": []
+                                }
+                            ]
+                        }
+                    ]
+                },
+                {
+                    "id": "s3-3",
+                    "kind": "clause",
+                    "content": [
+                        {
+                            "type": "text",
+                            "text": "Customer and Provider agree that if the UK GDPR protects the transfer of Customer Personal Data, the transfer is from Customer from within the United Kingdom to Provider outside of the United Kingdom, and the transfer is not governed by an adequacy decision made by the United Kingdom Secretary of State, then by entering into this DPA, Customer and Provider are deemed to have signed the UK Addendum and their Annexes, which are incorporated by reference. Any such transfer is made pursuant to the UK Addendum, which is completed as follows:"
+                        }
+                    ],
+                    "heading": "Ex-UK Transfers",
+                    "children": [
+                        {
+                            "id": "s3-3-1",
+                            "kind": "clause",
+                            "content": [
+                                {
+                                    "type": "ref",
+                                    "target": "s3-2"
+                                },
+                                {
+                                    "type": "text",
+                                    "text": " of this DPA contains the information required in Table 2 of the UK Addendum."
+                                }
+                            ],
+                            "children": []
+                        },
+                        {
+                            "id": "s3-3-2",
+                            "kind": "clause",
+                            "content": [
+                                {
+                                    "type": "text",
+                                    "text": "Table 4 of the UK Addendum is modified as follows: Neither party may end the UK Addendum as set out in Section 19 of the UK Addendum; to the extent ICO issues a revised Approved Addendum under Section ‎18 of the UK Addendum, the parties will work in good faith to revise this DPA accordingly."
+                                }
+                            ],
+                            "children": []
+                        },
+                        {
+                            "id": "s3-3-3",
+                            "kind": "clause",
+                            "content": [
+                                {
+                                    "type": "text",
+                                    "text": "The Cover Page contains the information required by Annex 1A, Annex 1B, Annex II, and Annex III of the UK Addendum."
+                                }
+                            ],
+                            "children": []
+                        }
+                    ]
+                },
+                {
+                    "id": "s3-4",
+                    "kind": "clause",
+                    "content": [
+                        {
+                            "type": "text",
+                            "text": "For Personal Data transfers where Swiss law (and not the law in any EEA member state or the United Kingdom) applies to the international nature of the transfer, references to the GDPR in Clause 4 of the EEA SCCs are, to the extent legally required, amended to refer to the Swiss Federal Data Protection Act or its successor instead, and the concept of supervisory authority will include the Swiss Federal Data Protection and Information Commissioner."
+                        }
+                    ],
+                    "heading": "Other International Transfers",
+                    "children": []
+                }
+            ]
+        },
+        {
+            "id": "s4",
+            "kind": "clause",
+            "content": [],
+            "heading": "Security Incident Response",
+            "children": [
+                {
+                    "id": "s4-1",
+                    "kind": "clause",
+                    "content": [
+                        {
+                            "type": "text",
+                            "text": "Upon becoming aware of any Security Incident, Provider will: (a) notify Customer without undue delay when feasible, but no later than 72 hours after becoming aware of the Security Incident; (b) provide timely information about the Security Incident as it becomes known or as is reasonably requested by Customer; and (c) promptly take reasonable steps to contain and investigate the Security Incident. Provider’s notification of or response to a Security Incident as required by this DPA will not be construed as an acknowledgment by Provider of any fault or liability for the Security Incident."
+                        }
+                    ],
+                    "children": []
+                }
+            ]
+        },
+        {
+            "id": "s5",
+            "kind": "clause",
+            "content": [],
+            "heading": "Audit & Reports",
+            "children": [
+                {
+                    "id": "s5-1",
+                    "kind": "clause",
+                    "content": [
+                        {
+                            "type": "text",
+                            "text": "Provider will give Customer all information reasonably necessary to demonstrate its compliance with this DPA and Provider will allow for and contribute to audits, including inspections by Customer, to assess Provider’s compliance with this DPA. However, Provider may restrict access to data or information if Customer’s access to the information would negatively impact Provider’s intellectual property rights, confidentiality obligations, or other obligations under Applicable Laws. Customer acknowledges and agrees that it will only exercise its audit rights under this DPA and any audit rights granted by Applicable Data Protection Laws by instructing Provider to comply with the reporting and due diligence requirements below. Provider will maintain records of its compliance with this DPA for 3 years after the DPA ends."
+                        }
+                    ],
+                    "heading": "Audit Rights",
+                    "children": []
+                },
+                {
+                    "id": "s5-2",
+                    "kind": "clause",
+                    "content": [
+                        {
+                            "type": "text",
+                            "text": "Customer acknowledges that Provider is regularly audited against the standards defined in the Security Policy by independent third-party auditors. Upon written request, Provider will give Customer, on a confidential basis, a summary copy of its then-current Report so that Customer can verify Provider’s compliance with the standards defined in the Security Policy."
+                        }
+                    ],
+                    "heading": "Security Reports",
+                    "children": []
+                },
+                {
+                    "id": "s5-3",
+                    "kind": "clause",
+                    "content": [
+                        {
+                            "type": "text",
+                            "text": "In addition to the Report, Provider will respond to reasonable requests for information made by Customer to confirm Provider’s compliance with this DPA, including responses to information security, due diligence, and audit questionnaires, or by giving additional information about its information security program. All such requests must be in writing and made to the Provider Security Contact and may only be made once a year."
+                        }
+                    ],
+                    "heading": "Security Due Diligence",
+                    "children": []
+                }
+            ]
+        },
+        {
+            "id": "s6",
+            "kind": "clause",
+            "content": [],
+            "heading": "Coordination & Cooperation",
+            "children": [
+                {
+                    "id": "s6-1",
+                    "kind": "clause",
+                    "content": [
+                        {
+                            "type": "text",
+                            "text": "If Provider receives any inquiry or request from anyone else about the Processing of Customer Personal Data, Provider will notify Customer about the request and Provider will not respond to the request without Customer’s prior consent. Examples of these kinds of inquiries and requests include a judicial or administrative or regulatory agency order about Customer Personal Data where notifying Customer is not prohibited by Applicable Law, or a request from a data subject. If allowed by Applicable Law, Provider will follow Customer’s reasonable instructions about these requests, including providing status updates and other information reasonably requested by Customer. If a data subject makes a valid request under Applicable Data Protection Laws to delete or opt out of Customer’s giving of Customer Personal Data to Provider, Provider will assist Customer in fulfilling the request according to the Applicable Data Protection Law. Provider will cooperate with and provide reasonable assistance to Customer, at Customer’s expense, in any legal response or other procedural action taken by Customer in response to a third-party request about Provider’s Processing of Customer Personal Data under this DPA."
+                        }
+                    ],
+                    "heading": "Response to Inquiries",
+                    "children": []
+                },
+                {
+                    "id": "s6-2",
+                    "kind": "clause",
+                    "content": [
+                        {
+                            "type": "text",
+                            "text": "If required by Applicable Data Protection Laws, Provider will reasonably assist Customer in conducting any mandated data protection impact assessments or data transfer impact assessments and consultations with relevant data protection authorities, taking into consideration the nature of the Processing and Customer Personal Data."
+                        }
+                    ],
+                    "heading": "DPIAs and DTIAs",
+                    "children": []
+                }
+            ]
+        },
+        {
+            "id": "s7",
+            "kind": "clause",
+            "content": [],
+            "heading": "Deletion of Customer Personal Data",
+            "children": [
+                {
+                    "id": "s7-1",
+                    "kind": "clause",
+                    "content": [
+                        {
+                            "type": "text",
+                            "text": "Provider will enable Customer to delete Customer Personal Data in a manner consistent with the functionality of the Services. Provider will comply with this instruction as soon as reasonably practicable except where further storage of Customer Personal Data is required by Applicable Law."
+                        }
+                    ],
+                    "heading": "Deletion by Customer",
+                    "children": []
+                },
+                {
+                    "id": "s7-2",
+                    "kind": "clause",
+                    "content": [],
+                    "heading": "Deletion at DPA Expiration",
+                    "children": [
+                        {
+                            "id": "s7-2-1",
+                            "kind": "clause",
+                            "content": [
+                                {
+                                    "type": "text",
+                                    "text": "After the DPA expires, Provider will return or delete Customer Personal Data at Customer’s instruction unless further storage of Customer Personal Data is required or authorized by Applicable Law. If return or destruction is impracticable or prohibited by Applicable Laws, Provider will make reasonable efforts to prevent additional Processing of Customer Personal Data and will continue to protect the Customer Personal Data remaining in its possession, custody, or control. For example, Applicable Laws may require Provider to continue hosting or Processing Customer Personal Data."
+                                }
+                            ],
+                            "children": []
+                        },
+                        {
+                            "id": "s7-2-2",
+                            "kind": "clause",
+                            "content": [
+                                {
+                                    "type": "text",
+                                    "text": "If Customer and Provider have entered the EEA SCCs or the UK Addendum as part of this DPA, Provider will only give Customer the certification of deletion of Personal Data described in Clause 8.1(d) and Clause 8.5 of the EEA SCCs if Customer asks for one."
+                                }
+                            ],
+                            "children": []
+                        }
+                    ]
+                }
+            ]
+        },
+        {
+            "id": "s8",
+            "kind": "clause",
+            "content": [],
+            "heading": "Limitation of Liability",
+            "children": [
+                {
+                    "id": "s8-1",
+                    "kind": "clause",
+                    "content": [
+                        {
+                            "type": "text",
+                            "text": "To the maximum extent permitted under Applicable Data Protection Laws, each party’s total cumulative liability to the other party arising out of or related to this DPA will be subject to the waivers, exclusions, and limitations of liability stated in the Agreement."
+                        }
+                    ],
+                    "heading": "Liability Caps and Damages Waiver",
+                    "children": []
+                },
+                {
+                    "id": "s8-2",
+                    "kind": "clause",
+                    "content": [
+                        {
+                            "type": "text",
+                            "text": "Any claims made against Provider or its Affiliates arising out of or related to this DPA may only be brought by the Customer entity that is a party to the Agreement."
+                        }
+                    ],
+                    "heading": "Related-Party Claims",
+                    "children": []
+                },
+                {
+                    "id": "s8-3",
+                    "kind": "clause",
+                    "content": [
+                        {
+                            "type": "text",
+                            "text": "This DPA does not limit any liability to an individual about the individual’s data protection rights under Applicable Data Protection Laws. In addition, this DPA does not limit any liability between the parties for violations of the EEA SCCs or UK Addendum."
+                        }
+                    ],
+                    "heading": "Exceptions",
+                    "children": []
+                }
+            ]
+        },
+        {
+            "id": "s9",
+            "kind": "clause",
+            "content": [],
+            "heading": "Conflicts Between Documents",
+            "children": [
+                {
+                    "id": "s9-1",
+                    "kind": "clause",
+                    "content": [
+                        {
+                            "type": "text",
+                            "text": "This DPA forms part of and supplements the Agreement. If there is any inconsistency between this DPA, the Agreement, or any of their parts, the part listed earlier will control over the part listed later for that inconsistency: (1) the EEA SCCs or the UK Addendum, (2) this DPA, and then (3) the Agreement."
+                        }
+                    ],
+                    "children": []
+                }
+            ]
+        },
+        {
+            "id": "s10",
+            "kind": "clause",
+            "content": [],
+            "heading": "Term of Agreement",
+            "children": [
+                {
+                    "id": "s10-1",
+                    "kind": "clause",
+                    "content": [
+                        {
+                            "type": "text",
+                            "text": "This DPA will start when Provider and Customer agree to a Cover Page for the DPA and sign or electronically accept the Agreement and will continue until the Agreement expires or is terminated. However, Provider and Customer will each remain subject to the obligations in this DPA and Applicable Data Protection Laws until Customer stops transferring Customer Personal Data to Provider and Provider stops Processing Customer Personal Data."
+                        }
+                    ],
+                    "children": []
+                }
+            ]
+        },
+        {
+            "id": "s11",
+            "kind": "clause",
+            "content": [],
+            "heading": "Definitions",
+            "children": [
+                {
+                    "id": "s11-1",
+                    "kind": "clause",
+                    "content": [
+                        {
+                            "type": "text",
+                            "text": "\"Applicable Laws\" means the laws, rules, regulations, court orders, and other binding requirements of a relevant government authority that apply to or govern a party."
+                        }
+                    ],
+                    "children": []
+                },
+                {
+                    "id": "s11-2",
+                    "kind": "clause",
+                    "content": [
+                        {
+                            "type": "text",
+                            "text": "\"Applicable Data Protection Laws\" means the Applicable Laws that govern how the Service may process or use an individual’s personal information, personal data, personally identifiable information, or other similar term."
+                        }
+                    ],
+                    "children": []
+                },
+                {
+                    "id": "s11-3",
+                    "kind": "clause",
+                    "content": [
+                        {
+                            "type": "text",
+                            "text": "\"Controller\" will have the meaning(s) given in the Applicable Data Protection Laws for the company that determines the purpose and extent of Processing Personal Data."
+                        }
+                    ],
+                    "children": []
+                },
+                {
+                    "id": "s11-4",
+                    "kind": "clause",
+                    "content": [
+                        {
+                            "type": "text",
+                            "text": "\"Cover Page\" means a document that is signed or electronically accepted by the parties that incorporates these DPA Standard Terms and identifies Provider, Customer, and the subject matter and details of the data processing."
+                        }
+                    ],
+                    "children": []
+                },
+                {
+                    "id": "s11-5",
+                    "kind": "clause",
+                    "content": [
+                        {
+                            "type": "text",
+                            "text": "\"Customer Personal Data\" means Personal Data that Customer uploads or provides to Provider as part of the Service and that is governed by this DPA."
+                        }
+                    ],
+                    "children": []
+                },
+                {
+                    "id": "s11-6",
+                    "kind": "clause",
+                    "content": [
+                        {
+                            "type": "text",
+                            "text": "\"DPA\" means these DPA Standard Terms, the Cover Page between Provider and Customer, and the policies and documents referenced in or attached to the Cover Page."
+                        }
+                    ],
+                    "children": []
+                },
+                {
+                    "id": "s11-7",
+                    "kind": "clause",
+                    "content": [
+                        {
+                            "type": "text",
+                            "text": "\"EEA SCCs\" means the standard contractual clauses annexed to the European Commission's Implementing Decision 2021/914 of 4 June 2021 on standard contractual clauses for the transfer of personal data to third countries pursuant to Regulation (EU) 2016/679 of the European Parliament and of the European Council."
+                        }
+                    ],
+                    "children": []
+                },
+                {
+                    "id": "s11-8",
+                    "kind": "clause",
+                    "content": [
+                        {
+                            "type": "text",
+                            "text": "\"European Economic Area\" or \"EEA\" means the member states of the European Union, Norway, Iceland, and Liechtenstein."
+                        }
+                    ],
+                    "children": []
+                },
+                {
+                    "id": "s11-9",
+                    "kind": "clause",
+                    "content": [
+                        {
+                            "type": "text",
+                            "text": "\"GDPR\" means European Union Regulation 2016/679 as implemented by local law in the relevant EEA member nation."
+                        }
+                    ],
+                    "children": []
+                },
+                {
+                    "id": "s11-10",
+                    "kind": "clause",
+                    "content": [
+                        {
+                            "type": "text",
+                            "text": "\"Personal Data\" will have the meaning(s) given in the Applicable Data Protection Laws for personal information, personal data, or other similar term."
+                        }
+                    ],
+                    "children": []
+                },
+                {
+                    "id": "s11-11",
+                    "kind": "clause",
+                    "content": [
+                        {
+                            "type": "text",
+                            "text": "\"Processing\" or \"Process\" will have the meaning(s) given in the Applicable Data Protection Laws for any use of, or performance of a computer operation on, Personal Data, including by automatic methods."
+                        }
+                    ],
+                    "children": []
+                },
+                {
+                    "id": "s11-12",
+                    "kind": "clause",
+                    "content": [
+                        {
+                            "type": "text",
+                            "text": "\"Processor\" will have the meaning(s) given in the Applicable Data Protection Laws for the company that Processes Personal Data on behalf of the Controller."
+                        }
+                    ],
+                    "children": []
+                },
+                {
+                    "id": "s11-13",
+                    "kind": "clause",
+                    "content": [
+                        {
+                            "type": "text",
+                            "text": "\"Report\" means audit reports prepared by another company according to the standards defined in the Security Policy on behalf of Provider."
+                        }
+                    ],
+                    "children": []
+                },
+                {
+                    "id": "s11-14",
+                    "kind": "clause",
+                    "content": [
+                        {
+                            "type": "text",
+                            "text": "\"Restricted Transfer\" means (a) where the GDPR applies, a transfer of personal data from the EEA to a country outside of the EEA which is not subject to an adequacy determination by the European Commission; and (b) where the UK GDPR applies, a transfer of personal data from the United Kingdom to any other country which is not subject to adequacy regulations adopted pursuant to Section 17A of the United Kingdom Data Protection Act 2018."
+                        }
+                    ],
+                    "children": []
+                },
+                {
+                    "id": "s11-15",
+                    "kind": "clause",
+                    "content": [
+                        {
+                            "type": "text",
+                            "text": "\"Security Incident\" means a Personal Data Breach as defined in Article 4 of the GDPR."
+                        }
+                    ],
+                    "children": []
+                },
+                {
+                    "id": "s11-16",
+                    "kind": "clause",
+                    "content": [
+                        {
+                            "type": "text",
+                            "text": "\"Service\" means the product and/or services described in the Agreement."
+                        }
+                    ],
+                    "children": []
+                },
+                {
+                    "id": "s11-17",
+                    "kind": "clause",
+                    "content": [
+                        {
+                            "type": "text",
+                            "text": "\"Special Category Data\" will have the meaning given in Article 9 of the GDPR."
+                        }
+                    ],
+                    "children": []
+                },
+                {
+                    "id": "s11-18",
+                    "kind": "clause",
+                    "content": [
+                        {
+                            "type": "text",
+                            "text": "\"Subprocessor\" will have the meaning(s) given in the Applicable Data Protection Laws for a company that, with the approval and acceptance of Controller, assists the Processor in Processing Personal Data on behalf of the Controller."
+                        }
+                    ],
+                    "children": []
+                },
+                {
+                    "id": "s11-19",
+                    "kind": "clause",
+                    "content": [
+                        {
+                            "type": "text",
+                            "text": "\"UK GDPR\" means European Union Regulation 2016/679 as implemented by section 3 of the United Kingdom’s European Union (Withdrawal) Act of 2018 in the United Kingdom."
+                        }
+                    ],
+                    "children": []
+                },
+                {
+                    "id": "s11-20",
+                    "kind": "clause",
+                    "content": [
+                        {
+                            "type": "text",
+                            "text": "\"UK Addendum\" means the international data transfer addendum to the EEA SCCs issued by the Information Commissioner for Parties making Restricted Transfers under S119A(1) Data Protection Act 2018."
+                        }
+                    ],
+                    "children": []
+                }
+            ]
+        },
+        {
+            "id": "attribution",
+            "kind": "paragraph",
+            "content": [
+                {
+                    "type": "text",
+                    "text": "Based on the Common Paper Data Processing Agreement (https://github.com/CommonPaper/DPA), used under the Creative Commons Attribution 4.0 license (https://creativecommons.org/licenses/by/4.0/). Changes made since are recorded in this agreement's version history."
+                }
+            ]
+        }
+    ]
+}

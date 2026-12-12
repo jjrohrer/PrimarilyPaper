@@ -2,7 +2,7 @@ use super::{StandardCheckDto, TemplateFile, TemplatePreviewDto, TemplateSummaryD
 use crate::domains::documents::blocks::{self, Block, BlockKind};
 
 /// (ai) Compiled in, so every deployment offers the same, reviewed texts. Order is the order people see.
-const FILES: [&str; 7] = [
+const FILES: [&str; 11] = [
     include_str!("../../../database/templates/common-paper-mutual-nda.json"),
     include_str!("../../../database/templates/common-paper-ai-addendum.json"),
     include_str!("../../../database/templates/common-paper-cloud-service-agreement.json"),
@@ -10,6 +10,10 @@ const FILES: [&str; 7] = [
     include_str!("../../../database/templates/common-paper-pilot-agreement.json"),
     include_str!("../../../database/templates/common-paper-design-partner-agreement.json"),
     include_str!("../../../database/templates/common-paper-professional-services-agreement.json"),
+    include_str!("../../../database/templates/common-paper-software-license-agreement.json"),
+    include_str!("../../../database/templates/common-paper-data-processing-agreement.json"),
+    include_str!("../../../database/templates/common-paper-business-associate-agreement.json"),
+    include_str!("../../../database/templates/common-paper-partnership-agreement.json"),
 ];
 
 fn files() -> laravel::Result<Vec<TemplateFile>> {

@@ -1,0 +1,646 @@
+{
+    "slug": "common-paper-business-associate-agreement",
+    "title": "Business Associate Agreement",
+    "summary": "HIPAA terms for a provider that handles protected health information for a US health company.",
+    "category": "Privacy and data",
+    "publisher": "Common Paper",
+    "source_url": "https://github.com/CommonPaper/BAA",
+    "source_file": "BAA.md",
+    "source_commit": "5f1fd992df1d0c78bf69997e1881e4107fa75695",
+    "source_file_sha256": "2f8f61068ea5284a7cc8857c3fa049ec10a12bed83aa93ed27991f917f338a8c",
+    "license": "CC BY 4.0",
+    "license_url": "https://creativecommons.org/licenses/by/4.0/",
+    "source_heading": "Business Associate Agreement",
+    "earlier_standard_sha256": [],
+    "blocks": [
+        {
+            "id": "title",
+            "kind": "title",
+            "content": [
+                {
+                    "type": "text",
+                    "text": "Business Associate Agreement"
+                }
+            ]
+        },
+        {
+            "id": "cover-provider",
+            "kind": "field",
+            "heading": "Provider",
+            "content": []
+        },
+        {
+            "id": "cover-company",
+            "kind": "field",
+            "heading": "Company",
+            "content": []
+        },
+        {
+            "id": "cover-agreement",
+            "kind": "field",
+            "heading": "Agreement",
+            "content": []
+        },
+        {
+            "id": "cover-baa-effective-date",
+            "kind": "field",
+            "heading": "BAA Effective Date",
+            "content": []
+        },
+        {
+            "id": "cover-breach-notification-period",
+            "kind": "field",
+            "heading": "Breach Notification Period",
+            "content": []
+        },
+        {
+            "id": "cover-limitations",
+            "kind": "field",
+            "heading": "Limitations",
+            "content": []
+        },
+        {
+            "id": "s1",
+            "kind": "clause",
+            "content": [],
+            "heading": "Business Associate Obligations",
+            "children": [
+                {
+                    "id": "s1-1",
+                    "kind": "clause",
+                    "content": [
+                        {
+                            "type": "text",
+                            "text": "Provider may not use or disclose PHI other than as described in this BAA, as permitted under the Privacy Rule, or as otherwise required by applicable law."
+                        }
+                    ],
+                    "heading": "Obligations and Restrictions",
+                    "children": []
+                },
+                {
+                    "id": "s1-2",
+                    "kind": "clause",
+                    "content": [
+                        {
+                            "type": "text",
+                            "text": "Except as otherwise permitted or required in this BAA, Provider may only use or disclose PHI as reasonably necessary to provide the Services or as otherwise required by applicable law."
+                        }
+                    ],
+                    "heading": "Permitted Uses and Disclosures",
+                    "children": []
+                },
+                {
+                    "id": "s1-3",
+                    "kind": "clause",
+                    "content": [
+                        {
+                            "type": "text",
+                            "text": "Provider will maintain a privacy and information security program that takes steps to ensure that employees or agents of Provider comply with this BAA. This includes giving training to Provider's workforce to ensure compliance with this BAA, implementing policies and practices that meet the current standards for the protection of PHI, and appointing Privacy and Security Officials as required under HIPAA."
+                        }
+                    ],
+                    "heading": "Privacy and Information Security Program",
+                    "children": []
+                },
+                {
+                    "id": "s1-4",
+                    "kind": "clause",
+                    "content": [
+                        {
+                            "type": "text",
+                            "text": "Provider will implement appropriate administrative, physical, and technical safeguards to protect the confidentiality, integrity, and availability of PHI that it receives, creates, maintains, or transmits on behalf of Company. Provider will maintain appropriate technical and organizational safeguards to reduce the risk of misuse or disclosure of PHI except as permitted under this BAA. In addition, Provider will comply with its obligations under the Security Rule."
+                        }
+                    ],
+                    "heading": "Safeguards",
+                    "children": []
+                },
+                {
+                    "id": "s1-5",
+                    "kind": "clause",
+                    "content": [
+                        {
+                            "type": "text",
+                            "text": "Provider agrees to conduct regular assessments of its compliance with its obligations under the Privacy Rule and Security Rule. Provider will make available a summary of such assessments to Company upon Company's reasonable request."
+                        }
+                    ],
+                    "heading": "Assessments",
+                    "children": []
+                },
+                {
+                    "id": "s1-6",
+                    "kind": "clause",
+                    "content": [
+                        {
+                            "type": "text",
+                            "text": "Provider agrees to mitigate, to the extent practicable, any harmful effect that is known to Provider of a use or disclosure of PHI by Provider and to promptly communicate to Company any actions taken pursuant to this paragraph."
+                        }
+                    ],
+                    "heading": "Mitigation of Risks",
+                    "children": []
+                },
+                {
+                    "id": "s1-7",
+                    "kind": "clause",
+                    "content": [
+                        {
+                            "type": "text",
+                            "text": "Except as restricted by applicable Limitations, (a) Provider may disclose PHI to a Subcontractor; and (b) may allow the Subcontractor to create, receive, maintain, or transmit PHI on its behalf. However, Provider must first ensure that each Subcontractor executes a binding, written agreement requiring the Subcontractor to protect PHI under terms substantially similar to and no less stringent than this BAA. Provider will not be in compliance with this BAA if Provider knew of a pattern of activity or practice of a Subcontractor that constituted a material breach or violation of the Subcontractor’s obligations under any agreement between Provider and the Subcontractor. Provider will conduct appropriate due diligence on all Subcontractors."
+                        }
+                    ],
+                    "heading": "Subcontractors",
+                    "children": []
+                },
+                {
+                    "id": "s1-8",
+                    "kind": "clause",
+                    "content": [
+                        {
+                            "type": "text",
+                            "text": "Upon request, Provider will make its books, records, and internal policies and procedures relating to the use and disclosure of PHI available to the Secretary of HHS for the purpose of determining Company's and Provider's compliance with HIPAA."
+                        }
+                    ],
+                    "heading": "Books and Records to HHS",
+                    "children": []
+                },
+                {
+                    "id": "s1-9",
+                    "kind": "clause",
+                    "content": [
+                        {
+                            "type": "text",
+                            "text": "Upon reasonable request, Provider will make its books, records, and internal policies and procedures relating to its compliance with this BAA available to Company. However, Provider is not required to provide any information or records that interfere with Provider's confidentiality or proprietary rights or that would otherwise impact Provider's compliance with its legal obligations."
+                        }
+                    ],
+                    "heading": "Audit of Books and Records",
+                    "children": []
+                },
+                {
+                    "id": "s1-10",
+                    "kind": "clause",
+                    "content": [
+                        {
+                            "type": "text",
+                            "text": "Provider will take reasonable efforts to support Company in completing requests related to individuals’ rights under HIPAA as related to the Services in a timely manner, but in no event will Provider's response take more than ten business days. Examples of individual rights under HIPAA include the right to access PHI pursuant to 45 CFR §164.524, amend PHI pursuant to 45 CFR §164.526, and receive accounting of disclosures pursuant to 45 CFR §164.528. If relevant to the Services, Provider will maintain an accounting of disclosures it makes on Company's behalf as required under 45 CFR §164.528(a). Except as directed by Company or required by law, Provider will not respond directly to any individual requests regarding their rights under HIPAA."
+                        }
+                    ],
+                    "heading": "Individual Requests",
+                    "children": []
+                },
+                {
+                    "id": "s1-11",
+                    "kind": "clause",
+                    "content": [
+                        {
+                            "type": "text",
+                            "text": "To the extent that Provider carries out Company's obligations under the Privacy Rule, Provider will comply with the requirements of the relevant Privacy Rule regulations that apply to Company in the performance of such obligations."
+                        }
+                    ],
+                    "heading": "Compliance with Covered Entity’s Obligations",
+                    "children": []
+                }
+            ]
+        },
+        {
+            "id": "s2",
+            "kind": "clause",
+            "content": [],
+            "heading": "Company Obligations",
+            "children": [
+                {
+                    "id": "s2-1",
+                    "kind": "clause",
+                    "content": [
+                        {
+                            "type": "text",
+                            "text": "Upon request, Company will provide Provider with its current notice of privacy practices adopted as required by the Privacy Rule. Company will notify Provider if any limitations in its notice of privacy practices impact Provider's use or disclosure of PHI under the BAA."
+                        }
+                    ],
+                    "heading": "Notice of Privacy Practices",
+                    "children": []
+                },
+                {
+                    "id": "s2-2",
+                    "kind": "clause",
+                    "content": [
+                        {
+                            "type": "text",
+                            "text": "Company will notify Provider in a timely manner of any changes to how Company uses or discloses PHI to the extent that the changes impact how Provider uses or discloses PHI under the BAA."
+                        }
+                    ],
+                    "heading": "Notice of Changes",
+                    "children": []
+                },
+                {
+                    "id": "s2-3",
+                    "kind": "clause",
+                    "content": [
+                        {
+                            "type": "text",
+                            "text": "Company will notify Provider in a timely manner of any restrictions agreed upon with an individual or their legal representative to the extent that the restrictions may impact Provider's use or disclosure of PHI under the BAA."
+                        }
+                    ],
+                    "heading": "Notice of Restrictions",
+                    "children": []
+                },
+                {
+                    "id": "s2-4",
+                    "kind": "clause",
+                    "content": [
+                        {
+                            "type": "text",
+                            "text": "Company will only use and disclose PHI to Provider in accordance with its obligations under HIPAA and with applicable law."
+                        }
+                    ],
+                    "heading": "Compliance with Laws",
+                    "children": []
+                }
+            ]
+        },
+        {
+            "id": "s3",
+            "kind": "clause",
+            "content": [],
+            "heading": "Data Rights & Restrictions",
+            "children": [
+                {
+                    "id": "s3-1",
+                    "kind": "clause",
+                    "content": [
+                        {
+                            "type": "text",
+                            "text": "Except as restricted by applicable Limitations, Provider is permitted to use and disclose PHI outside of the United States to provide the Services."
+                        }
+                    ],
+                    "heading": "Offshoring PHI",
+                    "children": []
+                },
+                {
+                    "id": "s3-2",
+                    "kind": "clause",
+                    "content": [
+                        {
+                            "type": "text",
+                            "text": "Except as restricted by applicable Limitations, Provider may de-identify PHI."
+                        }
+                    ],
+                    "heading": "De-Identification",
+                    "children": []
+                },
+                {
+                    "id": "s3-3",
+                    "kind": "clause",
+                    "content": [
+                        {
+                            "type": "text",
+                            "text": "Except as restricted by applicable Limitations, Provider may aggregate PHI for its own purposes."
+                        }
+                    ],
+                    "heading": "Aggregation",
+                    "children": []
+                }
+            ]
+        },
+        {
+            "id": "s4",
+            "kind": "clause",
+            "content": [],
+            "heading": "Breach Notification",
+            "children": [
+                {
+                    "id": "s4-1",
+                    "kind": "clause",
+                    "content": [
+                        {
+                            "type": "text",
+                            "text": "Provider will report to Company within the Breach Notification Period each use or disclosure of PHI not permitted under this BAA of which Provider becomes aware, including breaches of unsecured PHI as required by §164.410 of HIPAA and any Security Incident involving PHI. In addition, each party will comply with its notification obligations under HIPAA regarding a Security Incident involving PHI."
+                        }
+                    ],
+                    "heading": "Breach Reporting",
+                    "children": []
+                },
+                {
+                    "id": "s4-2",
+                    "kind": "clause",
+                    "content": [
+                        {
+                            "type": "text",
+                            "text": "Company agrees that this section will be deemed as sufficient notice under "
+                        },
+                        {
+                            "type": "ref",
+                            "target": "s4-1"
+                        },
+                        {
+                            "type": "text",
+                            "text": " if Provider periodically receives unsuccessful attempts for unauthorized access to, use of, or disclosure of PHI, or for general interference with the general operation of Provider's products and services."
+                        }
+                    ],
+                    "heading": "Unsuccessful Attempts",
+                    "children": []
+                },
+                {
+                    "id": "s4-3",
+                    "kind": "clause",
+                    "content": [
+                        {
+                            "type": "text",
+                            "text": "Provider will reimburse Company for costs reasonably associated with a Security Incident caused by Provider or one of its Subcontractors."
+                        }
+                    ],
+                    "heading": "Security Incident Reimbursement",
+                    "children": []
+                },
+                {
+                    "id": "s4-4",
+                    "kind": "clause",
+                    "content": [
+                        {
+                            "type": "text",
+                            "text": "Provider will not disclose information related to a Security Incident except as required by applicable law."
+                        }
+                    ],
+                    "heading": "Confidentiality",
+                    "children": []
+                }
+            ]
+        },
+        {
+            "id": "s5",
+            "kind": "clause",
+            "content": [],
+            "heading": "Term & Termination",
+            "children": [
+                {
+                    "id": "s5-1",
+                    "kind": "clause",
+                    "content": [
+                        {
+                            "type": "text",
+                            "text": "This BAA will start on the BAA Effective Date and will continue in effect until the later of when all obligations of the parties have been met under this BAA or when the Agreement ends or expires."
+                        }
+                    ],
+                    "heading": "Term",
+                    "children": []
+                },
+                {
+                    "id": "s5-2",
+                    "kind": "clause",
+                    "content": [
+                        {
+                            "type": "text",
+                            "text": "Either party may terminate this BAA if the other party fails to cure a material breach of the BAA within 30 days after receiving notice of the breach. A material breach of the BAA will be deemed a material breach of the Agreement."
+                        }
+                    ],
+                    "heading": "Termination",
+                    "children": []
+                },
+                {
+                    "id": "s5-3",
+                    "kind": "clause",
+                    "content": [],
+                    "heading": "Effect of Termination",
+                    "children": [
+                        {
+                            "id": "s5-3-1",
+                            "kind": "clause",
+                            "content": [
+                                {
+                                    "type": "text",
+                                    "text": "Upon any expiration or termination of this BAA, or earlier if directed by Company, Provider will either return or destroy, at Company's discretion and according to Company's instructions, all PHI maintained in any form by Provider, its agents, or its Subcontractors."
+                                }
+                            ],
+                            "children": []
+                        },
+                        {
+                            "id": "s5-3-2",
+                            "kind": "clause",
+                            "content": [
+                                {
+                                    "type": "text",
+                                    "text": "Provider may not retain any copies of PHI unless directed to do so by Company. However, if neither return nor destruction are feasible, Provider may retain PHI as long as Provider continues to comply with all provisions of this BAA for the time it retains PHI and limits the use or disclosure of retained PHI to those purposes that made the return or destruction of PHI infeasible."
+                                }
+                            ],
+                            "children": []
+                        }
+                    ]
+                }
+            ]
+        },
+        {
+            "id": "s6",
+            "kind": "clause",
+            "content": [],
+            "heading": "Definitions",
+            "children": [
+                {
+                    "id": "s6-1",
+                    "kind": "clause",
+                    "content": [
+                        {
+                            "type": "text",
+                            "text": "Variables have the meanings or descriptions given on the Cover Page. However, if the Cover Page omits or does not define a Variable, the default meaning will be \"none\" or \"not applicable\" and the correlating clause, sentence, or section does not apply to the BAA."
+                        }
+                    ],
+                    "heading": "Defining Variables",
+                    "children": []
+                },
+                {
+                    "id": "s6-2",
+                    "kind": "clause",
+                    "content": [
+                        {
+                            "type": "text",
+                            "text": "\"BAA\" means the Cover Page between Provider and Company that incorporates these BAA Standard Terms and any policies and documents referenced in or attached to the Cover Page."
+                        }
+                    ],
+                    "children": []
+                },
+                {
+                    "id": "s6-3",
+                    "kind": "clause",
+                    "content": [
+                        {
+                            "type": "text",
+                            "text": "\"BAA Standard Terms\" means these Common Paper BAA Standard Terms Version 1.0, which are posted at https://commonpaper.com/standards/business-associate-agreement/1.0."
+                        }
+                    ],
+                    "children": []
+                },
+                {
+                    "id": "s6-4",
+                    "kind": "clause",
+                    "content": [
+                        {
+                            "type": "text",
+                            "text": "\"Breach\" has the meaning given to it under HIPAA."
+                        }
+                    ],
+                    "children": []
+                },
+                {
+                    "id": "s6-5",
+                    "kind": "clause",
+                    "content": [
+                        {
+                            "type": "text",
+                            "text": "\"Business Associate\" has the meaning given to it under HIPAA."
+                        }
+                    ],
+                    "children": []
+                },
+                {
+                    "id": "s6-6",
+                    "kind": "clause",
+                    "content": [
+                        {
+                            "type": "text",
+                            "text": "\"Covered Entity\" has the meaning given to it under HIPAA."
+                        }
+                    ],
+                    "children": []
+                },
+                {
+                    "id": "s6-7",
+                    "kind": "clause",
+                    "content": [
+                        {
+                            "type": "text",
+                            "text": "\"Cover Page\" means a document that is signed by the parties, identifies Provider and Company, incorporates these BAA Standard Terms, and includes definitions or descriptions for Variables."
+                        }
+                    ],
+                    "children": []
+                },
+                {
+                    "id": "s6-8",
+                    "kind": "clause",
+                    "content": [
+                        {
+                            "type": "text",
+                            "text": "\"Designated Record Set\" has the meaning given to it under HIPAA."
+                        }
+                    ],
+                    "children": []
+                },
+                {
+                    "id": "s6-9",
+                    "kind": "clause",
+                    "content": [
+                        {
+                            "type": "text",
+                            "text": "\"HHS\" means the U.S. Department of Health and Human Services."
+                        }
+                    ],
+                    "children": []
+                },
+                {
+                    "id": "s6-10",
+                    "kind": "clause",
+                    "content": [
+                        {
+                            "type": "text",
+                            "text": "\"HIPAA\" means the Health Insurance Portability and Accountability Act of 1996 and the rules and regulations thereunder, as amended from time to time."
+                        }
+                    ],
+                    "children": []
+                },
+                {
+                    "id": "s6-11",
+                    "kind": "clause",
+                    "content": [
+                        {
+                            "type": "text",
+                            "text": "\"Privacy and Security Officials\" has the meaning given to it under HIPAA."
+                        }
+                    ],
+                    "children": []
+                },
+                {
+                    "id": "s6-12",
+                    "kind": "clause",
+                    "content": [
+                        {
+                            "type": "text",
+                            "text": "\"Privacy Rule\" means the federal privacy regulations issued pursuant to HIPAA, codified at 45 CFR Parts 160 and 164 (Subparts A & E)."
+                        }
+                    ],
+                    "children": []
+                },
+                {
+                    "id": "s6-13",
+                    "kind": "clause",
+                    "content": [
+                        {
+                            "type": "text",
+                            "text": "\"Protected Health Information\" or \"PHI\" has the meaning given to it under HIPAA."
+                        }
+                    ],
+                    "children": []
+                },
+                {
+                    "id": "s6-14",
+                    "kind": "clause",
+                    "content": [
+                        {
+                            "type": "text",
+                            "text": "\"Security Incident\" has the meaning given to it under HIPAA."
+                        }
+                    ],
+                    "children": []
+                },
+                {
+                    "id": "s6-15",
+                    "kind": "clause",
+                    "content": [
+                        {
+                            "type": "text",
+                            "text": "\"Security Rule\" means the federal security regulations issued pursuant to HIPAA, codified at 45 CFR Parts 160 and 164 (Subparts A & C)."
+                        }
+                    ],
+                    "children": []
+                },
+                {
+                    "id": "s6-16",
+                    "kind": "clause",
+                    "content": [
+                        {
+                            "type": "text",
+                            "text": "\"Services\" means the products and services provided by Provider under the Agreement."
+                        }
+                    ],
+                    "children": []
+                },
+                {
+                    "id": "s6-17",
+                    "kind": "clause",
+                    "content": [
+                        {
+                            "type": "text",
+                            "text": "\"Subcontractor\" means a third party to whom Provider provides PHI under this BAA."
+                        }
+                    ],
+                    "children": []
+                },
+                {
+                    "id": "s6-18",
+                    "kind": "clause",
+                    "content": [
+                        {
+                            "type": "text",
+                            "text": "\"Variable\" means a word or phrase in the BAA Standard Terms that is highlighted and capitalized, such as Limitations."
+                        }
+                    ],
+                    "children": []
+                }
+            ]
+        },
+        {
+            "id": "attribution",
+            "kind": "paragraph",
+            "content": [
+                {
+                    "type": "text",
+                    "text": "Based on the Common Paper Business Associate Agreement (https://github.com/CommonPaper/BAA), used under the Creative Commons Attribution 4.0 license (https://creativecommons.org/licenses/by/4.0/). Changes made since are recorded in this agreement's version history."
+                }
+            ]
+        }
+    ]
+}
