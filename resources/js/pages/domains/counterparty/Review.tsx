@@ -361,7 +361,9 @@ function Reviewing({ review }: Props) {
                                         setOpen({
                                             section_id: section.id,
                                             effect: takesChange(section) ? 'replaces' : null,
-                                            text: takesChange(section) ? '' : section.text,
+                                            // (ai) "Replace" starts from the section's own words, so a small change
+                                            // stays small (lawyer round 4, item 5).
+                                            text: section.text,
                                             reason: '',
                                         })
                                     }
@@ -597,7 +599,18 @@ function ProposalForm({
 }) {
     const effect = value.effect ?? 'replaces';
     const { text, reason } = value;
-    const setEffect = (next: Effect) => onChange({ ...value, effect: next });
+    // (ai) Replace starts from the section's words; Add to and Remove start empty, unless something was typed.
+    const setEffect = (next: Effect) =>
+        onChange({
+            ...value,
+            effect: next,
+            text:
+                next === 'replaces' && text.trim() === ''
+                    ? section.text
+                    : next !== 'replaces' && text === section.text
+                      ? ''
+                      : text,
+        });
     const setText = (next: string) => onChange({ ...value, text: next });
     const setReason = (next: string) => onChange({ ...value, reason: next });
     const removing = takesChange && effect === 'removes';

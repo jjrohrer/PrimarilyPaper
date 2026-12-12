@@ -2,7 +2,7 @@ use laravel::str::Uuid;
 
 use super::models::{ClusterComment, Suggestion, SuggestionCluster};
 use super::{ClusterViewDto, SuggestionStatus, SuggestionViewDto};
-use crate::domains::documents::blocks::{self, Block, BlockKind, CompiledDto};
+use crate::domains::documents::blocks::{self, Block, BlockKind, CompiledDto, Effect};
 use crate::domains::documents::edits::{self, Edit};
 use crate::domains::documents::{self, DocumentViewDto};
 use crate::domains::documents::{diff, terms};
@@ -193,6 +193,20 @@ fn view(suggestion: Suggestion, against: &[Block], changed_since: bool) -> Sugge
                     moves_to = after
                         .as_ref()
                         .and_then(|compiled| reference(compiled, edit.section_id()));
+                }
+                // (ai) A Change that replaces a section is redlined against that section's text, so a lawyer sees
+                // "1x → 2x Fees", not a whole clause marked new (lawyer round 4, item 5).
+                Edit::AddChange {
+                    target,
+                    effect: Effect::Replaces,
+                    ..
+                } => {
+                    let replaced = before
+                        .as_ref()
+                        .and_then(|compiled| compiled.find(target))
+                        .map(|section| section.text.clone())
+                        .unwrap_or_default();
+                    words = diff::words(&replaced, &text(&after));
                 }
                 Edit::AddChange { .. } => words = diff::words("", &text(&after)),
                 Edit::RenameTerm { from, to, .. } => {

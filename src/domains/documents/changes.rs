@@ -48,8 +48,17 @@ pub fn between(older: &[Block], newer: &[Block]) -> Vec<NetChangeDto> {
         let id = section.id.as_str();
         let now = &new[id];
         let Some(was) = old.get(id) else {
-            // (ai) The whole text, as inserted: an added clause is the biggest change a version can make.
-            let words = diff::words("", &text(now.block, &new_compiled, false));
+            // (ai) The whole text, as inserted: an added clause is the biggest change a version can make. A new
+            // Change that replaces a section is redlined against that section instead (lawyer round 4, item 5).
+            let replaced = now
+                .block
+                .amends
+                .as_ref()
+                .filter(|amends| amends.effect == blocks::Effect::Replaces)
+                .and_then(|amends| new_compiled.find(&amends.target))
+                .map(|target| target.text.clone())
+                .unwrap_or_default();
+            let words = diff::words(&replaced, &text(now.block, &new_compiled, false));
             changes.push(change(ChangeKind::Added, id, None, cite(&new_compiled, id), words));
             continue;
         };

@@ -15,7 +15,7 @@ import {
 } from '../ui';
 import type { Section } from '../ui';
 import type { Block } from './AgreementEditor';
-import { ClauseEditor, fromText, type PickableSection, type Span } from './ClauseEditor';
+import { ClauseEditor, editableText, fromText, type PickableSection, type Span } from './ClauseEditor';
 import { holdKeys } from './keyBuffer';
 
 export type Effect = 'replaces' | 'adds_to' | 'removes';
@@ -394,7 +394,14 @@ function NewChange({
                     label="Which section of the Standard Terms?"
                     autoFocus
                     value={target}
-                    onChange={(event) => setTarget(event.target.value)}
+                    onChange={(event) => {
+                        // (ai) A Change that replaces a section starts from its words, so a small change stays
+                        // small (lawyer round 4, item 5); text already typed or taken from another section is kept.
+                        const next = numbered.find((each) => each.id === event.target.value);
+                        const fromSection = text === '' || (section !== undefined && text === editableText(section));
+                        setTarget(event.target.value);
+                        if (effect === 'replaces' && fromSection) setText(next ? editableText(next) : '');
+                    }}
                 >
                     <option value="">Choose a section…</option>
                     {numbered.map((each) => (
@@ -413,7 +420,15 @@ function NewChange({
                                 name="effect"
                                 value={each.value}
                                 checked={effect === each.value}
-                                onChange={() => setEffect(each.value)}
+                                onChange={() => {
+                                    setEffect(each.value);
+                                    if (each.value === 'replaces' && text.trim() === '' && section) {
+                                        setText(editableText(section));
+                                    }
+                                    if (each.value !== 'replaces' && section && text === editableText(section)) {
+                                        setText('');
+                                    }
+                                }}
                                 title={each.label}
                                 hint={each.hint}
                             />

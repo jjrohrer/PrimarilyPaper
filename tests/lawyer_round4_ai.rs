@@ -356,3 +356,47 @@ async fn what_changed_counts_from_the_version_someone_last_opened(app: Applicati
 
     Ok(())
 }
+
+#[laravel::test]
+async fn a_replacing_change_is_redlined_against_the_section_it_replaces(app: Application) -> laravel::Result<()> {
+    // (ai) Lawyer round 4, item 5: "1x → 2x Fees" was invisible because the whole replacement read as new text.
+    let mail = mail::fake();
+    let started = publish_nda(&app, &[]).await?;
+    let token = invite(&app, &started, "Jordan Park", "jordan@globex.test", &mail).await;
+    let view = documents::status::current_in_team(started.team, started.id)
+        .await?
+        .unwrap();
+    let section = view
+        .sections
+        .iter()
+        .find(|section| section.kind == BlockKind::Clause && section.text.contains("Confidential Information"))
+        .unwrap();
+    let edited = section
+        .text
+        .replacen("Confidential Information", "Protected Information", 1);
+    let proposals =
+        json!([{ "section_id": section.id, "effect": "replaces", "text": edited, "reason": "Our term." }]).to_string();
+    app.post(format!("/review/{token}"))
+        .json(json!({ "proposals": proposals }))
+        .await
+        .assert_session_has("status", "Sent: 1 proposed change.");
+
+    let (_, clusters) = app::domains::suggestions::status::for_document(started.team, started.id)
+        .await?
+        .unwrap();
+    let words = &clusters[0].suggestions[0].words;
+    let changed: Vec<(&str, app::domains::documents::diff::Change)> = words
+        .iter()
+        .filter(|word| word.change != app::domains::documents::diff::Change::Same)
+        .map(|word| (word.text.as_str(), word.change))
+        .collect();
+    assert_eq!(
+        changed,
+        vec![
+            ("Confidential", app::domains::documents::diff::Change::Removed),
+            ("Protected", app::domains::documents::diff::Change::Added),
+        ]
+    );
+
+    Ok(())
+}

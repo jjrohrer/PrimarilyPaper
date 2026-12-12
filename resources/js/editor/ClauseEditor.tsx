@@ -677,6 +677,17 @@ function fromDoc(doc: JSONContent): Span[] {
 }
 
 /** (ai) Pasted text: `{{2.1}}`, `{{Section 2.1}}` or `{{block-id}}` become chips (e.g. from "Copy link to section"). */
+/**
+ * (ai) A section's words as they're typed into a Change, references written {{4.2}} so `fromText` turns them back
+ * into links rather than words that wouldn't follow a move.
+ */
+export function editableText(section: { text: string; spans?: { type: string; text?: string; label?: string }[] }) {
+    if (!section.spans?.length) return section.text;
+    return section.spans
+        .map((span) => (span.type === 'ref' ? `{{${(span.label ?? '').replace(/^Section /, '')}}}` : (span.text ?? '')))
+        .join('');
+}
+
 export function fromText(text: string, sections: PickableSection[]): Span[] {
     return text
         .replace(/\s*\n\s*/g, ' ')

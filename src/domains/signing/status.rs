@@ -616,11 +616,8 @@ async fn since_opened(
         return Ok(None);
     }
     Ok(Some(crate::domains::counterparty::SinceReviewDto {
-        since: earlier
-            .version
-            .strip_suffix(".0")
-            .unwrap_or(&earlier.version)
-            .to_string(),
+        // (ai) Requests store the version as people read it ("1.0"), so it's shown as is.
+        since: earlier.version.clone(),
         changes,
         version_notes: documents::status::version_notes_between(
             request.document_id,
