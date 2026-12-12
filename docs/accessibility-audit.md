@@ -79,7 +79,7 @@ Severity:
 | A11Y-44 | Medium | UI bug, 4.1.3 Status Messages | Verify: while its checks run, the result shows, and is announced, as "Not found" and then "Verified with warnings" before the real verdict, "Verified". On a slow connection a screen reader speaks all three | ✅ Fixed (af81b1b) |
 | A11Y-45 | Medium | 2.4.3 Focus Order | Session warning: "Stay signed in" or Escape closes the dialog and drops focus to `body`, not back to the field you were typing in. Also "about 1 minutes" | ✅ Fixed (af81b1b) |
 | A11Y-46 | Medium | 4.1.3 Status Messages | Editor: after 60facfa, "Not saved: you're offline…" and the later "Saved · Visible to your team…" once back online are not spoken. The save-status live region is swapped for a new element when the state changes | ✅ Fixed (a75f0f9) |
-| A11Y-47 | Low | best practice (3.3.4 spirit) | Review page, "Tell them you won't proceed?" dialog: VoiceOver hears the title and the reason box, but not the warning that the review closes and unsent proposals are dropped | ◐ Partly fixed (2e19d66): the description is in the markup, but VoiceOver with Chrome doesn't read it |
+| A11Y-47 | Low | best practice (3.3.4 spirit) | Review page, "Tell them you won't proceed?" dialog: VoiceOver hears the title and the reason box, but not the warning that the review closes and unsent proposals are dropped | ✅ Fixed (cff94eb) |
 
 ---
 
@@ -962,6 +962,16 @@ A screen-reader user can confirm without hearing that their unsent proposals wil
   I added `aria-describedby` to that button in the browser as a test. VoiceOver then said "We won't proceed A11y Tester A hears at once, and this review closes. Any proposals you haven't sent are dropped. button": the warning is heard right before the action.
 
   Fix: when `Modal` has a `description`, point the primary or destructive action's `aria-describedby` at it too. That covers "We won't proceed" and each `ConfirmModal`'s confirm button. Keep the dialog-level reference as well.
+
+## Re-check of A11Y-47, 2026-12-12, build `cff94eb`
+
+**A11Y-47 is fixed.** Checked with VoiceOver and Chrome:
+- the "Tell them you won't proceed?" dialog opens on "Keep reviewing". Tabbing to the action says "We won't proceed A11y Tester A hears at once, and this review closes. Any proposals you haven't sent are dropped. button";
+- in "Remove the “Technical Support” field?", the confirm button says "Remove field The terms refer to it by name. To empty it instead, delete its text. button". Escape left the field in place.
+
+The ED-8 Cover Page wording now reads "…is typed as words, not a link. Cover Page fields can't link to a section, so check this number if clauses move." The test field was cleared afterwards.
+
+**Open now: A11Y-38 (the PDFs).** ED-7 (Tab indents) will be checked when it lands.
 
 ---
 
