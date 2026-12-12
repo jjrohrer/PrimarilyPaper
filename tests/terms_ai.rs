@@ -460,3 +460,29 @@ fn names_in_a_change_are_not_flagged_but_terms_used_as_defined_still_are() {
 
     assert_eq!(undefined, vec!["Service Levels".to_string()]);
 }
+
+#[test]
+fn a_section_number_typed_as_words_is_flagged_but_a_link_is_not() {
+    // (ai) Editor review ED-8: "Section 2" typed out keeps pointing at whatever becomes Section 2 after a move.
+    let mut linked = clause("linked", "This follows ");
+    linked.content.push(Span::Ref { target: "rain".into() });
+    linked.content.push(Span::Text {
+        text: " when clauses move.".into(),
+    });
+    let found = issues(&[
+        clause("rain", "Rain dates are agreed in advance."),
+        clause(
+            "typed",
+            "Section 1 does not apply to clause 3.2(a), and Section 1 again.",
+        ),
+        linked,
+    ]);
+
+    assert_eq!(
+        found,
+        vec![
+            (TermIssueKind::Unlinked, "Section 1".into(), "typed".into()),
+            (TermIssueKind::Unlinked, "clause 3.2(a)".into(), "typed".into()),
+        ]
+    );
+}

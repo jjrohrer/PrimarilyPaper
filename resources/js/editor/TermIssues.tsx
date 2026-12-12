@@ -5,7 +5,7 @@ import { Badge, Card, jumpTo, Modal, ModalButtons, TextButton, TextField } from 
 
 /** (ai) One defined-term warning from the server (`documents::terms::TermIssueDto`). */
 export interface TermIssue {
-    kind: 'undefined' | 'lowercase' | 'unused';
+    kind: 'undefined' | 'lowercase' | 'unused' | 'unlinked';
     term: string;
     section_id: string;
     reference: string | null;
@@ -33,6 +33,7 @@ const badge: Record<TermIssue['kind'], { tone: 'info' | 'concern'; label: string
     undefined: { tone: 'concern', label: 'Not defined' },
     lowercase: { tone: 'concern', label: 'Lowercase' },
     unused: { tone: 'info', label: 'Never used' },
+    unlinked: { tone: 'concern', label: 'Not linked' },
 };
 
 /**

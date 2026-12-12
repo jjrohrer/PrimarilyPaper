@@ -10,7 +10,7 @@ use std::sync::LazyLock;
 use regex::Regex;
 use serde::Serialize;
 
-use super::blocks::{Block, BlockKind, SectionDto, Span};
+use super::blocks::{Block, BlockKind, ResolvedSpan, SectionDto, Span};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Serialize)]
 #[serde(rename_all = "snake_case")]
@@ -18,6 +18,44 @@ pub enum TermIssueKind {
     Undefined,
     Lowercase,
     Unused,
+    /// (ai) "Section 4" typed as words: it looks like a reference but won't follow if clauses move (ED-8).
+    Unlinked,
+}
+
+/// (ai) A section number written out in words rather than linked: "Section 4", "clause 2.1", "Sections 3".
+static TYPED_REFERENCE: LazyLock<Regex> = LazyLock::new(|| {
+    Regex::new(r"(?i)\b(?:sections?|clauses?)\s+\d+(?:\.\d+)*(?:\([a-z0-9]{1,4}\))*").expect("(ai) valid pattern")
+});
+
+/// (ai) Every section number typed as words in the sections' own text (never inside a link), once per section.
+fn unlinked(sections: &[SectionDto]) -> Vec<TermIssueDto> {
+    let mut issues = Vec::new();
+    for section in sections {
+        let mut seen = HashSet::new();
+        for span in &section.spans {
+            let ResolvedSpan::Text { text } = span else {
+                continue;
+            };
+            for found in TYPED_REFERENCE.find_iter(text) {
+                let words = found.as_str().to_string();
+                if !seen.insert(words.to_lowercase()) {
+                    continue;
+                }
+                let reference = place(section);
+                issues.push(TermIssueDto {
+                    kind: TermIssueKind::Unlinked,
+                    message: format!(
+                        "\"{words}\"{} is typed as words, so it won't follow if clauses move. Type @ and pick the section to link it.",
+                        at(&reference)
+                    ),
+                    term: words,
+                    section_id: section.id.clone(),
+                    reference,
+                });
+            }
+        }
+    }
+    issues
 }
 
 /// (ai) One defined-term warning, at the section it is about.
@@ -222,6 +260,7 @@ pub fn check(sections: &[SectionDto]) -> Vec<TermIssueDto> {
         });
     }
 
+    issues.extend(unlinked(sections));
     issues.sort_by(|a, b| a.kind.cmp(&b.kind).then_with(|| a.term.cmp(&b.term)));
     issues
 }

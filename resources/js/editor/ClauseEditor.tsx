@@ -286,7 +286,12 @@ export function ClauseEditor({
         const open = live.current.query;
         if (!editor || !open) return;
         const to = editor.state.selection.from;
-        const from = to - open.trigger.length - open.text.length;
+        let from = to - open.trigger.length - open.text.length;
+        // (ai) "Section @" → the link already reads "Section 3", so the typed word goes with it (ED-14).
+        const { $from } = editor.state.selection;
+        const typed = $from.parent.textBetween(0, $from.parentOffset - (to - from), undefined, '\ufffc');
+        const word = /(?:^|\s)((?:section|clause)s?\s+)$/i.exec(typed)?.[1];
+        if (word) from -= word.length;
         editor
             .chain()
             .focus()
