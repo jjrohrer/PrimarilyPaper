@@ -458,6 +458,7 @@ pub async fn send_update(
             }
             (Outcome::Adopted, _) => line.push_str(" (adopted in the published text)"),
             (Outcome::AcceptedNotPublished, _) => line.push_str(" (not yet published)"),
+            (Outcome::Overtaken, _) => line.push_str(" (another proposal for this section was accepted)"),
             _ => {}
         }
         if let Some(answer) = &decision.answer {
@@ -500,7 +501,7 @@ pub async fn send_update(
                 Outcome::AcceptedWithChanges,
                 Outcome::Adopted,
             ]),
-            declined: pick(&[Outcome::NotAccepted]),
+            declined: pick(&[Outcome::NotAccepted, Outcome::Overtaken]),
             open: pick(&[Outcome::Open]),
             note: note.map(str::trim).filter(|note| !note.is_empty()).map(str::to_string),
             advisor: invitation.advisor,

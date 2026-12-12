@@ -9,7 +9,14 @@ export interface Decision {
     answer: string | null;
     status: 'open' | 'accepted' | 'rejected' | 'superseded';
     /** (ai) Judged against the newest published version, so it never claims more than the agreement says. */
-    outcome: 'accepted' | 'accepted_not_published' | 'accepted_with_changes' | 'adopted' | 'not_accepted' | 'open';
+    outcome:
+        | 'accepted'
+        | 'accepted_not_published'
+        | 'accepted_with_changes'
+        | 'adopted'
+        | 'not_accepted'
+        | 'overtaken'
+        | 'open';
     /** (ai) What the published version says, where that isn't what they proposed. */
     published_text: string | null;
 }
@@ -20,6 +27,7 @@ const badge: Record<Decision['outcome'], { tone: 'neutral' | 'info' | 'concern';
     accepted_with_changes: { tone: 'concern', label: 'Accepted with changes' },
     adopted: { tone: 'info', label: 'Adopted' },
     not_accepted: { tone: 'neutral', label: 'Not accepted' },
+    overtaken: { tone: 'neutral', label: 'Not accepted · another proposal for this section was chosen' },
     open: { tone: 'concern', label: 'Open' },
 };
 

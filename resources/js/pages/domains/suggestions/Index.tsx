@@ -1,7 +1,19 @@
 import { Form, Link, router } from '@inertiajs/react';
 import { useState } from 'react';
 
-import { AskAi, Badge, Button, Card, FoldedFingerprint, Page, TextArea, TextButton, WordDiff } from '../../../ui';
+import {
+    AskAi,
+    Badge,
+    Button,
+    Card,
+    FoldedFingerprint,
+    Modal,
+    ModalButtons,
+    Page,
+    TextArea,
+    TextButton,
+    WordDiff,
+} from '../../../ui';
 import type { Fingerprint, WordChange } from '../../../ui';
 
 type Status = 'open' | 'accepted' | 'rejected' | 'superseded';
@@ -21,6 +33,8 @@ interface Suggestion {
     conflict: string | null;
     /** (ai) Why it wasn't accepted, as the reviewer reads it. */
     decision_reason: string | null;
+    /** (ai) Who else has an open proposal for the same section; accepting this one closes theirs. */
+    competing: string[];
 }
 
 interface Comment {
@@ -183,7 +197,20 @@ function SuggestionRow({ suggestion, action, editUrl }: { suggestion: Suggestion
                     {suggestion.conflict}
                 </p>
             )}
-            {open && <Decide action={action} blocked={suggestion.conflict !== null} editUrl={editUrl} />}
+            {open && suggestion.competing.length > 0 && (
+                <p className="rounded-md bg-warning-soft px-3 py-2 text-sm text-warning-ink ring-1 ring-warning-line">
+                    Clashes with {suggestion.competing.join(' and ')}’s proposal for this section. Accepting one closes
+                    the other.
+                </p>
+            )}
+            {open && (
+                <Decide
+                    action={action}
+                    blocked={suggestion.conflict !== null}
+                    editUrl={editUrl}
+                    competing={suggestion.competing}
+                />
+            )}
             {suggestion.status === 'rejected' && <Reopen action={action} />}
         </li>
     );
@@ -198,14 +225,19 @@ function Decide({
     all = false,
     blocked = false,
     editUrl,
+    competing = [],
 }: {
     action: string;
     all?: boolean;
     blocked?: boolean;
     editUrl?: string;
+    competing?: string[];
 }) {
     const what = all ? ' all open' : '';
     const [rejecting, setRejecting] = useState(false);
+    // (ai) Accepting one of two clashing proposals closes the other: say so first, and let the sender tell its author
+    // why (lawyer round 4, item 3).
+    const [closing, setClosing] = useState(false);
 
     return (
         <div className="mt-3 space-y-2">
@@ -214,7 +246,12 @@ function Decide({
                     {({ processing }) => (
                         <>
                             <input type="hidden" name="decision" value="accept" />
-                            <Button type="submit" variant="secondary" disabled={processing || blocked}>
+                            <Button
+                                type={competing.length > 0 ? 'button' : 'submit'}
+                                variant="secondary"
+                                disabled={processing || blocked}
+                                onClick={competing.length > 0 ? () => setClosing(true) : undefined}
+                            >
                                 Accept{what}
                             </Button>
                         </>
@@ -238,6 +275,32 @@ function Decide({
                     </Button>
                 )}
             </div>
+            <Modal open={closing} onClose={() => setClosing(false)} title="Accept this proposal?">
+                <Form
+                    action={action}
+                    method="put"
+                    options={{ preserveScroll: true }}
+                    onSuccess={() => setClosing(false)}
+                    className="space-y-3"
+                >
+                    {({ processing }) => (
+                        <>
+                            <input type="hidden" name="decision" value="accept" />
+                            <p className="text-sm text-ink-2">
+                                {competing.join(' and ')} proposed something else for this section. Accepting this one
+                                closes theirs, and they&apos;ll see it wasn&apos;t accepted because another proposal was
+                                chosen.
+                            </p>
+                            <TextArea label="Reason for them (optional)" name="reason" rows={2} />
+                            <ModalButtons
+                                processing={processing}
+                                onCancel={() => setClosing(false)}
+                                label="Accept and close theirs"
+                            />
+                        </>
+                    )}
+                </Form>
+            </Modal>
             {rejecting && (
                 <Form
                     action={action}

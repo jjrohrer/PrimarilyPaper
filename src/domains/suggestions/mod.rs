@@ -80,6 +80,17 @@ pub struct SuggestionViewDto {
     pub conflict: Option<String>,
     /// (ai) Why it wasn't accepted, when the person rejecting said.
     pub decision_reason: Option<String>,
+    /// (ai) Who else has an open proposal for the same section or Cover Page field: accepting one closes the others.
+    pub competing: Vec<String>,
+}
+
+/// (ai) What a suggestion is "about", for spotting clashes: the section a new Change amends, else the section it edits.
+/// Two proposals with the same key can't both be accepted as written.
+pub(crate) fn clash_key(edit: &crate::domains::documents::edits::Edit) -> &str {
+    match edit {
+        crate::domains::documents::edits::Edit::AddChange { target, .. } => target,
+        other => other.section_id(),
+    }
 }
 
 #[derive(Clone, Debug, PartialEq, Serialize)]

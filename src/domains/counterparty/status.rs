@@ -464,6 +464,7 @@ pub(super) async fn decisions(
                         SuggestionStatus::Accepted if in_published.is_some() => Outcome::AcceptedWithChanges,
                         SuggestionStatus::Accepted => Outcome::Accepted,
                         _ if reword && reads_as_proposed(&published) => Outcome::Adopted,
+                        SuggestionStatus::Superseded => Outcome::Overtaken,
                         _ => Outcome::NotAccepted,
                     };
                     DecisionDto {
@@ -474,7 +475,7 @@ pub(super) async fn decisions(
                             .flatten(),
                         text,
                         reason: suggestion.rationale,
-                        answer: (outcome == Outcome::NotAccepted)
+                        answer: matches!(outcome, Outcome::NotAccepted | Outcome::Overtaken)
                             .then_some(suggestion.decision_reason)
                             .flatten(),
                         status: suggestion.status,

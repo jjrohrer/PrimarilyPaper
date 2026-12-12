@@ -121,6 +121,8 @@ pub enum Outcome {
     /// (ai) Not accepted as a suggestion, but the published text says what they proposed.
     Adopted,
     NotAccepted,
+    /// (ai) Closed because another proposal for the same section was accepted, not judged on its own.
+    Overtaken,
     Open,
 }
 

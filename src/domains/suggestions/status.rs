@@ -22,8 +22,39 @@ pub async fn for_document(
         .await?
         .unwrap_or_default();
 
+    let all = on_document(document_id).await?;
+    // (ai) Every open proposal by who made it and what it's about, so clashing ones can name each other.
+    let open: Vec<(Uuid, String, String)> = all
+        .iter()
+        .flat_map(|(cluster, suggestions)| {
+            suggestions
+                .iter()
+                .filter(|suggestion| suggestion.status == SuggestionStatus::Open)
+                .map(|suggestion| {
+                    (
+                        suggestion.id,
+                        cluster.reviewer.clone(),
+                        super::clash_key(&suggestion.edit.0).to_string(),
+                    )
+                })
+        })
+        .collect();
+    let competing = |suggestion: &Suggestion| -> Vec<String> {
+        if suggestion.status != SuggestionStatus::Open {
+            return Vec::new();
+        }
+        let key = super::clash_key(&suggestion.edit.0);
+        let mut names: Vec<String> = open
+            .iter()
+            .filter(|(id, _, other)| *id != suggestion.id && other == key)
+            .map(|(_, reviewer, _)| reviewer.clone())
+            .collect();
+        names.dedup();
+        names
+    };
+
     let mut views = Vec::new();
-    for (cluster, suggestions) in on_document(document_id).await?.into_iter().rev() {
+    for (cluster, suggestions) in all.into_iter().rev() {
         let base_blocks = documents::status::blocks_at(cluster.base_version_id)
             .await?
             .unwrap_or_default();
@@ -41,7 +72,11 @@ pub async fn for_document(
                     && edits::find(&base_blocks, suggestion.edit.0.section_id())
                         != edits::find(&current_blocks, suggestion.edit.0.section_id());
                 let against = if open { &current_blocks } else { &base_blocks };
-                view(suggestion, against, changed_since)
+                let competing = competing(&suggestion);
+                SuggestionViewDto {
+                    competing,
+                    ..view(suggestion, against, changed_since)
+                }
             })
             .collect();
 
@@ -202,5 +237,6 @@ fn view(suggestion: Suggestion, against: &[Block], changed_since: bool) -> Sugge
         renames,
         conflict,
         decision_reason: suggestion.decision_reason,
+        competing: Vec::new(),
     }
 }

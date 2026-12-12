@@ -121,3 +121,48 @@ async fn a_proposal_on_an_existing_change_names_it_by_number_not_its_id(app: App
 
     Ok(())
 }
+
+#[laravel::test]
+async fn accepting_one_of_two_clashing_proposals_says_so_and_tells_the_other_reviewer_why(
+    app: Application,
+) -> laravel::Result<()> {
+    let mail = mail::fake();
+    let started = publish_nda(&app, &[]).await?;
+    let alex = invite(&app, &started, "Alex Kim", "alex@hooli.test", &mail).await;
+    let priya = invite(&app, &started, "Priya Shah", "priya@hooli.test", &mail).await;
+    for (token, value) in [(&alex, "Hooli, Inc."), (&priya, "Hooli Holdings, Inc.")] {
+        let proposals = json!([{ "section_id": "cover-party-1", "text": value, "reason": "Legal name." }]).to_string();
+        app.post(format!("/review/{token}"))
+            .json(json!({ "proposals": proposals }))
+            .await
+            .assert_session_has("status", "Sent: 1 proposed change.");
+    }
+
+    let base = format!("/agreements/{}/suggestions", started.id);
+    let page = app.get(&base).acting_as(&started.user).await;
+    let page = page.assert_inertia();
+    // (ai) Newest cluster first: Priya's, then Alex's; each names the other.
+    page.equals("clusters.0.suggestions.0.competing", json!(["Alex Kim"]));
+    page.equals("clusters.1.suggestions.0.competing", json!(["Priya Shah"]));
+    let (_, clusters) = app::domains::suggestions::status::for_document(started.team, started.id)
+        .await?
+        .unwrap();
+    let priyas = clusters[0].suggestions[0].id;
+
+    app.put(format!("{base}/{priyas}"))
+        .acting_as(&started.user)
+        .from(&base)
+        .form([("decision", "accept"), ("reason", "We contract with the holding company.")])
+        .await
+        .assert_session_has(
+            "status",
+            "Accepted 1 suggestion, and closed 1 competing proposal for the same section. Saved as a draft; publish a new version from Versions.",
+        );
+
+    let review = app.get(format!("/review/{alex}")).await;
+    let review = review.assert_inertia();
+    review.equals("review.decisions.0.outcome", "overtaken");
+    review.equals("review.decisions.0.answer", "We contract with the holding company.");
+
+    Ok(())
+}

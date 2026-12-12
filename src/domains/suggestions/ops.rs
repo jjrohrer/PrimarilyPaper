@@ -74,6 +74,20 @@ pub async fn propose(author: &User, document: &DocumentViewDto, cluster: NewClus
 /// the same sections are superseded, since they were written against text that is now gone. The draft is by the
 /// person who accepted (they are responsible for it), naming the AI that proposed it.
 pub async fn accept(team_id: Uuid, document_id: Uuid, accepter: &User, ids: &[Uuid]) -> Outcome<DocumentViewDto> {
+    Ok(accept_closing(team_id, document_id, accepter, ids, None)
+        .await?
+        .map(|(revised, _)| revised))
+}
+
+/// (ai) Accepts, and closes every other open proposal about the same section or Cover Page field (or a new Change to
+/// the same section), recording `reason` on each so their authors read why. Returns the draft and how many closed.
+pub async fn accept_closing(
+    team_id: Uuid,
+    document_id: Uuid,
+    accepter: &User,
+    ids: &[Uuid],
+    reason: Option<&str>,
+) -> Outcome<(DocumentViewDto, usize)> {
     let Some(current) = documents::status::current_in_team(team_id, document_id).await? else {
         return Ok(Err(SuggestionRefusal::NotFound));
     };
@@ -118,7 +132,7 @@ pub async fn accept(team_id: Uuid, document_id: Uuid, accepter: &User, ids: &[Uu
 
         let mut sections = Vec::with_capacity(chosen.len());
         for (_, mut suggestion) in chosen {
-            sections.push(suggestion.edit.0.section_id().to_string());
+            sections.push(super::clash_key(&suggestion.edit.0).to_string());
             let result_version_id = Some(revised.version_id);
             let decision_reason = None::<String>;
             update!(suggestion {
@@ -129,16 +143,23 @@ pub async fn accept(team_id: Uuid, document_id: Uuid, accepter: &User, ids: &[Uu
             .await?;
         }
 
+        let mut closed = 0;
         for (_, mut competing) in open_on(document_id).await? {
-            if sections.iter().any(|section| section == competing.edit.0.section_id()) {
+            if sections
+                .iter()
+                .any(|section| section == super::clash_key(&competing.edit.0))
+            {
+                let decision_reason = reason.map(str::to_string);
                 update!(competing {
-                    status: SuggestionStatus::Superseded
+                    status: SuggestionStatus::Superseded,
+                    decision_reason
                 })
                 .await?;
+                closed += 1;
             }
         }
 
-        Ok(Ok(revised))
+        Ok(Ok((revised, closed)))
     })
     .await
 }

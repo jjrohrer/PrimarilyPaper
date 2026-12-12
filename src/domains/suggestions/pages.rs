@@ -10,7 +10,8 @@ use crate::models::User;
 #[validate(authenticated)]
 pub struct DecisionForm {
     pub(super) decision: Decision,
-    /// (ai) Why, when rejecting: it reaches the reviewer as a comment.
+    /// (ai) Why, when rejecting; when accepting, why the competing proposals it closes weren't chosen. Their authors
+    /// read it beside their proposal.
     #[validate(max_length(2000))]
     pub(super) reason: Option<String>,
 }
@@ -58,10 +59,15 @@ pub(super) async fn decide(
 ) -> laravel::Result<Redirect> {
     let reason = reason.map(str::trim).filter(|reason| !reason.is_empty());
     let message = match decision {
-        Decision::Accept => match ops::accept(team, agreement, user, ids).await? {
-            Ok(_) => format!(
+        Decision::Accept => match ops::accept_closing(team, agreement, user, ids, reason).await? {
+            Ok((_, 0)) => format!(
                 "Accepted {}. Saved as a draft; publish a new version from Versions.",
                 plural(ids.len())
+            ),
+            Ok((_, closed)) => format!(
+                "Accepted {}, and closed {closed} competing proposal{} for the same section. Saved as a draft; publish a new version from Versions.",
+                plural(ids.len()),
+                if closed == 1 { "" } else { "s" }
             ),
             Err(SuggestionRefusal::NotFound) => return Err(laravel::abort(404)),
             Err(refusal) => refusal.to_string(),
