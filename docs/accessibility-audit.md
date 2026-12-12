@@ -80,9 +80,9 @@ Severity:
 | A11Y-45 | Medium | 2.4.3 Focus Order | Session warning: "Stay signed in" or Escape closes the dialog and drops focus to `body`, not back to the field you were typing in. Also "about 1 minutes" | ✅ Fixed (af81b1b) |
 | A11Y-46 | Medium | 4.1.3 Status Messages | Editor: after 60facfa, "Not saved: you're offline…" and the later "Saved · Visible to your team…" once back online are not spoken. The save-status live region is swapped for a new element when the state changes | ✅ Fixed (a75f0f9) |
 | A11Y-47 | Low | best practice (3.3.4 spirit) | Review page, "Tell them you won't proceed?" dialog: VoiceOver hears the title and the reason box, but not the warning that the review closes and unsent proposals are dropped | ✅ Fixed (cff94eb) |
-| A11Y-48 | Medium | 4.1.3 Status Messages, 2.1.2 condition | Editor, Tab to indent (ED-7): after an indent or outdent the clause reopens with the caret at the end. VoiceOver re-reads it and never speaks "Indented…" or "Outdented…", and a second Tab or a Shift+Tab then leaves the clause instead of indenting or outdenting | Open (cfaa9c3) |
-| A11Y-49 | Medium | 2.4.3 Focus Order | Editor: closing a clause (Esc with no changes, or ⌘Enter) leaves focus on `body`. VoiceOver says only the page title, and the user's place is lost | Open (cfaa9c3) |
-| A11Y-50 | Low | 2.4.6 Headings and Labels | Editor: each section's version-history button is named "history", so a list of them is all "history" | Open (cfaa9c3) |
+| A11Y-48 | Medium | 4.1.3 Status Messages, 2.1.2 condition | Editor, Tab to indent (ED-7): after an indent or outdent the clause reopens with the caret at the end. VoiceOver re-reads it and never speaks "Indented…" or "Outdented…", and a second Tab or a Shift+Tab then leaves the clause instead of indenting or outdenting | ✅ Fixed (9d4fa5f) |
+| A11Y-49 | Medium | 2.4.3 Focus Order | Editor: closing a clause (Esc with no changes, or ⌘Enter) leaves focus on `body`. VoiceOver says only the page title, and the user's place is lost | ✅ Fixed (9d4fa5f) |
+| A11Y-50 | Low | 2.4.6 Headings and Labels | Editor: each section's version-history button is named "history", so a list of them is all "history" | ✅ Fixed (9d4fa5f) |
 
 ---
 
@@ -1014,6 +1014,24 @@ Fix: on close, focus the clause's "Options for Section N" button, the same way a
 Each section's version-history button shows "history" as its text, and that text is its accessible name. The `title="Version history"` doesn't change it. A screen reader's list of buttons reads "history, history, history…". Fix: `aria-label={`Version history of ${name}`}`.
 
 Test data: "Indenttest – blank" has 3 clauses, and clause 3 ends "Kept.".
+
+## Re-check of A11Y-48 to 50, 2026-12-12, build `9d4fa5f`
+
+All three are fixed. Checked with VoiceOver and Chrome on "Indenttest – blank", clause 2, starting from the beginning of the clause.
+
+| Key | VoiceOver said | Result |
+|---|---|---|
+| Tab | "Clause text Tab at the start indents. Esc, then Tab, to leave. edit text Second clause. Insertion at beginning of text. list 1 item level 2", then "Indented Section 2: now Section 1.1 (keyboard)." | 1.1, caret 0 |
+| Tab | "Section 1.1 can't indent from here." | still 1.1, caret 0 |
+| Shift+Tab | "Outdented Section 1.1: now Section 2 (keyboard)." | 2, caret 0 |
+| Esc, no change | "Options for Section 2 button" | focus on that button |
+| ⌘Enter on clause 3, no change | "Options for Section 3 button" | focus on that button |
+
+The clause still re-mounts when it is indented or outdented, but the delayed announcement now comes after the re-read and is spoken. The `aria-description` is read when the clause text box gets focus.
+
+**A11Y-50:** the history buttons are named "Version history of Section 1/2/3". A nit: the title's button is "Version history of this block"; "Version history of the title" would be clearer.
+
+**Open now: A11Y-38 (the PDFs).**
 
 ---
 

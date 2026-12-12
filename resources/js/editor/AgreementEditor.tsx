@@ -611,7 +611,7 @@ function BlockRow({ block, ...props }: ListProps & { block: Block }) {
     const number = numbers[block.id];
     const descendants = countDescendants(block);
     const carrying = descendants > 0 ? ` with its ${descendants} sub-clause${descendants === 1 ? '' : 's'}` : '';
-    const name = number?.reference ?? 'this block';
+    const name = number?.reference ?? (block.kind === 'title' ? 'the title' : 'this block');
 
     const actions: [string, () => void, string?][] = [
         ['Move up', () => onChange(shift(all, block.id, -1), `Moved ${name}${carrying} up.`, block.id), '⌘⇧↑'],

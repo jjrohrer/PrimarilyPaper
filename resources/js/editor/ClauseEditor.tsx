@@ -370,6 +370,12 @@ export function ClauseEditor({
         const tabKey = event.key === 'Tab' && !event.metaKey && !event.ctrlKey && !event.altKey;
         if (tabKey && !released.current && handlers.current.onSplit && view.state.selection.empty) {
             const atStart = view.state.selection.from <= 1;
+            // (ai) Shift+Tab at the top level can't outdent: it saves and lands on this clause's options button, not
+            // somewhere further back like Publish, where one more Enter would do something big (ED-7 retest).
+            if (atStart && event.shiftKey && !canOutdentRef.current) {
+                save();
+                return true;
+            }
             if (atStart && (!event.shiftKey || canOutdentRef.current)) {
                 finished.current = true;
                 handlers.current.onRestructure(
