@@ -113,6 +113,8 @@ interface Props {
     /** (ai) The standard terms' numbered sections, which Changes can point at. */
     sections: Section[];
     locked?: boolean;
+    /** (ai) Ids of the Changes in the newest published version: removing one leaves "Change N. [Deleted]". */
+    published?: string[];
     onChange: (changes: Block[], summary: string) => void;
     onShow: (sectionId: string, from: string) => void;
 }
@@ -123,7 +125,7 @@ interface Props {
  * over the Cover Page and the standard terms. Click a Change's text to edit it in place; `{{` or `@` references a
  * section, and click away saves.
  */
-export function Changes({ changes, sections, locked = false, onChange, onShow }: Props) {
+export function Changes({ changes, sections, locked = false, published = [], onChange, onShow }: Props) {
     // (ai) A new Change being written when the page last closed comes back open (ED-17).
     const [adding, setAdding] = useState(() => storedDraft() !== null);
     // (ai) Removing a Change deletes the whole clause; it asks first, like a Cover Page field (lawyer round 4, item 9).
@@ -149,6 +151,19 @@ export function Changes({ changes, sections, locked = false, onChange, onShow }:
                 const effect = change.amends?.effect ?? 'replaces';
                 const label = `Change ${index + 1}`;
                 const from = `change-${change.id}`;
+                // (ai) A published Change since removed keeps its number, so the ones after it keep theirs (JJ).
+                if (!change.amends) {
+                    return (
+                        <div key={change.id} id={from} className="rounded-lg">
+                            <Card>
+                                <p className="text-sm">
+                                    <span className="font-semibold tabular-nums">{label}.</span>{' '}
+                                    <span className="text-ink-3">[Deleted]</span>
+                                </p>
+                            </Card>
+                        </div>
+                    );
+                }
                 return (
                     <div key={change.id} id={from} className="rounded-lg">
                         <Card>
@@ -262,16 +277,23 @@ export function Changes({ changes, sections, locked = false, onChange, onShow }:
                 onCancel={() => setRemoving(null)}
                 onConfirm={() => {
                     if (removing) {
+                        // (ai) A published Change stays as "Change N. [Deleted]"; the server keeps it that way too.
                         onChange(
-                            changes.filter((each) => each.id !== removing.id),
+                            published.includes(removing.id)
+                                ? changes.map((each) =>
+                                      each.id === removing.id ? { ...each, content: [], amends: null } : each,
+                                  )
+                                : changes.filter((each) => each.id !== removing.id),
                             `Removed ${removing.label} (${removing.section})`,
                         );
                     }
                     setRemoving(null);
                 }}
             >
-                Its text is deleted from the draft, and Section {removing?.section} applies as published again. Earlier
-                versions keep it in the history.
+                Its text is deleted from the draft, and Section {removing?.section} applies as published again.{' '}
+                {removing && published.includes(removing.id)
+                    ? `It was published, so it stays listed as "${removing.label}. [Deleted]" and later Changes keep their numbers.`
+                    : 'Earlier versions keep it in the history.'}
             </ConfirmModal>
         </div>
     );

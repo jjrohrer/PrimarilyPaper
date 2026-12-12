@@ -18,6 +18,8 @@ pub enum BlockKind {
     Field,
     /// (ai) A Change: what this agreement does differently from a section of its standard terms (`amends`).
     /// Numbered "Change 1", "Change 2"… at the top level, and wins over the Cover Page and the standard terms.
+    /// One with no `amends` and no text is a published Change since deleted: it keeps its number and reads
+    /// "Change 2. [Deleted]", so the Changes after it aren't renumbered (`changes::keep_published`).
     Change,
 }
 
@@ -271,8 +273,9 @@ fn walk<'a>(
             .amends
             .as_ref()
             .is_some_and(|amends| amends.effect != Effect::Removes);
+        let deleted = block.amends.is_none() && blank(&block.content);
         if block.kind == BlockKind::Change
-            && (depth > 1 || block.amends.is_none() || (text_needed && blank(&block.content)))
+            && (depth > 1 || (block.amends.is_none() && !deleted) || (text_needed && blank(&block.content)))
         {
             problems.push(Problem::BadChange(block.id.clone()));
         }
@@ -337,13 +340,18 @@ fn resolve(entry: &Entry, references: &HashMap<&str, Option<String>>, problems: 
         })
         .collect();
 
-    let text = spans
+    let mut text: String = spans
         .iter()
         .map(|span| match span {
             ResolvedSpan::Text { text } => text.as_str(),
             ResolvedSpan::Ref { label, .. } => label.as_str(),
         })
         .collect();
+    let mut spans = spans;
+    if is_deleted_change(entry.block) {
+        text = DELETED.to_string();
+        spans = vec![ResolvedSpan::Text { text: text.clone() }];
+    }
 
     let amends = entry.block.amends.as_ref().map(|amends| {
         let reference = match references.get(amends.target.as_str()) {
@@ -457,6 +465,14 @@ fn roman(mut ordinal: usize) -> String {
 /// the PDF), so nothing that was signed is left unseen.
 pub const CHANGES_INTRO: &str =
     "Changes. Where they conflict, these Changes control over the Cover Page and the Standard Terms.";
+/// (ai) What a deleted Change reads, after its number.
+pub const DELETED: &str = "[Deleted]";
+
+/// (ai) A published Change since deleted: kept, with no section and no text, only to hold its number.
+pub fn is_deleted_change(block: &Block) -> bool {
+    block.kind == BlockKind::Change && block.amends.is_none() && blank(&block.content)
+}
+
 const CHANGES_LEAD: &str =
     "Changes. Where they conflict, these Changes control over the Cover Page and the Standard Terms.\n\n";
 

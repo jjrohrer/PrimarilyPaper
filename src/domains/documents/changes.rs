@@ -282,3 +282,42 @@ fn longest_common(a: &[String], b: &[String]) -> Vec<String> {
     }
     common
 }
+
+/// (ai) Keeps the numbering of published Changes: a Change in the published version that `blocks` dropped comes back
+/// as a deleted Change ("Change 2. [Deleted]") in the same place, so the Changes after it keep the numbers people
+/// already read, cited and maybe signed (JJ, 2026-12-12). A Change never published just goes, and the ones after it
+/// renumber.
+pub fn keep_published(published: &[Block], mut blocks: Vec<Block>) -> Vec<Block> {
+    let mut previous: Option<&str> = None;
+    for block in published {
+        if block.kind == BlockKind::Change && !blocks.iter().any(|kept| kept.id == block.id) {
+            let at = match previous.and_then(|id| blocks.iter().position(|kept| kept.id == id)) {
+                Some(index) => index + 1,
+                // (ai) First among the Changes: just before the first Change still there, or after the Cover Page.
+                None => blocks
+                    .iter()
+                    .position(|kept| kept.kind == BlockKind::Change)
+                    .or_else(|| {
+                        blocks
+                            .iter()
+                            .rposition(|kept| matches!(kept.kind, BlockKind::Title | BlockKind::Field))
+                            .map(|index| index + 1)
+                    })
+                    .unwrap_or(0),
+            };
+            blocks.insert(
+                at,
+                Block {
+                    id: block.id.clone(),
+                    kind: BlockKind::Change,
+                    heading: None,
+                    content: Vec::new(),
+                    children: Vec::new(),
+                    amends: None,
+                },
+            );
+        }
+        previous = Some(&block.id);
+    }
+    blocks
+}

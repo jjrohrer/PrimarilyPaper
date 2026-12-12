@@ -116,6 +116,8 @@ pub struct EditorDto {
     pub version: String,
     pub content_hash: String,
     pub published: Option<String>,
+    /// (ai) Ids of the Changes in the newest published version: removing one leaves "Change N. [Deleted]".
+    pub published_changes: Vec<String>,
     pub blocks: Vec<blocks::Block>,
     /// (ai) The numbered sections, for picking what a Change points at and for reading the locked terms.
     pub sections: Vec<SectionDto>,

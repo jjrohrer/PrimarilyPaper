@@ -13,6 +13,8 @@ interface Props {
     /** (ai) The saved version's numbered sections (the standard terms never change, so their numbers hold). */
     sections: Section[];
     printout: boolean;
+    /** (ai) Ids of the Changes in the newest published version: removing one leaves "Change N. [Deleted]". */
+    publishedChanges: string[];
     onFields: (fields: Block[], summary: string) => void;
     onChanges: (changes: Block[], summary: string) => void;
 }
@@ -22,7 +24,16 @@ interface Props {
  * deal's values), the Standard Terms (used exactly as published: locked, read in a slide-over), and the Changes
  * (what this deal does differently; they win). The printout shows the same parts as one document.
  */
-export function StandardAgreement({ standard, fields, changes, sections, printout, onFields, onChanges }: Props) {
+export function StandardAgreement({
+    standard,
+    fields,
+    changes,
+    sections,
+    printout,
+    publishedChanges,
+    onFields,
+    onChanges,
+}: Props) {
     const [reading, setReading] = useState<{ from: string; at?: string } | null>(null);
     const [as, setAs] = useState<'amended' | 'published'>('amended');
     const terms = sections.filter((section) => section.kind === 'clause' || section.kind === 'paragraph');
@@ -96,6 +107,7 @@ export function StandardAgreement({ standard, fields, changes, sections, printou
                 <Changes
                     changes={changes}
                     sections={sections}
+                    published={publishedChanges}
                     onChange={onChanges}
                     onShow={(at, from) => read(from, at)}
                 />
@@ -256,10 +268,19 @@ function Printout({
                     <ol className="space-y-2">
                         {changes.map((change, index) => (
                             <li key={change.id}>
-                                <span className="font-semibold">Change {index + 1}</span> (
-                                {effectWords(change.amends!.effect as Effect)}{' '}
-                                {sectionName(terms.find((section) => section.id === change.amends!.target))}).{' '}
-                                <ChangeSpans content={change.content} sections={terms} link="jump" />
+                                {change.amends ? (
+                                    <>
+                                        <span className="font-semibold">Change {index + 1}</span> (
+                                        {effectWords(change.amends.effect as Effect)}{' '}
+                                        {sectionName(terms.find((section) => section.id === change.amends!.target))}).{' '}
+                                        <ChangeSpans content={change.content} sections={terms} link="jump" />
+                                    </>
+                                ) : (
+                                    <>
+                                        <span className="font-semibold">Change {index + 1}.</span>{' '}
+                                        <span className="text-ink-3">[Deleted]</span>
+                                    </>
+                                )}
                             </li>
                         ))}
                     </ol>

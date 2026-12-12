@@ -30,6 +30,7 @@ interface EditorProps {
     version: string;
     content_hash: string;
     published: string | null;
+    published_changes: string[];
     blocks: Block[];
     sections: Section[];
     /** (ai) The standard terms this agreement is built on (locked), or null when written from scratch. */
@@ -455,6 +456,7 @@ export default function Edit({
                             changes={changes}
                             sections={editor.sections}
                             printout={view === 'printout'}
+                            publishedChanges={editor.published_changes}
                             onFields={changeFields}
                             onChanges={changeChanges}
                         />

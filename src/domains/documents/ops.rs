@@ -71,7 +71,6 @@ pub async fn revise_with(
     blocks: Vec<Block>,
     by: AuthorshipDto,
 ) -> laravel::Result<Option<DocumentViewDto>> {
-    let new_version = compile_for_saving(&blocks, by)?;
     let Some(document) = Document::query()
         .filter(Document::id.eq(id))
         .filter(Document::team_id.eq(team_id))
@@ -80,6 +79,11 @@ pub async fn revise_with(
     else {
         return Ok(None);
     };
+    let blocks = match status::published_top_level(id).await? {
+        Some(published) => super::changes::keep_published(&published, blocks),
+        None => blocks,
+    };
+    let new_version = compile_for_saving(&blocks, by)?;
     if let Some(refusal) = locked(&document, &blocks) {
         return Err(laravel::Error::new(422, refusal));
     }

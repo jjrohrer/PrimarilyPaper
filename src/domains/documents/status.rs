@@ -283,6 +283,19 @@ fn blocks_of(version: Option<&VersionDto>) -> laravel::Result<Vec<Block>> {
     }
 }
 
+/// (ai) The newest published version's top-level blocks, which is all `changes::keep_published` needs to put back
+/// a published Change a draft dropped. None before anything is published.
+pub async fn published_top_level(id: Uuid) -> laravel::Result<Option<Vec<Block>>> {
+    let Some(published) = versioning::status::latest_published(versionable(id)).await? else {
+        return Ok(None);
+    };
+    let mut tree: Vec<Block> = serde_json::from_value(published.snapshot)?;
+    for block in &mut tree {
+        block.children.clear();
+    }
+    Ok(Some(tree))
+}
+
 /// (ai) Published versions read as "1.0", "1.1", "2.0"; drafts keep all three parts.
 fn short(number: &str) -> String {
     number.strip_suffix(".0").unwrap_or(number).to_string()
@@ -296,6 +309,14 @@ pub async fn editor(team_id: Uuid, id: Uuid) -> laravel::Result<Option<EditorDto
     };
     let blocks = blocks_at(view.version_id).await?.unwrap_or_default();
     let published = versioning::status::latest_published(versionable(id)).await?;
+    let published_changes = match &published {
+        Some(version) => serde_json::from_value::<Vec<Block>>(version.snapshot.clone())?
+            .into_iter()
+            .filter(|block| block.kind == BlockKind::Change)
+            .map(|block| block.id)
+            .collect(),
+        None => Vec::new(),
+    };
     let term_issues = term_issues(&view.sections, view.standard.is_some());
     let defined_terms = terms::defined(&view.sections);
 
@@ -306,6 +327,7 @@ pub async fn editor(team_id: Uuid, id: Uuid) -> laravel::Result<Option<EditorDto
         version: view.version,
         content_hash: view.content_hash,
         published: published.map(|version| short(&version.number)),
+        published_changes,
         blocks,
         sections: view.sections,
         standard: view.standard,
