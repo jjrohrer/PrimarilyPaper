@@ -96,6 +96,18 @@ pub struct SectionDto {
     pub spans: Vec<ResolvedSpan>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub amends: Option<AmendmentDto>,
+    /// (ai) On a section of the standard terms: the Changes that amend it ("Removed by Change 3"), shown beside it
+    /// so the body never reads as if it still applies unchanged (lawyer round 4, item 6). Not part of the text.
+    #[serde(skip_serializing_if = "Vec::is_empty", default)]
+    pub amended_by: Vec<AmendedByDto>,
+}
+
+/// (ai) One Change that amends a section, as the section shows it.
+#[derive(Clone, Debug, PartialEq, Serialize)]
+pub struct AmendedByDto {
+    pub change_id: String,
+    pub label: String,
+    pub effect: Effect,
 }
 
 #[derive(Clone, Debug)]
@@ -173,10 +185,29 @@ pub fn compile(blocks: &[Block]) -> Result<CompiledDto, Problems> {
         .map(|entry| (entry.block.id.as_str(), entry.path.as_deref().map(reference)))
         .collect();
 
-    let sections: Vec<SectionDto> = outline
+    let mut sections: Vec<SectionDto> = outline
         .iter()
         .map(|entry| resolve(entry, &references, &mut problems))
         .collect();
+    let amending: Vec<(String, AmendedByDto)> = sections
+        .iter()
+        .filter_map(|section| {
+            let amends = section.amends.as_ref()?;
+            Some((
+                amends.target.clone(),
+                AmendedByDto {
+                    change_id: section.id.clone(),
+                    label: section.label.clone()?,
+                    effect: amends.effect,
+                },
+            ))
+        })
+        .collect();
+    for (target, by) in amending {
+        if let Some(section) = sections.iter_mut().find(|section| section.id == target) {
+            section.amended_by.push(by);
+        }
+    }
 
     if !problems.is_empty() {
         return Err(Problems(problems));
@@ -343,6 +374,7 @@ fn resolve(entry: &Entry, references: &HashMap<&str, Option<String>>, problems: 
         text,
         spans,
         amends,
+        amended_by: Vec::new(),
     }
 }
 

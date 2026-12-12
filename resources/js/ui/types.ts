@@ -28,6 +28,8 @@ export interface Section {
     spans: ResolvedSpan[];
     /** (ai) On a Change: the section it changes (by id and today's number) and how. */
     amends?: { target: string; effect: 'replaces' | 'adds_to' | 'removes'; reference: string } | null;
+    /** (ai) On a section of the standard terms: the Changes that amend it, noted beside it (not part of the text). */
+    amended_by?: { change_id: string; label: string; effect: 'replaces' | 'adds_to' | 'removes' }[];
 }
 
 export type Severity = 'info' | 'concern' | 'blocker';

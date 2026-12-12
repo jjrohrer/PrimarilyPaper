@@ -362,3 +362,26 @@ async fn terms_defined_in_locked_standard_terms_cannot_be_renamed(app: Applicati
 
     Ok(())
 }
+
+#[test]
+fn a_section_a_change_amends_says_so_without_changing_its_text() {
+    // (ai) Lawyer round 4, item 6: Section 2 printed in full on the sign page though Change 1 removed it.
+    let plain = blocks::compile(&[
+        clause("pay", "Payment", "Pay in 30 days."),
+        clause("cap", "Liability", "Capped."),
+    ])
+    .unwrap();
+    let compiled = blocks::compile(&[
+        clause("pay", "Payment", "Pay in 30 days."),
+        clause("cap", "Liability", "Capped."),
+        change("c1", "cap", Effect::Removes, ""),
+    ])
+    .unwrap();
+    let cap = compiled.find("cap").unwrap();
+    assert_eq!(cap.amended_by.len(), 1);
+    assert_eq!(cap.amended_by[0].label, "Change 1");
+    assert_eq!(cap.amended_by[0].effect, Effect::Removes);
+    assert!(compiled.find("pay").unwrap().amended_by.is_empty());
+    // (ai) The note is for the page: the standard section's own text is unchanged.
+    assert_eq!(cap.text, plain.find("cap").unwrap().text);
+}

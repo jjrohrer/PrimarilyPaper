@@ -11,6 +11,28 @@ export const CHANGES_INTRO =
  * (ai) `titleLevel` is the heading level of the agreement's title on this page: 2 where the page's h1 is something
  * else, 1 on the printout where the title is the h1. Sections sit one level per depth below it (A11Y-10, A11Y-24).
  */
+/**
+ * (ai) "Removed by Change 3" beside a standard section a Change amends, linking to it, so the body never reads as if
+ * the section still applies as printed (lawyer round 4, item 6). A note on the page, not part of the agreement text.
+ */
+function AmendedBy({ section }: { section: Section }) {
+    if (!section.amended_by?.length) return null;
+    const verb = { replaces: 'Replaced by', adds_to: 'Added to by', removes: 'Removed by' };
+    return (
+        <>
+            {section.amended_by.map((by) => (
+                <a
+                    key={by.change_id}
+                    href={`#block-${by.change_id}`}
+                    className="mr-1 inline-block rounded-sm bg-warning-soft px-1.5 text-xs font-medium text-warning-ink no-underline ring-1 ring-warning-line hover:underline"
+                >
+                    {verb[by.effect]} {by.label}
+                </a>
+            ))}{' '}
+        </>
+    );
+}
+
 export function ClauseText({ section, titleLevel = 2 }: { section: Section; titleLevel?: number }) {
     if (section.kind === 'title') {
         return <h2 className="text-lg font-semibold">{section.text}</h2>;
@@ -61,6 +83,7 @@ export function ClauseText({ section, titleLevel = 2 }: { section: Section; titl
             ) : (
                 section.label && <span className="mr-1 font-semibold tabular-nums">{section.label}</span>
             )}{' '}
+            <AmendedBy section={section} />
             {section.spans.map((span, index) =>
                 span.type === 'ref' ? (
                     <SectionRef key={index} target={span.target} label={span.label} />
