@@ -79,24 +79,47 @@ export function ShareLinkPicture() {
     );
 }
 
-export function ChangePicture() {
+/** (ai) One proposed Change, as the change and layers pictures show it; the live example passes its own. */
+export interface ExampleChange {
+    other: string;
+    section: string;
+    before: string;
+    from: string;
+    to: string;
+    after: string;
+    reason: string;
+}
+
+export const DEFAULT_CHANGE: ExampleChange = {
+    other: 'Northwind Logistics',
+    section: 'Payment',
+    before: 'Customer will pay each invoice within',
+    from: '30 days',
+    to: '45 days',
+    after: 'of receipt.',
+    reason: 'our accounts payable runs monthly.',
+};
+
+export function ChangePicture({ change = DEFAULT_CHANGE }: { change?: ExampleChange }) {
     return (
         <div className="rounded-lg border border-line bg-surface p-4 text-sm shadow-raised">
-            <p className="text-xs text-ink-3">Northwind Logistics proposed a Change to Payment</p>
+            <p className="text-xs text-ink-3">
+                {change.other} proposed a Change to {change.section}
+            </p>
             <p className="mt-2 font-serif text-base">
                 <WordDiff
                     words={[
-                        { change: 'same', text: 'Customer will pay each invoice within' },
-                        { change: 'removed', text: '30 days' },
-                        { change: 'added', text: '45 days' },
-                        { change: 'same', text: 'of receipt.' },
+                        { change: 'same', text: change.before },
+                        { change: 'removed', text: change.from },
+                        { change: 'added', text: change.to },
+                        { change: 'same', text: change.after },
                     ]}
                 />
             </p>
             <div className="mt-3 flex flex-wrap items-center gap-2">
                 <FakeButton primary>Accept</FakeButton>
                 <FakeButton>Decline</FakeButton>
-                <span className="text-xs text-ink-3">Reason: our accounts payable runs monthly.</span>
+                <span className="text-xs text-ink-3">Reason: {change.reason}</span>
             </div>
         </div>
     );
@@ -202,7 +225,7 @@ export function PagesPicture() {
     );
 }
 
-export function LayersPicture() {
+export function LayersPicture({ change = DEFAULT_CHANGE }: { change?: ExampleChange }) {
     const layer = 'absolute h-24 w-4/5 rounded-md border p-3 text-xs shadow-raised';
     return (
         <div className="relative mx-auto h-48 w-full max-w-xs">
@@ -220,7 +243,7 @@ export function LayersPicture() {
                 <p className="absolute bottom-2 left-3 font-medium">Changes · these win</p>
             </div>
             <div className="absolute top-2 right-1 w-28 rotate-3 rounded-sm bg-warning-line p-2 text-xs leading-snug text-warning-ink shadow-pop">
-                <span className="font-semibold">Payment</span> 45 days, not 30.
+                <span className="font-semibold">{change.section}</span> {change.to}, not {change.from}.
             </div>
         </div>
     );
@@ -265,7 +288,7 @@ export function PrintoutSheet({ hash }: { hash: string }) {
                 ))}
             </div>
             <p className="mt-4 flex justify-between gap-3 border-t border-line-soft pt-2 font-mono text-xs text-ink-3">
-                <span className="truncate">sha256 {hash.slice(0, 32)}…</span>
+                <span className="truncate">Fingerprint {hash.slice(0, 8)}…</span>
                 <span className="shrink-0">Page 1 of 4</span>
             </p>
         </div>

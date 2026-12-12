@@ -1,6 +1,7 @@
 import { useEffect, useState, type ReactNode, type RefObject } from 'react';
 
 import { LinkButton, Select, TextButton, WordDiff } from '../ui';
+import type { ExampleChange } from './pictures';
 
 /**
  * (ai) Phase 2 of the home page (JJ, 2026-12-12; HomeV3 in the design language artifact): a live example beside
@@ -18,7 +19,7 @@ export interface Scenario {
     other: string;
     elapsed: string;
     fields: [string, string][];
-    change?: { section: string; from: string; to: string };
+    change?: ExampleChange;
     steps: { text: string; minutes: number; screen: Screen }[];
 }
 
@@ -58,7 +59,15 @@ export const SCENARIOS: Scenario[] = [
             ['Fees', '$2,000'],
             ['Governing Law', 'Delaware'],
         ],
-        change: { section: 'Pilot Period', from: '60 days', to: '90 days' },
+        change: {
+            other: OTHER,
+            section: 'Pilot Period',
+            before: 'The pilot runs for',
+            from: '60 days',
+            to: '90 days',
+            after: 'from the Effective Date.',
+            reason: 'our team needs a full quarter to evaluate.',
+        },
         steps: [
             { text: 'Choose the Pilot Agreement', minutes: 0.3, screen: 'find' },
             { text: 'Cover Page: 60-day pilot, $2,000', minutes: 2.2, screen: 'cover' },
@@ -74,18 +83,26 @@ export const SCENARIOS: Scenario[] = [
         label: 'Data Processing Agreement',
         noun: 'data processing agreement',
         slug: 'common-paper-data-processing-agreement',
-        other: `${OTHER}'s legal team`,
+        other: "Northwind's legal team",
         elapsed: 'About a week, depending on their legal team',
         fields: [
             ['Personal data', 'Contact details'],
             ['Subprocessors', 'Listed on page 3'],
             ['Data location', 'United States'],
         ],
-        change: { section: 'Breach notice', from: '72 hours', to: '48 hours' },
+        change: {
+            other: "Northwind's counsel",
+            section: 'Breach notice',
+            before: 'Processor will notify Customer of a Security Breach within',
+            from: '72 hours',
+            to: '48 hours',
+            after: 'of discovery.',
+            reason: 'our security policy requires 48 hours.',
+        },
         steps: [
             { text: 'Choose the Data Processing Agreement', minutes: 0.3, screen: 'find' },
             { text: 'Cover Page: data, subprocessors, location', minutes: 3.5, screen: 'cover' },
-            { text: `Send a link to ${OTHER}'s counsel`, minutes: 0.5, screen: 'send' },
+            { text: "Send a link to Northwind's counsel", minutes: 0.5, screen: 'send' },
             { text: 'Their counsel proposes a Change: 48 hours', minutes: 0, screen: 'change' },
             { text: 'You read it and accept', minutes: 2, screen: 'accept' },
             { text: 'Everyone signs', minutes: 0, screen: 'sign' },
@@ -104,7 +121,15 @@ export const SCENARIOS: Scenario[] = [
             ['Project', 'Booking app, phase 1'],
             ['Fee', '$18,000'],
         ],
-        change: { section: 'Payment', from: 'on delivery', to: 'in two milestones' },
+        change: {
+            other: 'Harbor Dental Group',
+            section: 'Payment',
+            before: 'Client will pay the Fee',
+            from: 'on delivery',
+            to: 'in two milestones',
+            after: 'as set out in Schedule A.',
+            reason: 'we budget by quarter.',
+        },
         steps: [
             { text: 'Paste in your consulting agreement', minutes: 2, screen: 'paste' },
             { text: 'Fill in the client and the fee', minutes: 1, screen: 'cover' },
@@ -163,21 +188,15 @@ export function LiveExample({
     const spent = Math.round(scenario.steps.slice(0, Math.max(0, step)).reduce((sum, each) => sum + each.minutes, 0));
     const current = scenario.steps[Math.min(step, scenario.steps.length - 1)];
     const next = SCENARIOS[(SCENARIOS.indexOf(scenario) + 1) % SCENARIOS.length];
-    const status =
-        step < 0
-            ? 'Scroll to follow along'
-            : step >= scenario.steps.length
-              ? 'Done'
-              : `Step ${step + 1} of ${scenario.steps.length}: ${current.text}`;
 
     return (
         <section
             aria-label="Live example"
             className="overflow-hidden rounded-lg border border-line bg-surface shadow-pop"
         >
-            <div className="px-4 py-2.5 lg:border-b lg:border-line-soft lg:py-3">
-                <p className="hidden text-xs font-medium text-ink-3 lg:block">Live example · not saved</p>
-                <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1 lg:mt-1">
+            <div className="border-b border-line-soft px-4 py-3">
+                <p className="text-xs font-medium text-ink-3">Live example · not saved</p>
+                <div className="mt-1 flex flex-wrap items-center justify-between gap-x-3 gap-y-1">
                     <Select
                         label="Example"
                         labelHidden
@@ -195,14 +214,7 @@ export function LiveExample({
                         Another example
                     </TextButton>
                 </div>
-                <p className="mt-1 hidden text-xs text-ink-3 lg:block">Rivera Software → {scenario.other}</p>
-                <p className="mt-1.5 text-sm lg:hidden">
-                    <span className="font-medium">{status}</span>
-                    <span className="text-ink-3">
-                        {' '}
-                        · your time {spent} of about {total} min
-                    </span>
-                </p>
+                <p className="mt-1 text-xs text-ink-3">Rivera Software → {scenario.other}</p>
             </div>
 
             <div
@@ -231,7 +243,7 @@ export function LiveExample({
                 </div>
             </div>
 
-            <ol className="hidden px-4 py-2.5 lg:block">
+            <ol className="px-4 py-2.5">
                 {scenario.steps.map((each, index) => {
                     const state = index < step ? 'done' : index === step ? 'current' : 'later';
                     return (
@@ -251,9 +263,10 @@ export function LiveExample({
                 })}
             </ol>
 
-            <div className="hidden justify-between gap-3 border-t border-line-soft px-4 py-2.5 text-xs text-ink-3 lg:flex">
+            <div className="flex justify-between gap-3 border-t border-line-soft px-4 py-2.5 text-xs text-ink-3">
                 <span>
-                    Your time: <b className="font-semibold text-ink tabular-nums">{spent}</b> of about {total} min
+                    Your time (estimate): <b className="font-semibold text-ink tabular-nums">{spent}</b> of about{' '}
+                    {total} min
                 </span>
                 <span className="text-right">{scenario.elapsed}</span>
             </div>
@@ -332,7 +345,7 @@ function MiniScreen({ screen, scenario }: { screen: Screen; scenario: Scenario }
             return (
                 <Mini>
                     <p className="text-ink-3">
-                        {scenario.other} proposed a Change to {change?.section}
+                        {change?.other} proposed a Change to {change?.section}
                     </p>
                     <p className="mt-1">
                         <WordDiff
@@ -367,7 +380,7 @@ function MiniScreen({ screen, scenario }: { screen: Screen; scenario: Scenario }
             return (
                 <Mini>
                     <p className="font-semibold text-success-ink">Verified: matches the signed copy</p>
-                    <p className="mt-1 font-mono break-all text-ink-3">sha256 cba5f674c4dcc45a914499c8c5837a49…</p>
+                    <p className="mt-1 font-mono text-ink-3">Fingerprint cba5f674…</p>
                     <p className="mt-1 text-ink-3">Each side keeps the same PDF, fingerprint on every page.</p>
                 </Mini>
             );

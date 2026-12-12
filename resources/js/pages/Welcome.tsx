@@ -145,7 +145,7 @@ export default function Welcome({ sample_clause, fingerprint, altered_clause, al
                     </p>
 
                     <div className="mt-14 grid gap-x-10 lg:grid-cols-[minmax(0,1fr)_22rem]">
-                        <aside className="sticky top-0 z-10 -mx-4 self-start bg-surface/95 px-4 py-2 sm:mx-0 sm:px-0 lg:col-start-2 lg:row-start-1 lg:top-6 lg:bg-transparent lg:py-0">
+                        <aside className="self-start lg:sticky lg:top-6 lg:col-start-2 lg:row-start-1">
                             <LiveExample scenario={example} step={step} onChoose={choose} />
                         </aside>
                         <div ref={track} className="min-w-0 lg:col-start-1 lg:row-start-1">
@@ -188,7 +188,7 @@ export default function Welcome({ sample_clause, fingerprint, altered_clause, al
                                 <PictureCard
                                     tag="Easy to agree"
                                     title="Changes you accept or decline"
-                                    picture={<ChangePicture />}
+                                    picture={<ChangePicture change={example.change} />}
                                 >
                                     The other side proposes Changes with reasons. Nothing changes until you accept.
                                 </PictureCard>
@@ -229,44 +229,11 @@ export default function Welcome({ sample_clause, fingerprint, altered_clause, al
                                 <PictureCard
                                     tag="Changes you can see"
                                     title="Three layers: the top one wins"
-                                    picture={<LayersPicture />}
+                                    picture={<LayersPicture change={example.change} />}
                                 >
                                     Nobody edits the standard. Changes sit on top, each pinned to a section.
                                 </PictureCard>
                             </div>
-                        </div>
-                    </div>
-                </section>
-
-                <section id="video" className="mt-20 scroll-mt-4 border-y border-line bg-paper py-20">
-                    <div className="mx-auto max-w-6xl px-4 sm:px-6">
-                        <BigHeading lead="See it from draft" accent="to signature" />
-                        <p className="mx-auto mt-3 max-w-2xl text-center text-lg text-ink-2">
-                            Two minutes, one real agreement, seen from both sides.
-                        </p>
-                        <div className="mt-10 grid items-start gap-8 lg:grid-cols-[1fr_18rem]">
-                            <div className="relative grid aspect-video place-items-center overflow-hidden rounded-lg bg-ink">
-                                <span className="absolute top-3 left-3 rounded-sm bg-surface/10 px-2 py-0.5 text-xs font-medium text-on-action">
-                                    Video coming soon
-                                </span>
-                                <span
-                                    aria-hidden
-                                    className="grid size-20 place-items-center rounded-full bg-surface shadow-modal"
-                                >
-                                    <PlayIcon />
-                                </span>
-                            </div>
-                            <ol className="border-t border-line">
-                                {CHAPTERS.map(([time, title]) => (
-                                    <li
-                                        key={time}
-                                        className="grid grid-cols-[3rem_1fr] gap-3 border-b border-line-soft py-3 text-sm"
-                                    >
-                                        <span className="font-mono text-xs leading-5 text-ink-3">{time}</span>
-                                        {title}
-                                    </li>
-                                ))}
-                            </ol>
                         </div>
                     </div>
                 </section>
@@ -413,15 +380,6 @@ const STEPS: { who: Who; title: string; text: string }[] = [
     },
 ];
 
-const CHAPTERS = [
-    ['0:00', 'Choose a standard form'],
-    ['0:20', 'Fill in the Cover Page'],
-    ['0:45', 'Send to the other side'],
-    ['1:05', 'The other side proposes a Change'],
-    ['1:30', 'Everyone signs'],
-    ['1:45', 'Verify a copy'],
-];
-
 function WhoTag({ who }: { who: Who }) {
     const [label, tone] = {
         you: ['You', 'bg-accent-soft text-accent-strong ring-accent-line'],
@@ -493,13 +451,5 @@ function Way({
             </ul>
             <div className="mt-auto pt-6">{action}</div>
         </div>
-    );
-}
-
-function PlayIcon() {
-    return (
-        <svg aria-hidden viewBox="0 0 24 24" className="ml-1 size-8 text-action" fill="currentColor">
-            <path d="M8 5.5v13l11-6.5z" />
-        </svg>
     );
 }
