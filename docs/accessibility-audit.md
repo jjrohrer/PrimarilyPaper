@@ -79,7 +79,7 @@ Severity:
 | A11Y-44 | Medium | UI bug, 4.1.3 Status Messages | Verify: while its checks run, the result shows, and is announced, as "Not found" and then "Verified with warnings" before the real verdict, "Verified". On a slow connection a screen reader speaks all three | ✅ Fixed (af81b1b) |
 | A11Y-45 | Medium | 2.4.3 Focus Order | Session warning: "Stay signed in" or Escape closes the dialog and drops focus to `body`, not back to the field you were typing in. Also "about 1 minutes" | ✅ Fixed (af81b1b) |
 | A11Y-46 | Medium | 4.1.3 Status Messages | Editor: after 60facfa, "Not saved: you're offline…" and the later "Saved · Visible to your team…" once back online are not spoken. The save-status live region is swapped for a new element when the state changes | ✅ Fixed (a75f0f9) |
-| A11Y-47 | Low | best practice (3.3.4 spirit) | Review page, "Tell them you won't proceed?" dialog: VoiceOver hears the title and the reason box, but not the warning that the review closes and unsent proposals are dropped | Open (b6def19) |
+| A11Y-47 | Low | best practice (3.3.4 spirit) | Review page, "Tell them you won't proceed?" dialog: VoiceOver hears the title and the reason box, but not the warning that the review closes and unsent proposals are dropped | ◐ Partly fixed (2e19d66): the description is in the markup, but VoiceOver with Chrome doesn't read it |
 
 ---
 
@@ -950,6 +950,18 @@ Initial focus goes to the reason box, not to "Keep reviewing" as intended: `data
 **A11Y-47 (Low):** when the dialog opens, VoiceOver says "Tell them you won't proceed? dialog with 7 items Reason for A11y Tester A (optional) edit text". It doesn't say what will happen: "A11y Tester A hears at once, and this review closes. Any proposals you haven't sent are dropped."
 
 A screen-reader user can confirm without hearing that their unsent proposals will be lost. Fix: give the dialog `aria-describedby` pointing at that paragraph. If the shared `Modal` has a description prop, use it.
+
+## Re-check of A11Y-47 and follow-ups, 2026-12-12, build `2e19d66`
+
+- **Initial focus is fixed.** The "Tell them you won't proceed?" dialog opens on "Keep reviewing", and "Remove the “Technical Support” field?" opens on Cancel. Escape returns focus to the trigger.
+- **ED-8 wording is fixed.** A Cover Page field now gets "…Cover Page fields can't link to a section, so check this number if clauses move." A small copy point: "if clauses move" now appears twice in one message. "…is typed as words, not a link. Cover Page fields can't link to a section, so check this number if clauses move." would read better.
+- **A11Y-47 is partly fixed.** Both dialogs' `aria-describedby` now resolve to their warning text: "A11y Tester A hears at once, and this review closes…" and "The terms refer to it by name…". That is the pattern the ARIA Authoring Practices give for dialogs.
+
+  But VoiceOver with Chrome doesn't speak a dialog's description when focus moves to a button inside it. It says "Tell them you won't proceed? dialog with 7 items Keep reviewing button", and then its standard hint. Tabbing to "We won't proceed" says only "We won't proceed button".
+
+  I added `aria-describedby` to that button in the browser as a test. VoiceOver then said "We won't proceed A11y Tester A hears at once, and this review closes. Any proposals you haven't sent are dropped. button": the warning is heard right before the action.
+
+  Fix: when `Modal` has a `description`, point the primary or destructive action's `aria-describedby` at it too. That covers "We won't proceed" and each `ConfirmModal`'s confirm button. Keep the dialog-level reference as well.
 
 ---
 

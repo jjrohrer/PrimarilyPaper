@@ -534,6 +534,7 @@ function Reviewing({ review }: Props) {
                         <Button
                             variant="danger"
                             disabled={sending}
+                            data-describe
                             onClick={() => {
                                 setSending(true);
                                 router.post(

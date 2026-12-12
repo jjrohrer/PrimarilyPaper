@@ -31,7 +31,7 @@ export function ConfirmModal({
                 <Button variant="secondary" onClick={onCancel} data-autofocus>
                     Cancel
                 </Button>
-                <Button variant={danger ? 'danger' : undefined} onClick={onConfirm}>
+                <Button variant={danger ? 'danger' : undefined} onClick={onConfirm} data-describe>
                     {confirm}
                 </Button>
             </div>

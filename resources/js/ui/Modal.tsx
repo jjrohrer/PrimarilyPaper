@@ -35,6 +35,14 @@ export function Modal({
         }
         if (!open && element.open) element.close();
     }, [open]);
+    // (ai) VoiceOver with Chrome doesn't read a dialog's description once focus is on a button inside, so the action
+    // marked data-describe carries it too (A11Y-47).
+    useEffect(() => {
+        if (!open || !description) return;
+        dialog.current
+            ?.querySelectorAll<HTMLElement>('[data-describe]')
+            .forEach((action) => action.setAttribute('aria-describedby', about));
+    }, [open, description, about]);
 
     return (
         <dialog
