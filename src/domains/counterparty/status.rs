@@ -223,6 +223,7 @@ pub async fn waiting_for(user: &User) -> laravel::Result<Vec<ReviewWaitingDto>> 
             .map(|user| user.name)
             .unwrap_or_default();
         waiting.push(ReviewWaitingDto {
+            advisor: invitation.advisor,
             invitation_id: invitation.id,
             document_id: invitation.document_id,
             title: invitation.title,

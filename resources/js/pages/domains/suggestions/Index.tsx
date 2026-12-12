@@ -68,9 +68,9 @@ export default function Index({ agreement, clusters, fingerprint, signed_version
             aside={<FoldedFingerprint fingerprint={fingerprint} />}
         >
             <p className="mb-6 text-sm text-ink-2">
-                Proposed changes from AI tools and{' '}
+                Proposed changes from AI tools and from{' '}
                 <Link href={`${base}/review-invitations`} className="underline">
-                    counterparty review
+                    people you asked to review
                 </Link>
                 .{' '}
                 <Link href={`${base}/reviews`} className="underline">
@@ -97,7 +97,7 @@ export default function Index({ agreement, clusters, fingerprint, signed_version
                 <div className="mb-6 space-y-4">
                     <Card title="No suggestions yet" muted>
                         <p className="text-sm text-ink-2">
-                            Proposed changes from AI tools and counterparty review appear here.
+                            Proposed changes from AI tools and from people you ask to review appear here.
                         </p>
                     </Card>
                     <AskAi title={agreement.title} task="suggest" />

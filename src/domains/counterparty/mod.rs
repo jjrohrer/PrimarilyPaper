@@ -147,6 +147,8 @@ pub struct ReviewWaitingDto {
     pub title: String,
     pub version: String,
     pub sent_by: String,
+    /// (ai) Asked as the sender's advisor: the list says "advice", not "review".
+    pub advisor: bool,
 }
 
 /// (ai) An agreement's counterparty review page: what would be sent, and every invitation so far.

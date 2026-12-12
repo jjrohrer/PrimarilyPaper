@@ -46,6 +46,7 @@ interface ToReview {
     title: string;
     version: string;
     sent_by: string;
+    advisor: boolean;
 }
 
 interface Shared {
@@ -151,7 +152,13 @@ export default function AgreementsIndex({
             )}
             {to_review.length > 0 && (
                 <div className="mb-6">
-                    <Card title="Waiting for your review">
+                    <Card
+                        title={
+                            to_review.every((each) => each.advisor)
+                                ? 'Waiting for your advice'
+                                : 'Waiting for your review'
+                        }
+                    >
                         <ul className="divide-y divide-line-soft">
                             {to_review.map((each) => (
                                 <li
@@ -174,7 +181,7 @@ export default function AgreementsIndex({
                                         href={`/review-requests/${each.invitation_id}`}
                                         variant={nowToSign.has(each.document_id) ? 'secondary' : undefined}
                                     >
-                                        Read and respond
+                                        {each.advisor ? 'Read and advise' : 'Read and respond'}
                                     </LinkButton>
                                 </li>
                             ))}
