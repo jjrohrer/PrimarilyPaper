@@ -46,7 +46,7 @@ export function ExplainerCarousel({ collapsible = true }: { collapsible?: boolea
         store(REMEMBER, next);
     };
     const step = (by: number) => go(CONCEPTS[(index + by + CONCEPTS.length) % CONCEPTS.length].key);
-    // (ai) Opening moves focus into the explainer and hiding moves it back to "How it works" (A11Y-2).
+    // (ai) Opening moves focus into the explainer and hiding moves it back to "How this works" (A11Y-2).
     const section = useRef<HTMLElement>(null);
     const opener = useRef<HTMLButtonElement>(null);
     const moved = useRef(false);
@@ -71,7 +71,7 @@ export function ExplainerCarousel({ collapsible = true }: { collapsible?: boolea
                 className="mb-6 w-full justify-start rounded-lg border border-accent-line bg-accent-soft/60 px-4 py-2.5 text-accent-strong hover:bg-accent-soft hover:text-accent-strong"
             >
                 <span aria-hidden>▸</span>
-                <span className="font-medium">How it works</span>
+                <span className="font-medium">How this works</span>
             </Button>
         );
     }
@@ -80,7 +80,7 @@ export function ExplainerCarousel({ collapsible = true }: { collapsible?: boolea
         <section
             ref={section}
             aria-roledescription="carousel"
-            aria-label="How it works"
+            aria-label="How this works"
             tabIndex={-1}
             onKeyDown={(event) => {
                 if (event.target instanceof HTMLElement && event.target.closest('[role=radiogroup]')) return;
