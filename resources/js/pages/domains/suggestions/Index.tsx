@@ -165,7 +165,11 @@ function SuggestionRow({ suggestion, action, editUrl }: { suggestion: Suggestion
                 <span className="font-medium">{suggestion.section ?? suggestion.section_id}</span>
                 {!open && (
                     <Badge tone={suggestion.status === 'accepted' ? 'info' : 'neutral'}>
-                        {suggestion.status === 'accepted' ? 'Accepted' : 'Rejected'}
+                        {suggestion.status === 'accepted'
+                            ? 'Accepted'
+                            : suggestion.status === 'superseded'
+                              ? 'Closed: another proposal for this section was accepted'
+                              : 'Rejected'}
                     </Badge>
                 )}
             </div>
@@ -185,7 +189,7 @@ function SuggestionRow({ suggestion, action, editUrl }: { suggestion: Suggestion
             )}
 
             <p className="text-sm text-ink-2">{suggestion.rationale}</p>
-            {suggestion.status === 'rejected' && suggestion.decision_reason && (
+            {(suggestion.status === 'rejected' || suggestion.status === 'superseded') && suggestion.decision_reason && (
                 <p className="border-l-2 border-line pl-3 text-sm whitespace-pre-wrap">
                     <span className="text-ink-3">Not accepted because: </span>
                     {suggestion.decision_reason}
@@ -199,8 +203,8 @@ function SuggestionRow({ suggestion, action, editUrl }: { suggestion: Suggestion
             )}
             {open && suggestion.competing.length > 0 && (
                 <p className="rounded-md bg-warning-soft px-3 py-2 text-sm text-warning-ink ring-1 ring-warning-line">
-                    Clashes with {suggestion.competing.join(' and ')}’s proposal for this section. Accepting one closes
-                    the other.
+                    Clashes with the proposal from {suggestion.competing.join(' and ')} for this section. Accepting one
+                    closes the other.
                 </p>
             )}
             {open && (
@@ -288,8 +292,8 @@ function Decide({
                             <input type="hidden" name="decision" value="accept" />
                             <p className="text-sm text-ink-2">
                                 {competing.join(' and ')} proposed something else for this section. Accepting this one
-                                closes theirs, and they&apos;ll see it wasn&apos;t accepted because another proposal was
-                                chosen.
+                                closes that proposal, and they&apos;ll see it wasn&apos;t accepted because another one
+                                was chosen.
                             </p>
                             <TextArea label="Reason for them (optional)" name="reason" rows={2} />
                             <ModalButtons

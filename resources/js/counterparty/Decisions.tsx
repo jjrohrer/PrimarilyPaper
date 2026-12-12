@@ -32,7 +32,7 @@ const badge: Record<Decision['outcome'], { tone: 'neutral' | 'info' | 'concern';
 };
 
 /** (ai) The counterparty's proposals with what was decided on each; shown to the sender and to the counterparty. */
-export function Decisions({ decisions }: { decisions: Decision[] }) {
+export function Decisions({ decisions, mine = false }: { decisions: Decision[]; mine?: boolean }) {
     return (
         <ul className="divide-y divide-line-soft rounded-md border border-line-soft text-sm">
             {decisions.map((decision, index) => (
@@ -53,7 +53,12 @@ export function Decisions({ decisions }: { decisions: Decision[] }) {
                             {decision.published_text}
                         </p>
                     )}
-                    {decision.reason && <p className="text-ink-2">Reason: {decision.reason}</p>}
+                    {/* (ai) "Your reason" on their own page, so it isn't confused with the answer below it. */}
+                    {decision.reason && (
+                        <p className="text-ink-2">
+                            {mine ? 'Your reason' : 'Their reason'}: {decision.reason}
+                        </p>
+                    )}
                     {decision.answer && (
                         <p className="border-l-2 border-line pl-3 whitespace-pre-wrap">
                             <span className="text-ink-3">Not accepted because: </span>

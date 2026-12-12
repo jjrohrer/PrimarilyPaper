@@ -84,7 +84,7 @@ export default function Sign({ signing }: Props) {
                             {signing.since_review.decisions.length > 0 && (
                                 <div>
                                     <p className="mb-2 font-medium">What {sent_by} decided about your proposals</p>
-                                    <Decisions decisions={signing.since_review.decisions} />
+                                    <Decisions decisions={signing.since_review.decisions} mine />
                                 </div>
                             )}
                             <p className="text-ink-2">

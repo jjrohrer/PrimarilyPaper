@@ -240,7 +240,7 @@ function Reviewing({ review }: Props) {
             {(decisions.length > 0 || review.notes.length > 0) && (
                 <div className="mb-6">
                     <Card title={`What ${sent_by} decided about your proposals`}>
-                        <Decisions decisions={decisions} />
+                        <Decisions decisions={decisions} mine />
                         {review.notes.length > 0 && (
                             <ul className="mt-3 space-y-2 border-t border-line-soft pt-3 text-sm">
                                 {review.notes.map((note, index) => (

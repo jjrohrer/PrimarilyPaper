@@ -50,6 +50,8 @@ impl ReviewInvitation {
             return format!("{} (your advisor)", self.name);
         }
         match &self.organization {
+            // (ai) "Alex Kim, Umbrella Corp. (outside counsel)" rather than brackets inside brackets.
+            Some(organization) if organization.contains('(') => format!("{}, {organization}", self.name),
             Some(organization) => format!("{} ({organization})", self.name),
             None => self.name.clone(),
         }
