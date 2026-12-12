@@ -78,7 +78,7 @@ Severity:
 | A11Y-43 | Medium | 2.4.3 Focus Order, 2.1.1 Keyboard | Fingerprint badge: Tab from the badge moves to "Verify a copy" inside its panel, the panel closes on blur, and focus drops to `body`. The link can't be reached by keyboard. Every page with a badge | ✅ Fixed (e250817) |
 | A11Y-44 | Medium | UI bug, 4.1.3 Status Messages | Verify: while its checks run, the result shows, and is announced, as "Not found" and then "Verified with warnings" before the real verdict, "Verified". On a slow connection a screen reader speaks all three | ✅ Fixed (af81b1b) |
 | A11Y-45 | Medium | 2.4.3 Focus Order | Session warning: "Stay signed in" or Escape closes the dialog and drops focus to `body`, not back to the field you were typing in. Also "about 1 minutes" | ✅ Fixed (af81b1b) |
-| A11Y-46 | Medium | 4.1.3 Status Messages | Editor: after 60facfa, "Not saved: you're offline…" and the later "Saved · Visible to your team…" once back online are not spoken. The save-status live region is swapped for a new element when the state changes | Open (60facfa) |
+| A11Y-46 | Medium | 4.1.3 Status Messages | Editor: after 60facfa, "Not saved: you're offline…" and the later "Saved · Visible to your team…" once back online are not spoken. The save-status live region is swapped for a new element when the state changes | ✅ Fixed (a75f0f9) |
 
 ---
 
@@ -909,6 +909,16 @@ Fix: render one `role="status"` element (`sr-only`) that stays mounted for the l
 - otherwise: empty.
 
 Keep the visible line `aria-hidden`, in both the offline and online states.
+
+## Re-check of A11Y-46, 2026-12-12, build `a75f0f9`
+
+**A11Y-46 is fixed.** Two runs with VoiceOver and Chrome: go offline, type in Change 1, press Enter, then reconnect.
+- Offline, VoiceOver said "Not saved: you're offline or the server didn't answer. Keep this tab open; it saves when the connection is back."
+- Back online, it said "Saved · Visible to your team until published".
+
+The `role="status"` region now stays on the page and only its text changes. Typing pauses are still not announced. Change 1 was restored afterwards.
+
+**Open now: A11Y-38 (the PDFs).** "Not linked" (ED-8, 182031e) was not checked in this pass.
 
 ---
 
