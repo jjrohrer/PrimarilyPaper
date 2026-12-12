@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 
-import { Button, SegmentedControl, ToolButton } from '../ui';
+import { Button, SegmentedControl } from '../ui';
 import { CONCEPTS } from './concepts';
 
 const REMEMBER = 'explainer:concept';
@@ -46,14 +46,12 @@ export function ExplainerCarousel({ collapsible = true }: { collapsible?: boolea
         store(REMEMBER, next);
     };
     const step = (by: number) => go(CONCEPTS[(index + by + CONCEPTS.length) % CONCEPTS.length].key);
-    // (ai) Opening moves focus into the explainer and hiding moves it back to "How this works" (A11Y-2).
+    // (ai) Opening moves focus into the explainer (A11Y-2); closing leaves it on the title row that closed it.
     const section = useRef<HTMLElement>(null);
-    const opener = useRef<HTMLButtonElement>(null);
     const moved = useRef(false);
     useEffect(() => {
         if (!moved.current) return;
         if (open) section.current?.focus();
-        else opener.current?.focus();
     }, [open]);
     const fold = (next: boolean) => {
         moved.current = true;
@@ -61,91 +59,91 @@ export function ExplainerCarousel({ collapsible = true }: { collapsible?: boolea
         store(COLLAPSED, next ? '0' : '1');
     };
 
-    if (!open) {
-        return (
-            <Button
-                ref={opener}
-                variant="quiet"
-                aria-expanded={false}
-                onClick={() => fold(true)}
-                className="mb-6 w-full justify-start rounded-lg border border-accent-line bg-accent-soft/60 px-4 py-2.5 text-accent-strong hover:bg-accent-soft hover:text-accent-strong"
-            >
-                <span aria-hidden>▸</span>
-                <span className="font-medium">How this works</span>
-            </Button>
-        );
-    }
+    // (ai) JJ: a disclosure keeps its title when opened, so the same row reads "How does this work?" open or closed
+    // and is the toggle; only ▸/▾ flips.
+    const toggle = collapsible && (
+        <Button
+            variant="quiet"
+            aria-expanded={open}
+            aria-controls="explainer-carousel"
+            onClick={() => fold(!open)}
+            className={`w-full justify-start rounded-lg border border-accent-line bg-accent-soft/60 px-4 py-2.5 text-accent-strong hover:bg-accent-soft hover:text-accent-strong ${open ? 'rounded-b-none border-b-0' : ''}`}
+        >
+            <span aria-hidden>{open ? '▾' : '▸'}</span>
+            <span className="font-medium">How does this work?</span>
+        </Button>
+    );
+
+    // (ai) The same wrapper either way, so the title row stays mounted and keeps focus when it closes the explainer.
+    if (!open) return <div className="mb-6">{toggle}</div>;
 
     return (
-        <section
-            ref={section}
-            aria-roledescription="carousel"
-            aria-label="How this works"
-            tabIndex={-1}
-            onKeyDown={(event) => {
-                if (event.target instanceof HTMLElement && event.target.closest('[role=radiogroup]')) return;
-                if (event.key === 'ArrowRight') step(1);
-                if (event.key === 'ArrowLeft') step(-1);
-            }}
-            className="mb-8 rounded-lg border border-accent-line bg-accent-soft/40 outline-none"
-        >
-            <header className="flex flex-wrap items-start justify-between gap-3 px-5 pt-4">
-                <div className="min-w-0">
+        <div className="mb-8">
+            {toggle}
+            <section
+                ref={section}
+                id="explainer-carousel"
+                aria-roledescription="carousel"
+                aria-label="How does this work?"
+                tabIndex={-1}
+                onKeyDown={(event) => {
+                    if (event.target instanceof HTMLElement && event.target.closest('[role=radiogroup]')) return;
+                    if (event.key === 'ArrowRight') step(1);
+                    if (event.key === 'ArrowLeft') step(-1);
+                }}
+                className={`border border-accent-line bg-accent-soft/40 outline-none ${collapsible ? 'rounded-b-lg' : 'rounded-lg'}`}
+            >
+                <header className="px-5 pt-4">
                     <h2 className="text-base font-semibold text-ink">How agreements on standard terms work</h2>
                     <p className="mt-0.5 max-w-2xl text-sm text-ink-2">
                         You don&apos;t edit the standard contract. You fill in a <strong>Cover Page</strong> and list
                         your <strong>Changes</strong>, which win, so the other side only reads what&apos;s new.
                     </p>
-                </div>
-                {collapsible && (
-                    <ToolButton onClick={() => fold(false)} className="px-2 py-1 hover:bg-surface">
-                        Hide
-                    </ToolButton>
-                )}
-            </header>
+                </header>
 
-            <div className="flex flex-wrap items-center gap-3 px-5 pt-4">
-                <span className="text-xs font-medium text-ink-3">Picture it as</span>
-                <div className="max-w-full overflow-x-auto">
-                    <SegmentedControl
-                        label="Picture it as"
-                        options={CONCEPTS.map((each) => ({ value: each.key, label: each.label }))}
-                        value={key}
-                        onChange={go}
-                    />
-                </div>
-            </div>
-
-            <div className="mx-5 my-4 rounded-lg bg-surface ring-1 ring-accent-line">
-                <div className="px-5 pt-4" aria-live="polite">
-                    <p className="font-semibold">{concept.title}</p>
-                    <p className="mt-0.5 text-sm text-ink-2">{concept.caption}</p>
-                </div>
-                <div
-                    key={concept.key}
-                    className="explainer-slide flex items-center overflow-hidden px-5 py-6 md:min-h-[30rem] [&>*]:w-full"
-                >
-                    <concept.Picture />
-                </div>
-            </div>
-
-            <footer className="flex items-center justify-between gap-3 px-5 pb-4 text-sm">
-                <Button variant="quiet" onClick={() => step(-1)}>
-                    ‹ {CONCEPTS[(index - 1 + CONCEPTS.length) % CONCEPTS.length].label}
-                </Button>
-                <span className="flex items-center gap-1.5" aria-label={`${index + 1} of ${CONCEPTS.length}`}>
-                    {CONCEPTS.map((each) => (
-                        <span
-                            key={each.key}
-                            aria-hidden
-                            className={`size-1.5 rounded-full ${each.key === key ? 'bg-accent' : 'bg-accent-line'}`}
+                <div className="flex flex-wrap items-center gap-3 px-5 pt-4">
+                    <span className="text-xs font-medium text-ink-3">Picture it as</span>
+                    <div className="max-w-full overflow-x-auto">
+                        <SegmentedControl
+                            label="Picture it as"
+                            options={CONCEPTS.map((each) => ({ value: each.key, label: each.label }))}
+                            value={key}
+                            onChange={go}
                         />
-                    ))}
-                </span>
-                <Button variant="quiet" onClick={() => step(1)}>
-                    {CONCEPTS[(index + 1) % CONCEPTS.length].label} ›
-                </Button>
-            </footer>
-        </section>
+                    </div>
+                </div>
+
+                <div className="mx-5 my-4 rounded-lg bg-surface ring-1 ring-accent-line">
+                    <div className="px-5 pt-4" aria-live="polite">
+                        <p className="font-semibold">{concept.title}</p>
+                        <p className="mt-0.5 text-sm text-ink-2">{concept.caption}</p>
+                    </div>
+                    <div
+                        key={concept.key}
+                        className="explainer-slide flex items-center overflow-hidden px-5 py-6 md:min-h-[30rem] [&>*]:w-full"
+                    >
+                        <concept.Picture />
+                    </div>
+                </div>
+
+                <footer className="flex items-center justify-between gap-3 px-5 pb-4 text-sm">
+                    <Button variant="quiet" onClick={() => step(-1)}>
+                        ‹ {CONCEPTS[(index - 1 + CONCEPTS.length) % CONCEPTS.length].label}
+                    </Button>
+                    <span className="flex items-center gap-1.5" aria-label={`${index + 1} of ${CONCEPTS.length}`}>
+                        {CONCEPTS.map((each) => (
+                            <span
+                                key={each.key}
+                                aria-hidden
+                                className={`size-1.5 rounded-full ${each.key === key ? 'bg-accent' : 'bg-accent-line'}`}
+                            />
+                        ))}
+                    </span>
+                    <Button variant="quiet" onClick={() => step(1)}>
+                        {CONCEPTS[(index + 1) % CONCEPTS.length].label} ›
+                    </Button>
+                </footer>
+            </section>
+        </div>
     );
 }
