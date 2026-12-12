@@ -56,7 +56,7 @@ interface Props {
     onLeave?: (direction: 'up' | 'down', spans: Span[], heading: string | null) => void;
     /** (ai) Enter: the text before the cursor stays, the text after it starts a new clause (empty at the end). */
     onSplit?: (before: Span[], after: Span[], heading: string | null) => void;
-    /** (ai) Whether Shift+Tab at the start can outdent (the clause is a sub-clause); else Shift+Tab moves focus. */
+    /** (ai) Whether Shift+Tab in the first word can outdent (the clause is a sub-clause); else Shift+Tab moves focus. */
     canOutdent?: boolean;
     /** (ai) A paste of several paragraphs: the text before the caret, after it, the heading, and the new clauses. */
     onPasteClauses?: (
@@ -186,7 +186,7 @@ export function ClauseEditor({
             attributes: {
                 class: 'outline-none',
                 'aria-label': 'Clause text',
-                ...(onSplit ? { 'aria-description': 'Tab at the start indents. Esc, then Tab, to leave.' } : {}),
+                ...(onSplit ? { 'aria-description': 'Tab in the first word indents. Esc, then Tab, to leave.' } : {}),
             },
             handleKeyDown: (view, event) => keyDown(event, view),
             handlePaste: (view, event) => {
@@ -365,11 +365,12 @@ export function ClauseEditor({
 
     function keyDown(event: KeyboardEvent, view: EditorView): boolean {
         const state = live.current;
-        // (ai) Tab at the very start of a clause indents it, Shift+Tab outdents a sub-clause, as in Word (ED-7). Anywhere
-        // else, or right after Esc, Tab moves focus on as usual, so there's always a way out (accessibility review).
+        // (ai) Tab before the first space of a clause indents it, Shift+Tab outdents a sub-clause, as in Notion (ED-7,
+        // ED-20). After the first space, or right after Esc, Tab moves focus on as usual, so there's always a way out
+        // (accessibility review).
         const tabKey = event.key === 'Tab' && !event.metaKey && !event.ctrlKey && !event.altKey;
         if (tabKey && !released.current && handlers.current.onSplit && view.state.selection.empty) {
-            const atStart = view.state.selection.from <= 1;
+            const atStart = !/\s/.test(view.state.doc.textBetween(0, view.state.selection.from, '\n', '\n'));
             // (ai) Shift+Tab at the top level can't outdent: it saves and lands on this clause's options button, not
             // somewhere further back like Publish, where one more Enter would do something big (ED-7 retest).
             if (atStart && event.shiftKey && !canOutdentRef.current) {
@@ -599,7 +600,7 @@ export function ClauseEditor({
                     {armed
                         ? 'Press Esc again to discard changes · Tab keeps them and moves on'
                         : onSplit
-                          ? 'Enter adds a clause · Tab at the start indents · Esc, then Tab, to leave'
+                          ? 'Enter adds a clause · Tab in the first word indents · Esc, then Tab, to leave'
                           : 'Click away or Enter saves'}
                 </span>
                 {changes > 0 && (
