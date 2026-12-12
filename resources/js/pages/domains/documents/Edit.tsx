@@ -227,6 +227,42 @@ export default function Edit({
     // (ai) Changes this browser kept because the server never got them (the page was reloaded while offline): saved
     // now when the agreement hasn't changed since, else reported rather than overwriting newer work.
     const [restoredLocal, setRestoredLocal] = useState<'saved' | 'stale' | null>(null);
+    // (ai) "Rename everywhere" is one server step, outside the editor's own undo, so it gets its own: a button, and
+    // ⌘Z while nothing else is open, both restoring the draft from before the rename (ED-15).
+    const [renamedFrom, setRenamedFrom] = useState<string | null>(null);
+    const undoRename = () => {
+        const from = renamedFrom;
+        if (!from) return;
+        setRenamedFrom(null);
+        router.post(
+            `/agreements/${editor.id}/restores`,
+            { base_version_id: base.current, from_version_id: from },
+            {
+                preserveScroll: true,
+                onSuccess: (page) => {
+                    const saved = page.props.editor as EditorProps;
+                    base.current = saved.version_id;
+                    rebuild(saved);
+                    setState({ kind: 'saved', version: saved.version });
+                },
+            },
+        );
+    };
+    const undoRenameRef = useRef(undoRename);
+    undoRenameRef.current = undoRename;
+    useEffect(() => {
+        if (!renamedFrom) return;
+        const onKey = (event: KeyboardEvent) => {
+            const target = event.target as HTMLElement | null;
+            if (target?.closest('input, textarea, select, [contenteditable="true"]')) return;
+            if (event.key.toLowerCase() === 'z' && (event.metaKey || event.ctrlKey) && !event.shiftKey) {
+                event.preventDefault();
+                undoRenameRef.current();
+            }
+        };
+        document.addEventListener('keydown', onKey);
+        return () => document.removeEventListener('keydown', onKey);
+    }, [renamedFrom]);
     useEffect(() => {
         let draft: { base: string; blocks: Block[]; summaries: string[] } | null = null;
         let typed: { base: string; blockId: string; edit: WorkingEdit } | null = null;
@@ -321,6 +357,23 @@ export default function Edit({
                     </div>
                 }
             >
+                {renamedFrom && (
+                    <div className="mb-4">
+                        <Callout tone="success" title="Renamed everywhere">
+                            <div className="flex flex-wrap items-center justify-between gap-3">
+                                <span>The definition and every use were renamed, as one draft. ⌘Z also undoes it.</span>
+                                <span className="flex gap-2">
+                                    <Button variant="secondary" onClick={undoRename}>
+                                        Undo rename
+                                    </Button>
+                                    <Button variant="quiet" onClick={() => setRenamedFrom(null)}>
+                                        Dismiss
+                                    </Button>
+                                </span>
+                            </div>
+                        </Callout>
+                    </div>
+                )}
                 {restoredLocal && (
                     <p
                         className={`mb-4 rounded-md px-4 py-3 text-sm ring-1 ${restoredLocal === 'saved' ? 'bg-success-soft text-success-ink ring-success-line' : 'bg-warning-soft text-warning-ink ring-warning-line'}`}
@@ -439,6 +492,9 @@ export default function Edit({
                                       ready: state.kind !== 'saving',
                                       onRenamed: (page) => {
                                           const saved = page.props.editor as EditorProps;
+                                          // (ai) The version the rename started from (the form sent it), not
+                                          // base.current, which the new page props may already have moved on.
+                                          setRenamedFrom(editor.version_id);
                                           base.current = saved.version_id;
                                           rebuild(saved);
                                           setState({ kind: 'saved', version: saved.version });
