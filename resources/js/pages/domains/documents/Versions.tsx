@@ -84,7 +84,7 @@ export default function Versions({ publications, signed_version, blank_fields }:
                         <div className="flex flex-wrap items-center gap-3">
                             <LinkButton href={`/agreements/${id}/signatures`}>Send for signature</LinkButton>
                             <LinkButton href={`/agreements/${id}/review-invitations`} variant="secondary">
-                                Request counterparty review
+                                Request review
                             </LinkButton>
                         </div>
                     </Card>
@@ -114,7 +114,7 @@ export default function Versions({ publications, signed_version, blank_fields }:
                     )}
                     {published.length === 0 ? (
                         <p className="mb-3 text-sm text-ink-2">
-                            Once published, version 1.0 can be sent for signature or counterparty review.
+                            Once published, version 1.0 can be sent for signature or review.
                         </p>
                     ) : (
                         <>

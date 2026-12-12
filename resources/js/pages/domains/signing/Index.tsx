@@ -118,7 +118,7 @@ export default function Index({ signing, me }: Props) {
                             {' '}
                             ·{' '}
                             <Link href={`/agreements/${id}/review-invitations`} className="underline">
-                                Request counterparty review
+                                Request review
                             </Link>
                         </>
                     )}

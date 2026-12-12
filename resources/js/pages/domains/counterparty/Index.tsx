@@ -49,10 +49,12 @@ export default function Index({ review }: Props) {
     const [advisor, setAdvisor] = useState(false);
 
     return (
-        <Page eyebrow="Counterparty review" title={title}>
+        <Page eyebrow="Review" title={title}>
             <p className="mb-6 max-w-2xl text-sm text-ink-2">
-                The counterparty can propose changes without creating an account. Your advisor signs in and sees only
-                this agreement. Proposals appear under{' '}
+                {advisor
+                    ? 'Your advisor signs in and sees only this agreement.'
+                    : 'The counterparty can propose changes without creating an account.'}{' '}
+                Proposals appear under{' '}
                 <Link href={`/agreements/${id}/suggestions`} className="underline">
                     Suggestions
                 </Link>
@@ -87,7 +89,7 @@ export default function Index({ review }: Props) {
                                                 name="reviewer_kind"
                                                 checked={!advisor}
                                                 onChange={() => setAdvisor(false)}
-                                                title="The other side"
+                                                title="Counterparty"
                                                 hint="Proposes changes or says it's ready to sign. No account needed."
                                             />
                                             <RadioCard
@@ -198,7 +200,8 @@ function InvitationRow({
                 {invitation.update_sent_at && ` · update sent ${when(invitation.update_sent_at)}`}
                 {invitation.reminded_at &&
                     ` · reminded ${when(invitation.reminded_at)}${invitation.reminders > 1 ? ` (${invitation.reminders} reminders)` : ''}`}
-                {invitation.withdrawn_at && ` · withdrawn ${when(invitation.withdrawn_at)}`}
+                {invitation.withdrawn_at &&
+                    ` · ${invitation.advisor ? 'removed' : 'withdrawn'} ${when(invitation.withdrawn_at)}`}
             </p>
             {invitation.response && <p className="border-l-2 border-line pl-3 text-ink-2">{invitation.response}</p>}
             {invitation.decisions.length > 0 && (
@@ -220,7 +223,7 @@ function InvitationRow({
 }
 
 function Status({ invitation }: { invitation: Invitation }) {
-    if (invitation.withdrawn_at) return <Badge>Withdrawn</Badge>;
+    if (invitation.withdrawn_at) return <Badge>{invitation.advisor ? 'Removed' : 'Withdrawn'}</Badge>;
     if (invitation.responded_at && invitation.proposals > 0) {
         return (
             <Badge tone="concern">

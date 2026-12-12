@@ -583,15 +583,15 @@ async fn send_reminder(invitation: &ReviewInvitation) -> laravel::Result<()> {
 }
 
 /// (ai) Withdraws an invitation: their link then only says it was withdrawn, and they're told by email. Proposals
-/// they already sent stay on the Suggestions page to decide on. Returns their name. None when the invitation isn't
-/// this agreement's.
+/// they already sent stay on the Suggestions page to decide on. Returns their name and whether they were an advisor.
+/// None when the invitation isn't this agreement's.
 pub async fn withdraw(
     team_id: Uuid,
     document_id: Uuid,
     invitation_id: Uuid,
     sender: &User,
     note: Option<&str>,
-) -> laravel::Result<Option<Result<String, WithdrawRefusal>>> {
+) -> laravel::Result<Option<Result<(String, bool), WithdrawRefusal>>> {
     let Some(invitation) = of_agreement(team_id, document_id, invitation_id).await? else {
         return Ok(None);
     };
@@ -620,7 +620,7 @@ pub async fn withdraw(
         })
         .await?;
 
-    Ok(Some(Ok(invitation.name)))
+    Ok(Some(Ok((invitation.name, invitation.advisor))))
 }
 
 /// (ai) A new account, at sign-up: any review request already waiting for its email (unanswered, not withdrawn)

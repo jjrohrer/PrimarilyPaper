@@ -170,7 +170,10 @@ async fn an_advisor_suggests_changes_without_being_asked_to_sign_and_sees_only_t
         .from(&page)
         .form([("note", "")])
         .await
-        .assert_redirect();
+        .assert_session_has(
+            "status",
+            "Removed. Dana Lee can no longer open this agreement, and they've been told.",
+        );
     app.get(&path)
         .acting_as(&dana)
         .await
