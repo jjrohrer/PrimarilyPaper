@@ -83,10 +83,10 @@ Severity:
 | A11Y-48 | Medium | 4.1.3 Status Messages, 2.1.2 condition | Editor, Tab to indent (ED-7): after an indent or outdent the clause reopens with the caret at the end. VoiceOver re-reads it and never speaks "Indented…" or "Outdented…", and a second Tab or a Shift+Tab then leaves the clause instead of indenting or outdenting | ✅ Fixed (9d4fa5f) |
 | A11Y-49 | Medium | 2.4.3 Focus Order | Editor: closing a clause (Esc with no changes, or ⌘Enter) leaves focus on `body`. VoiceOver says only the page title, and the user's place is lost | ✅ Fixed (9d4fa5f) |
 | A11Y-50 | Low | 2.4.6 Headings and Labels | Editor: each section's version-history button is named "history", so a list of them is all "history" | ✅ Fixed (9d4fa5f) |
-| A11Y-51 | Medium | 2.4.3 Focus Order, 4.1.3 Status Messages | Signer page: after Sign (or Decline), focus drops to `body` and "You signed as …" isn't announced | Open |
-| A11Y-52 | Medium | 1.4.10 Reflow | Home page: the h1 word "Human-understandable." is 331px wide, so the page scrolls sideways at 320px | Open |
-| A11Y-53 | Low | 2.4.2, 1.3.1 | `/admin/ui`: the AuthCard sample sets the tab title to "Sign in" and adds a second `<main>` | Open |
-| A11Y-54 | Low | best practice | `/admin/users` at phone width: Access and the row buttons start off screen with no cue; emails cut mid-word | Open |
+| A11Y-51 | Medium | 2.4.3 Focus Order, 4.1.3 Status Messages | Signer page: after Sign (or Decline), focus drops to `body` and "You signed as …" isn't announced | ✅ Fixed (7a22f31) |
+| A11Y-52 | Medium | 1.4.10 Reflow | Home page: the h1 word "Human-understandable." is 331px wide, so the page scrolls sideways at 320px | ✅ Fixed (35cd77e) |
+| A11Y-53 | Low | 2.4.2, 1.3.1 | `/admin/ui`: the AuthCard sample sets the tab title to "Sign in" and adds a second `<main>` | ✅ Fixed (7a22f31) |
+| A11Y-54 | Low | best practice | `/admin/users` at phone width: Access and the row buttons start off screen with no cue; emails cut mid-word | ✅ Fixed (7a22f31) |
 
 ---
 
@@ -1172,6 +1172,24 @@ The header puts explainer illustrations out of scope. These came up while checki
 - **Carousel UI:**
   - The "1 of 5" position dots use `aria-label` on a plain `span`, which screen readers ignore. The selected radio already says which picture is showing, so nothing is lost.
   - "Layers" says "Hover to pull the layers apart". Keyboard focus also works, but the words mention only the mouse.
+
+## Re-check of A11Y-51 to 54 and the PDF headings, 2026-12-12, build `7a22f31`
+
+- **A11Y-51 (7a22f31):** fixed.
+  - **Sign:** A signed "Focustest – NDA" with VoiceOver running. After Enter on Sign, focus is on the outcome paragraph. VoiceOver reads "You signed as “A11y Tester A” on Dec 12, 2026, 12:22 PM. You will receive the signed copy by email once all parties have signed." The next Tab goes on to the content after it.
+  - **Decline:** B declined the same agreement by keyboard. Opening the decline form focuses the reason field. After "Decline to sign", focus is on "You declined to sign. The sender has been told."
+- **A11Y-52 (35cd77e):** fixed. The headline wraps to fit, so the home page has no sideways scroll on iPhone SE, iPhone 15 Pro Max or Pixel 7, in portrait or landscape, in WebKit and Chromium, nor in a 320px desktop window.
+- **A11Y-53 (7a22f31):** fixed. `/admin/ui`'s tab title is "Design language · Admin", it has one h1, and the three landmark errors are gone. (The swatch-label contrast is still there, and still not counted.)
+- **A11Y-54 (7a22f31):** fixed. At 320px every row of `/admin/users` fits: name, email (wrapped), badges, and "Make admin"/"Disable" stacked on the right. There's no sideways overflow, and 0 of 18 buttons are off screen.
+- **PDF section headings (4acbfd8):** veraPDF PDF/UA-1 still passes on all seven PDF kinds, downloaded fresh. Headings now nest:
+  - H1 title;
+  - H2 Cover Page, Standard Terms and About;
+  - H3 numbered sections (for example "1. Service");
+  - H4 subsections (for example "1.1 Access and Use").
+
+  Tag order still follows page order. Text extraction still reads "1.1 Access and Use. During the Subscription Period…" as one line. Bookmarks stop at the top-level sections, as intended.
+
+**All 54 findings are now fixed.**
 
 ---
 
