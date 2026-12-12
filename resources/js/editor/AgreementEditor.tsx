@@ -922,6 +922,13 @@ function BlockText({
     );
 }
 
+/** (ai) "Shoot Day" for "Shoot Days", "Party" for "Parties"; null for a term that isn't plural. */
+export function singularOf(term: string): string | null {
+    if (term.endsWith('ies')) return `${term.slice(0, -3)}y`;
+    if (term.endsWith('s') && !term.endsWith('ss')) return term.slice(0, -1);
+    return null;
+}
+
 /** (ai) Plain text with every use of a defined term shown as a DefinedTerm that opens its definition. */
 function TermText({
     text,
@@ -934,7 +941,14 @@ function TermText({
     open: string | null;
     onTerm: (term: string) => void;
 }) {
-    const names = Object.keys(terms).sort((a, b) => b.length - a.length);
+    // (ai) A plural term used in the singular ("a Shoot Day" for "Shoot Days") is that term too (ED-12).
+    const alias = new Map<string, string>();
+    for (const name of Object.keys(terms)) {
+        alias.set(name, name);
+        const one = singularOf(name);
+        if (one && !alias.has(one)) alias.set(one, name);
+    }
+    const names = [...alias.keys()].sort((a, b) => b.length - a.length);
     if (names.length === 0) return <>{text}</>;
 
     const pattern = new RegExp(`(?<!")\\b(${names.map(escape).join('|')})\\b(?!")`, 'g');
@@ -944,7 +958,11 @@ function TermText({
         <>
             {parts.map((part, index) =>
                 index % 2 === 1 ? (
-                    <DefinedTerm key={index} open={open === part} onClick={() => onTerm(part)}>
+                    <DefinedTerm
+                        key={index}
+                        open={open === (alias.get(part) ?? part)}
+                        onClick={() => onTerm(alias.get(part) ?? part)}
+                    >
                         {part}
                     </DefinedTerm>
                 ) : (

@@ -140,7 +140,8 @@ pub fn check(sections: &[SectionDto]) -> Vec<TermIssueDto> {
         if sections[index].kind == BlockKind::Field {
             continue;
         }
-        let uses = use_pattern(term).find_iter(&everything).count();
+        let all: Vec<&str> = defined.keys().map(String::as_str).collect();
+        let uses = count_uses(term, &everything, &all);
         if uses <= definitions.get(term).copied().unwrap_or(0) {
             let (section_id, reference) = where_is(index);
             issues.push(TermIssueDto {
@@ -210,9 +211,14 @@ pub fn check(sections: &[SectionDto]) -> Vec<TermIssueDto> {
         }
     }
     let mut undefined: BTreeMap<String, (usize, usize)> = candidates
-        .into_iter()
+        .iter()
         .filter(|(_, (_, _, determined, places))| *determined || places.len() > 1)
-        .map(|(phrase, (index, count, _, _))| (phrase, (index, count)))
+        .map(|(phrase, (index, count, _, _))| (phrase.clone(), (*index, *count)))
+        .collect();
+    // (ai) How many sections a phrase appears in, so the message doesn't pin every use on the first (ED-12).
+    let spread: BTreeMap<String, usize> = candidates
+        .into_iter()
+        .map(|(phrase, (_, _, _, places))| (phrase, places.len()))
         .collect();
     // (ai) Single words slip past the Title Case rule (sentences start with capitals), but in text people write
     // themselves, a Change, "the Employee" or "the Company" reads as a defined term. Flag it unless something defines
@@ -249,16 +255,26 @@ pub fn check(sections: &[SectionDto]) -> Vec<TermIssueDto> {
     }
     for (term, (index, count)) in undefined {
         let (section_id, reference) = where_is(index);
+        let places = spread.get(&term).copied().unwrap_or(1);
         let times = if count > 1 {
             format!(" ({count} times)")
         } else {
             String::new()
         };
+        let place_words = if places > 1 {
+            format!(
+                "{} and {} other section{}",
+                at(&reference),
+                places - 1,
+                if places == 2 { "" } else { "s" }
+            )
+        } else {
+            at(&reference)
+        };
         issues.push(TermIssueDto {
             kind: TermIssueKind::Undefined,
             message: format!(
-                "\"{term}\" reads like a defined term{}{times} but isn't defined in this agreement. Define it, or ignore this if it's a name.",
-                at(&reference)
+                "\"{term}\" reads like a defined term{place_words}{times} but isn't defined in this agreement. Define it, or ignore this if it's a name.",
             ),
             term,
             section_id,
@@ -310,7 +326,32 @@ fn use_pattern(term: &str) -> Regex {
         .strip_suffix('y')
         .map(|stem| format!(r"|\b{}ies\b", regex::escape(stem)))
         .unwrap_or_default();
-    Regex::new(&format!(r"\b{}(?:s\b|'s\b|\(s\)|\b){plural}", regex::escape(term))).unwrap()
+    // (ai) A plural term used in the singular ("Shoot Days" → "a Shoot Day") is still that term (ED-12).
+    let singular = if let Some(stem) = term.strip_suffix("ies") {
+        format!(r"|\b{}y(?:'s)?\b", regex::escape(stem))
+    } else if let Some(stem) = term.strip_suffix('s').filter(|_| !term.ends_with("ss")) {
+        format!(r"|\b{}(?:'s)?\b", regex::escape(stem))
+    } else {
+        String::new()
+    };
+    Regex::new(&format!(
+        r"\b{}(?:s\b|'s\b|\(s\)|\b){plural}{singular}",
+        regex::escape(term)
+    ))
+    .unwrap()
+}
+
+/// (ai) How often a term is used, not counting where it's only part of a longer defined term: "Production" inside
+/// "Production Company" is a use of "Production Company" (ED-13).
+fn count_uses(term: &str, everything: &str, terms: &[&str]) -> usize {
+    let mut text = everything.to_string();
+    for longer in terms
+        .iter()
+        .filter(|other| other.len() > term.len() && use_pattern(term).is_match(other))
+    {
+        text = use_pattern(longer).replace_all(&text, "\u{0}").into_owned();
+    }
+    use_pattern(term).find_iter(&text).count()
 }
 
 /// (ai) Words before a noun that mark it as a particular thing, the way defined terms are used ("the Order Form",
@@ -368,6 +409,9 @@ fn is_term(words: &str, known: &HashSet<&str>) -> bool {
         Some(words.to_string()),
         words.strip_suffix('s').map(str::to_string),
         words.strip_suffix("ies").map(|stem| format!("{stem}y")),
+        // (ai) "Shoot Day" when the agreement defines "Shoot Days" (ED-12).
+        Some(format!("{words}s")),
+        words.strip_suffix('y').map(|stem| format!("{stem}ies")),
     ];
     singulars
         .into_iter()
@@ -417,6 +461,15 @@ pub fn defined(sections: &[SectionDto]) -> Vec<DefinedTermDto> {
 
     let mut seen = HashSet::new();
     let mut terms = Vec::new();
+    let every_term: Vec<String> = sections
+        .iter()
+        .zip(&texts)
+        .flat_map(|(section, text)| match (section.kind, &section.heading) {
+            (BlockKind::Field, Some(name)) => vec![name.clone()],
+            _ => definitions_in(text),
+        })
+        .collect();
+    let every_term: Vec<&str> = every_term.iter().map(String::as_str).collect();
     for (index, section) in sections.iter().enumerate() {
         if section.kind == BlockKind::Field {
             continue;
@@ -430,10 +483,7 @@ pub fn defined(sections: &[SectionDto]) -> Vec<DefinedTermDto> {
                 .map(|text| definitions_in(text).iter().filter(|each| **each == term).count())
                 .sum::<usize>();
             terms.push(DefinedTermDto {
-                uses: use_pattern(&term)
-                    .find_iter(&everything)
-                    .count()
-                    .saturating_sub(definitions),
+                uses: count_uses(&term, &everything, &every_term).saturating_sub(definitions),
                 section_id: section.id.clone(),
                 reference: place(section),
                 term,
@@ -488,7 +538,13 @@ pub fn rename(blocks: &[Block], from: &str, to: &str) -> (Vec<Block>, usize) {
                     Some("s") | Some("(s)") if matched.ends_with("(s)") => format!("{to}(s)"),
                     Some("s") => plural(to),
                     Some(rest) => format!("{to}{rest}"),
-                    None => plural(to),
+                    // (ai) The singular of a plural term ("a Shoot Day" for "Shoot Days") becomes the new singular.
+                    None => match singular_of(from)
+                        .and_then(|stem| matched.strip_prefix(stem.as_str()).map(str::to_string))
+                    {
+                        Some(rest) => format!("{}{rest}", singular_of(to).unwrap_or_else(|| to.to_string())),
+                        None => plural(to),
+                    },
                 }
             })
             .into_owned()
@@ -524,4 +580,14 @@ fn plural(term: &str) -> String {
         Some(stem) if !stem.ends_with(['a', 'e', 'i', 'o', 'u']) => format!("{stem}ies"),
         _ => format!("{term}s"),
     }
+}
+
+/// (ai) "Shoot Day" for "Shoot Days", "Party" for "Parties"; None for a term that isn't plural.
+fn singular_of(term: &str) -> Option<String> {
+    if let Some(stem) = term.strip_suffix("ies") {
+        return Some(format!("{stem}y"));
+    }
+    term.strip_suffix('s')
+        .filter(|_| !term.ends_with("ss"))
+        .map(str::to_string)
 }

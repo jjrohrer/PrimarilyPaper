@@ -486,3 +486,47 @@ fn a_section_number_typed_as_words_is_flagged_but_a_link_is_not() {
         ]
     );
 }
+
+#[test]
+fn a_plural_term_used_in_the_singular_is_not_undefined() {
+    // (ai) Editor review ED-12: "Shoot Day" was flagged as undefined although "Shoot Days" is defined.
+    let found = issues(&[
+        clause("days", "\"Shoot Days\" means the days set out in the schedule."),
+        clause("a", "Each Shoot Day starts at 7am."),
+        clause("b", "A Shoot Day may be moved once."),
+    ]);
+    assert!(found.is_empty(), "{found:?}");
+}
+
+#[test]
+fn uses_inside_a_longer_term_dont_count_for_the_shorter_one() {
+    // (ai) Editor review ED-13: "Production" counted the uses of "Production Company" as its own.
+    let compiled = blocks::compile(&[
+        clause("p", "\"Production\" means the film."),
+        clause("pc", "\"Production Company\" means Acme Films."),
+        clause(
+            "u",
+            "The Production Company makes the Production. The Production Company pays.",
+        ),
+    ])
+    .unwrap();
+    let defined = terms::defined(&compiled.sections);
+    let uses = |term: &str| defined.iter().find(|each| each.term == term).unwrap().uses;
+    assert_eq!(uses("Production"), 1);
+    assert_eq!(uses("Production Company"), 2);
+}
+
+#[test]
+fn renaming_a_plural_term_keeps_its_singular_uses_singular() {
+    let mut tree = vec![
+        clause("days", "\"Shoot Days\" means the scheduled days."),
+        clause("a", "Each Shoot Day starts at 7am."),
+    ];
+    tree = terms::rename(&tree, "Shoot Days", "Filming Days").0;
+    let compiled = blocks::compile(&tree).unwrap();
+    assert!(
+        compiled.canonical_text.contains("Each Filming Day starts"),
+        "{}",
+        compiled.canonical_text
+    );
+}

@@ -621,7 +621,19 @@ const DefinedTermsHighlight = Extension.create<{ terms: string[] }>({
     name: 'definedTermsHighlight',
     addOptions: () => ({ terms: [] }),
     addProseMirrorPlugins() {
-        const names = [...this.options.terms].sort((a, b) => b.length - a.length);
+        // (ai) Singular uses of a plural term are that term too (ED-12).
+        const singular = (term: string) =>
+            term.endsWith('ies')
+                ? `${term.slice(0, -3)}y`
+                : term.endsWith('s') && !term.endsWith('ss')
+                  ? term.slice(0, -1)
+                  : null;
+        const names = [
+            ...new Set([
+                ...this.options.terms,
+                ...this.options.terms.map(singular).filter((each): each is string => each !== null),
+            ]),
+        ].sort((a, b) => b.length - a.length);
         if (names.length === 0) return [];
         const pattern = new RegExp(`(?<!")\\b(${names.map(escapeRegex).join('|')})\\b(?!")`, 'g');
 
