@@ -356,7 +356,8 @@ async fn a_sitting_of_saves_reads_as_one_history_entry(_app: Application) -> lar
         .map(|word| word.text.as_str())
         .collect::<Vec<_>>()
         .join(" ");
-    assert_eq!(added, "Two years.");
+    // (ai) Words and punctuation are separate tokens, so only the word that changed shows as added.
+    assert_eq!(added, "Two");
     assert_eq!(history[1].summary.as_deref(), Some("Created"));
 
     // (ai) A restore is its own entry, and the next save starts a new run.

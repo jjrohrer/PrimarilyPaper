@@ -7,18 +7,21 @@ import type { WordChange } from './types';
  * readers, which don't announce <ins> and <del> by default.
  */
 export function WordDiff({ words }: { words: WordChange[] }) {
-    const runs: { change: WordChange['change']; text: string }[] = [];
+    // (ai) Punctuation hugs the word before it ("advertisements," not "advertisements ,"): runs say whether a space
+    // comes first.
+    const runs: { change: WordChange['change']; text: string; spaced: boolean }[] = [];
     for (const word of words) {
+        const spaced = word.space_before !== false;
         const last = runs[runs.length - 1];
-        if (last && last.change === word.change) last.text += ` ${word.text}`;
-        else runs.push({ change: word.change, text: word.text });
+        if (last && last.change === word.change) last.text += `${spaced ? ' ' : ''}${word.text}`;
+        else runs.push({ change: word.change, text: word.text, spaced });
     }
 
     return (
         <p className="leading-relaxed">
             {runs.map((run, index) => (
                 <span key={index}>
-                    {index > 0 && ' '}
+                    {index > 0 && run.spaced && ' '}
                     {run.change === 'same' && run.text}
                     {run.change === 'removed' && (
                         <del className="bg-danger-soft text-danger-ink decoration-danger-ink">

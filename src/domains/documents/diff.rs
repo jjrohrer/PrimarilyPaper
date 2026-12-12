@@ -16,16 +16,48 @@ pub enum Change {
 pub struct WordChangeDto {
     pub change: Change,
     pub text: String,
+    /// (ai) Whether a space comes before this run: false where it starts with punctuation that hugs the word before
+    /// ("advertisements" then ", and hiring…").
+    pub space_before: bool,
+}
+
+/// (ai) Words and punctuation as separate tokens, each knowing whether a space came before it, so a comma added
+/// after a word is shown as just the comma, not the word struck out and retyped (lawyer round 4, item 11).
+static TOKEN: std::sync::LazyLock<regex::Regex> =
+    std::sync::LazyLock::new(|| regex::Regex::new(r"[\p{L}\p{N}_’'-]+|[^\s\p{L}\p{N}]").expect("(ai) valid pattern"));
+
+fn tokens(text: &str) -> Vec<(&str, bool)> {
+    let mut previous_end = 0;
+    TOKEN
+        .find_iter(text)
+        .map(|found| {
+            let spaced = found.start() > previous_end || previous_end == 0;
+            previous_end = found.end();
+            (found.as_str(), spaced)
+        })
+        .collect()
+}
+
+/// (ai) The text a list of changes reads as, keeping only the runs `keep` wants, spaced as written.
+pub fn text_of(words: &[WordChangeDto], keep: impl Fn(Change) -> bool) -> String {
+    let mut out = String::new();
+    for word in words.iter().filter(|word| keep(word.change)) {
+        if !out.is_empty() && word.space_before {
+            out.push(' ');
+        }
+        out.push_str(&word.text);
+    }
+    out
 }
 
 pub fn words(older: &str, newer: &str) -> Vec<WordChangeDto> {
-    let old: Vec<&str> = older.split_whitespace().collect();
-    let new: Vec<&str> = newer.split_whitespace().collect();
+    let old = tokens(older);
+    let new = tokens(newer);
     let mut longest = vec![vec![0usize; new.len() + 1]; old.len() + 1];
 
     for i in (0..old.len()).rev() {
         for j in (0..new.len()).rev() {
-            longest[i][j] = if old[i] == new[j] {
+            longest[i][j] = if old[i].0 == new[j].0 {
                 longest[i + 1][j + 1] + 1
             } else {
                 longest[i + 1][j].max(longest[i][j + 1])
@@ -36,10 +68,10 @@ pub fn words(older: &str, newer: &str) -> Vec<WordChangeDto> {
     let mut changes: Vec<WordChangeDto> = Vec::new();
     let (mut i, mut j) = (0, 0);
     while i < old.len() || j < new.len() {
-        let (change, word) = if i < old.len() && j < new.len() && old[i] == new[j] {
+        let (change, (word, spaced)) = if i < old.len() && j < new.len() && old[i].0 == new[j].0 {
             i += 1;
             j += 1;
-            (Change::Same, old[i - 1])
+            (Change::Same, new[j - 1])
         } else if i < old.len() && (j == new.len() || longest[i + 1][j] >= longest[i][j + 1]) {
             i += 1;
             (Change::Removed, old[i - 1])
@@ -50,12 +82,15 @@ pub fn words(older: &str, newer: &str) -> Vec<WordChangeDto> {
 
         match changes.last_mut() {
             Some(last) if last.change == change => {
-                last.text.push(' ');
+                if spaced {
+                    last.text.push(' ');
+                }
                 last.text.push_str(word);
             }
             _ => changes.push(WordChangeDto {
                 change,
                 text: word.to_string(),
+                space_before: spaced,
             }),
         }
     }

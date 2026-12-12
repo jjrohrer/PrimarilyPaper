@@ -35,6 +35,8 @@ export type Severity = 'info' | 'concern' | 'blocker';
 export interface WordChange {
     change: 'same' | 'added' | 'removed';
     text: string;
+    /** (ai) False when the run hugs the word before it (punctuation); missing means a space. */
+    space_before?: boolean;
 }
 
 export interface Viewer {

@@ -726,25 +726,45 @@ function plain(spans: Span[], label: (blockId: string) => string) {
 export interface WordChange {
     change: 'same' | 'added' | 'removed';
     text: string;
+    space_before?: boolean;
 }
 
 /** (ai) Word-level differences, removed words before added ones (as `documents::diff` does on the server). */
 export function diffWords(before: string, after: string): WordChange[] {
-    const a = before.split(/\s+/).filter(Boolean);
-    const b = after.split(/\s+/).filter(Boolean);
-    const longest = lcsTable(a, b);
+    const a = tokens(before);
+    const b = tokens(after);
+    const longest = lcsTable(
+        a.map((token) => token.text),
+        b.map((token) => token.text),
+    );
     const out: WordChange[] = [];
-    const push = (change: WordChange['change'], word: string) => {
+    const push = (change: WordChange['change'], token: Token) => {
         const last = out[out.length - 1];
-        if (last?.change === change) last.text += ` ${word}`;
-        else out.push({ change, text: word });
+        if (last?.change === change) last.text += `${token.spaced ? ' ' : ''}${token.text}`;
+        else out.push({ change, text: token.text, space_before: token.spaced });
     };
     let i = 0;
     let j = 0;
     while (i < a.length || j < b.length) {
-        if (i < a.length && j < b.length && a[i] === b[j]) push('same', (j++, a[i++]));
-        else if (i < a.length && (j === b.length || longest[i + 1][j] >= longest[i][j + 1])) push('removed', a[i++]);
+        if (i < a.length && j < b.length && a[i].text === b[j].text) {
+            push('same', b[j]);
+            i++;
+            j++;
+        } else if (i < a.length && (j === b.length || longest[i + 1][j] >= longest[i][j + 1])) push('removed', a[i++]);
         else push('added', b[j++]);
+    }
+    return out;
+}
+
+type Token = { text: string; spaced: boolean };
+
+/** (ai) Words and punctuation as separate tokens, as `documents::diff` splits them on the server. */
+function tokens(text: string): Token[] {
+    const out: Token[] = [];
+    let end = 0;
+    for (const match of text.matchAll(/[\p{L}\p{N}_’'-]+|[^\s\p{L}\p{N}]/gu)) {
+        out.push({ text: match[0], spaced: match.index > end || end === 0 });
+        end = match.index + match[0].length;
     }
     return out;
 }

@@ -476,13 +476,7 @@ pub(super) async fn decisions(
                 .suggestions
                 .into_iter()
                 .map(|suggestion| {
-                    let text = suggestion
-                        .words
-                        .iter()
-                        .filter(|word| word.change != Change::Removed)
-                        .map(|word| word.text.as_str())
-                        .collect::<Vec<_>>()
-                        .join(" ");
+                    let text = documents::diff::text_of(&suggestion.words, |change| change != Change::Removed);
                     let reword = suggestion.kind == "reword";
                     let in_published = published.get(&suggestion.section_id);
                     let reads_as_proposed = |map: &std::collections::HashMap<String, String>| {
