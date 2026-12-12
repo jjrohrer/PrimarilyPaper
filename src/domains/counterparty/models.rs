@@ -39,6 +39,9 @@ pub(super) struct ReviewInvitation {
     #[default]
     pub advisor: bool,
     pub declined_at: Option<Timestamp>,
+    pub opened_version_id: Option<Uuid>,
+    pub earlier_opened_version_id: Option<Uuid>,
+    pub earlier_opened_version: Option<String>,
     pub created_at: Timestamp,
     pub updated_at: Timestamp,
 }

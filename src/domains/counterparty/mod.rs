@@ -91,7 +91,8 @@ pub struct SinceReviewDto {
     pub changes: Vec<NetChangeDto>,
     pub version_notes: Vec<crate::domains::documents::VersionNoteDto>,
     pub decisions: Vec<DecisionDto>,
-    pub review_url: String,
+    /// (ai) Their review page; None when the baseline is a version they only opened to sign, not a review.
+    pub review_url: Option<String>,
 }
 
 /// (ai) One of the other side's proposals and what became of it.

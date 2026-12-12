@@ -27,7 +27,7 @@ interface Props {
             changes: NetChange[];
             version_notes: VersionNote[];
             decisions: Decision[];
-            review_url: string;
+            review_url: string | null;
         } | null;
         state: 'open' | 'completed' | 'declined' | 'cancelled';
         me: Signer;
@@ -72,7 +72,13 @@ export default function Sign({ signing }: Props) {
             )}
             {signing.since_review && (
                 <div className="mb-6">
-                    <Card title={`Since you reviewed version ${signing.since_review.since}`}>
+                    <Card
+                        title={
+                            signing.since_review.review_url
+                                ? `Since you reviewed version ${signing.since_review.since}`
+                                : `Since you opened version ${signing.since_review.since}`
+                        }
+                    >
                         <div className="space-y-4 text-sm">
                             {signing.since_review.changes.length > 0 && (
                                 <div>
@@ -88,12 +94,17 @@ export default function Sign({ signing }: Props) {
                                 </div>
                             )}
                             <p className="text-ink-2">
-                                Signing means agreeing to version {version} as it stands below. If something&apos;s
-                                still wrong, don&apos;t sign: say so from{' '}
-                                <a href={signing.since_review.review_url} className="underline">
-                                    your review
-                                </a>{' '}
-                                instead.
+                                Signing means agreeing to version {version} as it stands below.
+                                {signing.since_review.review_url && (
+                                    <>
+                                        {' '}
+                                        If something&apos;s still wrong, don&apos;t sign: say so from{' '}
+                                        <a href={signing.since_review.review_url} className="underline">
+                                            your review
+                                        </a>{' '}
+                                        instead.
+                                    </>
+                                )}
                             </p>
                         </div>
                     </Card>

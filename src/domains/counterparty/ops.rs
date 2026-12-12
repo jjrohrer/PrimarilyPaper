@@ -156,6 +156,28 @@ pub async fn mark_viewed(key: ReviewerKey<'_>) -> laravel::Result<()> {
         .update()
         .viewed_at(laravel::now())
         .await?;
+    // (ai) Opening a different version than last time: remember the one they read before, as the baseline for
+    // "what changed" when they never answered on it (lawyer round 4, item 7).
+    if invitation.opened_version_id != Some(invitation.version_id) {
+        let previous = invitation.opened_version_id;
+        let previous_number = match previous {
+            Some(id) => crate::domains::versioning::status::find(id)
+                .await?
+                .map(|version| status::short(&version.number)),
+            None => None,
+        };
+        let query = ReviewInvitation::query().filter(ReviewInvitation::id.eq(invitation.id));
+        if previous.is_some() {
+            query
+                .update()
+                .opened_version_id(Some(invitation.version_id))
+                .earlier_opened_version_id(previous)
+                .earlier_opened_version(previous_number)
+                .await?;
+        } else {
+            query.update().opened_version_id(Some(invitation.version_id)).await?;
+        }
+    }
 
     Ok(())
 }

@@ -130,7 +130,7 @@ pub async fn since_review(document_id: Uuid, email: &str, version_id: Uuid) -> l
         changes,
         version_notes,
         decisions,
-        review_url: format!("/review-requests/{}", invitation.id),
+        review_url: Some(format!("/review-requests/{}", invitation.id)),
     }))
 }
 
@@ -310,7 +310,15 @@ pub async fn for_reviewer(key: ReviewerKey<'_>) -> laravel::Result<Option<Review
 
     let decisions = decisions(invitation.team_id, invitation.document_id, invitation.cluster_id).await?;
     let notes = notes(invitation.team_id, invitation.document_id, invitation.cluster_id).await?;
-    let changes_since = match (&invitation.reviewed_version_id, &invitation.reviewed_version) {
+    // (ai) Since the version they last answered on, or else the one they last opened (lawyer round 4, item 7).
+    let baseline = match (&invitation.reviewed_version_id, &invitation.reviewed_version) {
+        (Some(id), Some(number)) => (Some(*id), Some(number.clone())),
+        _ => (
+            invitation.earlier_opened_version_id,
+            invitation.earlier_opened_version.clone(),
+        ),
+    };
+    let changes_since = match (&baseline.0, &baseline.1) {
         (Some(reviewed), Some(since)) if *reviewed != invitation.version_id => {
             match (
                 documents::status::blocks_at(*reviewed).await?,

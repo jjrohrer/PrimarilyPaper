@@ -225,8 +225,16 @@ pub async fn for_signer(key: SignerKey<'_>) -> laravel::Result<Option<SignerView
         since_review: if sent_by_me {
             None
         } else {
-            crate::domains::counterparty::status::since_review(request.document_id, &signer.email, request.version_id)
-                .await?
+            match crate::domains::counterparty::status::since_review(
+                request.document_id,
+                &signer.email,
+                request.version_id,
+            )
+            .await?
+            {
+                Some(review) => Some(review),
+                None => since_opened(&request, &signer.email).await?,
+            }
         },
         document_id: request.document_id,
         version_id: request.version_id,
@@ -565,4 +573,62 @@ pub async fn completed_for_version(version_id: Uuid) -> laravel::Result<Vec<supe
         });
     }
     Ok(completed)
+}
+
+/// (ai) For a signer who never reviewed but opened an earlier signing request for this agreement: what changed
+/// since that version, so a fresh request for a newer one doesn't arrive without "what changed" (lawyer round 4,
+/// item 7). None when there's no such earlier version or nothing changed.
+async fn since_opened(
+    request: &SignatureRequest,
+    email: &str,
+) -> laravel::Result<Option<crate::domains::counterparty::SinceReviewDto>> {
+    let mut earlier: Option<SignatureRequest> = None;
+    for other in SignatureRequest::query()
+        .filter(SignatureRequest::document_id.eq(request.document_id))
+        .filter(SignatureRequest::version_id.ne(request.version_id))
+        .order_by(SignatureRequest::created_at.desc())
+        .get()
+        .await?
+    {
+        let opened = Signer::query()
+            .filter(Signer::signature_request_id.eq(other.id))
+            .filter(Signer::email.eq(email.trim().to_lowercase()))
+            .filter(Signer::viewed_at.is_not_null())
+            .first()
+            .await?
+            .is_some();
+        if opened {
+            earlier = Some(other);
+            break;
+        }
+    }
+    let Some(earlier) = earlier else {
+        return Ok(None);
+    };
+    let (Some(older), Some(newer)) = (
+        documents::status::blocks_at(earlier.version_id).await?,
+        documents::status::blocks_at(request.version_id).await?,
+    ) else {
+        return Ok(None);
+    };
+    let changes = documents::changes::between(&older, &newer);
+    if changes.is_empty() {
+        return Ok(None);
+    }
+    Ok(Some(crate::domains::counterparty::SinceReviewDto {
+        since: earlier
+            .version
+            .strip_suffix(".0")
+            .unwrap_or(&earlier.version)
+            .to_string(),
+        changes,
+        version_notes: documents::status::version_notes_between(
+            request.document_id,
+            earlier.version_id,
+            request.version_id,
+        )
+        .await?,
+        decisions: Vec::new(),
+        review_url: None,
+    }))
 }
