@@ -80,6 +80,9 @@ Severity:
 | A11Y-45 | Medium | 2.4.3 Focus Order | Session warning: "Stay signed in" or Escape closes the dialog and drops focus to `body`, not back to the field you were typing in. Also "about 1 minutes" | ✅ Fixed (af81b1b) |
 | A11Y-46 | Medium | 4.1.3 Status Messages | Editor: after 60facfa, "Not saved: you're offline…" and the later "Saved · Visible to your team…" once back online are not spoken. The save-status live region is swapped for a new element when the state changes | ✅ Fixed (a75f0f9) |
 | A11Y-47 | Low | best practice (3.3.4 spirit) | Review page, "Tell them you won't proceed?" dialog: VoiceOver hears the title and the reason box, but not the warning that the review closes and unsent proposals are dropped | ✅ Fixed (cff94eb) |
+| A11Y-48 | Medium | 4.1.3 Status Messages, 2.1.2 condition | Editor, Tab to indent (ED-7): after an indent or outdent the clause reopens with the caret at the end. VoiceOver re-reads it and never speaks "Indented…" or "Outdented…", and a second Tab or a Shift+Tab then leaves the clause instead of indenting or outdenting | Open (cfaa9c3) |
+| A11Y-49 | Medium | 2.4.3 Focus Order | Editor: closing a clause (Esc with no changes, or ⌘Enter) leaves focus on `body`. VoiceOver says only the page title, and the user's place is lost | Open (cfaa9c3) |
+| A11Y-50 | Low | 2.4.6 Headings and Labels | Editor: each section's version-history button is named "history", so a list of them is all "history" | Open (cfaa9c3) |
 
 ---
 
@@ -972,6 +975,45 @@ A screen-reader user can confirm without hearing that their unsent proposals wil
 The ED-8 Cover Page wording now reads "…is typed as words, not a link. Cover Page fields can't link to a section, so check this number if clauses move." The test field was cleared afterwards.
 
 **Open now: A11Y-38 (the PDFs).** ED-7 (Tab indents) will be checked when it lands.
+
+## ED-7 (Tab indents) keyboard and VoiceOver check, 2026-12-12, build `cfaa9c3`
+
+Tested in a new blank agreement, "Indenttest – blank", with three clauses, using VoiceOver and Chrome and a fresh page for each scenario.
+
+**The four conditions agreed for ED-7:**
+1. **The way out doesn't cost work: met.** Clause 3 had an unsaved edit, with the caret at the start.
+   - Esc announced "Press Esc again to discard changes · Tab keeps them and moves on".
+   - Tab then moved focus to "Add heading". After a reload the clause read "Third clause. Kept.".
+   - Mid-text, Tab moved focus on as usual.
+2. **Visible hint: met.** The open clause's bar reads "Enter adds a clause · Tab at the start indents · Esc, then Tab, to leave".
+3. **Each indent announced: not met in practice.** The new `role="status"` region gets "Outdented Section 1.1: now Section 2 (keyboard).", but VoiceOver never spoke it, nor the "Indented…" message on an earlier run. The clause re-mounts and takes focus again, so VoiceOver reads "Clause text edit text Second clause. Insertion at end of text…" and drops the polite message. "Section 1.1 can't indent from here." *was* spoken, because the clause didn't re-mount. See A11Y-48.
+4. **Shift+Tab at the top level: met.** It moves focus back as usual.
+
+### A11Y-48: indent and outdent aren't announced, and the caret jumps to the end
+
+After a successful indent or outdent the clause reopens with the caret at the end (offset 14 in "Second clause."). VoiceOver says "Insertion at end of text". Because indenting needs the caret at the start:
+- a second Tab doesn't indent again: it moves focus out of the clause;
+- Shift+Tab straight after an indent doesn't undo it. In one run it went to the "Publish…" link and left Section 1.1 indented.
+
+Fix:
+- keep the caret where it was, at the start, after an indent or outdent. Better still, keep the editor mounted so focus doesn't move at all;
+- send the announcement after the editor has its focus back, for example 300–500ms later, so the focus speech doesn't swallow it.
+
+Also add the `aria-description` offered on the clause text box: "Tab at the start indents. Esc, then Tab, to leave." When a clause opens, VoiceOver says "Clause text edit text …" but not the bar's hint, which is spoken only when it changes.
+
+### A11Y-49: closing a clause drops focus to the page
+
+With no changes, Esc closes the clause and focus goes to `body`. VoiceOver says "Indenttest – blank · Editing · not yet published – PrincipallyPaper web content". ⌘Enter does the same.
+
+The next Tab continues from roughly the same spot, at "Options for Section 2". A screen-reader user still loses their place, and so does someone who switches away from the tab and back. This probably predates ED-7.
+
+Fix: on close, focus the clause's "Options for Section N" button, the same way a Change returns focus to its "Edit the text of Change N" button (A11Y-28).
+
+### A11Y-50: the "history" buttons
+
+Each section's version-history button shows "history" as its text, and that text is its accessible name. The `title="Version history"` doesn't change it. A screen reader's list of buttons reads "history, history, history…". Fix: `aria-label={`Version history of ${name}`}`.
+
+Test data: "Indenttest – blank" has 3 clauses, and clause 3 ends "Kept.".
 
 ---
 

@@ -50,7 +50,8 @@ interface Props {
     /** (ai) Every way out that keeps the edit passes the heading as well: null when there is none. */
     onSave: (spans: Span[], heading: string | null) => void;
     onCancel: (discarded: number) => void;
-    onRestructure: (move: Move, spans: Span[], heading: string | null) => void;
+    /** (ai) `at`: where the caret was, so the clause reopens there after the move. */
+    onRestructure: (move: Move, spans: Span[], heading: string | null, at?: number) => void;
     /** (ai) ↑ on the first line or ↓ on the last: save and move into the previous or next section. */
     onLeave?: (direction: 'up' | 'down', spans: Span[], heading: string | null) => void;
     /** (ai) Enter: the text before the cursor stays, the text after it starts a new clause (empty at the end). */
@@ -181,7 +182,12 @@ export function ClauseEditor({
         content: toDoc(spans),
         autofocus: startAt === 'heading' ? false : startAt,
         editorProps: {
-            attributes: { class: 'outline-none', 'aria-label': 'Clause text' },
+            // (ai) The way out, read when the clause opens (VoiceOver skips the bar's hint until it changes; A11Y-48).
+            attributes: {
+                class: 'outline-none',
+                'aria-label': 'Clause text',
+                ...(onSplit ? { 'aria-description': 'Tab at the start indents. Esc, then Tab, to leave.' } : {}),
+            },
             handleKeyDown: (view, event) => keyDown(event, view),
             handlePaste: (view, event) => {
                 // (ai) Several paragraphs (plain text, or a numbered list from Word) become several clauses (ED-9/10).
@@ -366,7 +372,12 @@ export function ClauseEditor({
             const atStart = view.state.selection.from <= 1;
             if (atStart && (!event.shiftKey || canOutdentRef.current)) {
                 finished.current = true;
-                handlers.current.onRestructure(event.shiftKey ? 'outdent' : 'indent', current(), currentHeading());
+                handlers.current.onRestructure(
+                    event.shiftKey ? 'outdent' : 'indent',
+                    current(),
+                    currentHeading(),
+                    view.state.selection.from,
+                );
                 return true;
             }
         }
@@ -440,7 +451,7 @@ export function ClauseEditor({
         const move = shortcut(event);
         if (move) {
             finished.current = true;
-            handlers.current.onRestructure(move, current(), currentHeading());
+            handlers.current.onRestructure(move, current(), currentHeading(), view.state.selection.from);
             return true;
         }
         return false;

@@ -113,6 +113,15 @@ export function AgreementEditor({ blocks: initial, view, persistence, resetTo, c
         const next = queued.current;
         queued.current = null;
         setEditing((current) => (current === id ? next : current));
+        // (ai) Closing by keyboard (Esc, ⌘Enter) would leave focus on the page body: put it on the clause's options
+        // button instead, as a Change goes back to its Edit button (A11Y-49).
+        if (!next) {
+            window.requestAnimationFrame(() => {
+                if (!document.activeElement || document.activeElement === document.body) {
+                    document.getElementById(`options-${id}`)?.focus();
+                }
+            });
+        }
     };
     const [note, setNote] = useState<string | null>(null);
     const me = usePage<SharedProps>().props.viewer?.name ?? 'You';
@@ -662,6 +671,7 @@ function BlockRow({ block, ...props }: ListProps & { block: Block }) {
                     {block.kind === 'clause' && !locked && (
                         <ToolButton
                             tone="quiet"
+                            id={`options-${block.id}`}
                             aria-label={`Options for ${name}`}
                             title="Drag to move · click for options"
                             draggable
@@ -712,6 +722,7 @@ function BlockRow({ block, ...props }: ListProps & { block: Block }) {
                         tone="quiet"
                         onClick={toggleHistory}
                         title="Version history"
+                        aria-label={`Version history of ${name}`}
                         className="order-last mt-1 shrink-0 self-start tabular-nums opacity-0 group-hover:opacity-100 focus:opacity-100"
                     >
                         {persistence ? 'history' : `v${revisions.length}`}
@@ -775,7 +786,12 @@ function BlockRow({ block, ...props }: ListProps & { block: Block }) {
                                     ? () => clauses.removeEmpty(block.id)
                                     : undefined
                             }
-                            onRestructure={(move, content, heading) => {
+                            onRestructure={(move, content, heading, at) => {
+                                // (ai) Reopen where the caret was (the start, after Tab), not at the end (A11Y-48).
+                                if (at !== undefined) {
+                                    startAt.current[block.id] = at;
+                                    holdKeys();
+                                }
                                 const moved = restructure(
                                     replaceContent(all, block.id, content, heading) ?? all,
                                     block.id,
@@ -796,11 +812,11 @@ function BlockRow({ block, ...props }: ListProps & { block: Block }) {
                                 };
                                 // (ai) Says where it went, so a screen reader hears more than silence (ED-7 review).
                                 const now = numberAll(moved)[block.id]?.reference;
-                                onChange(
-                                    moved,
-                                    `${verb[move]} ${name}${carrying}${now && now !== name ? `: now ${now}` : ''} (keyboard).`,
-                                    block.id,
-                                );
+                                const said = `${verb[move]} ${name}${carrying}${now && now !== name ? `: now ${now}` : ''} (keyboard).`;
+                                onChange(moved, said, block.id);
+                                // (ai) Spoken once focus has settled back in the clause, or the re-read drowns it out.
+                                setNote('');
+                                window.setTimeout(() => setNote(said), 450);
                             }}
                             onLeave={(direction, content, heading) => leave(block.id, direction, content, heading)}
                             onCancel={(discarded) => {
