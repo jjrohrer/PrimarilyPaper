@@ -25,7 +25,6 @@ import {
     Button,
     Card,
     ConfirmModal,
-    CheckCopyLink,
     ClauseText,
     HashFingerprint,
     Page,
@@ -303,12 +302,6 @@ export default function Showcase({ fingerprint }: { fingerprint: Fingerprint }) 
                 use="Before publishing or sending: lists blank Cover Page fields; the button waits for the checkbox."
             >
                 <BlankFields fields={['Party 2 Notice Address']} confirmed={false} onConfirm={() => undefined} />
-            </Entry>
-            <Entry
-                name="CheckCopyLink"
-                use="The pointer to the public checker (/verify) on Agreements and the Inbox. The home page has it in the top bar."
-            >
-                <CheckCopyLink />
             </Entry>
             <Entry
                 name="SiteFooter"

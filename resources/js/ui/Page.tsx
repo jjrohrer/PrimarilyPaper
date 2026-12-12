@@ -33,13 +33,16 @@ export function Page({ title, eyebrow, aside, children }: Props) {
                         className="mx-auto flex max-w-6xl items-center gap-x-3 px-4 py-3 text-sm sm:gap-x-5 sm:px-6"
                     >
                         <Wordmark href="/agreements" />
-                        {/* (ai) On a phone the wordmark is the way to Agreements, and Teams and Admin move into the
+                        {/* (ai) On a phone the wordmark is the way to Agreements, and Teams, Verify and Admin move into the
                             account menu, so the bar fits 320px without scrolling sideways (A11Y-9). */}
                         <Link href="/agreements" className="hidden text-ink-2 hover:text-ink sm:inline">
                             Agreements
                         </Link>
                         <Link href="/teams" className="hidden text-ink-2 hover:text-ink sm:inline">
                             Teams
+                        </Link>
+                        <Link href="/verify" className="hidden text-ink-2 hover:text-ink sm:inline">
+                            Verify
                         </Link>
                         {viewer.is_admin && (
                             <Link href="/admin/users" className="hidden text-ink-2 hover:text-ink sm:inline">
@@ -231,6 +234,9 @@ function AccountMenu({ name, canSwitch, admin }: { name: string; canSwitch: bool
                     </Link>
                     <Link href="/teams" className={`${item} sm:hidden`} onClick={() => setOpen(false)}>
                         Teams
+                    </Link>
+                    <Link href="/verify" className={`${item} sm:hidden`} onClick={() => setOpen(false)}>
+                        Verify
                     </Link>
                     {admin && (
                         <Link href="/admin/users" className={`${item} sm:hidden`} onClick={() => setOpen(false)}>

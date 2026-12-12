@@ -14,7 +14,6 @@ export { EmptyState } from './EmptyState';
 export { ExternalLink } from './ExternalLink';
 export { FileDrop } from './FileDrop';
 export { ClauseText } from './ClauseText';
-export { CheckCopyLink } from './CheckCopyLink';
 export { CopyBox } from './CopyBox';
 export { FoldedFingerprint, HashFingerprint } from './HashFingerprint';
 export { jumpTo, SECTION_GO } from './jumpTo';

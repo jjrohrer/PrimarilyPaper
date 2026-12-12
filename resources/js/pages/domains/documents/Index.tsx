@@ -5,7 +5,6 @@ import {
     Badge,
     Button,
     Card,
-    CheckCopyLink,
     LinkButton,
     MenuItem,
     Modal,
@@ -320,10 +319,6 @@ export default function AgreementsIndex({
                     )}
                 </section>
             )}
-
-            <div className="mt-8">
-                <CheckCopyLink />
-            </div>
 
             <Modal open={renaming !== null} onClose={() => setRenaming(null)} title="Rename agreement">
                 {renaming && (
