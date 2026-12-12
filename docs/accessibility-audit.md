@@ -70,7 +70,7 @@ Severity:
 | A11Y-35 | Low | UI bug | Copy boxes: long text runs underneath the "Copy" button at widths up to 768px and at 200% zoom or text size (AI reviews, Profile) | ✅ Fixed (2caaee6) |
 | A11Y-36 | Medium | 2.4.3 Focus Order | Buttons that swap in an inline form drop focus to `body`: "Change email" and its Cancel; "Decline to sign" and its Back | ✅ Fixed (2caaee6) |
 | A11Y-37 | Medium | 4.1.3 Status Messages | Verify: the result of checking a PDF ("Verified with warnings…", "Not found", "…can't be checked") is not announced, and focus stays on the file picker | ✅ Fixed (5afbfe9); see A11Y-44 |
-| A11Y-38 | Medium | 1.3.1, 1.3.2, 2.4.2 (PDF) | The PDFs are untagged (no structure tree, no headings), don't show their title, and their extracted text has broken spacing ("Acme A11y,Inc.", "Globex T estingLLC") | Open (9798ab7) |
+| A11Y-38 | Medium | 1.3.1, 1.3.2, 2.4.2 (PDF) | The PDFs are untagged (no structure tree, no headings), don't show their title, and their extracted text has broken spacing ("Acme A11y,Inc.", "Globex T estingLLC") | ✅ Fixed (50e4055) |
 | A11Y-39 | Low | 2.4.1, 2.4.5, best practice | The 404 and 403 pages are bare "404 Not Found" text: no heading, no header and no link back | ✅ Fixed (5afbfe9) |
 | A11Y-40 | Medium | 2.2.1 Timing Adjustable | Sessions end after 120 minutes idle with no warning. The next save sends you to the login page, loses what you typed and says nothing about why | ✅ Fixed (0710395); see A11Y-45 |
 | A11Y-41 | Low | best practice (2.1.1 effort) | Review page: one "Propose a change to …" button per clause (129 on a Cloud Service Agreement, 21 on an NDA), so a keyboard user presses Tab 173 times to reach "Your answer", with no shortcut to it | ✅ Fixed (e250817) |
@@ -1032,6 +1032,40 @@ The clause still re-mounts when it is indented or outdented, but the delayed ann
 **A11Y-50:** the history buttons are named "Version history of Section 1/2/3". A nit: the title's button is "Version history of this block"; "Version history of the title" would be clearer.
 
 **Open now: A11Y-38 (the PDFs).**
+
+## Re-check of A11Y-38 (the PDFs), 2026-12-12, builds `50e4055` and `fbd56d8`
+
+**A11Y-38 is fixed.** I downloaded a fresh signer PDF ("Globex – NDA", 5 pages) and a review PDF ("Bypasstest – CSA", 12 pages). Version PDFs use the same renderer.
+
+**Structure:**
+- `/StructTreeRoot` is present and `/MarkInfo /Marked true`.
+- `Lang` is `en`, `DisplayDocTitle` is true, and the XMP has the PDF/UA identifier (`pdfuaid`).
+- Tags:
+  - one H1, the title;
+  - H2s for COVER PAGE, STANDARD TERMS, Signatures and "About this copy";
+  - H3s for the three About sections;
+  - 38 paragraphs (NDA) and 139 (CSA).
+- The tag tree runs in page order: no element points to an earlier page than the one before it.
+- The bookmarks match the headings: title, the parts, Signatures, and About with its three sections as children.
+
+**Artifacts:** all body text is tagged. The only text marked as an artifact is:
+- the page footer, as Pagination: title, "page N of M" and the sha256;
+- on the last page, the coloured fingerprint strip and the ASCII randomart, as Layout.
+
+Both repeat the hash, which also appears as tagged text. Rules, boxes and the QR code are artifacts.
+
+**Text and spacing:** macOS PDFKit, which Preview uses for copy and paste, extracts clean text: "Acme A11y, Inc.", "Globex Testing LLC", "Effective Date: The date of the last signature…", "Technical Support: not filled in". pypdf still shows "T esting" and "T echnical", but that's pypdf's own guesswork about the kerning gap after a capital T. PDFKit, the extractor people actually use here, has no such splits.
+
+**Not done here:** an external PDF/UA validator (veraPDF or PAC) and a screen reader that uses PDF tags (NVDA or JAWS with Acrobat). Neither is installed on this Mac, and Preview ignores tags.
+
+**A suggestion, not a finding:** in the PDFs, numbered sections ("1.1 Access and Use.") are paragraphs, while on the web they are headings (A11Y-10). For long agreements, such as the 12-page CSA, tagging section titles as H3 and H4 would let screen-reader users jump section by section.
+
+### fbd56d8
+
+- Shift+Tab at the start of a top-level clause that has an edit saves the edit (it's there after a reload), puts focus on "Options for Section 2" and announces "Edited Section 2.".
+- The title's history button is "Version history of the title".
+
+**All 50 findings are now fixed.**
 
 ---
 
