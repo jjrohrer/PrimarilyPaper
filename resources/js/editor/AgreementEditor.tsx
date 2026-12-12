@@ -436,6 +436,10 @@ export function AgreementEditor({ blocks: initial, view, persistence, resetTo, c
         <>
             {/* (ai) Which numbering is on screen, for checks: the server's, or the editor's guess while saving. */}
             <span hidden data-numbering={numbering} />
+            {/* (ai) Always mounted, so each note (an indent, a move, an undo) is spoken (A11Y-46, ED-7 review). */}
+            <p role="status" className="sr-only">
+                {note}
+            </p>
             {note && (
                 <p className="mb-4 text-sm text-ink-2">
                     {note}
@@ -752,6 +756,7 @@ function BlockRow({ block, ...props }: ListProps & { block: Block }) {
                                     ? (head, tail, heading) => clauses.split(block.id, head, tail, heading)
                                     : undefined
                             }
+                            canOutdent={(numbers[block.id]?.depth ?? 1) > 1}
                             onPasteClauses={
                                 block.kind === 'clause'
                                     ? (head, tail, heading, pasted) =>
@@ -789,7 +794,13 @@ function BlockRow({ block, ...props }: ListProps & { block: Block }) {
                                     up: 'Moved up',
                                     down: 'Moved down',
                                 };
-                                onChange(moved, `${verb[move]} ${name}${carrying} (keyboard).`, block.id);
+                                // (ai) Says where it went, so a screen reader hears more than silence (ED-7 review).
+                                const now = numberAll(moved)[block.id]?.reference;
+                                onChange(
+                                    moved,
+                                    `${verb[move]} ${name}${carrying}${now && now !== name ? `: now ${now}` : ''} (keyboard).`,
+                                    block.id,
+                                );
                             }}
                             onLeave={(direction, content, heading) => leave(block.id, direction, content, heading)}
                             onCancel={(discarded) => {

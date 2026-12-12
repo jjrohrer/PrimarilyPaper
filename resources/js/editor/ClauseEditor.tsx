@@ -55,6 +55,8 @@ interface Props {
     onLeave?: (direction: 'up' | 'down', spans: Span[], heading: string | null) => void;
     /** (ai) Enter: the text before the cursor stays, the text after it starts a new clause (empty at the end). */
     onSplit?: (before: Span[], after: Span[], heading: string | null) => void;
+    /** (ai) Whether Shift+Tab at the start can outdent (the clause is a sub-clause); else Shift+Tab moves focus. */
+    canOutdent?: boolean;
     /** (ai) A paste of several paragraphs: the text before the caret, after it, the heading, and the new clauses. */
     onPasteClauses?: (
         before: Span[],
@@ -90,6 +92,7 @@ export function ClauseEditor({
     onSplit,
     onPasteClauses,
     onJoinPrevious,
+    canOutdent = false,
     onRemoveEmpty,
 }: Props) {
     const canHead = heading !== undefined;
@@ -108,6 +111,9 @@ export function ClauseEditor({
     const cancelLink = useRef<HTMLButtonElement>(null);
     const saveLink = useRef<HTMLButtonElement>(null);
     // (ai) TipTap keeps the callbacks from the first render, so they reach the parent through this ref.
+    const released = useRef(false);
+    const canOutdentRef = useRef(canOutdent);
+    canOutdentRef.current = canOutdent;
     const handlers = useRef({
         onSave,
         onCancel,
@@ -353,6 +359,18 @@ export function ClauseEditor({
 
     function keyDown(event: KeyboardEvent, view: EditorView): boolean {
         const state = live.current;
+        // (ai) Tab at the very start of a clause indents it, Shift+Tab outdents a sub-clause, as in Word (ED-7). Anywhere
+        // else, or right after Esc, Tab moves focus on as usual, so there's always a way out (accessibility review).
+        const tabKey = event.key === 'Tab' && !event.metaKey && !event.ctrlKey && !event.altKey;
+        if (tabKey && !released.current && handlers.current.onSplit && view.state.selection.empty) {
+            const atStart = view.state.selection.from <= 1;
+            if (atStart && (!event.shiftKey || canOutdentRef.current)) {
+                finished.current = true;
+                handlers.current.onRestructure(event.shiftKey ? 'outdent' : 'indent', current(), currentHeading());
+                return true;
+            }
+        }
+        if (event.key !== 'Escape' && !tabKey) released.current = false;
         if (state.query && state.matches.length > 0) {
             if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
                 const step = event.key === 'ArrowDown' ? 1 : -1;
@@ -467,11 +485,13 @@ export function ClauseEditor({
         }
     }
 
-    // (ai) Esc works wherever focus is while a clause is open.
+    // (ai) Esc works wherever focus is while a clause is open. It also releases Tab: the next Tab leaves the clause
+    // (keeping the edit) even at its start.
     useEffect(() => {
         const onKey = (event: KeyboardEvent) => {
             if (event.key !== 'Escape') return;
             event.preventDefault();
+            released.current = true;
             escape();
         };
         document.addEventListener('keydown', onKey);
@@ -560,9 +580,9 @@ export function ClauseEditor({
             <div className="absolute top-full right-0 z-10 mt-1 flex items-center gap-3 rounded-md bg-surface/95 px-2 py-0.5 text-xs text-ink-3 shadow-raised ring-1 ring-line-soft">
                 <span aria-live="polite">
                     {armed
-                        ? 'Press Esc again to cancel'
+                        ? 'Press Esc again to discard changes · Tab keeps them and moves on'
                         : onSplit
-                          ? 'Enter adds a clause · ⌘Enter or click away saves'
+                          ? 'Enter adds a clause · Tab at the start indents · Esc, then Tab, to leave'
                           : 'Click away or Enter saves'}
                 </span>
                 {changes > 0 && (
