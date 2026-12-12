@@ -42,6 +42,7 @@ pub async fn page(team_id: Uuid, document_id: Uuid) -> laravel::Result<Option<Re
         invitations.push(InvitationDto {
             declined_at: invitation.declined_at,
             advisor: invitation.advisor,
+            by_link: invitation.by_link,
             can_remind,
             reminded_at: invitation.reminded_at,
             reminders: invitation.reminders,

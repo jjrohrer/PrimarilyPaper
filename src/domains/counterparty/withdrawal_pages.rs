@@ -29,8 +29,9 @@ pub async fn store(
     Ok(Redirect::back().with(
         "status",
         match outcome {
-            Ok((name, true)) => format!("Removed. {name} can no longer open this agreement, and they've been told."),
-            Ok((name, false)) => {
+            Ok((name, true, _)) => format!("Removed. {name} can no longer open this agreement, and they've been told."),
+            Ok((name, false, true)) => format!("Withdrawn. {name}'s link no longer opens the agreement."),
+            Ok((name, false, false)) => {
                 format!("Withdrawn. {name}'s link no longer opens the agreement, and they've been told.")
             }
             Err(refusal) => refusal.to_string(),

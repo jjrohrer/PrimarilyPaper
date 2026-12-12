@@ -14,9 +14,12 @@ use crate::models::User;
 pub struct NewInvitation {
     #[validate(required, max_length(200))]
     name: String,
+    /// (ai) "link": the sender shares the review link themselves, so no email address is needed.
+    #[validate(one_of("email", "link"))]
+    delivery: Option<String>,
     #[transform(lowercase)]
-    #[validate(required, email, max_length(255))]
-    email: String,
+    #[validate(required_unless(delivery, "link"), email, max_length(255))]
+    email: Option<String>,
     #[validate(max_length(200))]
     organization: Option<String>,
     #[validate(max_length(2000))]
@@ -38,8 +41,17 @@ pub async fn store(
     Valid(form): Valid<NewInvitation>,
 ) -> laravel::Result<Redirect> {
     let team = member_team(&user, agreement).await?;
+    let by_link = form.delivery.as_deref() == Some("link");
+    let email = if by_link {
+        String::new()
+    } else {
+        form.email.unwrap_or_default()
+    };
     // (ai) Already invited: send an update on that request instead, so they keep one thread with "what changed".
-    if let Some(existing) = status::existing(team, agreement, &form.email).await? {
+    if let Some(existing) = match by_link {
+        true => None,
+        false => status::existing(team, agreement, &email).await?,
+    } {
         let message = match ops::send_update(team, agreement, existing, &user, form.message.as_deref())
             .await?
             .or_abort(404)?
@@ -52,13 +64,20 @@ pub async fn store(
     let advisor = form.advisor.then(|| form.name.trim().to_string());
     let invitation = NewInvitationDto {
         name: form.name,
-        email: form.email,
+        email,
         organization: form.organization,
         message: form.message,
         advisor: form.advisor,
+        by_link,
     };
     let message = match ops::invite(team, agreement, &user, invitation).await?.or_abort(404)? {
-        Ok(_) => match advisor {
+        // (ai) Only a hash of the link is kept, so this is the one time the sender can see it: the page shows it with
+        // a copy button.
+        Ok(Some(link)) => {
+            inertia::flash("review_link", link)?;
+            return Ok(Redirect::back());
+        }
+        Ok(None) => match advisor {
             Some(name) => format!("Asked {name} for advice."),
             None => "Review request sent.".to_string(),
         },

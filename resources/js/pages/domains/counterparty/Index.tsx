@@ -1,7 +1,7 @@
-import { Form, Link } from '@inertiajs/react';
+import { Form, Link, usePage } from '@inertiajs/react';
 import { useState } from 'react';
 
-import { Badge, Button, Card, Page, RadioCard, TextArea, TextButton, TextField } from '../../../ui';
+import { Badge, Button, Card, CopyBox, Page, RadioCard, TextArea, TextButton, TextField } from '../../../ui';
 import { Decisions, type Decision } from '../../../counterparty/Decisions';
 import { when } from '../../../signing/SignerList';
 
@@ -27,6 +27,7 @@ interface Invitation {
     withdrawn_at: string | null;
     advisor: boolean;
     declined_at: string | null;
+    by_link: boolean;
 }
 
 interface Props {
@@ -48,6 +49,11 @@ interface Props {
 export default function Index({ review }: Props) {
     const { id, title, sendable, signed_version, invitations } = review;
     const [advisor, setAdvisor] = useState(false);
+    const [byLink, setByLink] = useState(false);
+    const linked = !advisor && byLink;
+    // (ai) A shared review link is shown once, right after it's made: only its hash is kept.
+    const flashed = usePage().flash as { review_link?: unknown };
+    const link = typeof flashed?.review_link === 'string' ? flashed.review_link : null;
 
     return (
         <Page eyebrow="Review" title={title}>
@@ -63,6 +69,18 @@ export default function Index({ review }: Props) {
             </p>
 
             <div className="space-y-6">
+                {link && (
+                    <Card title="Review link">
+                        <div className="space-y-2 text-sm">
+                            <p className="text-ink-2">
+                                Send this link yourself. Anyone who has it can read the agreement and answer, so share
+                                it only with your reviewer. It isn&apos;t shown again; to stop it working, withdraw the
+                                request.
+                            </p>
+                            <CopyBox text={link} label="Copy link" name="Review link" />
+                        </div>
+                    </Card>
+                )}
                 {sendable && sendable === signed_version ? (
                     <Card title={`Version ${sendable} is signed by all parties`}>
                         <p className="text-sm text-ink-2">
@@ -103,6 +121,28 @@ export default function Index({ review }: Props) {
                                         </div>
                                         {advisor && <input type="hidden" name="advisor" value="1" />}
                                     </fieldset>
+                                    {!advisor && (
+                                        <fieldset className="text-sm">
+                                            <legend className="font-medium text-ink-2">How they get it</legend>
+                                            <div className="mt-1 grid gap-2 sm:grid-cols-2">
+                                                <RadioCard
+                                                    name="delivery_kind"
+                                                    checked={!byLink}
+                                                    onChange={() => setByLink(false)}
+                                                    title="By email"
+                                                    hint="We email them the link and send reminders."
+                                                />
+                                                <RadioCard
+                                                    name="delivery_kind"
+                                                    checked={byLink}
+                                                    onChange={() => setByLink(true)}
+                                                    title="Share a link"
+                                                    hint="You copy the link and send it however you like. No email address needed."
+                                                />
+                                            </div>
+                                            <input type="hidden" name="delivery" value={linked ? 'link' : 'email'} />
+                                        </fieldset>
+                                    )}
                                     <div className="grid gap-3 sm:grid-cols-2">
                                         <TextField
                                             label="Name"
@@ -111,14 +151,16 @@ export default function Index({ review }: Props) {
                                             autoComplete="off"
                                             required
                                         />
-                                        <TextField
-                                            label="Email"
-                                            type="email"
-                                            name="email"
-                                            error={errors.email}
-                                            autoComplete="off"
-                                            required
-                                        />
+                                        {!linked && (
+                                            <TextField
+                                                label="Email"
+                                                type="email"
+                                                name="email"
+                                                error={errors.email}
+                                                autoComplete="off"
+                                                required
+                                            />
+                                        )}
                                         {!advisor && (
                                             <TextField
                                                 label="Organization (optional)"
@@ -136,7 +178,7 @@ export default function Index({ review }: Props) {
                                     />
                                     <div className="flex justify-end">
                                         <Button type="submit" disabled={processing}>
-                                            {advisor ? 'Ask for advice' : 'Send for review'}
+                                            {advisor ? 'Ask for advice' : linked ? 'Create link' : 'Send for review'}
                                         </Button>
                                     </div>
                                 </>
@@ -190,7 +232,7 @@ function InvitationRow({
                     {invitation.name}
                     {invitation.organization && ` (${invitation.organization})`}
                 </span>
-                <span className="text-ink-3">{invitation.email}</span>
+                <span className="text-ink-3">{invitation.by_link ? 'Shared by link' : invitation.email}</span>
                 {invitation.advisor && <Badge tone="info">Your advisor</Badge>}
                 {closed ? <Badge>Closed: signed</Badge> : <Status invitation={invitation} />}
             </div>
@@ -198,7 +240,8 @@ function InvitationRow({
                 Requested by {invitation.invited_by} {when(invitation.sent_at)} · reviewing version {invitation.version}
                 {invitation.viewed_at && ` · opened ${when(invitation.viewed_at)}`}
                 {invitation.responded_at && ` · answered ${when(invitation.responded_at)}`}
-                {invitation.update_sent_at && ` · update sent ${when(invitation.update_sent_at)}`}
+                {invitation.update_sent_at &&
+                    ` · ${invitation.by_link ? 'updated' : 'update sent'} ${when(invitation.update_sent_at)}`}
                 {invitation.reminded_at &&
                     ` · reminded ${when(invitation.reminded_at)}${invitation.reminders > 1 ? ` (${invitation.reminders} reminders)` : ''}`}
                 {invitation.withdrawn_at &&
@@ -266,16 +309,21 @@ function Update({ agreement, invitation }: { agreement: string; invitation: Invi
             {({ errors, processing }) => (
                 <>
                     <p className="text-ink-2">
-                        {invitation.newer_version
-                            ? `Tell ${invitation.name} what you decided, and send them version ${invitation.newer_version} to review.`
-                            : `Tell ${invitation.name} what you decided.`}
+                        {invitation.by_link
+                            ? invitation.newer_version
+                                ? `Show ${invitation.name} what you decided on their review page, and move their link to version ${invitation.newer_version}. Nothing is emailed; let them know yourself.`
+                                : `Show ${invitation.name} what you decided on their review page. Nothing is emailed; let them know yourself.`
+                            : invitation.newer_version
+                              ? `Tell ${invitation.name} what you decided, and send them version ${invitation.newer_version} to review.`
+                              : `Tell ${invitation.name} what you decided.`}
                         {open > 0 &&
+                            !invitation.by_link &&
                             ` ${open} of their proposals ${open === 1 ? 'is' : 'are'} still open; the email says so.`}
                     </p>
                     <TextArea label="A note for them (optional)" name="note" rows={2} error={errors.note} />
                     <div className="flex justify-end">
                         <Button type="submit" variant="secondary" disabled={processing}>
-                            Send them an update
+                            {invitation.by_link ? 'Update their review page' : 'Send them an update'}
                         </Button>
                     </div>
                 </>
@@ -306,10 +354,14 @@ function Actions({ agreement, invitation }: { agreement: string; invitation: Inv
                         <p className="text-ink-2">
                             {invitation.advisor
                                 ? `Remove ${invitation.name} as your advisor? They will no longer be able to open this agreement, and they'll get an email saying so.`
-                                : `Withdraw this request? ${invitation.name}'s link will stop opening the agreement, and they'll get an email saying so.`}{' '}
+                                : invitation.by_link
+                                  ? `Withdraw this request? ${invitation.name}'s link will stop opening the agreement.`
+                                  : `Withdraw this request? ${invitation.name}'s link will stop opening the agreement, and they'll get an email saying so.`}{' '}
                             Anything they already proposed stays on Suggestions.
                         </p>
-                        <TextArea label="A note for them (optional)" name="note" rows={2} error={errors.note} />
+                        {!invitation.by_link && (
+                            <TextArea label="A note for them (optional)" name="note" rows={2} error={errors.note} />
+                        )}
                         <div className="flex justify-end gap-2">
                             <Button type="button" variant="secondary" onClick={() => setWithdrawing(false)}>
                                 Keep it

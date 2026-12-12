@@ -51,6 +51,8 @@ pub struct NewInvitationDto {
     pub message: Option<String>,
     /// (ai) The sender's own advisor, not the other side: suggests changes only.
     pub advisor: bool,
+    /// (ai) The sender shares the link themselves; nothing is emailed and `email` may be empty.
+    pub by_link: bool,
 }
 
 /// (ai) One invitation as the sender follows it.
@@ -81,6 +83,8 @@ pub struct InvitationDto {
     pub advisor: bool,
     /// (ai) When they said they won't proceed (their reason is `response`).
     pub declined_at: Option<Timestamp>,
+    /// (ai) Shared by the sender as a link: no emails, so no reminders.
+    pub by_link: bool,
 }
 
 /// (ai) For someone asked to sign a version after they reviewed an earlier one: what changed since the version they
@@ -273,6 +277,8 @@ pub enum InviteRefusal {
     NotPublished,
     #[error("Version {0} is already signed by all parties. Publish a new version to request a review.")]
     AlreadySigned(String),
+    #[error("Your advisor signs in to review, so they need an email address rather than a link.")]
+    AdvisorByLink,
 }
 
 #[derive(Debug, thiserror::Error)]
@@ -305,6 +311,8 @@ pub enum RemindRefusal {
     Answered(String),
     #[error("{0} was emailed in the last day. You can remind them once a day.")]
     TooSoon(String),
+    #[error("You shared a link with {0} yourself, so there's no email to remind them with.")]
+    ByLink(String),
 }
 
 #[derive(Debug, PartialEq, thiserror::Error)]

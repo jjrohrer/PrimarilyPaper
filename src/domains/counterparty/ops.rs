@@ -21,17 +21,19 @@ use crate::domains::inbox::{self, InboxTone, NewInboxItemDto};
 use crate::domains::suggestions::{self, NewClusterDto, NewSuggestionDto, SuggestionRefusal};
 use crate::models::User;
 
-/// (ai) Invites someone on the other side to review the newest published version of one of the team's agreements:
-/// an emailed link to that exact version. None when the agreement is missing or another team's.
+/// (ai) Invites someone to review the newest published version of one of the team's agreements: an emailed link to
+/// that exact version, or, for `by_link`, the link itself for the sender to share (the only time it can be shown,
+/// since only its hash is kept). None when the agreement is missing or another team's.
 pub async fn invite(
     team_id: Uuid,
     document_id: Uuid,
     sender: &User,
     invitation: NewInvitationDto,
-) -> laravel::Result<Option<Result<Uuid, InviteRefusal>>> {
+) -> laravel::Result<Option<Result<Option<String>, InviteRefusal>>> {
+    let by_link = invitation.by_link;
     Ok(invite_with_token(team_id, document_id, sender, invitation)
         .await?
-        .map(|outcome| outcome.map(|(id, _)| id)))
+        .map(|outcome| outcome.map(|(_, token)| by_link.then(|| laravel::url::to(&format!("/review/{token}"))))))
 }
 
 /// (ai) A signer sent the agreement cold asks to review it first: the review page for them, as (invitation id,
@@ -72,6 +74,9 @@ async fn invite_with_token(
     let Some(current) = documents::status::current_in_team(team_id, document_id).await? else {
         return Ok(None);
     };
+    if invitation.advisor && invitation.by_link {
+        return Ok(Some(Err(InviteRefusal::AdvisorByLink)));
+    }
     let Some(published) = documents::status::published_in_team(team_id, document_id).await? else {
         return Ok(Some(Err(InviteRefusal::NotPublished)));
     };
@@ -103,7 +108,11 @@ async fn invite_with_token(
         title: current.title.as_str(),
         invited_by: sender.id,
         name: invitation.name.trim(),
-        email: invitation.email.trim().to_lowercase(),
+        email: if invitation.by_link {
+            String::new()
+        } else {
+            invitation.email.trim().to_lowercase()
+        },
         organization: invitation
             .organization
             .as_deref()
@@ -115,9 +124,13 @@ async fn invite_with_token(
         proposals: 0,
         reminders: 0,
         advisor: invitation.advisor,
+        by_link: invitation.by_link,
     })
     .await?;
 
+    if row.by_link {
+        return Ok(Some(Ok((row.id, token))));
+    }
     tell_invitee(&row, InboxTone::Info, asked_title(&row), asked_body(&row, &sender.name)).await?;
     if row.advisor {
         mail::to(row.email.as_str())
@@ -512,11 +525,17 @@ pub async fn send_update(
             .message(Some(text.clone()))
             .await?;
     }
+    // (ai) A shared link must keep working, so only an emailed one is replaced.
+    let token_hash = if invitation.by_link {
+        invitation.token_hash.clone()
+    } else {
+        hashing::sha256(&token)
+    };
     let query = ReviewInvitation::query().filter(ReviewInvitation::id.eq(invitation.id));
     if newer {
         query
             .update()
-            .token_hash(hashing::sha256(&token))
+            .token_hash(token_hash)
             .update_sent_at(laravel::now())
             .version_id(published.version_id)
             .version(version.clone())
@@ -532,9 +551,12 @@ pub async fn send_update(
     } else {
         query
             .update()
-            .token_hash(hashing::sha256(&token))
+            .token_hash(token_hash)
             .update_sent_at(laravel::now())
             .await?;
+    }
+    if invitation.by_link {
+        return Ok(Some(Ok(())));
     }
 
     let clip = |text: &str| {
@@ -627,6 +649,9 @@ pub async fn remind(
     if invitation.responded_at.is_some() {
         return Ok(Some(Err(RemindRefusal::Answered(invitation.name))));
     }
+    if invitation.by_link {
+        return Ok(Some(Err(RemindRefusal::ByLink(invitation.name))));
+    }
     if !invitation.remindable() {
         return Ok(Some(Err(RemindRefusal::TooSoon(invitation.name))));
     }
@@ -643,6 +668,7 @@ pub async fn send_due_reminders() -> laravel::Result<()> {
         .filter(ReviewInvitation::responded_at.is_null())
         .filter(ReviewInvitation::withdrawn_at.is_null())
         .filter(ReviewInvitation::reminders.lt(2))
+        .filter(ReviewInvitation::by_link.eq(false))
         .get()
         .await?
     {
@@ -683,7 +709,8 @@ async fn send_reminder(invitation: &ReviewInvitation) -> laravel::Result<()> {
 }
 
 /// (ai) Withdraws an invitation: their link then only says it was withdrawn, and they're told by email. Proposals
-/// they already sent stay on the Suggestions page to decide on. Returns their name and whether they were an advisor.
+/// they already sent stay on the Suggestions page to decide on. Returns their name, whether they were an advisor and
+/// whether the request was shared by link (and so not emailed).
 /// None when the invitation isn't this agreement's.
 pub async fn withdraw(
     team_id: Uuid,
@@ -691,7 +718,7 @@ pub async fn withdraw(
     invitation_id: Uuid,
     sender: &User,
     note: Option<&str>,
-) -> laravel::Result<Option<Result<(String, bool), WithdrawRefusal>>> {
+) -> laravel::Result<Option<Result<(String, bool, bool), WithdrawRefusal>>> {
     let Some(invitation) = of_agreement(team_id, document_id, invitation_id).await? else {
         return Ok(None);
     };
@@ -711,6 +738,9 @@ pub async fn withdraw(
         "There's nothing more you need to do.".to_string(),
     )
     .await?;
+    if invitation.by_link {
+        return Ok(Some(Ok((invitation.name, invitation.advisor, true))));
+    }
     mail::to(invitation.email.as_str())
         .queue(ReviewWithdrawnEmail {
             sender: sender.name.clone(),
@@ -720,7 +750,7 @@ pub async fn withdraw(
         })
         .await?;
 
-    Ok(Some(Ok((invitation.name, invitation.advisor))))
+    Ok(Some(Ok((invitation.name, invitation.advisor, false))))
 }
 
 /// (ai) A new account, at sign-up: any review request already waiting for its email (unanswered, not withdrawn)

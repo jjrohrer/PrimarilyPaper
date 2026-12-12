@@ -42,6 +42,8 @@ pub(super) struct ReviewInvitation {
     pub opened_version_id: Option<Uuid>,
     pub earlier_opened_version_id: Option<Uuid>,
     pub earlier_opened_version: Option<String>,
+    #[default]
+    pub by_link: bool,
     pub created_at: Timestamp,
     pub updated_at: Timestamp,
 }
@@ -89,6 +91,6 @@ impl ReviewInvitation {
 
     /// (ai) The sender may remind them once a day at most, counting the original email.
     pub(super) fn remindable(&self) -> bool {
-        self.awaiting() && self.last_emailed().plus(24.hours()).is_past()
+        !self.by_link && self.awaiting() && self.last_emailed().plus(24.hours()).is_past()
     }
 }

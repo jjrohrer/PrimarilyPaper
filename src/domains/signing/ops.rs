@@ -212,6 +212,7 @@ pub async fn ask_to_review(key: SignerKey<'_>) -> laravel::Result<Option<Result<
             organization: signer.organization.clone(),
             message: None,
             advisor: false,
+            by_link: false,
         },
     )
     .await?;
