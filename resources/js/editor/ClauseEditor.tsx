@@ -169,7 +169,8 @@ export function ClauseEditor({
             for (const key of keys) {
                 const { from, empty } = editor.state.selection;
                 if (key.kind === 'all') editor.commands.selectAll();
-                else if (key.kind === 'text') editor.commands.insertContent({ type: 'text', text: key.text });
+                // (ai) Raw text, so a held leading space isn't trimmed the way parsed content would be.
+                else if (key.kind === 'text') editor.view.dispatch(editor.state.tr.insertText(key.text));
                 else if (!empty) editor.commands.deleteSelection();
                 else if (from > 1) editor.commands.deleteRange({ from: from - 1, to: from });
             }
@@ -462,6 +463,11 @@ export function ClauseEditor({
                 style={{ backgroundColor: TINT, boxShadow: `0 0 0 4px ${TINT}` }}
             >
                 <EditorContent editor={editor} className="inline" />
+                {editor?.isEmpty && (
+                    <span aria-hidden className="pointer-events-none text-ink-3">
+                        Start typing. Enter adds the next clause.
+                    </span>
+                )}
             </span>
 
             {query && (

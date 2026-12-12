@@ -825,6 +825,10 @@ function BlockText({
                         </span>
                     ),
                 )}
+                {/* (ai) An empty clause says what to do, as a placeholder: none of it is text (ED-6). */}
+                {block.content.every((span) => span.type === 'text' && span.text.trim() === '') && (
+                    <span className="text-ink-3">Click here to start writing. Enter adds the next clause.</span>
+                )}
             </p>
             {open && terms[open] && (
                 <div className="mt-2 rounded-md bg-surface-muted px-3 py-2 text-sm">

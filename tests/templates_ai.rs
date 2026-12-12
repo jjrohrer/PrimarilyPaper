@@ -283,3 +283,26 @@ fn an_agreement_made_before_the_conversion_fix_still_checks_as_the_standard() {
             .matches
     );
 }
+
+#[laravel::test]
+async fn a_blank_agreement_starts_with_an_empty_clause_and_no_heading(app: Application) -> laravel::Result<()> {
+    // (ai) Editor review ED-6/16: the sample sentence and the "Purpose" heading used to be real text and got saved.
+    let mut user = User::factory().create().await?;
+    let team = teams::ops::create_team(&mut user, "Mine", true).await?;
+    app.post("/templates/blank/agreements")
+        .acting_as(&user)
+        .form([("name", "Blank one")])
+        .await
+        .assert_redirect();
+    let id = documents::status::list_for_team(team.id).await?[0].id;
+    let view = documents::status::current_in_team(team.id, id).await?.unwrap();
+    let clause = view
+        .sections
+        .iter()
+        .find(|section| section.kind == app::domains::documents::blocks::BlockKind::Clause)
+        .unwrap();
+    assert_eq!(clause.heading, None);
+    assert_eq!(clause.text.trim(), "");
+
+    Ok(())
+}

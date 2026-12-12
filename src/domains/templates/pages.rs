@@ -99,8 +99,10 @@ fn blank() -> Vec<Block> {
         Block {
             id: "clause-1".to_string(),
             kind: BlockKind::Clause,
-            heading: Some("Purpose".to_string()),
-            content: text("Click here to start writing. Enter adds the next clause."),
+            // (ai) Empty, with no heading: the editor shows a placeholder that typing replaces, rather than sample text
+            // and a heading nobody chose that ended up saved (editor review ED-6, ED-16).
+            heading: None,
+            content: Vec::new(),
             children: Vec::new(),
             amends: None,
         },
