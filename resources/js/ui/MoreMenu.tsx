@@ -1,4 +1,4 @@
-import React, { type ReactNode, useEffect, useRef, useState } from 'react';
+import React, { type ReactNode, useEffect, useLayoutEffect, useRef, useState } from 'react';
 
 /**
  * (ai) The less-used actions of a row, folded behind "More ▾", so a row shows only what a newcomer needs. Each item is
@@ -7,19 +7,34 @@ import React, { type ReactNode, useEffect, useRef, useState } from 'react';
 export function MoreMenu({ label = 'More', children }: { label?: string; children: ReactNode }) {
     const [open, setOpen] = useState(false);
     // (ai) Placed against the window, not its row: a table that scrolls sideways clips anything inside it (A11Y-33).
-    // It opens downwards, or upwards when there isn't room below, and right-aligned to the button.
-    const [place, setPlace] = useState<{ top?: number; bottom?: number; right: number } | null>(null);
+    // Once drawn, it's measured and kept 8px inside the window: right-aligned to the button when that fits, else
+    // shifted; below the button, else above, else on the roomier side with its own scrollbar (400% zoom).
+    const [place, setPlace] = useState<{ top: number; left: number; maxHeight?: number } | null>(null);
     const measure = () => {
         const at = button.current?.getBoundingClientRect();
         if (!at) return;
-        const right = window.innerWidth - at.right;
-        const below = window.innerHeight - at.bottom;
-        setPlace(
-            below < 200 && at.top > below
-                ? { bottom: window.innerHeight - at.top + 4, right }
-                : { top: at.bottom + 4, right },
-        );
+        setPlace({ top: at.bottom + 4, left: Math.max(8, at.left) });
     };
+    useLayoutEffect(() => {
+        const at = button.current?.getBoundingClientRect();
+        if (!open || !at || !menu.current) return;
+        const gap = 8;
+        const width = menu.current.offsetWidth;
+        const height = menu.current.scrollHeight;
+        const left = Math.min(Math.max(gap, at.right - width), Math.max(gap, window.innerWidth - width - gap));
+        const below = window.innerHeight - at.bottom - 4 - gap;
+        const above = at.top - 4 - gap;
+        const next =
+            height <= below
+                ? { top: at.bottom + 4, left }
+                : height <= above
+                  ? { top: at.top - 4 - height, left }
+                  : below >= above
+                    ? { top: at.bottom + 4, left, maxHeight: Math.max(below, 48) }
+                    : { top: Math.max(gap, at.top - 4 - above), left, maxHeight: Math.max(above, 48) };
+        if (place && next.top === place.top && next.left === place.left && next.maxHeight === place.maxHeight) return;
+        setPlace(next);
+    }, [open, place]);
     const box = useRef<HTMLSpanElement>(null);
     const menu = useRef<HTMLSpanElement>(null);
     const button = useRef<HTMLButtonElement>(null);
@@ -62,15 +77,19 @@ export function MoreMenu({ label = 'More', children }: { label?: string; childre
             button.current?.focus();
         };
         const close = () => setOpen(false);
+        // (ai) Scrolling the page moves the button away from the menu, so it closes; scrolling the menu itself doesn't.
+        const scrolled = (event: Event) => {
+            if (!menu.current?.contains(event.target as Node)) setOpen(false);
+        };
         document.addEventListener('mousedown', away);
         document.addEventListener('keydown', escape);
         window.addEventListener('resize', close);
-        window.addEventListener('scroll', close, true);
+        window.addEventListener('scroll', scrolled, true);
         return () => {
             document.removeEventListener('mousedown', away);
             document.removeEventListener('keydown', escape);
             window.removeEventListener('resize', close);
-            window.removeEventListener('scroll', close, true);
+            window.removeEventListener('scroll', scrolled, true);
         };
     }, [open]);
     return (
@@ -102,7 +121,7 @@ export function MoreMenu({ label = 'More', children }: { label?: string; childre
                     onKeyDown={move}
                     onClick={() => setOpen(false)}
                     style={place}
-                    className="fixed z-40 flex max-h-[calc(100dvh-1rem)] overflow-y-auto min-w-40 flex-col rounded-md bg-surface py-1 text-left shadow-pop ring-1 ring-line-soft [&>*]:px-3 [&>*]:py-1.5 [&>*]:text-left [&>*:hover]:bg-surface-muted"
+                    className="fixed z-40 flex max-h-[calc(100dvh-1rem)] max-w-[calc(100vw-1rem)] overflow-y-auto min-w-40 flex-col rounded-md bg-surface py-1 text-left shadow-pop ring-1 ring-line-soft [&>*]:px-3 [&>*]:py-1.5 [&>*]:text-left [&>*:hover]:bg-surface-muted"
                 >
                     {children}
                 </span>

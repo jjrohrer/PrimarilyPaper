@@ -64,15 +64,18 @@ Severity:
 | A11Y-29 | Medium | 2.4.3 Focus Order, 4.1.3 Status Messages | VoiceOver pass: in the inbox, Archive and "Move to inbox" drop focus to the top of the page and announce nothing | ✅ Fixed (ed5a601) |
 | A11Y-30 | Low | best practice | VoiceOver pass: opening "Read the terms" focuses a 7,500-character container, so VoiceOver reads the whole agreement at once | ✅ Fixed (880f1e5) |
 | A11Y-31 | Low | best practice | VoiceOver pass: some spoken text runs together or reads a symbol: "Change 1 · replacesThis MNDA…" and "More ▾" | ✅ Fixed (880f1e5) |
-| A11Y-32 | High | 1.4.10 Reflow | Inbox rows break at phone widths (320–375px) and at 400% zoom: the title wraps one word per line, and the date overlaps the title and "Mark unread" | Open (9798ab7) |
-| A11Y-33 | Medium | 1.4.10 Reflow, UI bug | The agreements table's More menu is clipped by the table's `overflow-x-auto`: only 2 of its 4 items show | Open (9798ab7) |
-| A11Y-34 | Medium | 1.4.10 Reflow, UI bug | The fingerprint badge's details panel runs off the left edge of the screen: signer page at every width, printout on phones, suggestions page at 400% | Open (9798ab7) |
-| A11Y-35 | Low | UI bug | Copy boxes: long text runs underneath the "Copy" button at widths up to 768px and at 200% zoom or text size (AI reviews, Profile) | Open (9798ab7) |
-| A11Y-36 | Medium | 2.4.3 Focus Order | Buttons that swap in an inline form drop focus to `body`: "Change email" and its Cancel; "Decline to sign" and its Back | Open (9798ab7) |
+| A11Y-32 | High | 1.4.10 Reflow | Inbox rows break at phone widths (320–375px) and at 400% zoom: the title wraps one word per line, and the date overlaps the title and "Mark unread" | ✅ Fixed (2caaee6) |
+| A11Y-33 | Medium | 1.4.10 Reflow, UI bug | The agreements table's More menu is clipped by the table's `overflow-x-auto`: only 2 of its 4 items show | ◐ Partly fixed (2caaee6): still off screen at 400% zoom |
+| A11Y-34 | Medium | 1.4.10 Reflow, UI bug | The fingerprint badge's details panel runs off the left edge of the screen: signer page at every width, printout on phones, suggestions page at 400% | ✅ Fixed (2caaee6) |
+| A11Y-35 | Low | UI bug | Copy boxes: long text runs underneath the "Copy" button at widths up to 768px and at 200% zoom or text size (AI reviews, Profile) | ✅ Fixed (2caaee6) |
+| A11Y-36 | Medium | 2.4.3 Focus Order | Buttons that swap in an inline form drop focus to `body`: "Change email" and its Cancel; "Decline to sign" and its Back | ✅ Fixed (2caaee6) |
 | A11Y-37 | Medium | 4.1.3 Status Messages | Verify: the result of checking a PDF ("Verified with warnings…", "Not found", "…can't be checked") is not announced, and focus stays on the file picker | Open (9798ab7) |
 | A11Y-38 | Medium | 1.3.1, 1.3.2, 2.4.2 (PDF) | The PDFs are untagged (no structure tree, no headings), don't show their title, and their extracted text has broken spacing ("Acme A11y,Inc.", "Globex T estingLLC") | Open (9798ab7) |
 | A11Y-39 | Low | 2.4.1, 2.4.5, best practice | The 404 and 403 pages are bare "404 Not Found" text: no heading, no header and no link back | Open (9798ab7) |
 | A11Y-40 | Medium | 2.2.1 Timing Adjustable | Sessions end after 120 minutes idle with no warning. The next save sends you to the login page, loses what you typed and says nothing about why | Open (9798ab7) |
+| A11Y-41 | Low | best practice (2.1.1 effort) | Review page: one "Propose a change to …" button per clause (129 on a Cloud Service Agreement, 21 on an NDA), so a keyboard user presses Tab 173 times to reach "Your answer", with no shortcut to it | Open (2caaee6) |
+| A11Y-42 | Low | best practice | VoiceOver reads every clause heading in pieces: "heading level 4 1.3 level 3 level 3 User Accounts level 3 . level 3 4 items" | Open (2caaee6) |
+| A11Y-43 | Medium | 2.4.3 Focus Order, 2.1.1 Keyboard | Fingerprint badge: Tab from the badge moves to "Verify a copy" inside its panel, the panel closes on blur, and focus drops to `body`. The link can't be reached by keyboard. Every page with a badge | Open (2caaee6) |
 
 ---
 
@@ -681,6 +684,76 @@ Fix, any of:
 - `/verify/diagnose` returns JSON; it isn't a page.
 
 Test data: I created "Zoomtest – NDA" (published 1.0, sent to B, declined by B) and left it in place. I invited and then cancelled `nobody-a11y@example.test`. The test profile name change was reverted.
+
+## Re-check of A11Y-32 to 36, and three new findings, 2026-12-12, commit `2caaee6`
+
+### Re-check
+
+The same scripts as the 2026-12-10 pass were run again on the preview.
+
+- **A11Y-32 is fixed.** Inbox rows at 320, 375, 414, 768 and 1280px: no overlaps. At 320px the title has the row's full width (254px).
+- **A11Y-33 is partly fixed.** The menu is now placed against the window, so the table no longer clips it. All 4 items are visible and clickable at 1280px, at Chrome 200% and at Safari 200%. At 400% zoom (320×256) it is still off screen:
+  - it is right-aligned to the button and runs off the left edge (−88 to 72px), so none of the 4 items can be seen;
+  - it also runs below the window (154 to 338px in a 256px window). Scrolling closes it, so the hidden items can't be scrolled into view.
+
+  Fix: keep the panel at least 8px inside the window on both axes, so it is left-aligned when right-aligning doesn't fit. When neither below nor above fits, cap its height to the space there is and let it scroll (`max-height` with `overflow-y: auto`).
+- **A11Y-34 is fixed.** The panel now stays 16px inside the window: 16 to 336px at both 1280 and 375px, on the signer page and the printout.
+
+  One remainder, not a separate finding: at 200% zoom the panel opens just above the signer page's reading bar, and the bar covers its last line, "Verify a copy". Scrolling the page moves it clear. A11Y-43 below matters more for that link.
+- **A11Y-35 is fixed.** The Copy button now sits beside the text, not over it, at 320 and 768px. The checker still flags the boxes because the scrolled-away text measures under the button; the screenshots show no overlap.
+- **A11Y-36 is fixed.** I sent a new agreement to B so there was a pending signature to test.
+  - "Change email" moves focus to "New email for A11y Tester B", and Cancel returns it to "Change email".
+  - "Decline to sign" moves focus to "Reason for declining (optional)", and Back returns it to "Decline to sign".
+
+### A11Y-41: the review page has 129 "Propose a change" buttons
+
+The usability-testing session reported this, and I confirmed it on a Cloud Service Agreement sent to B.
+
+The page has 176 tab stops, and 129 of them are "Propose a change to …" buttons, one after each clause. "Your answer" (who signs, a note, the reply) is at the end: a keyboard user presses Tab 173 times to get there.
+
+This is not a WCAG AA failure:
+- each button has a specific name ("Propose a change to Section 1.2", "…to Cover Page: Effective Date"), and its visible text starts with that name;
+- 2.4.1 Bypass Blocks is met: there is a skip link, and 69 headings (levels 3 and 4) for screen-reader users to jump by;
+- the clauses are the page's content, not a block repeated on every page.
+
+With VoiceOver reading in order, each clause is followed by its button ("…described in the Order Form." → "Propose a change to Section 1.2 button" → next heading). That's clear, and it's what the page is for.
+
+The cost falls on sighted keyboard users, who have no heading navigation. Fix: add a "Go to your answer" link near the top of the page, after the title or beside the skip link. Optionally, repeat it at the end of each top-level section.
+
+### A11Y-42: VoiceOver reads clause headings in pieces
+
+On the review page, with VoiceOver and Chrome, moving onto a clause heading says:
+
+> heading level 4 1.3 level 3 level 3 User Accounts level 3 . level 3 4 items
+
+The accessibility tree has the right name ("1.3 User Accounts.", level 4). The heading in `ui/ClauseText.tsx` is a `span role="heading"` inside a `<p>`, built from four pieces: the number span, a space, the title and the full stop. VoiceOver reads each piece as an item.
+
+It affects every page that renders clauses: the signer page, printout, review, template preview and compare.
+
+Fix: give the heading one text node, for example `{[section.label, section.heading].filter(Boolean).join(' ')}.` with `tabular-nums` on the heading itself. If VoiceOver still splits it, move the heading out of the `<p>`: a `<div>` wrapper, with the heading styled `inline`. I'll re-check it with VoiceOver.
+
+### A11Y-43: Tab past a fingerprint badge drops focus to the page
+
+In `ui/VerifiedBadge.tsx`, focusing the badge opens its panel, and blurring it closes the panel (`onBlur={() => setOpen(false)}`, added in 5313774).
+
+The next tab stop is the panel's own "Verify a copy" link. So pressing Tab:
+1. moves focus to the link;
+2. the badge's blur hides the panel, link included;
+3. focus falls to `body`.
+
+Seen on the signer page at 1280 and at 200%, and on the printout. A keyboard user can't reach "Verify a copy" this way, and loses their place on every page with a badge. The panel is also `role="tooltip"`, which should not hold a link.
+
+Fix: make the badge a disclosure rather than a tooltip:
+- the button toggles a panel (`aria-expanded`, `aria-controls`), and the panel has no `role="tooltip"`;
+- the panel closes on Escape, on a click outside, or when focus leaves the badge and panel together. Check `relatedTarget` in a `focusout` handler on the wrapper, not `onBlur` on the button.
+
+Hover can still open it. Or keep a text-only tooltip and move "Verify a copy" out beside the badge.
+
+### Not re-checked yet
+
+A11Y-37 to 40 have no fix yet.
+
+Test data: I created "Focustest – NDA" and "Bypasstest – CSA", published both with blank fields, and sent both to B. They are left pending so focus and review checks can be repeated.
 
 ---
 

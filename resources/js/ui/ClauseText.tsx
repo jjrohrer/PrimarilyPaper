@@ -53,9 +53,10 @@ export function ClauseText({ section, titleLevel = 2 }: { section: Section; titl
                 <span
                     role="heading"
                     aria-level={Math.min(6, titleLevel + Math.max(1, section.depth))}
-                    className="font-semibold"
+                    className="font-semibold tabular-nums"
                 >
-                    {section.label && <span className="mr-1 tabular-nums">{section.label}</span>} {section.heading}.
+                    {/* (ai) One text node, so VoiceOver reads "1.3 User Accounts." in one go, not in pieces (A11Y-42). */}
+                    {`${[section.label, section.heading].filter(Boolean).join(' ')}.`}
                 </span>
             ) : (
                 section.label && <span className="mr-1 font-semibold tabular-nums">{section.label}</span>

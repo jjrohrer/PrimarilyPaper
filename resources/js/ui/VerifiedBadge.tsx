@@ -9,7 +9,9 @@ type Check = 'checking' | 'verified' | 'mismatch' | 'unchecked';
 /**
  * (ai) A certificate badge for a fingerprint. When the page has the text (`fingerprint.text`), the browser hashes it
  * itself each time the badge is shown and compares the result with the recorded fingerprint, so "Verified" is a check
- * run here and now, not our say-so. Hover, focus or tap it for what was checked.
+ * run here and now, not our say-so. Hover it for what was checked, or click (Enter, Space) to keep the details open:
+ * a disclosure, not a tooltip, since the details hold a link that keyboard users must be able to reach (A11Y-43).
+ * Escape, a click elsewhere, or focus leaving the badge and its details closes them.
  */
 export function VerifiedBadge({
     fingerprint,
@@ -22,8 +24,15 @@ export function VerifiedBadge({
     above?: boolean;
 }) {
     const [check, setCheck] = useState<Check>(fingerprint.text === undefined ? 'unchecked' : 'checking');
-    const [open, setOpen] = useState(false);
+    const [hovered, setHovered] = useState(false);
+    const [pinned, setPinned] = useState(false);
+    const open = hovered || pinned;
+    const close = () => {
+        setHovered(false);
+        setPinned(false);
+    };
     const tip = useId();
+    const button = useRef<HTMLButtonElement>(null);
     // (ai) The details panel lines up with the badge but stays on screen: it starts right-aligned and shifts to fit
     // between 16px margins, wherever the badge sits (A11Y-34).
     const box = useRef<HTMLSpanElement>(null);
@@ -37,6 +46,14 @@ export function VerifiedBadge({
         const fitted = Math.min(Math.max(start, 16), window.innerWidth - 16 - width);
         setLeft(fitted - at.left);
     }, [open, above]);
+    useEffect(() => {
+        if (!pinned) return;
+        const away = (event: MouseEvent) => {
+            if (!box.current?.contains(event.target as Node)) close();
+        };
+        document.addEventListener('mousedown', away);
+        return () => document.removeEventListener('mousedown', away);
+    }, [pinned]);
 
     useEffect(() => {
         if (fingerprint.text === undefined) {
@@ -65,17 +82,26 @@ export function VerifiedBadge({
         <span
             ref={box}
             className="relative inline-block"
-            onMouseEnter={() => setOpen(true)}
-            onMouseLeave={() => setOpen(false)}
+            onMouseEnter={() => setHovered(true)}
+            onMouseLeave={() => setHovered(false)}
+            onBlur={(event) => {
+                if (!box.current?.contains(event.relatedTarget as Node | null)) close();
+            }}
+            onKeyDown={(event) => {
+                if (event.key !== 'Escape' || !open) return;
+                close();
+                button.current?.focus();
+            }}
         >
             <button
+                ref={button}
                 type="button"
-                aria-describedby={tip}
                 aria-expanded={open}
-                onClick={() => setOpen((now) => !now)}
-                onFocus={() => setOpen(true)}
-                onBlur={() => setOpen(false)}
-                onKeyDown={(event) => event.key === 'Escape' && setOpen(false)}
+                aria-controls={tip}
+                onClick={() => {
+                    setPinned(!pinned);
+                    if (pinned) setHovered(false);
+                }}
                 className={`inline-flex min-h-7 items-center gap-1.5 rounded-full px-2.5 py-0.5 text-xs font-medium ring-1 ${look.tone}`}
             >
                 <Seal check={check} />
@@ -83,7 +109,6 @@ export function VerifiedBadge({
             </button>
             <span
                 id={tip}
-                role="tooltip"
                 hidden={!open}
                 style={left === null ? undefined : { left }}
                 className={`absolute z-30 w-80 ${above ? 'bottom-full mb-2' : 'mt-2'} ${left === null ? (above ? 'left-0' : 'right-0') : ''} max-w-[calc(100vw-2rem)] rounded-md bg-surface p-3 text-left text-xs leading-relaxed text-ink-2 shadow-pop ring-1 ring-line-soft`}
