@@ -8,8 +8,9 @@
 //   4. a text size outside the scale (`text-xs`, `-sm`, `-base`, `-lg`, `-3xl`).
 // Every component exported from the kit must also appear on the `/admin/ui` showcase.
 //
-// The migration finished on 2026-12-09 and its baseline of unmigrated files was deleted, so the rules hold with no
-// exceptions. Tailwind's own palette is also switched off in tokens.css. Set DESIGN_RULES_REPORT=1 to print findings.
+// The migration finished on 2026-12-09 and its baseline of unmigrated files was deleted, so the rules hold with one
+// exception: the home page's larger headline sizes (HOME below). Tailwind's own palette is also switched off in
+// tokens.css. Set DESIGN_RULES_REPORT=1 to print findings.
 
 use std::collections::BTreeMap;
 use std::fs;
@@ -24,8 +25,10 @@ const SHOWCASE: &str = "resources/js/pages/domains/design-language/Showcase.tsx"
 const PALETTE: &str = "slate|gray|zinc|neutral|stone|red|orange|amber|yellow|lime|green|emerald|teal|cyan|sky|blue|indigo|violet|purple|fuchsia|pink|rose";
 const RADII: [&str; 5] = ["rounded-sm", "rounded-md", "rounded-lg", "rounded-full", "rounded-none"];
 const SIZES: [&str; 5] = ["text-xs", "text-sm", "text-base", "text-lg", "text-3xl"];
-/// (ai) The one size above the scale: the landing page headline (`display` in tokens.json; JJ, 2026-12-09).
-const DISPLAY: (&str, &str) = ("resources/js/pages/Welcome.tsx", "text-5xl");
+/// (ai) The home page and its pictures may use larger headline sizes (JJ approved the home page's exceptions on
+/// 2026-12-12: the larger headlines, the blue key phrase and the `home-wash` gradient in app.css). Nowhere else.
+const HOME: [&str; 2] = ["resources/js/pages/Welcome.tsx", "resources/js/marketing/"];
+const HOME_SIZES: [&str; 5] = ["text-xl", "text-2xl", "text-4xl", "text-5xl", "text-6xl"];
 
 struct Rules {
     palette: Regex,
@@ -131,8 +134,12 @@ fn violations() -> BTreeMap<String, Vec<String>> {
     for file in files {
         let name = file.to_string_lossy().replace('\\', "/");
         let mut found = rules.findings(&fs::read_to_string(&file).unwrap());
-        if name == DISPLAY.0 {
-            found.retain(|f| !f.ends_with(&format!("text size `{}`", DISPLAY.1)));
+        if HOME.iter().any(|home| name.starts_with(home)) {
+            found.retain(|f| {
+                !HOME_SIZES
+                    .iter()
+                    .any(|size| f.ends_with(&format!("text size `{size}`")))
+            });
         }
         if !found.is_empty() {
             out.insert(file.to_string_lossy().replace('\\', "/"), found);

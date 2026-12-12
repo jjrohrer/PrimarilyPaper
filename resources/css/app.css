@@ -89,3 +89,13 @@ dialog.slide-over[open]::backdrop {
         animation: none;
     }
 }
+
+/* (ai) The home page's soft blue wash behind the hero and the closing call to action, from the accent and info
+   tokens only. Home page only (JJ approved the exception on 2026-12-12). */
+.home-wash {
+    background:
+        radial-gradient(60% 55% at 15% 0%, var(--color-accent-line) 0%, transparent 70%),
+        radial-gradient(50% 50% at 90% 10%, var(--color-info-soft) 0%, transparent 70%),
+        radial-gradient(70% 60% at 50% 100%, var(--color-accent-soft) 0%, transparent 70%),
+        linear-gradient(to bottom, var(--color-accent-soft), var(--color-surface));
+}

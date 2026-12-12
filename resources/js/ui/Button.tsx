@@ -11,7 +11,12 @@ const variants: Record<Variant, string> = {
 };
 
 const shape =
-    'inline-flex min-h-9 items-center justify-center gap-2 rounded-md px-3 py-1.5 text-sm font-medium pointer-coarse:min-h-11 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent';
+    'inline-flex items-center justify-center gap-2 rounded-md font-medium focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent';
+
+const sizes = {
+    regular: 'min-h-9 px-3 py-1.5 text-sm pointer-coarse:min-h-11',
+    large: 'min-h-11 px-5 py-2 text-base',
+};
 
 /**
  * (ai) The only button. Primary for the one main action on a screen, quiet for Cancel and dismissals, danger for
@@ -34,7 +39,7 @@ export function Button({
             {...props}
             disabled={disabled || processing}
             aria-busy={processing || undefined}
-            className={`${shape} disabled:opacity-50 ${variants[variant]} ${className}`}
+            className={`${shape} ${sizes.regular} disabled:opacity-50 ${variants[variant]} ${className}`}
         >
             {processing && <Spinner />}
             {children}
@@ -42,18 +47,23 @@ export function Button({
     );
 }
 
-/** (ai) A link that looks like a Button, for actions that go to another page (sign up, sign in). */
+/**
+ * (ai) A link that looks like a Button, for actions that go to another page (sign up, sign in). `large` is for the
+ * home page's calls to action only.
+ */
 export function LinkButton({
     href,
     variant = 'primary',
+    size = 'regular',
     children,
 }: {
     href: string;
     variant?: Exclude<Variant, 'danger'>;
+    size?: 'regular' | 'large';
     children: ReactNode;
 }) {
     return (
-        <Link href={href} className={`${shape} ${variants[variant]}`}>
+        <Link href={href} className={`${shape} ${sizes[size]} ${variants[variant]}`}>
             {children}
         </Link>
     );

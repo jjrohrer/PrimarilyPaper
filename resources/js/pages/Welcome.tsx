@@ -1,107 +1,390 @@
 import { Head, Link, usePage } from '@inertiajs/react';
+import type { ReactNode } from 'react';
 
-import { Card, CopyBox, SiteFooter, HashFingerprint, LinkButton, Wordmark } from '../ui';
+import {
+    AppPreview,
+    BlanksPicture,
+    ChangePicture,
+    FingerprintPicture,
+    LayersPicture,
+    PagesPicture,
+    PictureCard,
+    ShareLinkPicture,
+} from '../marketing/pictures';
+import { LinkButton, SiteFooter, Wordmark } from '../ui';
 import type { Fingerprint, SharedProps } from '../ui';
 
 interface Props {
     sample_clause: string;
     fingerprint: Fingerprint;
+    altered_clause: string;
+    altered_fingerprint: Fingerprint;
 }
 
-export default function Welcome({ sample_clause, fingerprint }: Props) {
-    const { viewer } = usePage<SharedProps>().props;
+/**
+ * (ai) The home page (JJ, 2026-12-12; mockups in the design language artifact, "Home page", round 3). Three messages,
+ * one per headline: the real deal (professional, plain on purpose, proof on every page), a breeze (easy for both
+ * parties), and time well spent (care, not hours). The software works with any contract; standard forms are the
+ * fast way in. The wash, the blue key phrase and the larger headlines are home-page-only exceptions JJ approved.
+ */
+export default function Welcome({ sample_clause, fingerprint, altered_clause, altered_fingerprint }: Props) {
+    const { viewer, name } = usePage<SharedProps>().props;
+    const start = viewer ? '/templates' : '/register';
 
     return (
-        <div className="min-h-screen bg-paper text-ink">
-            <Head title="Sign standard agreements" />
-            <header className="mx-auto flex max-w-5xl items-center justify-between px-4 py-5 sm:px-6">
-                <Wordmark />
-                <nav aria-label="Main" className="flex items-center gap-4 text-sm">
-                    <Link href="/verify" className="text-ink-2 hover:text-ink">
-                        Verify a copy
-                    </Link>
-                    {viewer ? (
-                        <Link href="/agreements" className="font-medium underline">
-                            Your agreements
+        <div className="min-h-screen bg-surface text-ink">
+            <Head title="Modern contract software" />
+
+            <div className="home-wash">
+                <header className="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-x-6 gap-y-3 px-4 py-5 sm:px-6">
+                    <Wordmark />
+                    <nav aria-label="Main" className="flex flex-wrap items-center gap-x-5 gap-y-2 text-sm text-ink-2">
+                        <a href="#how-it-works" className="hover:text-ink">
+                            How it works
+                        </a>
+                        <Link href="/verify" className="hover:text-ink">
+                            Verify a copy
                         </Link>
-                    ) : (
-                        <>
-                            <Link href="/login" className="text-ink-2 hover:text-ink">
-                                Sign in
+                        {viewer ? (
+                            <Link href="/agreements" className="font-medium text-ink underline">
+                                Your agreements
                             </Link>
-                            <LinkButton href="/register">Create an account</LinkButton>
-                        </>
-                    )}
-                </nav>
-            </header>
+                        ) : (
+                            <>
+                                <Link href="/login" className="hover:text-ink">
+                                    Sign in
+                                </Link>
+                                <LinkButton href="/register">Start an agreement</LinkButton>
+                            </>
+                        )}
+                    </nav>
+                </header>
 
-            <main className="mx-auto max-w-5xl px-4 pb-16 sm:px-6">
-                <section className="py-12 sm:py-16">
-                    <h1 className="max-w-2xl text-3xl font-semibold tracking-tight sm:text-5xl">
-                        Sign standard agreements. Prove what was signed.
+                <section className="mx-auto max-w-6xl px-4 pt-10 text-center sm:px-6 sm:pt-16">
+                    <a
+                        href="#how-it-works"
+                        className="inline-flex items-center gap-1.5 rounded-full bg-surface/70 px-3 py-1 text-sm text-ink-2 ring-1 ring-accent-line hover:text-ink"
+                    >
+                        <span className="font-semibold text-action">Plain on purpose</span>
+                        <span className="hidden sm:inline">· Good software for any contract</span>
+                        <span aria-hidden>→</span>
+                    </a>
+                    <h1 className="mx-auto mt-6 max-w-5xl text-3xl font-semibold tracking-tight text-balance sm:text-5xl lg:text-6xl">
+                        Modern contract software. <span className="text-accent">Lawyer&#8209;ready.</span>{' '}
+                        Human&#8209;understandable.
                     </h1>
-                    <p className="mt-4 max-w-2xl text-lg text-ink-2">
-                        Start from a lawyer-written standard agreement, complete the Cover Page and send it for
-                        signature. Every party receives the same signed copy, and any copy can be verified later.
+                    <p className="mx-auto mt-5 max-w-2xl text-lg text-ink-2">
+                        Plain on purpose. Bring any contract, or start from a published standard. Every version, change
+                        and signature stays in plain view, with proof on every page.
                     </p>
-                    {!viewer && (
-                        <div className="mt-8 flex flex-wrap gap-3">
-                            <LinkButton href="/register">Create an account</LinkButton>
-                            <LinkButton href="/login" variant="secondary">
-                                Sign in
-                            </LinkButton>
-                        </div>
-                    )}
+                    <div className="mt-8 flex flex-wrap items-center justify-center gap-x-6 gap-y-3">
+                        <LinkButton href={start} size="large">
+                            Start an agreement
+                        </LinkButton>
+                        <a href="#video" className="inline-flex items-center gap-2 text-sm font-medium hover:underline">
+                            <PlayIcon />
+                            Watch the two-minute overview
+                        </a>
+                    </div>
+                    <p className="mt-5 text-sm text-ink-3">For anyone who signs agreements.</p>
+
+                    <div className="mt-12">
+                        <AppPreview name={name} hash={fingerprint.hash} />
+                    </div>
+                </section>
+            </div>
+
+            <main>
+                <section id="how-it-works" className="mx-auto max-w-6xl scroll-mt-4 px-4 pt-20 sm:px-6">
+                    <BigHeading lead="Easy to send. Easy to read." accent="Easy to sign." />
+                    <p className="mx-auto mt-3 max-w-2xl text-center text-lg text-ink-2">
+                        Your counterparty opens a link, reads only what&apos;s new and signs. No account needed to
+                        review or sign.
+                    </p>
+
+                    <h3 className="mt-14 text-2xl font-semibold tracking-tight">From draft to signed copy</h3>
+                    <p className="mt-1 text-ink-2">Two parties, one text, four steps.</p>
+                    <ol className="mt-6 grid gap-8 sm:grid-cols-2 lg:grid-cols-4">
+                        {STEPS.map((step, index) => (
+                            <li key={step.title}>
+                                <span
+                                    aria-hidden
+                                    className="grid size-8 place-items-center rounded-full border border-line-strong text-sm font-semibold"
+                                >
+                                    {index + 1}
+                                </span>
+                                <p className="mt-4 font-semibold">{step.title}</p>
+                                <p className="mt-1">
+                                    <WhoTag who={step.who} />
+                                </p>
+                                <p className="mt-2 text-sm text-ink-2">{step.text}</p>
+                            </li>
+                        ))}
+                    </ol>
+
+                    <h3 className="mt-16 text-2xl font-semibold tracking-tight">With any contract</h3>
+                    <p className="mt-1 text-ink-2">Whether you bring your own or start from a standard.</p>
+                    <div className="mt-6 grid gap-4 md:grid-cols-3">
+                        <PictureCard
+                            tag="Easy to share"
+                            title="Send a link, or an email"
+                            picture={<ShareLinkPicture />}
+                        >
+                            Share for review over email, chat or text. Your counterparty opens the agreement in a
+                            browser.
+                        </PictureCard>
+                        <PictureCard
+                            tag="Easy to agree"
+                            title="Changes you accept or decline"
+                            picture={<ChangePicture />}
+                        >
+                            Your counterparty proposes Changes with reasons. Nothing changes until you accept.
+                        </PictureCard>
+                        <PictureCard
+                            tag="See for yourself"
+                            title="Proof on every page"
+                            picture={
+                                <FingerprintPicture
+                                    clause={sample_clause}
+                                    fingerprint={fingerprint}
+                                    altered={altered_clause}
+                                    alteredFingerprint={altered_fingerprint}
+                                />
+                            }
+                        >
+                            Change one character and the fingerprint changes. Check any copy here, or with tools that
+                            come with every Mac and PC.
+                        </PictureCard>
+                    </div>
+
+                    <h3 className="mt-16 text-2xl font-semibold tracking-tight">With a standard form</h3>
+                    <p className="mt-1 text-ink-2">Published terms do most of the work for you.</p>
+                    <div className="mt-6 grid gap-4 md:grid-cols-3">
+                        <PictureCard
+                            tag="Less to write"
+                            title="The words stay, the blanks change"
+                            picture={<BlanksPicture />}
+                        >
+                            Fill in the Cover Page, and each value appears wherever the terms use it.
+                        </PictureCard>
+                        <PictureCard tag="Less to read" title="2 pages to read, not 24" picture={<PagesPicture />}>
+                            The standard terms are checked by fingerprint. Only what&apos;s new needs reading.
+                        </PictureCard>
+                        <PictureCard
+                            tag="Changes you can see"
+                            title="Three layers: the top one wins"
+                            picture={<LayersPicture />}
+                        >
+                            Nobody edits the standard. Changes sit on top, each pinned to a section.
+                        </PictureCard>
+                    </div>
                 </section>
 
-                <section className="grid gap-4 md:grid-cols-3">
-                    <Card title="Standard terms, unchanged">
-                        <p className="text-sm text-ink-2">
-                            The standard terms are used exactly as published. Deal-specific terms go on a one-page Cover
-                            Page, so differences from the standard are easy to review.
+                <section id="video" className="mt-20 scroll-mt-4 border-y border-line bg-paper py-20">
+                    <div className="mx-auto max-w-6xl px-4 sm:px-6">
+                        <BigHeading lead="See it from draft" accent="to signature" />
+                        <p className="mx-auto mt-3 max-w-2xl text-center text-lg text-ink-2">
+                            Two minutes, one real agreement, both parties&apos; screens.
                         </p>
-                    </Card>
-                    <Card title="Verifiable copies">
-                        <p className="text-sm text-ink-2">
-                            Every version carries a fingerprint on each page. Copies can be verified on this site or
-                            independently with standard tools.
-                        </p>
-                    </Card>
-                    <Card title="AI review">
-                        <p className="text-sm text-ink-2">
-                            Connect Claude, Codex or another assistant to review agreements and propose edits for your
-                            approval.
-                        </p>
-                    </Card>
+                        <div className="mt-10 grid items-start gap-8 lg:grid-cols-[1fr_18rem]">
+                            <div className="relative grid aspect-video place-items-center overflow-hidden rounded-lg bg-ink">
+                                <span className="absolute top-3 left-3 rounded-sm bg-surface/10 px-2 py-0.5 text-xs font-medium text-on-action">
+                                    Video coming soon
+                                </span>
+                                <span
+                                    aria-hidden
+                                    className="grid size-20 place-items-center rounded-full bg-surface shadow-modal"
+                                >
+                                    <PlayIcon large />
+                                </span>
+                            </div>
+                            <ol className="border-t border-line">
+                                {CHAPTERS.map(([time, title]) => (
+                                    <li
+                                        key={time}
+                                        className="grid grid-cols-[3rem_1fr] gap-3 border-b border-line-soft py-3 text-sm"
+                                    >
+                                        <span className="font-mono text-xs leading-5 text-ink-3">{time}</span>
+                                        {title}
+                                    </li>
+                                ))}
+                            </ol>
+                        </div>
+                    </div>
                 </section>
 
-                <section className="mt-12">
-                    <h2 className="text-lg font-semibold">How verification works</h2>
-                    <p className="mt-1 max-w-2xl text-sm text-ink-2">
-                        Each agreement&apos;s text is reduced to a SHA-256 fingerprint, printed on every page. Changing
-                        a single character changes the fingerprint.
+                <section className="mx-auto max-w-6xl px-4 pt-20 sm:px-6">
+                    <BigHeading lead="Give contracts the care they deserve," accent="and not a minute more." />
+                    <p className="mx-auto mt-3 max-w-2xl text-center text-lg text-ink-2">
+                        Most agreements are routine. Save your lawyer&apos;s time, and your budget, for the ones that
+                        aren&apos;t.
                     </p>
-                    <details className="mt-4">
-                        <summary className="text-sm font-medium">Example</summary>
-                        <div className="mt-3">
-                            <Card title="Sample clause">
-                                <blockquote className="border-l-2 border-line pl-3 text-ink">
-                                    {sample_clause}
-                                </blockquote>
-                                <div className="mt-4">
-                                    <HashFingerprint fingerprint={fingerprint} />
-                                </div>
-                                <p className="mt-4 text-sm text-ink-2">To reproduce it on macOS or Linux:</p>
-                                <div className="mt-1">
-                                    <CopyBox text={`printf '%s\\n' "${sample_clause}" | shasum -a 256`} />
-                                </div>
-                            </Card>
-                        </div>
-                    </details>
+                    <div className="mt-10 grid gap-4 md:grid-cols-2">
+                        <Way
+                            title="Start from a standard form"
+                            badge="Fastest"
+                            text="Published, lawyer-written terms, such as Common Paper's NDA, pilot and services agreements."
+                            good={[
+                                'Most of the drafting is already done: fill in one Cover Page.',
+                                'Your counterparty reads 2 pages, not 24.',
+                                'Terms many counterparties already know.',
+                            ]}
+                            mind={['Covers common deals, not every deal.']}
+                            action={
+                                <LinkButton href={start} size="large">
+                                    Browse standard forms
+                                </LinkButton>
+                            }
+                        />
+                        <Way
+                            title="Bring your own contract"
+                            text="Paste, upload or write any agreement. Numbering and cross-references are handled for you."
+                            good={['Any deal, in your own words.', 'Works with the agreements you already use.']}
+                            mind={['Every clause needs review by both parties.']}
+                            action={
+                                <LinkButton href={start} size="large" variant="secondary">
+                                    Bring your own contract
+                                </LinkButton>
+                            }
+                        />
+                    </div>
+                </section>
+
+                <section className="home-wash mt-20 px-4 py-24 text-center sm:px-6">
+                    <BigHeading lead="Your next agreement," accent="signed this week." />
+                    <p className="mx-auto mt-4 max-w-xl text-lg text-ink-2">
+                        Start from terms your counterparty may already know, and keep a copy anyone can check.
+                    </p>
+                    <div className="mt-8 flex justify-center">
+                        <LinkButton href={start} size="large">
+                            Start an agreement
+                        </LinkButton>
+                    </div>
+                    <Link href="/verify" className="mt-5 inline-block text-sm text-ink-2 underline hover:text-ink">
+                        Received an agreement? Verify a copy
+                    </Link>
                 </section>
             </main>
 
             <SiteFooter />
         </div>
+    );
+}
+
+type Who = 'you' | 'counterparty' | 'both';
+
+const STEPS: { who: Who; title: string; text: string }[] = [
+    { who: 'you', title: 'Choose a starting point', text: 'A published standard form, or your own contract.' },
+    {
+        who: 'you',
+        title: 'Complete the Cover Page',
+        text: 'Names, dates and deal terms go on one page. The standard terms stay word for word.',
+    },
+    {
+        who: 'counterparty',
+        title: 'Review and propose Changes',
+        text: 'The counterparty reads the same text and proposes Changes. You accept or decline each one.',
+    },
+    {
+        who: 'both',
+        title: 'Sign and keep the same copy',
+        text: 'Each party receives the signed PDF, with its fingerprint on every page.',
+    },
+];
+
+const CHAPTERS = [
+    ['0:00', 'Choose a standard form'],
+    ['0:20', 'Fill in the Cover Page'],
+    ['0:45', 'Send to the counterparty'],
+    ['1:05', 'The counterparty proposes a Change'],
+    ['1:30', 'Both parties sign'],
+    ['1:45', 'Verify a copy'],
+];
+
+function WhoTag({ who }: { who: Who }) {
+    const [label, tone] = {
+        you: ['You', 'bg-accent-soft text-accent-strong ring-accent-line'],
+        counterparty: ['Counterparty', 'bg-warning-soft text-warning-ink ring-warning-line'],
+        both: ['Both parties', 'bg-success-soft text-success-ink ring-success-line'],
+    }[who];
+    return <span className={`inline-flex rounded-full px-2 py-0.5 text-xs font-medium ring-1 ${tone}`}>{label}</span>;
+}
+
+/** (ai) A home-page headline with its key phrase in the accent blue (an approved home-page exception). */
+function BigHeading({ lead, accent }: { lead: string; accent: string }) {
+    return (
+        <h2 className="mx-auto max-w-4xl text-center text-3xl font-semibold tracking-tight text-balance sm:text-4xl lg:text-5xl">
+            {lead} <span className="text-accent">{accent}</span>
+        </h2>
+    );
+}
+
+function Way({
+    title,
+    badge,
+    text,
+    good,
+    mind,
+    action,
+}: {
+    title: string;
+    badge?: string;
+    text: string;
+    good: string[];
+    mind: string[];
+    action: ReactNode;
+}) {
+    return (
+        <div
+            className={`flex flex-col rounded-lg border bg-surface p-6 ${badge ? 'border-accent-line ring-4 ring-accent-soft' : 'border-line'}`}
+        >
+            <h3 className="flex flex-wrap items-center gap-2 text-xl font-semibold">
+                {title}
+                {badge && (
+                    <span className="rounded-sm bg-info-soft px-1.5 py-0.5 text-xs font-medium text-info-ink ring-1 ring-info-line">
+                        {badge}
+                    </span>
+                )}
+            </h3>
+            <p className="mt-1 text-ink-2">{text}</p>
+            <p className="mt-4 text-xs font-medium text-ink-3">Good for</p>
+            <ul className="mt-1 space-y-1.5 text-sm text-ink-2">
+                {good.map((line) => (
+                    <li key={line} className="flex gap-2">
+                        <span aria-hidden className="font-semibold text-success-ink">
+                            +
+                        </span>
+                        {line}
+                    </li>
+                ))}
+            </ul>
+            <p className="mt-4 text-xs font-medium text-ink-3">Keep in mind</p>
+            <ul className="mt-1 space-y-1.5 text-sm text-ink-2">
+                {mind.map((line) => (
+                    <li key={line} className="flex gap-2">
+                        <span aria-hidden className="font-semibold text-ink-3">
+                            –
+                        </span>
+                        {line}
+                    </li>
+                ))}
+            </ul>
+            <div className="mt-auto pt-6">{action}</div>
+        </div>
+    );
+}
+
+function PlayIcon({ large = false }: { large?: boolean }) {
+    return (
+        <svg
+            aria-hidden
+            viewBox="0 0 24 24"
+            className={
+                large ? 'ml-1 size-8 text-action' : 'size-8 rounded-full bg-surface p-2 text-action ring-1 ring-line'
+            }
+            fill="currentColor"
+        >
+            <path d="M8 5.5v13l11-6.5z" />
+        </svg>
     );
 }

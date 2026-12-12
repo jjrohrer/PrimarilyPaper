@@ -187,11 +187,17 @@ export default function Showcase({ fingerprint }: { fingerprint: Fingerprint }) 
             <Entry name="Page" use="The frame for every screen: title, optional eyebrow, optional aside.">
                 <p className="text-sm text-ink-2">This page itself.</p>
             </Entry>
-            <Entry name="LinkButton" use="A link styled as a Button, for actions that open another page.">
-                <div className="flex flex-wrap gap-2">
+            <Entry
+                name="LinkButton"
+                use="A link styled as a Button, for actions that open another page. Large is for the home page's calls to action only."
+            >
+                <div className="flex flex-wrap items-center gap-2">
                     <LinkButton href="/admin/ui">Create an account</LinkButton>
                     <LinkButton href="/admin/ui" variant="secondary">
                         Sign in
+                    </LinkButton>
+                    <LinkButton href="/admin/ui" size="large">
+                        Start an agreement
                     </LinkButton>
                 </div>
             </Entry>
