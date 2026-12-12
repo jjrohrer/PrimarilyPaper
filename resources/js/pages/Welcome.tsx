@@ -1,5 +1,5 @@
 import { Head, Link, usePage } from '@inertiajs/react';
-import type { ReactNode } from 'react';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
 
 import {
     AppPreview,
@@ -11,6 +11,7 @@ import {
     PictureCard,
     ShareLinkPicture,
 } from '../marketing/pictures';
+import { LiveExample, Payoff, SCENARIOS, useScrollStep } from '../marketing/ScrollDemo';
 import { LinkButton, SiteFooter, Wordmark } from '../ui';
 import type { Fingerprint, SharedProps } from '../ui';
 
@@ -32,6 +33,13 @@ export default function Welcome({ sample_clause, fingerprint, altered_clause, al
     const start = viewer ? '/templates' : '/register';
     const formLink = (slug: string | null) =>
         slug === null ? start : viewer ? `/templates/${slug}` : `/register?template=${slug}`;
+
+    // (ai) The live example starts on the NDA so the server and browser render the same page, then picks one at random.
+    const [example, setExample] = useState(SCENARIOS[0]);
+    useEffect(() => setExample(SCENARIOS[Math.floor(Math.random() * SCENARIOS.length)]), []);
+    const track = useRef<HTMLDivElement>(null);
+    const step = useScrollStep(track, example.steps.length);
+    const choose = (key: string) => setExample(SCENARIOS.find((each) => each.key === key) ?? SCENARIOS[0]);
 
     return (
         <div className="min-h-screen bg-surface text-ink">
@@ -133,86 +141,100 @@ export default function Welcome({ sample_clause, fingerprint, altered_clause, al
                 <section id="how-it-works" className="mx-auto max-w-6xl scroll-mt-4 px-4 pt-20 sm:px-6">
                     <BigHeading lead="Easy to send. Easy to read." accent="Easy to sign." />
                     <p className="mx-auto mt-3 max-w-2xl text-center text-lg text-ink-2">
-                        The people you&apos;re signing with open a link, read only what&apos;s new and sign. No account
-                        needed to review or sign.
+                        The people you&apos;re signing with open a link, read only what&apos;s new and sign.
                     </p>
 
-                    <h3 className="mt-14 text-2xl font-semibold tracking-tight">From draft to signed copy</h3>
-                    <p className="mt-1 text-ink-2">
-                        You, your advisor or reviewers, and the people you&apos;re signing with all read the same text.
-                    </p>
-                    <ol className="mt-6 grid gap-8 sm:grid-cols-2 lg:grid-cols-4">
-                        {STEPS.map((step, index) => (
-                            <li key={step.title}>
-                                <span
-                                    aria-hidden
-                                    className="grid size-8 place-items-center rounded-full border border-line-strong text-sm font-semibold"
+                    <div className="mt-14 grid gap-x-10 lg:grid-cols-[minmax(0,1fr)_22rem]">
+                        <aside className="sticky top-0 z-10 -mx-4 self-start bg-surface/95 px-4 py-2 sm:mx-0 sm:px-0 lg:col-start-2 lg:row-start-1 lg:top-6 lg:bg-transparent lg:py-0">
+                            <LiveExample scenario={example} step={step} onChoose={choose} />
+                        </aside>
+                        <div ref={track} className="min-w-0 lg:col-start-1 lg:row-start-1">
+                            <h3 className="mt-8 text-2xl lg:mt-0 font-semibold tracking-tight">
+                                From draft to signed copy
+                            </h3>
+                            <p className="mt-1 text-ink-2">
+                                You, your advisor or reviewers, and the people you&apos;re signing with all read the
+                                same text.
+                            </p>
+                            <ol className="mt-6 grid gap-8 sm:grid-cols-2">
+                                {STEPS.map((step, index) => (
+                                    <li key={step.title}>
+                                        <span
+                                            aria-hidden
+                                            className="grid size-8 place-items-center rounded-full border border-line-strong text-sm font-semibold"
+                                        >
+                                            {index + 1}
+                                        </span>
+                                        <p className="mt-4 font-semibold">{step.title}</p>
+                                        <p className="mt-1">
+                                            <WhoTag who={step.who} />
+                                        </p>
+                                        <p className="mt-2 text-sm text-ink-2">{step.text}</p>
+                                    </li>
+                                ))}
+                            </ol>
+
+                            <h3 className="mt-16 text-2xl font-semibold tracking-tight">With any contract</h3>
+                            <p className="mt-1 text-ink-2">Whether you bring your own or start from a standard.</p>
+                            <div className="mt-6 grid gap-4 md:grid-cols-2">
+                                <PictureCard
+                                    tag="Easy to share"
+                                    title="Send a link, or an email"
+                                    picture={<ShareLinkPicture />}
                                 >
-                                    {index + 1}
-                                </span>
-                                <p className="mt-4 font-semibold">{step.title}</p>
-                                <p className="mt-1">
-                                    <WhoTag who={step.who} />
-                                </p>
-                                <p className="mt-2 text-sm text-ink-2">{step.text}</p>
-                            </li>
-                        ))}
-                    </ol>
+                                    Share for review over email, chat or text. The other side opens the agreement in a
+                                    browser.
+                                </PictureCard>
+                                <PictureCard
+                                    tag="Easy to agree"
+                                    title="Changes you accept or decline"
+                                    picture={<ChangePicture />}
+                                >
+                                    The other side proposes Changes with reasons. Nothing changes until you accept.
+                                </PictureCard>
+                                <PictureCard
+                                    tag="See for yourself"
+                                    title="Proof on every page"
+                                    picture={
+                                        <FingerprintPicture
+                                            clause={sample_clause}
+                                            fingerprint={fingerprint}
+                                            altered={altered_clause}
+                                            alteredFingerprint={altered_fingerprint}
+                                        />
+                                    }
+                                >
+                                    Change one character and the fingerprint changes. Check any copy here, or with tools
+                                    that come with every Mac and PC.
+                                </PictureCard>
+                            </div>
 
-                    <h3 className="mt-16 text-2xl font-semibold tracking-tight">With any contract</h3>
-                    <p className="mt-1 text-ink-2">Whether you bring your own or start from a standard.</p>
-                    <div className="mt-6 grid gap-4 md:grid-cols-3">
-                        <PictureCard
-                            tag="Easy to share"
-                            title="Send a link, or an email"
-                            picture={<ShareLinkPicture />}
-                        >
-                            Share for review over email, chat or text. The other side opens the agreement in a browser.
-                        </PictureCard>
-                        <PictureCard
-                            tag="Easy to agree"
-                            title="Changes you accept or decline"
-                            picture={<ChangePicture />}
-                        >
-                            The other side proposes Changes with reasons. Nothing changes until you accept.
-                        </PictureCard>
-                        <PictureCard
-                            tag="See for yourself"
-                            title="Proof on every page"
-                            picture={
-                                <FingerprintPicture
-                                    clause={sample_clause}
-                                    fingerprint={fingerprint}
-                                    altered={altered_clause}
-                                    alteredFingerprint={altered_fingerprint}
-                                />
-                            }
-                        >
-                            Change one character and the fingerprint changes. Check any copy here, or with tools that
-                            come with every Mac and PC.
-                        </PictureCard>
-                    </div>
-
-                    <h3 className="mt-16 text-2xl font-semibold tracking-tight">With a standard form</h3>
-                    <p className="mt-1 text-ink-2">Published terms do most of the work for you.</p>
-                    <div className="mt-6 grid gap-4 md:grid-cols-3">
-                        <PictureCard
-                            tag="Less to write"
-                            title="The words stay, the blanks change"
-                            picture={<BlanksPicture />}
-                        >
-                            Fill in the Cover Page, and each value appears wherever the terms use it.
-                        </PictureCard>
-                        <PictureCard tag="Less to read" title="2 pages to read, not 24" picture={<PagesPicture />}>
-                            The standard terms are checked by fingerprint. Only what&apos;s new needs reading.
-                        </PictureCard>
-                        <PictureCard
-                            tag="Changes you can see"
-                            title="Three layers: the top one wins"
-                            picture={<LayersPicture />}
-                        >
-                            Nobody edits the standard. Changes sit on top, each pinned to a section.
-                        </PictureCard>
+                            <h3 className="mt-16 text-2xl font-semibold tracking-tight">With a standard form</h3>
+                            <p className="mt-1 text-ink-2">Published terms do most of the work for you.</p>
+                            <div className="mt-6 grid gap-4 md:grid-cols-2">
+                                <PictureCard
+                                    tag="Less to write"
+                                    title="The words stay, the blanks change"
+                                    picture={<BlanksPicture />}
+                                >
+                                    Fill in the Cover Page, and each value appears wherever the terms use it.
+                                </PictureCard>
+                                <PictureCard
+                                    tag="Less to read"
+                                    title="2 pages to read, not 24"
+                                    picture={<PagesPicture />}
+                                >
+                                    The standard terms are checked by fingerprint. Only what&apos;s new needs reading.
+                                </PictureCard>
+                                <PictureCard
+                                    tag="Changes you can see"
+                                    title="Three layers: the top one wins"
+                                    picture={<LayersPicture />}
+                                >
+                                    Nobody edits the standard. Changes sit on top, each pinned to a section.
+                                </PictureCard>
+                            </div>
+                        </div>
                     </div>
                 </section>
 
@@ -262,10 +284,12 @@ export default function Welcome({ sample_clause, fingerprint, altered_clause, al
                             text="Published, lawyer-written terms from Common Paper: NDA, pilot, cloud service, data processing and more."
                             good={[
                                 'Most of the drafting is already done: fill in one Cover Page.',
-                                'The other side reads 2 pages, not 24.',
                                 "Terms bigger customers' lawyers often already know.",
                             ]}
-                            mind={['Covers common deals, not every deal.']}
+                            mind={[
+                                'Covers common deals, not every deal.',
+                                'The standard terms are never edited. Your changes sit on top, each pinned to a section.',
+                            ]}
                             action={
                                 <LinkButton href={start} size="large">
                                     Browse standard forms
@@ -279,12 +303,16 @@ export default function Welcome({ sample_clause, fingerprint, altered_clause, al
                             mind={['Every clause needs review by both sides.']}
                             action={
                                 <LinkButton href={start} size="large" variant="secondary">
-                                    Bring your own contract
+                                    Start blank or bring your own
                                 </LinkButton>
                             }
                         />
                     </div>
                 </section>
+
+                <div className="px-4 sm:px-6">
+                    <Payoff scenario={example} href={formLink(example.slug)} />
+                </div>
 
                 <section className="home-wash mt-20 px-4 py-24 text-center sm:px-6">
                     <BigHeading lead="Your first agreement," accent="signed this week." />
@@ -335,7 +363,7 @@ const MOMENTS: { title: string; text: string; forms: [string, string | null][]; 
     },
     {
         title: "A bigger customer's checklist",
-        text: 'When their security or legal team sends a list of what they need.',
+        text: 'When their security or legal team sends a list. Each one works alongside your main customer agreement.',
         forms: [
             ['Data Processing Agreement', 'common-paper-data-processing-agreement'],
             ['AI Addendum', 'common-paper-ai-addendum'],
@@ -351,7 +379,7 @@ const MOMENTS: { title: string; text: string; forms: [string, string | null][]; 
             ['Independent Contractor', 'common-paper-independent-contractor-agreement'],
             ['Partnership', 'common-paper-partnership-agreement'],
         ],
-        action: 'Start a services agreement',
+        action: 'Start a Professional Services Agreement',
     },
     {
         title: 'Something else',
@@ -360,7 +388,7 @@ const MOMENTS: { title: string; text: string; forms: [string, string | null][]; 
             ['Your own contract', null],
             ['Blank', null],
         ],
-        action: 'Bring your own',
+        action: 'Start blank or bring your own',
     },
 ];
 
