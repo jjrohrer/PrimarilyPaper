@@ -17,6 +17,7 @@ export interface Scenario {
     noun: string;
     slug: string | null;
     other: string;
+    /** (ai) Calendar time from start to signed, read after "Start to signed:"; mostly waiting on the other side. */
     elapsed: string;
     fields: [string, string][];
     change?: ExampleChange;
@@ -34,7 +35,7 @@ export const SCENARIOS: Scenario[] = [
         noun: 'NDA',
         slug: 'common-paper-mutual-nda',
         other: OTHER,
-        elapsed: 'Same day, once they reply',
+        elapsed: 'often the same day, once they reply',
         blanks: [
             'The Recipient will protect Confidential Information for ',
             ['1 year'],
@@ -64,7 +65,7 @@ export const SCENARIOS: Scenario[] = [
         noun: 'pilot agreement',
         slug: 'common-paper-pilot-agreement',
         other: OTHER,
-        elapsed: 'A few days',
+        elapsed: 'a few days, mostly waiting on their reply',
         blanks: [
             'The pilot runs for ',
             ['60 days'],
@@ -104,7 +105,7 @@ export const SCENARIOS: Scenario[] = [
         noun: 'data processing agreement',
         slug: 'common-paper-data-processing-agreement',
         other: "Northwind's legal team",
-        elapsed: 'About a week, depending on their legal team',
+        elapsed: 'about a week, mostly waiting on their legal team',
         blanks: [
             'Processor will process ',
             ['contact details'],
@@ -144,7 +145,7 @@ export const SCENARIOS: Scenario[] = [
         noun: 'contract',
         slug: null,
         other: 'Harbor Dental Group',
-        elapsed: 'One to two weeks',
+        elapsed: 'one to two weeks, mostly back and forth',
         fields: [
             ['Client', 'Harbor Dental Group'],
             ['Project', 'Booking app, phase 1'],
@@ -292,12 +293,12 @@ export function LiveExample({
                 })}
             </ol>
 
-            <div className="flex justify-between gap-3 border-t border-line-soft px-4 py-2.5 text-xs text-ink-3">
-                <span>
-                    Your time (estimate): <b className="font-semibold text-ink tabular-nums">{spent}</b> of about{' '}
-                    {total} min
-                </span>
-                <span className="text-right">{scenario.elapsed}</span>
+            <div className="grid gap-0.5 border-t border-line-soft px-4 py-2.5 text-xs text-ink-3">
+                <p>
+                    Your time: <b className="font-semibold text-ink tabular-nums">{spent}</b> of about {total} minutes
+                    (estimate)
+                </p>
+                <p>Start to signed: {scenario.elapsed}</p>
             </div>
         </section>
     );
