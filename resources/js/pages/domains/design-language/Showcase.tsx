@@ -204,7 +204,10 @@ export default function Showcase({ fingerprint }: { fingerprint: Fingerprint }) 
                     <Wordmark />
                 </div>
             </Entry>
-            <Entry name="TextField" use="A labelled input with its validation error underneath.">
+            <Entry
+                name="TextField"
+                use="A labelled input with its validation error underneath. Password managers and autofill stay out unless autoComplete names a real token (account pages only)."
+            >
                 <div className="grid max-w-md gap-3">
                     <TextField label="Email" name="sample_email" defaultValue="taylor@example.com" />
                     <TextField

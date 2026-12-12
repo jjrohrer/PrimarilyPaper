@@ -1,5 +1,7 @@
 import { useId, type InputHTMLAttributes, type ReactNode } from 'react';
 
+import { autofill } from './autofill';
+
 interface Props extends InputHTMLAttributes<HTMLInputElement> {
     label: string;
     name: string;
@@ -10,7 +12,16 @@ interface Props extends InputHTMLAttributes<HTMLInputElement> {
 }
 
 /** (ai) A labelled input with an optional hint and its validation error underneath. 16px text so phones don't zoom. */
-export function TextField({ label, name, error, hint, labelHidden = false, className = '', ...props }: Props) {
+export function TextField({
+    label,
+    name,
+    error,
+    hint,
+    labelHidden = false,
+    className = '',
+    autoComplete,
+    ...props
+}: Props) {
     const generated = useId();
     const id = props.id ?? generated;
     const described = [hint && `${id}-hint`, error && `${id}-error`].filter(Boolean).join(' ') || undefined;
@@ -21,6 +32,7 @@ export function TextField({ label, name, error, hint, labelHidden = false, class
             </label>
             <input
                 {...props}
+                {...autofill(autoComplete)}
                 id={id}
                 name={name}
                 aria-invalid={error ? true : undefined}

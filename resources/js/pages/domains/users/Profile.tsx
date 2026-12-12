@@ -79,6 +79,7 @@ export default function Profile({ profile, tokens, teams, mcp_url }: Props) {
                             <TextField
                                 label="Name"
                                 name="name"
+                                autoComplete="name"
                                 defaultValue={profile.name}
                                 required
                                 autoFocus
@@ -88,6 +89,7 @@ export default function Profile({ profile, tokens, teams, mcp_url }: Props) {
                                 label="Email"
                                 name="email"
                                 type="email"
+                                autoComplete="email"
                                 defaultValue={profile.email}
                                 required
                                 error={errors.email}

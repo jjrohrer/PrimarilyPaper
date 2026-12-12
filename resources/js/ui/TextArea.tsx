@@ -1,5 +1,7 @@
 import { useId, type ReactNode, type TextareaHTMLAttributes } from 'react';
 
+import { autofill } from './autofill';
+
 interface Props extends TextareaHTMLAttributes<HTMLTextAreaElement> {
     label: string;
     name?: string;
@@ -20,6 +22,7 @@ export function TextArea({
     autoGrow = false,
     rows = 3,
     className = '',
+    autoComplete,
     ...props
 }: Props) {
     const generated = useId();
@@ -31,6 +34,7 @@ export function TextArea({
             </label>
             <textarea
                 {...props}
+                {...autofill(autoComplete)}
                 id={id}
                 name={name}
                 rows={rows}

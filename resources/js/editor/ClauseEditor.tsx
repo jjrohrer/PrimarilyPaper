@@ -409,6 +409,9 @@ export function ClauseEditor({
                         aria-label="Heading"
                         contentEditable="plaintext-only"
                         suppressContentEditableWarning
+                        data-1p-ignore="true"
+                        data-lpignore="true"
+                        data-bwignore="true"
                         data-placeholder="Heading"
                         onInput={(event) => {
                             setTitle(event.currentTarget.textContent ?? '');
