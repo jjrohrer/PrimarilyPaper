@@ -93,25 +93,23 @@ dialog.slide-over[open]::backdrop {
 /* (ai) The home page's soft blue wash behind the hero and the closing call to action, from the accent and info
    tokens only. Home page only (JJ approved the exception on 2026-12-12). */
 /* (ai) Home page palette: Jutly's own theme colors (jutly.com, JJ's site; JJ 2026-12-13: copy Jutly, never
-   Finta). Flat bands, no gradients. Key phrases take Jutly's deep blue instead of the app's bright accent. */
+   Finta). Gradients are straight, angled blends between Jutly's blues, never Finta's soft radial washes. Key
+   phrases take Jutly's deep blue instead of the app's bright accent. */
 .home-palette {
     --color-accent: #1c3f73;
 }
 .home-band-pale {
     background-color: #dae8f7;
+    background-image: linear-gradient(160deg, #c8e0fe 0%, #dae8f7 45%, #f6f8fa 100%);
 }
+/* (ai) Deep blue where the text sits (left), Jutly's mid blue to the right, so white text stays above 4.5:1. */
 .home-band-blue {
-    background-color: #4e8dcb;
+    background-color: #1c3f73;
+    background-image: linear-gradient(110deg, #1c3f73 0%, #2b5a96 50%, #4e8dcb 100%);
 }
 .home-band-dark {
     background-color: #0c1424;
-}
-/* (ai) On the mid-blue band: white headline, navy key phrase and text (white body text would be 3.6:1). */
-.home-on-blue {
-    --color-ink: #ffffff;
-    --color-ink-2: #0c1424;
-    --color-accent: #0c1424;
-    color: var(--color-ink);
+    background-image: linear-gradient(135deg, #0c1424 0%, #0c1424 40%, #1c3f73 100%);
 }
 /* (ai) On the navy band: light ink, Jutly's light blue key phrase and a pale button, all at least 4.5:1. */
 .home-on-color {

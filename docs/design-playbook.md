@@ -39,8 +39,8 @@ off, so screens can only use token names (`text-ink-2`, `bg-surface`, `border-li
 - Four status tones only: `success`, `warning`, `danger`, `info`, each with `-soft`, `-ink` and `-line`.
 - Type scale: 12, 14, 16, 18 and 30px (`text-xs`, `-sm`, `-base`, `-lg`, `-3xl`), plus larger headline sizes
   (`text-xl` to `text-6xl`) on the home page only (`Welcome.tsx` and `resources/js/marketing`); the rule test allows
-  them nowhere else. The home page also has its own flat color bands (`home-band-*` in app.css, after jutly.com; no
-  gradients) and puts each headline's key phrase in `accent` blue (JJ approved these exceptions on 2026-12-12). One sans family; monospace only for
+  them nowhere else. The home page also has its own color bands (`home-band-*` in app.css: Jutly's palette in angled linear
+  gradients, never radial washes) and puts each headline's key phrase in `accent` blue (JJ approved these exceptions on 2026-12-12). One sans family; monospace only for
   hashes, commands, tokens and code; the serif only for signatures and the printout. No ALL CAPS labels, because ALL
   CAPS is reserved for conspicuous contract provisions.
 - Hash swatches use the hash's own colours only; never reuse them for meaning.
