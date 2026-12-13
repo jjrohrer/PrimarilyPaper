@@ -43,7 +43,7 @@ export default function Welcome({ sample_clause, fingerprint, altered_clause, al
 
     return (
         <div className="home-palette min-h-screen bg-surface text-ink">
-            <Head title="Modern contract software" />
+            <Head title="Elegant contract software" />
 
             <div className="home-band-pale">
                 <header className="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-x-6 gap-y-3 px-4 py-5 sm:px-6">
@@ -79,11 +79,11 @@ export default function Welcome({ sample_clause, fingerprint, altered_clause, al
                         className="inline-flex items-center gap-1.5 rounded-full bg-surface/70 px-3 py-1 text-sm text-ink-2 ring-1 ring-accent-line hover:text-ink"
                     >
                         <span className="font-semibold text-accent">Plain on purpose</span>
-                        <span className="hidden sm:inline">· For indie builders</span>
+                        <span className="hidden sm:inline">· Optimized for indie builders</span>
                         <span aria-hidden>→</span>
                     </a>
                     <h1 className="mx-auto mt-6 max-w-5xl text-2xl font-semibold tracking-tight text-balance min-[400px]:text-3xl sm:text-5xl lg:text-6xl">
-                        Modern contract software. <span className="text-accent">Lawyer&#8209;ready.</span>{' '}
+                        Elegant contract software. <span className="text-accent">Lawyer&#8209;ready.</span>{' '}
                         Human&#8209;understandable.
                     </h1>
                     <p className="mx-auto mt-5 max-w-2xl text-lg text-ink-2">
@@ -96,7 +96,9 @@ export default function Welcome({ sample_clause, fingerprint, altered_clause, al
                             Start an agreement
                         </LinkButton>
                     </div>
-                    <p className="mt-5 text-sm text-ink-3">For indie developers, small teams, and early startups.</p>
+                    <p className="mt-5 text-sm text-ink-3">
+                        Optimized for indie developers, small teams, and early startups.
+                    </p>
 
                     <div className="mt-12">
                         <AppPreview name={name} hash={fingerprint.hash} />
