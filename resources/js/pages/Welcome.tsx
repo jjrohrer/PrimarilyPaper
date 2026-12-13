@@ -26,7 +26,7 @@ interface Props {
  * (ai) The home page (JJ, 2026-12-12; mockups in the design language artifact, "Home page", round 3). Three messages,
  * one per headline: the real deal (professional, plain on purpose, proof on every page), a breeze (easy for both
  * sides), and time well spent (care, not hours). The software works with any contract; standard forms are the
- * fast way in. The wash, the blue key phrase and the larger headlines are home-page-only exceptions JJ approved.
+ * fast way in. The color bands, the blue key phrase, and the larger headlines are home-page-only exceptions JJ approved.
  */
 export default function Welcome({ sample_clause, fingerprint, altered_clause, altered_fingerprint }: Props) {
     const { viewer, name } = usePage<SharedProps>().props;
@@ -96,7 +96,7 @@ export default function Welcome({ sample_clause, fingerprint, altered_clause, al
                             Start an agreement
                         </LinkButton>
                     </div>
-                    <p className="mt-5 text-sm text-ink-3">For indie developers, small teams and early startups.</p>
+                    <p className="mt-5 text-sm text-ink-3">For indie developers, small teams, and early startups.</p>
 
                     <div className="mt-12">
                         <AppPreview name={name} hash={fingerprint.hash} />
@@ -144,7 +144,7 @@ export default function Welcome({ sample_clause, fingerprint, altered_clause, al
                 <section id="how-it-works" className="mx-auto max-w-6xl scroll-mt-4 px-4 pt-20 sm:px-6">
                     <BigHeading lead="Easy to send. Easy to read." accent="Easy to sign." />
                     <p className="mt-3 max-w-2xl text-lg text-ink-2">
-                        The people you&apos;re signing with open a link, read only what&apos;s new and sign.
+                        The people you&apos;re signing with open a link, read only what&apos;s new, and sign.
                     </p>
 
                     <div className="mt-14 grid gap-x-10 lg:grid-cols-[minmax(0,1fr)_22rem]">
@@ -185,7 +185,7 @@ export default function Welcome({ sample_clause, fingerprint, altered_clause, al
                                     title="Send a link, or an email"
                                     picture={<ShareLinkPicture />}
                                 >
-                                    Share for review over email, chat or text. The other side opens the agreement in a
+                                    Share for review over email, chat, or text. The other side opens the agreement in a
                                     browser.
                                 </PictureCard>
                                 <PictureCard
@@ -254,7 +254,7 @@ export default function Welcome({ sample_clause, fingerprint, altered_clause, al
                             <Way
                                 title="Start from a standard form"
                                 badge="Fastest"
-                                text="Published, lawyer-written terms from Common Paper: NDA, pilot, cloud service, data processing and more."
+                                text="Published, lawyer-written terms from Common Paper: NDA, pilot, cloud service, data processing, and more."
                                 good={[
                                     'Most of the drafting is already done: fill in one Cover Page.',
                                     "Terms bigger customers' lawyers often already know.",
@@ -349,7 +349,7 @@ export default function Welcome({ sample_clause, fingerprint, altered_clause, al
 const MOMENTS: { title: string; text: string; forms: [string, string | null][]; action: string }[] = [
     {
         title: 'Before the first demo',
-        text: 'Talk freely with a prospect, partner or investor.',
+        text: 'Talk freely with a prospect, partner, or investor.',
         forms: [['Mutual NDA', 'common-paper-mutual-nda']],
         action: 'Start an NDA',
     },
@@ -364,7 +364,7 @@ const MOMENTS: { title: string; text: string; forms: [string, string | null][]; 
     },
     {
         title: 'Your first paying customer',
-        text: 'Subscription, uptime and license terms for what you sell.',
+        text: 'Subscription, uptime, and license terms for what you sell.',
         forms: [
             ['Cloud Service Agreement', 'common-paper-cloud-service-agreement'],
             ['Service Level Agreement', 'common-paper-service-level-agreement'],
@@ -384,7 +384,7 @@ const MOMENTS: { title: string; text: string; forms: [string, string | null][]; 
     },
     {
         title: 'Client work and collaborators',
-        text: 'Freelance projects, contractors and partners.',
+        text: 'Freelance projects, contractors, and partners.',
         forms: [
             ['Professional Services', 'common-paper-professional-services-agreement'],
             ['Independent Contractor', 'common-paper-independent-contractor-agreement'],
@@ -410,7 +410,7 @@ const STEPS: { who: Who; title: string; text: string }[] = [
     {
         who: 'advisor',
         title: 'Complete the Cover Page',
-        text: 'Names, dates and deal terms go on one page. The standard terms stay word for word.',
+        text: 'Names, dates, and deal terms go on one page. The standard terms stay word for word.',
     },
     {
         who: 'other',
@@ -420,7 +420,7 @@ const STEPS: { who: Who; title: string; text: string }[] = [
     {
         who: 'everyone',
         title: 'Sign and keep the same copy',
-        text: 'Each signer signs from their own emailed link. The signed copy records who signed, for whom and when, with the fingerprint on every page.',
+        text: 'Each signer signs from their own emailed link. The signed copy records who signed, for whom, and when, with the fingerprint on every page.',
     },
 ];
 
