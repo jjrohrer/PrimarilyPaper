@@ -76,9 +76,9 @@ export default function Welcome({ sample_clause, fingerprint, altered_clause, al
                 <section className="mx-auto max-w-6xl px-4 pt-10 pb-16 text-center sm:px-6 sm:pt-16">
                     <a
                         href="#how-it-works"
-                        className="inline-flex items-center gap-1.5 rounded-sm bg-ink px-3 py-1.5 text-sm text-surface hover:underline"
+                        className="inline-flex items-center gap-1.5 rounded-full bg-surface/70 px-3 py-1 text-sm text-ink-2 ring-1 ring-accent-line hover:text-ink"
                     >
-                        <span className="font-semibold">Plain on purpose</span>
+                        <span className="font-semibold text-accent">Plain on purpose</span>
                         <span className="hidden sm:inline">· For indie builders</span>
                         <span aria-hidden>→</span>
                     </a>
@@ -107,7 +107,7 @@ export default function Welcome({ sample_clause, fingerprint, altered_clause, al
             <main>
                 <section id="forms" className="mx-auto max-w-6xl scroll-mt-4 px-4 pt-20 sm:px-6">
                     <BigHeading lead="The contract for" accent="the moment you're in." />
-                    <p className="mt-3 max-w-2xl text-lg text-ink-2">
+                    <p className="mx-auto mt-3 max-w-2xl text-center text-lg text-ink-2">
                         Most early deals run on standard terms. Pick the moment and start from the form made for it.
                     </p>
                     <ul className="mt-10 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
@@ -143,7 +143,7 @@ export default function Welcome({ sample_clause, fingerprint, altered_clause, al
 
                 <section id="how-it-works" className="mx-auto max-w-6xl scroll-mt-4 px-4 pt-20 sm:px-6">
                     <BigHeading lead="Easy to send. Easy to read." accent="Easy to sign." />
-                    <p className="mt-3 max-w-2xl text-lg text-ink-2">
+                    <p className="mx-auto mt-3 max-w-2xl text-center text-lg text-ink-2">
                         The people you&apos;re signing with open a link, read only what&apos;s new, and sign.
                     </p>
 
@@ -245,7 +245,7 @@ export default function Welcome({ sample_clause, fingerprint, altered_clause, al
                     <div className="mx-auto max-w-6xl px-4 sm:px-6">
                         <div className="home-on-color">
                             <BigHeading lead="Give contracts the care they deserve," accent="and not a minute more." />
-                            <p className="mt-3 max-w-2xl text-lg text-ink-2">
+                            <p className="mx-auto mt-3 max-w-2xl text-center text-lg text-ink-2">
                                 An NDA shouldn&apos;t cost $4,000. Most early agreements are routine: spend your time on
                                 the product, and save your lawyer for the deals that need one.
                             </p>
@@ -287,7 +287,7 @@ export default function Welcome({ sample_clause, fingerprint, altered_clause, al
                 <section id="pricing" className="home-band-pale scroll-mt-4 py-20">
                     <div className="mx-auto max-w-6xl px-4 sm:px-6">
                         <BigHeading lead="Simple pricing." accent="Free to start." />
-                        <div className="mt-10 grid max-w-4xl gap-4 sm:grid-cols-2">
+                        <div className="mx-auto mt-10 grid max-w-4xl gap-4 sm:grid-cols-2">
                             <Plan
                                 name="Free"
                                 price="$0"
@@ -305,12 +305,12 @@ export default function Welcome({ sample_clause, fingerprint, altered_clause, al
                                 lines={['Everything in Free', 'As many agreements as you need', 'Cancel any time']}
                             />
                         </div>
-                        <p className="mt-6 text-ink-2">The people you sign with never pay.</p>
-                        <p className="mt-1 text-sm text-ink-3">
+                        <p className="mt-6 text-center text-ink-2">The people you sign with never pay.</p>
+                        <p className="mt-1 text-center text-sm text-ink-3">
                             An agreement counts when you send it for signature. Everything is free during the preview;
                             paid plans start when billing launches.
                         </p>
-                        <div className="mt-6 flex">
+                        <div className="mt-6 flex justify-center">
                             <LinkButton href={start} size="large">
                                 Start free
                             </LinkButton>
@@ -322,14 +322,14 @@ export default function Welcome({ sample_clause, fingerprint, altered_clause, al
                     <Payoff scenario={example} href={formLink(example.slug)} />
                 </div>
 
-                <section className="home-band-dark home-on-color mt-20 py-24">
+                <section className="home-band-dark home-on-color mt-20 py-24 text-center">
                     <div className="mx-auto max-w-6xl px-4 sm:px-6">
                         <BigHeading lead="Your first agreement," accent="signed this week." />
-                        <p className="mt-4 max-w-xl text-lg text-ink-2">
+                        <p className="mx-auto mt-4 max-w-xl text-lg text-ink-2">
                             Start from terms your customer&apos;s lawyer may already know, and keep a copy anyone can
                             check.
                         </p>
-                        <div className="mt-8 flex">
+                        <div className="mt-8 flex justify-center">
                             <LinkButton href={start} size="large">
                                 Start an agreement
                             </LinkButton>
@@ -434,10 +434,10 @@ function WhoTag({ who }: { who: Who }) {
     return <span className={`inline-flex rounded-full px-2 py-0.5 text-xs font-medium ring-1 ${tone}`}>{label}</span>;
 }
 
-/** (ai) A home-page headline, left-aligned, with its key phrase in the accent blue (an approved home-page exception). */
+/** (ai) A home-page headline, centered, with its key phrase in the accent blue (an approved home-page exception). */
 function BigHeading({ lead, accent }: { lead: string; accent: string }) {
     return (
-        <h2 className="max-w-4xl text-3xl font-semibold tracking-tight text-balance sm:text-4xl lg:text-5xl">
+        <h2 className="mx-auto max-w-4xl text-center text-3xl font-semibold tracking-tight text-balance sm:text-4xl lg:text-5xl">
             {lead} <span className="text-accent">{accent}</span>
         </h2>
     );
