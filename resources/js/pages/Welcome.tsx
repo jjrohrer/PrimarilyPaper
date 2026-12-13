@@ -83,13 +83,13 @@ export default function Welcome({ sample_clause, fingerprint, altered_clause, al
                         <span aria-hidden>→</span>
                     </a>
                     <h1 className="mx-auto mt-6 max-w-5xl text-2xl font-semibold tracking-tight text-balance min-[400px]:text-3xl sm:text-5xl lg:text-6xl">
-                        Elegant contract software. <span className="text-accent">Lawyer&#8209;ready.</span>{' '}
-                        Human&#8209;understandable.
+                        Elegant contract software. <span className="text-accent">Ready for real humans.</span> From your
+                        first contract to your hundredth.
                     </h1>
                     <p className="mx-auto mt-5 max-w-2xl text-lg text-ink-2">
-                        The contracts you need early, from the first NDA to the data terms a bigger customer asks for.
-                        Start from published, lawyer-written standards. You don&apos;t need a lawyer for these; bring
-                        yours if you have one.
+                        Your idea might still be on a napkin, but your agreements can be solid. Start from published,
+                        lawyer-written standards, sign in minutes, and get back to building. Written so you can start
+                        before you have a lawyer, and easy to hand to one when you do.
                     </p>
                     <div className="mt-8 flex flex-wrap items-center justify-center gap-x-6 gap-y-3">
                         <LinkButton href={start} size="large">
