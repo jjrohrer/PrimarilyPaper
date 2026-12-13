@@ -56,7 +56,7 @@ export default function Welcome({ sample_clause, fingerprint, altered_clause, al
                             Pricing
                         </a>
                         <Link href="/verify" className="hover:text-ink">
-                            Verified document
+                            Verify a document
                         </Link>
                         {viewer ? (
                             <Link href="/agreements" className="font-medium text-ink underline">
@@ -335,7 +335,7 @@ export default function Welcome({ sample_clause, fingerprint, altered_clause, al
                             </LinkButton>
                         </div>
                         <Link href="/verify" className="mt-5 inline-block text-sm text-ink-2 underline hover:text-ink">
-                            Received an agreement? Verify a copy
+                            Received an agreement? Verify a document
                         </Link>
                     </div>
                 </section>
