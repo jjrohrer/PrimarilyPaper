@@ -45,7 +45,7 @@ export default function Welcome({ sample_clause, fingerprint, altered_clause, al
         <div className="min-h-screen bg-surface text-ink">
             <Head title="Modern contract software" />
 
-            <div className="home-wash">
+            <div className="home-band-pale">
                 <header className="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-x-6 gap-y-3 px-4 py-5 sm:px-6">
                     <Wordmark />
                     <nav aria-label="Main" className="flex flex-wrap items-center gap-x-5 gap-y-2 text-sm text-ink-2">
@@ -73,25 +73,25 @@ export default function Welcome({ sample_clause, fingerprint, altered_clause, al
                     </nav>
                 </header>
 
-                <section className="mx-auto max-w-6xl px-4 pt-10 text-center sm:px-6 sm:pt-16">
+                <section className="mx-auto max-w-6xl px-4 pt-10 pb-16 sm:px-6 sm:pt-16">
                     <a
                         href="#how-it-works"
-                        className="inline-flex items-center gap-1.5 rounded-full bg-surface/70 px-3 py-1 text-sm text-ink-2 ring-1 ring-accent-line hover:text-ink"
+                        className="inline-flex items-center gap-1.5 rounded-sm bg-ink px-3 py-1.5 text-sm text-surface hover:underline"
                     >
-                        <span className="font-semibold text-action">Plain on purpose</span>
+                        <span className="font-semibold">Plain on purpose</span>
                         <span className="hidden sm:inline">· For indie builders</span>
                         <span aria-hidden>→</span>
                     </a>
-                    <h1 className="mx-auto mt-6 max-w-5xl text-2xl font-semibold tracking-tight text-balance min-[400px]:text-3xl sm:text-5xl lg:text-6xl">
+                    <h1 className="mt-6 max-w-5xl text-2xl font-semibold tracking-tight text-balance min-[400px]:text-3xl sm:text-5xl lg:text-6xl">
                         Modern contract software. <span className="text-accent">Lawyer&#8209;ready.</span>{' '}
                         Human&#8209;understandable.
                     </h1>
-                    <p className="mx-auto mt-5 max-w-2xl text-lg text-ink-2">
+                    <p className="mt-5 max-w-2xl text-lg text-ink-2">
                         The contracts you need early, from the first NDA to the data terms a bigger customer asks for.
                         Start from published, lawyer-written standards. You don&apos;t need a lawyer for these; bring
                         yours if you have one.
                     </p>
-                    <div className="mt-8 flex flex-wrap items-center justify-center gap-x-6 gap-y-3">
+                    <div className="mt-8 flex flex-wrap items-center gap-x-6 gap-y-3">
                         <LinkButton href={start} size="large">
                             Start an agreement
                         </LinkButton>
@@ -107,7 +107,7 @@ export default function Welcome({ sample_clause, fingerprint, altered_clause, al
             <main>
                 <section id="forms" className="mx-auto max-w-6xl scroll-mt-4 px-4 pt-20 sm:px-6">
                     <BigHeading lead="The contract for" accent="the moment you're in." />
-                    <p className="mx-auto mt-3 max-w-2xl text-center text-lg text-ink-2">
+                    <p className="mt-3 max-w-2xl text-lg text-ink-2">
                         Most early deals run on standard terms. Pick the moment and start from the form made for it.
                     </p>
                     <ul className="mt-10 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
@@ -143,7 +143,7 @@ export default function Welcome({ sample_clause, fingerprint, altered_clause, al
 
                 <section id="how-it-works" className="mx-auto max-w-6xl scroll-mt-4 px-4 pt-20 sm:px-6">
                     <BigHeading lead="Easy to send. Easy to read." accent="Easy to sign." />
-                    <p className="mx-auto mt-3 max-w-2xl text-center text-lg text-ink-2">
+                    <p className="mt-3 max-w-2xl text-lg text-ink-2">
                         The people you&apos;re signing with open a link, read only what&apos;s new and sign.
                     </p>
 
@@ -241,74 +241,80 @@ export default function Welcome({ sample_clause, fingerprint, altered_clause, al
                     </div>
                 </section>
 
-                <section className="mx-auto max-w-6xl px-4 pt-20 sm:px-6">
-                    <BigHeading lead="Give contracts the care they deserve," accent="and not a minute more." />
-                    <p className="mx-auto mt-3 max-w-2xl text-center text-lg text-ink-2">
-                        An NDA shouldn&apos;t cost $4,000. Most early agreements are routine: spend your time on the
-                        product, and save your lawyer for the deals that need one.
-                    </p>
-                    <div className="mt-10 grid gap-4 md:grid-cols-2">
-                        <Way
-                            title="Start from a standard form"
-                            badge="Fastest"
-                            text="Published, lawyer-written terms from Common Paper: NDA, pilot, cloud service, data processing and more."
-                            good={[
-                                'Most of the drafting is already done: fill in one Cover Page.',
-                                "Terms bigger customers' lawyers often already know.",
-                            ]}
-                            mind={[
-                                'Covers common deals, not every deal.',
-                                'The standard terms are never edited. Your changes sit on top, each pinned to a section.',
-                            ]}
-                            action={
-                                <LinkButton href={start} size="large">
-                                    Browse standard forms
-                                </LinkButton>
-                            }
-                        />
-                        <Way
-                            title="Bring your own, or start blank"
-                            text="Paste or upload any agreement, or start from a blank page. Numbering and cross-references are handled for you."
-                            good={['Any deal, in your own words.', 'Works with the agreements you already use.']}
-                            mind={['Every clause needs review by both sides.']}
-                            action={
-                                <LinkButton href={start} size="large" variant="secondary">
-                                    Start blank or bring your own
-                                </LinkButton>
-                            }
-                        />
+                <section className="home-band-blue mt-20 py-20">
+                    <div className="mx-auto max-w-6xl px-4 sm:px-6">
+                        <div className="home-on-color">
+                            <BigHeading lead="Give contracts the care they deserve," accent="and not a minute more." />
+                            <p className="mt-3 max-w-2xl text-lg text-ink-2">
+                                An NDA shouldn&apos;t cost $4,000. Most early agreements are routine: spend your time on
+                                the product, and save your lawyer for the deals that need one.
+                            </p>
+                        </div>
+                        <div className="mt-10 grid gap-4 md:grid-cols-2">
+                            <Way
+                                title="Start from a standard form"
+                                badge="Fastest"
+                                text="Published, lawyer-written terms from Common Paper: NDA, pilot, cloud service, data processing and more."
+                                good={[
+                                    'Most of the drafting is already done: fill in one Cover Page.',
+                                    "Terms bigger customers' lawyers often already know.",
+                                ]}
+                                mind={[
+                                    'Covers common deals, not every deal.',
+                                    'The standard terms are never edited. Your changes sit on top, each pinned to a section.',
+                                ]}
+                                action={
+                                    <LinkButton href={start} size="large">
+                                        Browse standard forms
+                                    </LinkButton>
+                                }
+                            />
+                            <Way
+                                title="Bring your own, or start blank"
+                                text="Paste or upload any agreement, or start from a blank page. Numbering and cross-references are handled for you."
+                                good={['Any deal, in your own words.', 'Works with the agreements you already use.']}
+                                mind={['Every clause needs review by both sides.']}
+                                action={
+                                    <LinkButton href={start} size="large" variant="secondary">
+                                        Start blank or bring your own
+                                    </LinkButton>
+                                }
+                            />
+                        </div>
                     </div>
                 </section>
 
-                <section id="pricing" className="mx-auto max-w-4xl scroll-mt-4 px-4 pt-20 sm:px-6">
-                    <BigHeading lead="Simple pricing." accent="Free to start." />
-                    <div className="mt-10 grid gap-4 sm:grid-cols-2">
-                        <Plan
-                            name="Free"
-                            price="$0"
-                            note="for your first 5 agreements"
-                            lines={[
-                                'Every standard form, or your own contract',
-                                'Review and signing by link',
-                                'Verified copies with a fingerprint on every page',
-                            ]}
-                        />
-                        <Plan
-                            name="Unlimited"
-                            price="$10"
-                            note="per month, after your first 5"
-                            lines={['Everything in Free', 'As many agreements as you need', 'Cancel any time']}
-                        />
-                    </div>
-                    <p className="mt-6 text-center text-ink-2">The people you sign with never pay.</p>
-                    <p className="mt-1 text-center text-sm text-ink-3">
-                        An agreement counts when you send it for signature. Everything is free during the preview; paid
-                        plans start when billing launches.
-                    </p>
-                    <div className="mt-6 flex justify-center">
-                        <LinkButton href={start} size="large">
-                            Start free
-                        </LinkButton>
+                <section id="pricing" className="home-band-pale scroll-mt-4 py-20">
+                    <div className="mx-auto max-w-6xl px-4 sm:px-6">
+                        <BigHeading lead="Simple pricing." accent="Free to start." />
+                        <div className="mt-10 grid max-w-4xl gap-4 sm:grid-cols-2">
+                            <Plan
+                                name="Free"
+                                price="$0"
+                                note="for your first 5 agreements"
+                                lines={[
+                                    'Every standard form, or your own contract',
+                                    'Review and signing by link',
+                                    'Verified copies with a fingerprint on every page',
+                                ]}
+                            />
+                            <Plan
+                                name="Unlimited"
+                                price="$10"
+                                note="per month, after your first 5"
+                                lines={['Everything in Free', 'As many agreements as you need', 'Cancel any time']}
+                            />
+                        </div>
+                        <p className="mt-6 text-ink-2">The people you sign with never pay.</p>
+                        <p className="mt-1 text-sm text-ink-3">
+                            An agreement counts when you send it for signature. Everything is free during the preview;
+                            paid plans start when billing launches.
+                        </p>
+                        <div className="mt-6 flex">
+                            <LinkButton href={start} size="large">
+                                Start free
+                            </LinkButton>
+                        </div>
                     </div>
                 </section>
 
@@ -316,19 +322,22 @@ export default function Welcome({ sample_clause, fingerprint, altered_clause, al
                     <Payoff scenario={example} href={formLink(example.slug)} />
                 </div>
 
-                <section className="home-wash mt-20 px-4 py-24 text-center sm:px-6">
-                    <BigHeading lead="Your first agreement," accent="signed this week." />
-                    <p className="mx-auto mt-4 max-w-xl text-lg text-ink-2">
-                        Start from terms your customer&apos;s lawyer may already know, and keep a copy anyone can check.
-                    </p>
-                    <div className="mt-8 flex justify-center">
-                        <LinkButton href={start} size="large">
-                            Start an agreement
-                        </LinkButton>
+                <section className="home-band-dark home-on-color mt-20 py-24">
+                    <div className="mx-auto max-w-6xl px-4 sm:px-6">
+                        <BigHeading lead="Your first agreement," accent="signed this week." />
+                        <p className="mt-4 max-w-xl text-lg text-ink-2">
+                            Start from terms your customer&apos;s lawyer may already know, and keep a copy anyone can
+                            check.
+                        </p>
+                        <div className="mt-8 flex">
+                            <LinkButton href={start} size="large">
+                                Start an agreement
+                            </LinkButton>
+                        </div>
+                        <Link href="/verify" className="mt-5 inline-block text-sm text-ink-2 underline hover:text-ink">
+                            Received an agreement? Verify a copy
+                        </Link>
                     </div>
-                    <Link href="/verify" className="mt-5 inline-block text-sm text-ink-2 underline hover:text-ink">
-                        Received an agreement? Verify a copy
-                    </Link>
                 </section>
             </main>
 
@@ -425,10 +434,10 @@ function WhoTag({ who }: { who: Who }) {
     return <span className={`inline-flex rounded-full px-2 py-0.5 text-xs font-medium ring-1 ${tone}`}>{label}</span>;
 }
 
-/** (ai) A home-page headline with its key phrase in the accent blue (an approved home-page exception). */
+/** (ai) A home-page headline, left-aligned, with its key phrase in the accent blue (an approved home-page exception). */
 function BigHeading({ lead, accent }: { lead: string; accent: string }) {
     return (
-        <h2 className="mx-auto max-w-4xl text-center text-3xl font-semibold tracking-tight text-balance sm:text-4xl lg:text-5xl">
+        <h2 className="max-w-4xl text-3xl font-semibold tracking-tight text-balance sm:text-4xl lg:text-5xl">
             {lead} <span className="text-accent">{accent}</span>
         </h2>
     );

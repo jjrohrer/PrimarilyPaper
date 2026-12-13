@@ -92,10 +92,25 @@ dialog.slide-over[open]::backdrop {
 
 /* (ai) The home page's soft blue wash behind the hero and the closing call to action, from the accent and info
    tokens only. Home page only (JJ approved the exception on 2026-12-12). */
-.home-wash {
-    background:
-        radial-gradient(60% 55% at 15% 0%, var(--color-accent-line) 0%, transparent 70%),
-        radial-gradient(50% 50% at 90% 10%, var(--color-info-soft) 0%, transparent 70%),
-        radial-gradient(70% 60% at 50% 100%, var(--color-accent-soft) 0%, transparent 70%),
-        linear-gradient(to bottom, var(--color-accent-soft), var(--color-surface));
+/* (ai) Home page bands: flat, solid colors in the manner of jutly.com (JJ's own site), not a gradient wash.
+   Pale blue, a deep blue and near-black navy alternate with the white page. */
+.home-band-pale {
+    background-color: color-mix(in oklab, var(--color-accent-soft) 55%, var(--color-accent-line));
+}
+.home-band-blue {
+    background-color: #255da0;
+}
+.home-band-dark {
+    background-color: #0d1424;
+}
+/* (ai) Text on the blue and navy bands: light ink, a pale key phrase and a light button, all at least 4.5:1. */
+.home-on-color {
+    --color-ink: #ffffff;
+    --color-ink-2: #dbe6f7;
+    --color-ink-3: #c5d3ea;
+    --color-accent: #bcd2ff;
+    --color-action: #c3d3f5;
+    --color-action-hover: #e1e9fb;
+    --color-on-action: #0f1b33;
+    color: var(--color-ink);
 }

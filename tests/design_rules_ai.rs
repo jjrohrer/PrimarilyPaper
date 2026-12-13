@@ -26,7 +26,7 @@ const PALETTE: &str = "slate|gray|zinc|neutral|stone|red|orange|amber|yellow|lim
 const RADII: [&str; 5] = ["rounded-sm", "rounded-md", "rounded-lg", "rounded-full", "rounded-none"];
 const SIZES: [&str; 5] = ["text-xs", "text-sm", "text-base", "text-lg", "text-3xl"];
 /// (ai) The home page and its pictures may use larger headline sizes (JJ approved the home page's exceptions on
-/// 2026-12-12: the larger headlines, the blue key phrase and the `home-wash` gradient in app.css). Nowhere else.
+/// 2026-12-12: the larger headlines, the blue key phrase and the flat `home-band-*` colors in app.css). Nowhere else.
 const HOME: [&str; 2] = ["resources/js/pages/Welcome.tsx", "resources/js/marketing/"];
 const HOME_SIZES: [&str; 5] = ["text-xl", "text-2xl", "text-4xl", "text-5xl", "text-6xl"];
 
