@@ -92,25 +92,35 @@ dialog.slide-over[open]::backdrop {
 
 /* (ai) The home page's soft blue wash behind the hero and the closing call to action, from the accent and info
    tokens only. Home page only (JJ approved the exception on 2026-12-12). */
-/* (ai) Home page bands: flat, solid colors in the manner of jutly.com (JJ's own site), not a gradient wash.
-   Pale blue, a deep blue and near-black navy alternate with the white page. */
+/* (ai) Home page palette: Jutly's own theme colors (jutly.com, JJ's site; JJ 2026-12-13: copy Jutly, never
+   Finta). Flat bands, no gradients. Key phrases take Jutly's deep blue instead of the app's bright accent. */
+.home-palette {
+    --color-accent: #1c3f73;
+}
 .home-band-pale {
-    background-color: color-mix(in oklab, var(--color-accent-soft) 55%, var(--color-accent-line));
+    background-color: #dae8f7;
 }
 .home-band-blue {
-    background-color: #255da0;
+    background-color: #4e8dcb;
 }
 .home-band-dark {
-    background-color: #0d1424;
+    background-color: #0c1424;
 }
-/* (ai) Text on the blue and navy bands: light ink, a pale key phrase and a light button, all at least 4.5:1. */
+/* (ai) On the mid-blue band: white headline, navy key phrase and text (white body text would be 3.6:1). */
+.home-on-blue {
+    --color-ink: #ffffff;
+    --color-ink-2: #0c1424;
+    --color-accent: #0c1424;
+    color: var(--color-ink);
+}
+/* (ai) On the navy band: light ink, Jutly's light blue key phrase and a pale button, all at least 4.5:1. */
 .home-on-color {
     --color-ink: #ffffff;
-    --color-ink-2: #dbe6f7;
-    --color-ink-3: #c5d3ea;
-    --color-accent: #bcd2ff;
-    --color-action: #c3d3f5;
-    --color-action-hover: #e1e9fb;
-    --color-on-action: #0f1b33;
+    --color-ink-2: #dae8f7;
+    --color-ink-3: #c8e0fe;
+    --color-accent: #c8e0fe;
+    --color-action: #dae8f7;
+    --color-action-hover: #ffffff;
+    --color-on-action: #0c1424;
     color: var(--color-ink);
 }

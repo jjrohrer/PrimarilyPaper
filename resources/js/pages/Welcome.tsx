@@ -42,7 +42,7 @@ export default function Welcome({ sample_clause, fingerprint, altered_clause, al
     const choose = (key: string) => setExample(SCENARIOS.find((each) => each.key === key) ?? SCENARIOS[0]);
 
     return (
-        <div className="min-h-screen bg-surface text-ink">
+        <div className="home-palette min-h-screen bg-surface text-ink">
             <Head title="Modern contract software" />
 
             <div className="home-band-pale">
@@ -243,7 +243,7 @@ export default function Welcome({ sample_clause, fingerprint, altered_clause, al
 
                 <section className="home-band-blue mt-20 py-20">
                     <div className="mx-auto max-w-6xl px-4 sm:px-6">
-                        <div className="home-on-color">
+                        <div className="home-on-blue">
                             <BigHeading lead="Give contracts the care they deserve," accent="and not a minute more." />
                             <p className="mt-3 max-w-2xl text-lg text-ink-2">
                                 An NDA shouldn&apos;t cost $4,000. Most early agreements are routine: spend your time on
