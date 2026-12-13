@@ -79,7 +79,7 @@ export default function Welcome({ sample_clause, fingerprint, altered_clause, al
                         className="inline-flex items-center gap-1.5 rounded-full bg-surface/70 px-3 py-1 text-sm text-ink-2 ring-1 ring-accent-line hover:text-ink"
                     >
                         <span className="font-semibold text-accent">Plain on purpose</span>
-                        <span className="hidden sm:inline">· Optimized for indie builders</span>
+                        <span className="hidden sm:inline">· Optimized for early builders</span>
                         <span aria-hidden>→</span>
                     </a>
                     <h1 className="mx-auto mt-6 max-w-5xl text-2xl font-semibold tracking-tight text-balance min-[400px]:text-3xl sm:text-5xl lg:text-6xl">
