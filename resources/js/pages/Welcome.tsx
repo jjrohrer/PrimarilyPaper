@@ -73,7 +73,7 @@ export default function Welcome({ sample_clause, fingerprint, altered_clause, al
                     </nav>
                 </header>
 
-                <section className="mx-auto max-w-6xl px-4 pt-10 pb-16 sm:px-6 sm:pt-16">
+                <section className="mx-auto max-w-6xl px-4 pt-10 pb-16 text-center sm:px-6 sm:pt-16">
                     <a
                         href="#how-it-works"
                         className="inline-flex items-center gap-1.5 rounded-sm bg-ink px-3 py-1.5 text-sm text-surface hover:underline"
@@ -82,16 +82,16 @@ export default function Welcome({ sample_clause, fingerprint, altered_clause, al
                         <span className="hidden sm:inline">· For indie builders</span>
                         <span aria-hidden>→</span>
                     </a>
-                    <h1 className="mt-6 max-w-5xl text-2xl font-semibold tracking-tight text-balance min-[400px]:text-3xl sm:text-5xl lg:text-6xl">
+                    <h1 className="mx-auto mt-6 max-w-5xl text-2xl font-semibold tracking-tight text-balance min-[400px]:text-3xl sm:text-5xl lg:text-6xl">
                         Modern contract software. <span className="text-accent">Lawyer&#8209;ready.</span>{' '}
                         Human&#8209;understandable.
                     </h1>
-                    <p className="mt-5 max-w-2xl text-lg text-ink-2">
+                    <p className="mx-auto mt-5 max-w-2xl text-lg text-ink-2">
                         The contracts you need early, from the first NDA to the data terms a bigger customer asks for.
                         Start from published, lawyer-written standards. You don&apos;t need a lawyer for these; bring
                         yours if you have one.
                     </p>
-                    <div className="mt-8 flex flex-wrap items-center gap-x-6 gap-y-3">
+                    <div className="mt-8 flex flex-wrap items-center justify-center gap-x-6 gap-y-3">
                         <LinkButton href={start} size="large">
                             Start an agreement
                         </LinkButton>
