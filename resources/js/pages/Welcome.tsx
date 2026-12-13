@@ -96,9 +96,6 @@ export default function Welcome({ sample_clause, fingerprint, altered_clause, al
                             Start an agreement
                         </LinkButton>
                     </div>
-                    <p className="mt-5 text-sm text-ink-3">
-                        Optimized for indie developers, small teams, and early startups.
-                    </p>
 
                     <div className="mt-12">
                         <AppPreview name={name} hash={fingerprint.hash} />
