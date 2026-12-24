@@ -6,6 +6,7 @@ pub mod ops;
 pub mod pages;
 pub mod placement_pages;
 pub mod status;
+pub mod workspace;
 
 use laravel::str::Uuid;
 use serde::Serialize;

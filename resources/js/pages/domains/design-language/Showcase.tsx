@@ -47,6 +47,7 @@ import {
     MoreMenu,
     WordDiff,
     Wordmark,
+    WorkspaceBar,
 } from '../../../ui';
 import type { Fingerprint, Section } from '../../../ui';
 
@@ -171,6 +172,10 @@ export default function Showcase({ fingerprint }: { fingerprint: Fingerprint }) 
                     block editor mockup
                 </Link>{' '}
                 or the{' '}
+                <Link href="/admin/ui/agreement-home" className="underline">
+                    engagement and agreement page mockup
+                </Link>{' '}
+                or the{' '}
                 <Link href="/admin/ui/agreement" className="underline">
                     agreement-on-standard-terms mockup
                 </Link>{' '}
@@ -200,6 +205,15 @@ export default function Showcase({ fingerprint }: { fingerprint: Fingerprint }) 
                     <LinkButton href="/admin/ui" size="large">
                         Start an agreement
                     </LinkButton>
+                </div>
+            </Entry>
+            <Entry
+                name="WorkspaceBar"
+                use="Under the navigation while working in an engagement: which one, and the way out. Page adds it."
+            >
+                <div className="space-y-3">
+                    <WorkspaceBar engagement={{ id: 'sample', name: 'Acme Corp' }} />
+                    <WorkspaceBar engagement={null} />
                 </div>
             </Entry>
             <Entry

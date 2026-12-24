@@ -57,6 +57,11 @@ export interface Team {
     role: 'owner' | 'member';
 }
 
+export interface EngagementRef {
+    id: string;
+    name: string;
+}
+
 /** (ai) Props every page receives from HandleInertiaRequests::share. */
 export interface SharedProps {
     name: string;
@@ -66,6 +71,8 @@ export interface SharedProps {
     viewer: Viewer | null;
     current_team: Team | null;
     teams: Team[];
+    /** (ai) The engagement being worked in; `engagement` is null on an agreement that isn't in one. */
+    workspace: { engagement: EngagementRef | null } | null;
     /** (ai) How many inbox notes the viewer hasn't opened yet (the bell's badge). */
     inbox_unread: number;
     /** (ai) How long an idle session lasts, for the warning before it ends. */

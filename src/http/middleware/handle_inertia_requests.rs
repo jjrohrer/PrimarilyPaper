@@ -1,7 +1,7 @@
 use laravel::inertia::{self, Props, props};
 use laravel::prelude::*;
 
-use crate::domains::{inbox, teams, users};
+use crate::domains::{engagements, inbox, teams, users};
 use crate::models::User;
 
 pub struct HandleInertiaRequests;
@@ -19,6 +19,11 @@ impl inertia::Middleware for HandleInertiaRequests {
             None => (None, None, Vec::new(), 0),
         };
 
+        let workspace = match &current_team {
+            Some(team) => engagements::workspace::enter(request, team.id).await?,
+            None => None,
+        };
+
         Ok(props! {
             name => crate::config::product_name(),
             session_minutes => users::session_pages::session_minutes(),
@@ -27,6 +32,7 @@ impl inertia::Middleware for HandleInertiaRequests {
             viewer => viewer,
             current_team => current_team,
             teams => teams,
+            workspace => workspace,
             inbox_unread => inbox_unread,
         })
     }

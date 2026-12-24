@@ -5,6 +5,7 @@ import { LinkButton } from './Button';
 import { SessionTimer } from './SessionTimer';
 import { Toast } from './Toast';
 import type { SharedProps } from './types';
+import { WorkspaceBar } from './WorkspaceBar';
 import { Wordmark } from './Wordmark';
 
 interface Props {
@@ -21,7 +22,9 @@ interface Props {
  * floating note after actions, then one title with an optional line above it and an optional block beside it.
  */
 export function Page({ title, eyebrow, aside, wide = false, children }: Props) {
-    const { viewer, current_team, teams, inbox_unread, session_minutes } = usePage<SharedProps>().props;
+    const { viewer, current_team, teams, inbox_unread, session_minutes, workspace } = usePage<SharedProps>().props;
+    // (ai) Agreements means this engagement's while working in one; the bar below leads out to all of them.
+    const home = workspace?.engagement ? `/engagements/${workspace.engagement.id}` : '/agreements';
 
     return (
         <div className="min-h-screen bg-paper text-ink">
@@ -34,10 +37,10 @@ export function Page({ title, eyebrow, aside, wide = false, children }: Props) {
                         aria-label="Main"
                         className="mx-auto flex max-w-6xl items-center gap-x-3 px-4 py-3 text-sm sm:gap-x-5 sm:px-6"
                     >
-                        <Wordmark href="/agreements" />
+                        <Wordmark href={home} />
                         {/* (ai) On a phone the wordmark is the way to Agreements, and Teams, Verify and Admin move into the
                             account menu, so the bar fits 320px without scrolling sideways (A11Y-9). */}
-                        <Link href="/agreements" className="hidden text-ink-2 hover:text-ink sm:inline">
+                        <Link href={home} className="hidden text-ink-2 hover:text-ink sm:inline">
                             Agreements
                         </Link>
                         <Link href="/teams" className="hidden text-ink-2 hover:text-ink sm:inline">
@@ -59,6 +62,7 @@ export function Page({ title, eyebrow, aside, wide = false, children }: Props) {
                     </nav>
                 </header>
             )}
+            {viewer && workspace && <WorkspaceBar engagement={workspace.engagement} wide={wide} />}
             {!viewer && <PublicHeader />}
             <Toast />
             <main

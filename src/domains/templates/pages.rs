@@ -1,9 +1,11 @@
 use laravel::inertia::{self, Page, props};
 use laravel::prelude::*;
+use laravel::validation::invalid;
 
 use super::status;
 use crate::domains::documents::blocks::{Block, BlockKind, Span};
 use crate::domains::documents::{self, DocumentKind};
+use crate::domains::engagements::{self, Choice};
 use crate::domains::teams;
 use crate::models::User;
 
@@ -12,6 +14,8 @@ use crate::models::User;
 pub struct StartForm {
     #[validate(required, max_length(200))]
     name: String,
+    /// (ai) The engagement the page was in, when it was in one.
+    engagement: Option<String>,
 }
 
 /// (ai) `?preview=<slug>` loads one template's text for the slide-over (a partial reload asks for it).
@@ -50,6 +54,16 @@ pub async fn store(
     Valid(form): Valid<StartForm>,
 ) -> laravel::Result<Redirect> {
     let team = teams::status::current_team(&user).await?.or_abort(409)?;
+    let choice = match form.engagement.as_deref().unwrap_or_default().trim() {
+        "" => Some(Choice::None),
+        id => id.parse().ok().map(Choice::Existing),
+    };
+    let Some(Ok(engagement)) = (match choice {
+        Some(choice) => Some(engagements::ops::resolve(team.id, choice).await?),
+        None => None,
+    }) else {
+        invalid!(engagement => "Choose one of your engagements.");
+    };
     let name = form.name.trim();
     let (mut tree, summary, standard) = if slug == "blank" {
         (blank(), "Started a blank agreement".to_string(), None)
@@ -78,6 +92,9 @@ pub async fn store(
         standard.as_deref(),
     )
     .await?;
+    if engagement.is_some() {
+        documents::ops::set_engagement(team.id, agreement.id, engagement).await?;
+    }
 
     Ok(Redirect::to(format!("/agreements/{}/edit", agreement.id)).with(
         "status",

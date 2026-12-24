@@ -1,6 +1,6 @@
-import { Form } from '@inertiajs/react';
+import { Form, usePage } from '@inertiajs/react';
 
-import { Modal, ModalButtons, TextField } from '../../../ui';
+import { Modal, ModalButtons, TextField, type SharedProps } from '../../../ui';
 
 /** (ai) Names the new agreement before it's created from a template (or blank), then opens it in the editor. */
 export function StartDialog({
@@ -14,6 +14,8 @@ export function StartDialog({
     open: boolean;
     onClose: () => void;
 }) {
+    const engagement = usePage<SharedProps>().props.workspace?.engagement;
+
     return (
         <Modal open={open} onClose={onClose} title={slug === 'blank' ? 'New blank agreement' : `Start from ${title}`}>
             <Form action={`/templates/${slug}/agreements`} method="post" className="space-y-4">
@@ -28,9 +30,11 @@ export function StartDialog({
                             error={errors.name}
                         />
                         <p className="text-xs text-ink-3">
-                            It goes into your current team, and opens in the editor. Nothing is shared until you invite
-                            people or publish.
+                            It goes into {engagement ? engagement.name : 'your current team'}, and opens in the editor.
+                            Nothing is shared until you invite people or publish.
                         </p>
+                        {engagement && <input type="hidden" name="engagement" value={engagement.id} />}
+                        {errors.engagement && <p className="text-sm text-danger-ink">{errors.engagement}</p>}
                         <ModalButtons processing={processing} onCancel={onClose} label="Create agreement" />
                     </>
                 )}

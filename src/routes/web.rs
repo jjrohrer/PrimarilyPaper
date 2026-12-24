@@ -142,6 +142,7 @@ pub fn routes(route: &mut Router) {
             route.put("/agreements/{agreement}/original", imports::pages::update);
             route.delete("/agreements/{agreement}/original/check", imports::pages::destroy);
             route.post("/engagements", engagements::pages::store);
+            route.get("/engagements/{engagement}", engagements::pages::show);
             route.put("/engagements/{engagement}", engagements::pages::update);
             route.put(
                 "/agreements/{agreement}/engagement",
@@ -339,6 +340,7 @@ pub fn routes(route: &mut Router) {
             route.put("/admin/users/{account}", admin::update);
             route.get("/admin/ui", design_language::show);
             route.get("/admin/ui/editor", design_language::editor_mockup::show);
+            route.get("/admin/ui/agreement-home", design_language::agreement_home_mockup::show);
             route.get("/admin/ui/agreement", design_language::agreement_mockup::show);
             route.get("/admin/ui/explainers", design_language::explainers::show);
             route.get("/admin/ui/mail", design_language::mail_previews::index);

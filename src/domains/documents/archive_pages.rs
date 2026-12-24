@@ -4,8 +4,8 @@
 use laravel::prelude::*;
 use laravel::str::Uuid;
 
-use super::ops;
 use super::publication_pages::member_team;
+use super::{ops, status};
 use crate::domains::signing;
 use crate::models::User;
 
@@ -20,12 +20,16 @@ pub async fn store(
         return Err(laravel::abort(404));
     }
 
-    let status = if withdrawn > 0 {
+    let message = if withdrawn > 0 {
         "Archived, and its open signing request withdrawn (the signers were told). Restore it any time from Archived below."
     } else {
         "Archived. Restore it any time from Archived below."
     };
-    Ok(Redirect::to("/agreements").with("status", status))
+    let list = match status::placement(agreement).await? {
+        Some((_, Some(engagement))) => format!("/engagements/{engagement}"),
+        _ => "/agreements".to_string(),
+    };
+    Ok(Redirect::to(list).with("status", message))
 }
 
 pub async fn destroy(

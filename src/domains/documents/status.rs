@@ -239,6 +239,13 @@ pub async fn team_of_document(id: Uuid) -> laravel::Result<Option<Uuid>> {
     Ok(Document::find(id).await?.and_then(|document| document.team_id))
 }
 
+/// (ai) The team a document belongs to and the engagement it's filed in.
+pub async fn placement(id: Uuid) -> laravel::Result<Option<(Option<Uuid>, Option<Uuid>)>> {
+    Ok(Document::find(id)
+        .await?
+        .map(|document| (document.team_id, document.engagement_id)))
+}
+
 /// (ai) The publishing page for one of the team's documents: pending drafts and every published version.
 pub async fn publications(team_id: Uuid, id: Uuid, compare: Option<&str>) -> laravel::Result<Option<PublicationsDto>> {
     let Some(document) = Document::query()

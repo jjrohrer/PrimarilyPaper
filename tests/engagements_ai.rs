@@ -92,3 +92,85 @@ async fn another_teams_engagement_cant_be_used(app: Application) -> laravel::Res
 
     Ok(())
 }
+
+// (ai) JJ, 2026-12-24: after importing into an engagement, the next import still belongs there. Opening an engagement or
+// one of its agreements enters it; it lasts until all agreements are opened.
+#[laravel::test]
+async fn an_engagement_stays_until_you_leave_it(app: Application) -> laravel::Result<()> {
+    let mut owner = User::factory().create().await?;
+    let team = teams::ops::create_team(&mut owner, "Studio", true).await?;
+    let nursehub = engagements::ops::create(team.id, "NurseHub").await?;
+    let filed = documents::ops::create(&owner, team.id, DocumentKind::Agreement, "SOW", title()).await?;
+    documents::ops::set_engagement(team.id, filed.id, Some(nursehub.id)).await?;
+    let loose = documents::ops::create(&owner, team.id, DocumentKind::Agreement, "Lease", title()).await?;
+
+    let opened = app.get(format!("/engagements/{}", nursehub.id)).acting_as(&owner).await;
+    opened
+        .assert_inertia()
+        .component("domains/engagements/Show")
+        .equals("agreements.0.title", "SOW")
+        .missing("agreements.1")
+        .equals("workspace.engagement.name", "NurseHub");
+    app.get("/templates")
+        .acting_as(&owner)
+        .with_cookies_from(&opened)
+        .await
+        .assert_inertia()
+        .equals("workspace.engagement.name", "NurseHub");
+
+    // (ai) A new agreement started from there is filed there.
+    app.post("/templates/blank/agreements")
+        .acting_as(&owner)
+        .form([("name", "New SOW"), ("engagement", &nursehub.id.to_string())])
+        .await
+        .assert_redirect();
+    let agreements = documents::status::list_for_team(team.id).await?;
+    let started = agreements.iter().find(|each| each.title == "New SOW").unwrap();
+    assert_eq!(started.engagement_id, Some(nursehub.id));
+
+    // (ai) An agreement in none says so, and all agreements leaves the engagement.
+    app.get(format!("/agreements/{}/edit", filed.id))
+        .acting_as(&owner)
+        .await
+        .assert_inertia()
+        .equals("workspace.engagement.name", "NurseHub");
+    app.get(format!("/agreements/{}/versions", loose.id))
+        .acting_as(&owner)
+        .await
+        .assert_inertia()
+        .equals("workspace.engagement", serde_json::Value::Null);
+    let left = app
+        .get("/agreements")
+        .acting_as(&owner)
+        .with_cookies_from(&opened)
+        .await;
+    app.get("/templates")
+        .acting_as(&owner)
+        .with_cookies_from(&left)
+        .await
+        .assert_inertia()
+        .equals("workspace", serde_json::Value::Null);
+
+    Ok(())
+}
+
+#[laravel::test]
+async fn an_engagement_is_only_shown_to_its_team(app: Application) -> laravel::Result<()> {
+    let mut owner = User::factory().create().await?;
+    teams::ops::create_team(&mut owner, "Studio", true).await?;
+    let mut other = User::factory().create().await?;
+    let elsewhere = teams::ops::create_team(&mut other, "Elsewhere", true).await?;
+    let theirs = engagements::ops::create(elsewhere.id, "Their client").await?;
+
+    app.get(format!("/engagements/{}", theirs.id))
+        .acting_as(&owner)
+        .await
+        .assert_not_found();
+    app.post("/templates/blank/agreements")
+        .acting_as(&owner)
+        .form([("name", "Mine"), ("engagement", &theirs.id.to_string())])
+        .await
+        .assert_invalid(&["engagement"]);
+
+    Ok(())
+}

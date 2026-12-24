@@ -40,5 +40,6 @@ export { Toast } from './Toast';
 export { ToolButton } from './ToolButton';
 export { VerifiedBadge } from './VerifiedBadge';
 export { WordDiff } from './WordDiff';
+export { WorkspaceBar } from './WorkspaceBar';
 export { Wordmark } from './Wordmark';
 export type * from './types';
