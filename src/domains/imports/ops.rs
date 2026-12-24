@@ -10,7 +10,8 @@ use crate::domains::versioning::PublishBump;
 use crate::models::User;
 
 /// (ai) Imports an old contract: converts the file into a new agreement (filed under `engagement` when given) and
-/// keeps the file itself, byte for byte, as its original. `name` defaults to the contract's own title line. Returns
+/// keeps the file itself, byte for byte, as its original. `name` (the list label) defaults to the contract's own title
+/// line. Returns
 /// the new agreement's id, or why the file couldn't be converted.
 pub async fn import(
     uploader: &User,
@@ -32,7 +33,11 @@ pub async fn import(
         .or(converted.title.clone())
         .unwrap_or_else(|| stem(&file_name));
     let mut blocks = converted.blocks;
-    if let Some(title) = blocks.iter_mut().find(|block| block.kind == BlockKind::Title) {
+    // (ai) The name labels the agreement in lists; the contract keeps its own title line. Only a file with no title
+    // line takes the name as one.
+    if converted.title.is_none()
+        && let Some(title) = blocks.iter_mut().find(|block| block.kind == BlockKind::Title)
+    {
         title.content = vec![Span::Text { text: name.clone() }];
     }
     let summary = format!("Converted from the original {} “{file_name}”", converted.format.words());

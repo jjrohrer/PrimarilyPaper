@@ -45,6 +45,15 @@ async fn summaries(documents: Vec<Document>) -> laravel::Result<Vec<DocumentSumm
             continue;
         };
         let published = versioning::status::latest_published(versionable(document.id)).await?;
+        let copied_from = match (document.source_document_id, document.source_version_id) {
+            (Some(source), Some(version)) => {
+                match (Document::find(source).await?, versioning::status::find(version).await?) {
+                    (Some(source), Some(version)) => Some(format!("{} {}", source.title, short(&version.number))),
+                    _ => None,
+                }
+            }
+            _ => None,
+        };
         summaries.push(DocumentSummaryDto {
             id: document.id,
             team_id: document.team_id,
@@ -54,6 +63,7 @@ async fn summaries(documents: Vec<Document>) -> laravel::Result<Vec<DocumentSumm
             content_hash: version.content_hash,
             published: published.map(|version| short(&version.number)),
             engagement_id: document.engagement_id,
+            copied_from,
         });
     }
 

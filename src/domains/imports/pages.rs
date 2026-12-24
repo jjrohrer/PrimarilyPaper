@@ -81,6 +81,6 @@ pub async fn update(
 
     Ok(Redirect::back().with(
         "status",
-        "Marked as checked and published as the original. Changes from here are your new version.",
+        "Marked as checked and published as version 1.0, the record of the original. Start the new agreement from it.",
     ))
 }

@@ -31,6 +31,17 @@ pub async fn original_of(document_id: Uuid) -> laravel::Result<Option<OriginalDt
     }))
 }
 
+/// (ai) Which of the team's agreements were imported, and whether each conversion has been checked.
+pub async fn checked_for_team(team_id: Uuid) -> laravel::Result<std::collections::HashMap<Uuid, bool>> {
+    Ok(Original::query()
+        .filter(Original::team_id.eq(team_id))
+        .get()
+        .await?
+        .into_iter()
+        .map(|original| (original.document_id, original.checked_at.is_some()))
+        .collect())
+}
+
 /// (ai) The original's file name and bytes, for the team that owns the agreement.
 pub async fn file_of(team_id: Uuid, document_id: Uuid) -> laravel::Result<Option<(String, String, Vec<u8>)>> {
     Ok(Original::query()

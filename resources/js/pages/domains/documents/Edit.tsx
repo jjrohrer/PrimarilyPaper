@@ -13,7 +13,7 @@ import { CoverPage, withFields } from '../../../editor/CoverPage';
 import { StandardAgreement } from '../../../editor/StandardAgreement';
 import { TermIssues, type DefinedTerm, type TermIssue } from '../../../editor/TermIssues';
 import { ExplainerCarousel } from '../../../explainers/ExplainerCarousel';
-import { Button, Callout, CopyBox, LinkButton, Page } from '../../../ui';
+import { Button, Callout, CopyBox, Page } from '../../../ui';
 import { CopyModal } from '../../../editor/CopyModal';
 import { OriginalNotice, type Original } from '../../../editor/OriginalNotice';
 import {
@@ -136,6 +136,18 @@ function Edit({
         setGeneration((count) => count + 1);
     };
 
+    // (ai) "Publish…" leaves only once every edit has reached the server. The click itself commits a clause still
+    // open in the editor (Esc keeps it open), so leaving at once loaded the versions page without that last change.
+    const toPublish = async () => {
+        const started = Date.now();
+        await new Promise((resolve) => window.setTimeout(resolve, 50));
+        while ((inFlight.current || pending.current) && Date.now() - started < 15000) {
+            flush();
+            await new Promise((resolve) => window.setTimeout(resolve, 100));
+        }
+        router.visit(`/agreements/${editor.id}/versions`);
+    };
+
     const flush = () => {
         if (inFlight.current || !pending.current) return;
         const { blocks, summaries } = pending.current;
@@ -174,7 +186,8 @@ function Edit({
             {
                 preserveScroll: true,
                 preserveState: true,
-                only: historyRef.current ? ['editor', 'history'] : ['editor'],
+                // (ai) `source` too: a copy's "N sections changed" since the previous agreement follows each save.
+                only: historyRef.current ? ['editor', 'history', 'source'] : ['editor', 'source'],
                 onNetworkError: () => {
                     keep();
                     return false;
@@ -367,9 +380,9 @@ function Edit({
                     <div className="flex flex-col items-end gap-2">
                         <div className="flex flex-wrap items-center justify-end gap-2">
                             <ViewToggle view={view} setView={setView} />
-                            <LinkButton href={`/agreements/${editor.id}/versions`}>
+                            <Button onClick={() => void toPublish()}>
                                 {editor.published ? 'Publish changes…' : 'Publish…'}
-                            </LinkButton>
+                            </Button>
                         </div>
                         <SaveStatus state={state} offline={offline || typing === 'failed'} typing={typing} />
                     </div>

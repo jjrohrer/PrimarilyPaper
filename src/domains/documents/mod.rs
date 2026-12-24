@@ -49,6 +49,8 @@ pub struct DocumentSummaryDto {
     pub published: Option<String>,
     /// (ai) The engagement (client, employee, contractor) it's filed under, if any.
     pub engagement_id: Option<Uuid>,
+    /// (ai) For a copy: the agreement and version it started from ("Consulting Services Agreement 1.0").
+    pub copied_from: Option<String>,
 }
 
 /// (ai) One published version, with the drafts it collapses and what it changed since the version before.

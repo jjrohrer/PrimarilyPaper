@@ -4,19 +4,20 @@ use laravel::str::Uuid;
 
 use super::publication_pages::member_team;
 use super::{ops, status};
-use crate::domains::{counterparty, engagements, signing, teams};
+use crate::domains::{counterparty, engagements, imports, signing, teams};
 use crate::models::User;
 
 /// (ai) Home after signing in: the current team's agreements.
 #[laravel::auth::page(home)]
 pub async fn index(Authenticated(user): Authenticated<User>) -> laravel::Result<Page> {
     let team = teams::status::current_team(&user).await?;
-    let (agreements, archived, signatures, engagements) = match &team {
+    let (agreements, archived, signatures, engagements, imported) = match &team {
         Some(team) => (
             status::list_for_team(team.id).await?,
             status::archived_for_team(team.id).await?,
             signing::status::states_for(team.id).await?,
             engagements::status::list_for_team(team.id).await?,
+            imports::status::checked_for_team(team.id).await?,
         ),
         None => Default::default(),
     };
@@ -29,7 +30,7 @@ pub async fn index(Authenticated(user): Authenticated<User>) -> laravel::Result<
 
     Ok(inertia::render(
         "domains/documents/Index",
-        props! { agreements, archived, signatures, engagements, to_sign, to_review, shared },
+        props! { agreements, archived, signatures, engagements, imported, to_sign, to_review, shared },
     ))
 }
 

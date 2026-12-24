@@ -46,9 +46,14 @@ pub async fn index(
         })
         .unwrap_or_default();
 
+    // (ai) A copy of a previous agreement links to the comparison with it.
+    let source = status::source_comparison(team, agreement)
+        .await?
+        .map(|comparison| (comparison.source_title, comparison.source_version));
+
     Ok(inertia::render(
         "domains/documents/Versions",
-        props! { publications, signed_version, blank_fields },
+        props! { publications, signed_version, blank_fields, source },
     ))
 }
 

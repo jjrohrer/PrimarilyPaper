@@ -63,10 +63,14 @@ fn a_sentence_starting_with_a_number_is_not_a_clause() {
 }
 
 #[test]
-fn page_numbers_drop_and_broken_words_join() {
-    let (_, blocks) = from_lines("Agreement\n\n1. Term\nThe con-\ntract runs a year.\nPage 2 of 3\n- 4 -\n");
+fn page_numbers_drop_and_hyphenated_words_keep_their_hyphen() {
+    let (_, blocks) = from_lines("Agreement\n\n1. Term\nA non-\nexclusive licence runs a year.\nPage 2 of 3\n- 4 -\n");
     assert_eq!(blocks[1].heading.as_deref(), Some("Term"));
-    assert_eq!(text(&blocks[1]), "The contract runs a year.");
+    assert_eq!(
+        text(&blocks[1]),
+        "A non-exclusive licence runs a year.",
+        "a hyphen at a line end is kept"
+    );
     assert_eq!(blocks.len(), 2);
 }
 
@@ -284,6 +288,21 @@ async fn the_next_contract_starts_from_the_imported_one_and_compares_with_it(app
         .into_iter()
         .find(|each| each.title == "Acme 2026")
         .unwrap();
+    // (ai) The list tells the checked original from the copy started from it.
+    let list = app.get("/agreements").acting_as(&owner).await;
+    let list = list.assert_inertia();
+    assert_eq!(
+        list.prop(&format!("imported.{old}")).and_then(|value| value.as_bool()),
+        Some(true)
+    );
+    let copied: Vec<String> = list
+        .prop("agreements")
+        .and_then(|value| value.as_array().cloned())
+        .unwrap_or_default()
+        .iter()
+        .filter_map(|each| each["copied_from"].as_str().map(str::to_string))
+        .collect();
+    assert_eq!(copied, ["Acme 2024 1.0"]);
     app.get(format!("/agreements/{}/edit", new.id))
         .acting_as(&owner)
         .await
@@ -316,13 +335,14 @@ async fn the_next_contract_starts_from_the_imported_one_and_compares_with_it(app
     let page = comparison.assert_ok().assert_inertia();
     page.component("domains/documents/Comparison")
         .equals("comparison.source_title", "Acme 2024");
-    // (ai) Two differences: the new name in the title line, and the fee.
+    // (ai) One difference: the fee. The new name labels the copy; its title line is the contract's own.
+    page.equals("comparison.changes.0.section_id", "imported-5");
     let changes = page.prop("comparison.changes").unwrap().to_string();
     assert!(
         changes.contains(r#"{"change":"removed","text":"10""#) && changes.contains(r#"{"change":"added","text":"12""#),
         "{changes}"
     );
-    assert!(changes.contains("2026"), "{changes}");
+    assert!(!changes.contains("2026"), "{changes}");
     // (ai) The previous agreement is unchanged.
     let old_latest = documents::status::current_in_team(team.id, old).await?.unwrap();
     let old_fees = documents::status::blocks_at(old_latest.version_id).await?.unwrap();
@@ -348,4 +368,113 @@ async fn the_next_contract_starts_from_the_imported_one_and_compares_with_it(app
         .assert_not_found();
 
     Ok(())
+}
+
+// (ai) The user tester's sample contracts (fictional parties, 2026-12-24): one agreement as a Word file with real
+// auto-numbering, one with typed numbers, a text PDF with a running header and page footer, a two-column PDF, and a
+// scan. Each finding from that test is pinned here.
+fn fixture(name: &str) -> convert::Converted {
+    convert::convert(&std::fs::read(format!("tests/fixtures/imports/{name}")).unwrap()).unwrap()
+}
+
+fn flat(blocks: &[Block], out: &mut Vec<(usize, BlockKind, Option<String>, String)>, depth: usize) {
+    for block in blocks {
+        out.push((depth, block.kind, block.heading.clone(), text(block)));
+        flat(&block.children, out, depth + 1);
+    }
+}
+
+fn outline(converted: &convert::Converted) -> Vec<(usize, BlockKind, Option<String>, String)> {
+    let mut out = Vec::new();
+    flat(&converted.blocks, &mut out, 0);
+    out
+}
+
+#[test]
+fn the_sample_contracts_convert_cleanly() {
+    for name in [
+        "kestrel-2025-auto-numbered.docx",
+        "kestrel-2025-typed-numbers.docx",
+        "kestrel-2025-text.pdf",
+        "kestrel-2025-two-column.pdf",
+    ] {
+        let converted = fixture(name);
+        let all = outline(&converted);
+        let words: String = all
+            .iter()
+            .map(|(_, _, heading, text)| format!("{} {text}\n", heading.clone().unwrap_or_default()))
+            .collect();
+
+        assert_eq!(
+            converted.title.as_deref(),
+            Some("Consulting Services Agreement"),
+            "{name}: split capitals joined"
+        );
+        assert!(!words.contains('\u{FB01}'), "{name}: ligatures become plain letters");
+        assert!(words.contains("non-exclusive"), "{name}: a line-end hyphen is kept");
+        assert!(!words.contains("CONFIDENTIAL"), "{name}: the running header is dropped");
+        assert!(
+            !all.iter().any(|(_, _, heading, _)| {
+                heading.as_deref().is_some_and(|heading| {
+                    heading.contains(' ') && heading.chars().next().is_some_and(char::is_lowercase)
+                })
+            }),
+            "{name}: no sentence fragment becomes a heading"
+        );
+        // (ai) 3.2's lead-in is text, not a heading with a forced full stop.
+        assert!(
+            all.iter().any(|(_, kind, heading, text)| *kind == BlockKind::Clause
+                && heading.is_none()
+                && text.ends_with("information that:")),
+            "{name}: {all:#?}"
+        );
+        // (ai) A wrapped sentence in a narrow column stays one sentence ("services described", not "services.described").
+        assert!(words.contains("data engineering services described in each"), "{name}");
+        // (ai) The signature block closes the contract at the top level, after the last clause, one line per paragraph.
+        let witness = all
+            .iter()
+            .position(|(_, _, _, text)| text.starts_with("IN WITNESS WHEREOF"))
+            .unwrap();
+        assert!(
+            all[witness..]
+                .iter()
+                .all(|(depth, kind, _, _)| *depth == 0 && *kind == BlockKind::Paragraph),
+            "{name}: {all:#?}"
+        );
+        assert!(
+            all[witness..].iter().any(|(_, _, _, text)| text == "Name: Priya Raman"),
+            "{name}"
+        );
+        assert!(blocks::compile(&converted.blocks).is_ok(), "{name}");
+    }
+}
+
+#[test]
+fn a_word_table_keeps_each_row_on_one_line() {
+    let all = outline(&fixture("kestrel-2025-auto-numbered.docx"));
+    assert!(
+        all.iter().any(|(_, _, _, text)| text == "Principal consultant | $225"),
+        "{all:#?}"
+    );
+    // (ai) The two-column signature table is read party by party.
+    let names: Vec<&str> = all
+        .iter()
+        .map(|(_, _, _, text)| text.as_str())
+        .filter(|text| text.starts_with("Name:") || text.ends_with("LLC") || text.ends_with("INC."))
+        .collect();
+    assert_eq!(
+        names,
+        [
+            "HARBOR LINE CONSULTING LLC",
+            "Name: Dana Whitcombe",
+            "KESTREL ANALYTICS, INC.",
+            "Name: Priya Raman"
+        ]
+    );
+}
+
+#[test]
+fn a_scan_is_refused_as_having_no_text() {
+    let bytes = std::fs::read("tests/fixtures/imports/kestrel-2025-scanned.pdf").unwrap();
+    assert_eq!(convert::convert(&bytes), Err(ConvertError::NoText));
 }

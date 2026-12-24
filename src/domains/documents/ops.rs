@@ -289,7 +289,7 @@ pub async fn rename(team_id: Uuid, id: Uuid, author: &User, name: &str) -> larav
 }
 
 /// (ai) Starts a new agreement as a copy of one of the team's agreements: its newest published version (or its newest
-/// draft if nothing is published), renamed, in the same engagement, remembering what it was copied from. Block ids are
+/// draft if nothing is published), under a new name, in the same engagement, remembering what it was copied from. Block ids are
 /// kept, so the two can be compared section by section. None when the source is missing or another team's.
 pub async fn duplicate(
     team_id: Uuid,
@@ -312,10 +312,8 @@ pub async fn duplicate(
     }) else {
         return Ok(None);
     };
-    let mut blocks: Vec<Block> = serde_json::from_value(version.snapshot.clone())?;
-    if let Some(title) = blocks.iter_mut().find(|block| block.kind == blocks::BlockKind::Title) {
-        title.content = vec![blocks::Span::Text { text: name.to_string() }];
-    }
+    // (ai) The text is copied as it is, title line included: the name only labels the new agreement in lists.
+    let blocks: Vec<Block> = serde_json::from_value(version.snapshot.clone())?;
     let number = version.number.strip_suffix(".0").unwrap_or(&version.number).to_string();
     let summary = format!("Copied from “{}” version {number}", source.title);
 

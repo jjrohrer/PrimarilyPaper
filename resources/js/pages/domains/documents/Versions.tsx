@@ -40,13 +40,15 @@ interface Props {
         current_content_hash: string | null;
         comparison: { from: string; to: string; changes: NetChange[] } | null;
     };
+    /** (ai) For a copy: the previous agreement's title and the version copied. */
+    source?: [string, string] | null;
 }
 
 /**
  * (ai) An agreement's versions. Authors make as many drafts as they like; publishing collapses them into one
  * version that readers see, described only by its net change, section by section.
  */
-export default function Versions({ publications, signed_version, blank_fields }: Props) {
+export default function Versions({ publications, signed_version, blank_fields, source }: Props) {
     const [blankOk, setBlankOk] = useState(false);
     const { id, title, pending, published, current_version_id, current_content_hash, comparison } = publications;
     // (ai) The newest published version whose text the agreement reads as right now, if any.
@@ -58,6 +60,14 @@ export default function Versions({ publications, signed_version, blank_fields }:
                 <Link href={`/agreements/${id}/edit`} className="underline">
                     Back to editor
                 </Link>
+                {source && (
+                    <>
+                        {' · '}
+                        <Link href={`/agreements/${id}/comparison`} className="underline">
+                            Compare with the previous agreement, “{source[0]}” {source[1]}
+                        </Link>
+                    </>
+                )}
             </p>
 
             {published.length > 0 && !pending && signed_version === published[0].number && (

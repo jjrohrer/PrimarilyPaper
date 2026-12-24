@@ -29,8 +29,7 @@ export default function Comparison({ id, title, comparison }: Props) {
         >
             <Card title={`Changes from “${comparison.source_title}” version ${comparison.source_version}`}>
                 <p className="mb-4 text-sm text-ink-2">
-                    This agreement as it stands now (draft {comparison.version}), against the version it was copied
-                    from.{' '}
+                    This agreement as it stands now, unpublished edits included, against the version it was copied from.{' '}
                     <Link href={`/agreements/${comparison.source_id}/versions`} className="underline">
                         Open the previous agreement
                     </Link>

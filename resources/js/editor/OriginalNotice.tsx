@@ -59,7 +59,6 @@ export function OriginalNotice({
                 Correct any conversion errors, then mark it as checked. It is published as version 1.0, the record of
                 the original contract, and you can start the new agreement from it.
             </p>
-            <p className="mt-1 font-mono text-xs break-all opacity-80">Original file: sha256 {original.sha256}</p>
             <div className="mt-3 flex flex-wrap items-center gap-4">
                 <Button onClick={() => router.put(`/agreements/${agreement}/original`, {}, { preserveScroll: true })}>
                     Mark as checked

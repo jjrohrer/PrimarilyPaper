@@ -28,6 +28,8 @@ interface Agreement {
     content_hash: string;
     published: string | null;
     engagement_id: string | null;
+    /** (ai) For a copy: the agreement and version it started from. */
+    copied_from: string | null;
 }
 
 interface Engagement {
@@ -78,6 +80,7 @@ export default function AgreementsIndex({
     archived,
     signatures,
     engagements,
+    imported,
     to_sign,
     to_review,
     shared,
@@ -86,6 +89,8 @@ export default function AgreementsIndex({
     archived: Agreement[];
     /** (ai) The team's engagements (clients, employees, contractors), by name. */
     engagements: Engagement[];
+    /** (ai) Imported agreements, by id: whether the conversion has been checked against the original. */
+    imported: Record<string, boolean>;
     /** (ai) Each agreement's newest signature request, by agreement id (withdrawn ones left out). */
     signatures: Record<string, { state: SigningState; version: string; title: string }>;
     /** (ai) Agreements waiting for the viewer's own signature, on any team. */
@@ -139,6 +144,7 @@ export default function AgreementsIndex({
                 <tr key={agreement.id}>
                     <td className="px-3 py-2 font-medium">
                         {agreement.title}
+                        <Provenance agreement={agreement} imported={imported} />
                         {signatures[agreement.id] && (
                             <span className="ml-2 align-middle">
                                 <Badge tone={signingBadge[signatures[agreement.id].state].tone}>
@@ -294,9 +300,14 @@ export default function AgreementsIndex({
                     <ExplainerCarousel />
                     <Card title="No agreements yet">
                         <p className="mb-4 max-w-xl text-sm text-ink-2">
-                            Start from a standard template or a blank page.
+                            Start from a standard template or a blank page, or import an existing contract.
                         </p>
-                        <LinkButton href="/templates">New agreement</LinkButton>
+                        <div className="flex flex-wrap gap-2">
+                            <LinkButton href="/templates">New agreement</LinkButton>
+                            <Button variant="secondary" onClick={() => setImporting(true)}>
+                                Import a contract
+                            </Button>
+                        </div>
                     </Card>
                 </>
             ) : (
@@ -484,6 +495,20 @@ export default function AgreementsIndex({
     );
 }
 
+/** (ai) Where an agreement came from: an imported original (checked or not), or a copy of a previous agreement. */
+function Provenance({ agreement, imported }: { agreement: Agreement; imported: Record<string, boolean> }) {
+    const label =
+        agreement.id in imported
+            ? imported[agreement.id]
+                ? 'Original · checked'
+                : 'Imported · not yet checked'
+            : agreement.copied_from
+              ? `From ${agreement.copied_from}`
+              : null;
+    if (!label) return null;
+    return <span className="block text-xs font-normal text-ink-3">{label}</span>;
+}
+
 /**
  * (ai) The agreements grouped by engagement, each engagement under its name (empty ones too, so a new one shows),
  * then the agreements in none. A team with no engagements sees one plain list.
@@ -573,6 +598,7 @@ function EngagementPicker({
         <div className="space-y-3">
             <Select
                 label="Engagement"
+                hint="The client, employee or contractor it's with."
                 name="engagement"
                 value={chosen}
                 onChange={(event) => {
@@ -593,7 +619,6 @@ function EngagementPicker({
                 <TextField
                     label="New engagement name"
                     name="new_engagement"
-                    hint="The client, employee or contractor."
                     required
                     onChange={(event) => onChange?.('new_engagement', event.target.value)}
                     error={errors.new_engagement}
@@ -655,9 +680,7 @@ function ImportModal({
                         )}
                     </FileDrop>
                     {form.errors.file && <p className="mt-1 text-sm text-danger-ink">{form.errors.file}</p>}
-                    <p className="mt-2 text-xs text-ink-3">
-                        The file is kept exactly as uploaded. Scanned PDFs need text recognition first.
-                    </p>
+                    <p className="mt-2 text-xs text-ink-3">The file is kept exactly as uploaded.</p>
                 </div>
                 <TextField
                     label="Name"

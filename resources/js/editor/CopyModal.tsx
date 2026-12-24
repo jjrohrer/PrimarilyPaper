@@ -33,7 +33,8 @@ export function CopyModal({
                             <TextField
                                 label="Name of the new agreement"
                                 name="name"
-                                defaultValue={`${agreement.title} (new)`}
+                                defaultValue={agreement.title}
+                                hint="How it's listed. The text is copied unchanged, title line included."
                                 required
                                 error={errors.name}
                             />

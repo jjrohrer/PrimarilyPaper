@@ -39,7 +39,9 @@ pub enum ConvertError {
     Unrecognised,
     #[error("This file couldn't be read. It may be damaged or password-protected.")]
     Unreadable,
-    #[error("No text was found in this file. A scanned PDF needs text recognition (OCR) before it can be imported.")]
+    #[error(
+        "No text was found in this file; it looks like a scan. Upload the Word file if you have it, or run text recognition (OCR) on the PDF and upload the result."
+    )]
     NoText,
 }
 
@@ -71,6 +73,13 @@ pub fn convert(bytes: &[u8]) -> Result<Converted, ConvertError> {
     if paragraphs.iter().all(|each| each.text.trim().is_empty()) {
         return Err(ConvertError::NoText);
     }
+    let paragraphs = paragraphs
+        .into_iter()
+        .map(|mut paragraph| {
+            paragraph.text = tidy(&paragraph.text);
+            paragraph
+        })
+        .collect();
     let (title, blocks) = structure(paragraphs);
 
     Ok(Converted { format, title, blocks })
@@ -100,12 +109,27 @@ fn word_paragraphs(bytes: &[u8]) -> Result<Vec<Paragraph>, ConvertError> {
     let mut current: Option<Paragraph> = None;
     let mut in_text = false;
     let mut in_num = false;
+    // (ai) A table's rows of cells, each cell's text; nested tables add to the outer cell.
+    let mut table_depth = 0usize;
+    let mut rows: Vec<Vec<String>> = Vec::new();
 
     loop {
         match reader.read_event() {
             Ok(Event::Start(tag)) | Ok(Event::Empty(tag)) => {
                 let name = tag.name();
                 match name.as_ref() {
+                    "w:tbl" => {
+                        table_depth += 1;
+                        if table_depth == 1 {
+                            rows.clear();
+                        }
+                    }
+                    "w:tr" if table_depth == 1 => rows.push(Vec::new()),
+                    "w:tc" if table_depth == 1 => {
+                        if let Some(row) = rows.last_mut() {
+                            row.push(String::new());
+                        }
+                    }
                     "w:p" => current = Some(Paragraph::default()),
                     "w:t" => in_text = true,
                     "w:tab" | "w:br" => {
@@ -166,9 +190,24 @@ fn word_paragraphs(bytes: &[u8]) -> Result<Vec<Paragraph>, ConvertError> {
                 "w:p" => {
                     if let Some(mut paragraph) = current.take() {
                         paragraph.text = squeeze(&paragraph.text);
-                        if !paragraph.text.is_empty() {
+                        if paragraph.text.is_empty() {
+                        } else if table_depth > 0 {
+                            if let Some(cell) = rows.last_mut().and_then(|row| row.last_mut()) {
+                                if !cell.is_empty() {
+                                    cell.push('\n');
+                                }
+                                cell.push_str(&paragraph.text);
+                            }
+                        } else {
                             paragraphs.push(paragraph);
                         }
+                    }
+                }
+                "w:tbl" => {
+                    table_depth = table_depth.saturating_sub(1);
+                    if table_depth == 0 {
+                        let after_witness = paragraphs.last().is_some_and(|last: &Paragraph| witness(&last.text));
+                        paragraphs.extend(table_paragraphs(&rows, after_witness));
                     }
                 }
                 _ => {}
@@ -180,6 +219,42 @@ fn word_paragraphs(bytes: &[u8]) -> Result<Vec<Paragraph>, ConvertError> {
     }
 
     Ok(paragraphs)
+}
+
+/// (ai) A table as paragraphs. Each row is one line, its cells joined by " | " so a rate stays beside its role. A
+/// table right after "IN WITNESS WHEREOF" is a signature block laid out in columns, one per party: read down each
+/// column instead, so each party's lines stay together.
+fn table_paragraphs(rows: &[Vec<String>], signatures: bool) -> Vec<Paragraph> {
+    let line = |text: String| Paragraph {
+        text,
+        ..Paragraph::default()
+    };
+    if signatures {
+        let columns = rows.iter().map(Vec::len).max().unwrap_or(0);
+        return (0..columns)
+            .flat_map(|column| rows.iter().filter_map(move |row| row.get(column)))
+            .flat_map(|cell| cell.lines())
+            .map(squeeze)
+            .filter(|text| !text.is_empty())
+            .map(line)
+            .collect();
+    }
+    rows.iter()
+        .map(|row| {
+            row.iter()
+                .map(|cell| squeeze(cell))
+                .filter(|cell| !cell.is_empty())
+                .collect::<Vec<_>>()
+                .join(" | ")
+        })
+        .filter(|text| !text.is_empty())
+        .map(line)
+        .collect()
+}
+
+/// (ai) The line that opens a signature block.
+fn witness(text: &str) -> bool {
+    text.to_uppercase().starts_with("IN WITNESS WHEREOF")
 }
 
 fn read_entry(archive: &mut zip::ZipArchive<Cursor<&[u8]>>, name: &str) -> Option<String> {
@@ -234,18 +309,67 @@ fn apply_style(paragraph: &mut Paragraph, name: &str) {
 }
 
 fn pdf_paragraphs(bytes: &[u8]) -> Result<Vec<Paragraph>, ConvertError> {
-    let text = pdf_extract::extract_text_from_mem(bytes).map_err(|_| ConvertError::Unreadable)?;
-    Ok(paragraphs_from_lines(&text))
+    let pages = pdf_extract::extract_text_from_mem_by_pages(bytes).map_err(|_| ConvertError::Unreadable)?;
+    Ok(paragraphs_from_lines(&without_running_lines(&pages)))
 }
 
-/// (ai) A PDF has lines, not paragraphs: a blank line ends one, and so does a line that starts a numbered item.
-/// Page numbers are dropped, and a word broken across lines ("con-" / "tract") is joined again.
-fn paragraphs_from_lines(text: &str) -> Vec<Paragraph> {
+/// (ai) Drops a PDF's running headers and footers: a line among the first or last two on a page that repeats on
+/// another page, or sits beside the page number. Pages are then joined as one flow, so a paragraph broken by a page
+/// continues.
+fn without_running_lines(pages: &[String]) -> String {
+    let normal = |line: &str| line.chars().filter(|c| !c.is_ascii_digit()).collect::<String>();
+    let mut running = std::collections::HashSet::new();
+    let mut seen: HashMap<String, usize> = HashMap::new();
+    for page in pages {
+        let mut on_page = std::collections::HashSet::new();
+        let lines: Vec<&str> = page.lines().map(str::trim).filter(|line| !line.is_empty()).collect();
+        for (at, line) in lines.iter().enumerate() {
+            let near_edge = at < 2 || at + 2 >= lines.len();
+            if !near_edge || numbering(line).is_some() {
+                continue;
+            }
+            if on_page.insert(normal(line)) {
+                *seen.entry(normal(line)).or_default() += 1;
+            }
+            let beside_page_number = [at.wrapping_sub(1), at + 1]
+                .iter()
+                .filter_map(|&next| lines.get(next))
+                .any(|next| page_number(next));
+            if beside_page_number && line.split_whitespace().count() <= 10 {
+                running.insert(normal(line));
+            }
+        }
+    }
+    if pages.len() > 1 {
+        running.extend(seen.into_iter().filter(|(_, count)| *count > 1).map(|(line, _)| line));
+    }
+
+    pages
+        .iter()
+        .flat_map(|page| page.lines())
+        .filter(|line| {
+            let line = line.trim();
+            line.is_empty() || !(page_number(line) || running.contains(&normal(line)))
+        })
+        .collect::<Vec<_>>()
+        .join("\n")
+}
+
+fn page_number(line: &str) -> bool {
     static PAGE_NUMBER: LazyLock<Regex> =
         LazyLock::new(|| Regex::new(r"(?i)^(page\s+)?-?\s*\d+\s*-?(\s+of\s+\d+)?$").unwrap());
+    PAGE_NUMBER.is_match(line.trim())
+}
 
+/// (ai) A PDF has lines, not paragraphs: a blank line ends one, and so does a line that starts a numbered item. A
+/// short numbered line is a heading only when what follows is clearly separate (a blank line, another numbered line)
+/// or it reads like a heading ("2. Fees and Payment"); otherwise it's the first line of a wrapped sentence. A hyphen at
+/// a line end is kept ("non-" / "exclusive"). After "IN WITNESS WHEREOF" every line stands alone: a signature block.
+fn paragraphs_from_lines(text: &str) -> Vec<Paragraph> {
+    let lines: Vec<&str> = text.lines().map(str::trim).collect();
     let mut paragraphs: Vec<Paragraph> = Vec::new();
     let mut open = String::new();
+    let mut signatures = false;
     let close = |open: &mut String, paragraphs: &mut Vec<Paragraph>| {
         let text = squeeze(open);
         if !text.is_empty() {
@@ -257,36 +381,74 @@ fn paragraphs_from_lines(text: &str) -> Vec<Paragraph> {
         open.clear();
     };
 
-    for line in text.lines() {
-        let line = line.trim();
+    for (at, &line) in lines.iter().enumerate() {
         if line.is_empty() {
             close(&mut open, &mut paragraphs);
             continue;
         }
-        if PAGE_NUMBER.is_match(line) {
+        if page_number(line) {
+            continue;
+        }
+        if signatures {
+            close(&mut open, &mut paragraphs);
+            open.push_str(line);
+            close(&mut open, &mut paragraphs);
             continue;
         }
         let numbered = numbering(line);
-        if numbered.is_some() {
+        if numbered.is_some() || witness(line) {
             close(&mut open, &mut paragraphs);
         }
-        if open.ends_with('-') && line.starts_with(|c: char| c.is_lowercase()) {
-            open.pop();
-        } else if !open.is_empty() {
+        if !open.is_empty() && !open.ends_with('-') {
             open.push(' ');
         }
         open.push_str(line);
-        // (ai) "2. Fees" alone on its line is a heading; the text under it is its own paragraph.
+
+        let next = lines.get(at + 1).copied().unwrap_or("");
         if let Some(Numbering::Decimal { rest, .. }) = numbered
             && rest.split_whitespace().count() <= 8
-            && !rest.ends_with(['.', ';', ','])
+            && !rest.ends_with(['.', ';', ',', ':'])
+            && (next.is_empty() || numbering(next).is_some() || reads_like_heading(rest))
         {
             close(&mut open, &mut paragraphs);
+        }
+        if witness(&open) && (next.is_empty() || open.ends_with('.')) {
+            close(&mut open, &mut paragraphs);
+            signatures = true;
         }
     }
     close(&mut open, &mut paragraphs);
 
     paragraphs
+}
+
+/// (ai) Short, with every longer word capitalised: "Fees and Payment", "Term", not "Consultant will provide the".
+fn reads_like_heading(text: &str) -> bool {
+    text.split_whitespace().count() <= 6
+        && text
+            .split_whitespace()
+            .filter(|word| word.chars().filter(|c| c.is_alphabetic()).count() > 3)
+            .all(|word| word.starts_with(|c: char| c.is_uppercase() || !c.is_alphabetic()))
+}
+
+/// (ai) Undoes what PDF text extraction does to letters: ligatures ("ﬁ") become plain letters, and a capital split
+/// from its word ("C onsulting") is joined. "A" and "I" are words of their own, so they're joined only in a title.
+fn tidy(text: &str) -> String {
+    static SPLIT_CAPITAL: LazyLock<Regex> =
+        LazyLock::new(|| Regex::new(r#"(^|[\s(“"])([B-HJ-Z]) ([a-z]{2,})"#).unwrap());
+    let plain = text
+        .replace('\u{FB00}', "ff")
+        .replace('\u{FB01}', "fi")
+        .replace('\u{FB02}', "fl")
+        .replace('\u{FB03}', "ffi")
+        .replace('\u{FB04}', "ffl")
+        .replace(['\u{FB05}', '\u{FB06}'], "st");
+    SPLIT_CAPITAL.replace_all(&plain, "$1$2$3").into_owned()
+}
+
+fn tidy_title(text: &str) -> String {
+    static SPLIT_CAPITAL: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"\b([A-Z]) ([a-z]{2,})").unwrap());
+    SPLIT_CAPITAL.replace_all(text, "$1$2").into_owned()
 }
 
 /// (ai) The PDF path after its text is read out: lines in, a title and blocks out. Public for tests.
@@ -346,11 +508,11 @@ fn numbering(text: &str) -> Option<Numbering<'_>> {
 /// (ai) Splits "Definitions. The following terms…" into a heading and its text. A whole paragraph that is short and
 /// has no sentence ending is a heading with no text of its own.
 fn heading_and_text(rest: &str) -> (Option<String>, String) {
-    static RUN_IN: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"^([A-Z][^.:;]{0,60}?)[.:]\s+(\S.*)$").unwrap());
+    static RUN_IN: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"^([A-Z][^.:;]{0,60}?)\.\s+(\S.*)$").unwrap());
 
-    let words = rest.split_whitespace().count();
-    let ends_sentence = rest.ends_with(['.', ';', ',']);
-    if words <= 8 && !ends_sentence {
+    // (ai) A lead-in ending in a colon ("…does not include information that:") is text, never a heading.
+    let ends_sentence = rest.ends_with(['.', ';', ',', ':']);
+    if !ends_sentence && reads_like_heading(rest) {
         return (Some(clean_heading(rest)), String::new());
     }
     if let Some(found) = RUN_IN.captures(rest) {
@@ -383,6 +545,7 @@ fn structure(paragraphs: Vec<Paragraph>) -> (Option<String>, Vec<Block>) {
     let mut open: Vec<(usize, Vec<usize>)> = Vec::new();
     let mut last_decimal = 0usize;
     let mut last_letter: Option<usize> = None;
+    let mut signatures = false;
     let mut next_id = 0usize;
     let mut id = || {
         next_id += 1;
@@ -396,7 +559,22 @@ fn structure(paragraphs: Vec<Paragraph>) -> (Option<String>, Vec<Block>) {
             && before_any_clause
             && (paragraph.title || (index == 0 && text.split_whitespace().count() <= 12 && numbering(&text).is_none()))
         {
-            title = Some(clean_heading(&text));
+            title = Some(tidy_title(&clean_heading(&text)));
+            continue;
+        }
+        // (ai) The signature block closes the contract: it and everything after it sit at the top level, after the
+        // last clause, not inside it (so a new clause goes before it and the PDF doesn't indent it).
+        if signatures || witness(&text) {
+            signatures = true;
+            open.clear();
+            top.push(Block {
+                id: id(),
+                kind: BlockKind::Paragraph,
+                heading: None,
+                content: text_spans(&text),
+                children: Vec::new(),
+                amends: None,
+            });
             continue;
         }
 
