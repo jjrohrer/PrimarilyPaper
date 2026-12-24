@@ -26,7 +26,7 @@ use laravel::time::{Dates, Timestamp};
 use std::num::NonZeroU16;
 
 use super::PrintoutDto;
-use crate::domains::documents::blocks::{BlockKind, CHANGES_INTRO, Effect, ResolvedSpan, SectionDto};
+use crate::domains::documents::blocks::{BlockKind, CHANGES_INTRO, Effect, ResolvedSpan, SectionDto, titled};
 use crate::domains::hashing::FingerprintDto;
 
 const WIDTH: f32 = 612.0;
@@ -1078,7 +1078,7 @@ fn section_text(pager: &mut Pager, section: &SectionDto) {
                 line.extend(words(label, Face::Strong, INK));
             }
             if let Some(heading) = &section.heading {
-                line.extend(words(&format!("{heading}."), Face::Strong, INK));
+                line.extend(words(&titled(heading), Face::Strong, INK));
                 // (ai) A titled section's number and title are its heading: H3 at the top level, H4 below it, and so
                 // on (the title is H1 and the parts H2).
                 let level = (section.depth as u16 + 2).min(6);

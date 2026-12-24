@@ -187,6 +187,8 @@ pub enum EditRefusal {
     Invalid(String),
     #[error("The {0} are used exactly as published, so they can't be edited here. Add a Change instead.")]
     Locked(String),
+    #[error("This is the record of the original contract, so it can't be edited. Start a new agreement from it.")]
+    Original,
 }
 
 /// (ai) Why a defined term was not renamed.

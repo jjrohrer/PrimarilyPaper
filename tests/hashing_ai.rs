@@ -47,3 +47,11 @@ fn each_swatch_is_coloured_by_its_own_first_six_characters() {
     assert_eq!(fingerprint.swatches[0].hex, "445344e2");
     assert_eq!(fingerprint.swatches[0].color, "#445344");
 }
+
+#[test]
+fn a_heading_with_its_own_punctuation_gets_no_full_stop() {
+    use app::domains::documents::blocks::titled;
+    assert_eq!(titled("Fees"), "Fees.");
+    assert_eq!(titled("Fees:"), "Fees:");
+    assert_eq!(titled("Who pays?"), "Who pays?");
+}

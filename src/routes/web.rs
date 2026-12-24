@@ -138,6 +138,7 @@ pub fn routes(route: &mut Router) {
             route.post("/imports", imports::pages::store);
             route.get("/agreements/{agreement}/original", imports::pages::show);
             route.put("/agreements/{agreement}/original", imports::pages::update);
+            route.delete("/agreements/{agreement}/original/check", imports::pages::destroy);
             route.post("/engagements", engagements::pages::store);
             route.put("/engagements/{engagement}", engagements::pages::update);
             route.put(

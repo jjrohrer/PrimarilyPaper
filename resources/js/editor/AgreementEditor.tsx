@@ -4,6 +4,7 @@ import { useEffect, useLayoutEffect, useMemo, useRef, useState, type Dispatch, t
 import { changedWords, ClauseEditor, diffWords, shortcut, type Move, type Span, type Start } from './ClauseEditor';
 import { holdKeys } from './keyBuffer';
 import { EditingHere } from './presence';
+import { keepHistory, readHistory, type Change } from './undoHistory';
 import { KeeperProvider, useKeeper, type Place, type WorkingEdit } from './workingCopy';
 import {
     Badge,
@@ -18,6 +19,7 @@ import {
     TextButton,
     ToolButton,
     WordDiff,
+    titled,
 } from '../ui';
 import type { Section, SharedProps, WordChange } from '../ui';
 
@@ -71,6 +73,8 @@ export interface SectionRevision {
 }
 
 export interface Persistence {
+    /** (ai) The agreement, which this tab's undo history is kept under. */
+    id: string;
     /** (ai) Save the whole tree as the next draft, with a one-line summary of the change. */
     save: (blocks: Block[], summary: string) => void;
     /** (ai) The open section's history from the server, newest first; null while loading. */
@@ -84,6 +88,8 @@ export interface Persistence {
 export interface Compiled {
     blocks: Block[];
     sections: Pick<Section, 'id' | 'label' | 'reference' | 'depth'>[];
+    /** (ai) The terms the server found defined, and where: what the Defined terms panel lists. */
+    terms?: { term: string; section_id: string }[];
 }
 
 interface Props {
@@ -143,15 +149,17 @@ export function AgreementEditor({ blocks: initial, view, persistence, resetTo, c
         }
         return [fromServer, 'server'];
     }, [blocks, compiled]);
-    const terms = useMemo(() => definedTerms(blocks), [blocks]);
+    const terms = useMemo(() => definedTerms(blocks, compiled?.terms), [blocks, compiled?.terms]);
 
     // (ai) FLIP: remember where every section sat before a change, then glide each one from there to its new place.
     // (ai) After a move, the moved section pulses where it landed and stays softly highlighted (jumpTo).
     const before = useRef<Map<string, DOMRect>>(new Map());
     const landed = useRef<string | null>(null);
     // (ai) Undo history for whole-section changes (moves, edits, deletes). Typing inside an open clause has its own.
-    const past = useRef<Change[]>([]);
-    const future = useRef<Change[]>([]);
+    // (ai) Kept for this tab, so ⌘Z still works after a reload.
+    const [kept] = useState(() => (persistence ? readHistory(persistence.id, initial) : { past: [], future: [] }));
+    const past = useRef<Change[]>(kept.past);
+    const future = useRef<Change[]>(kept.future);
     const [, setDepth] = useState(0);
     // (ai) A clause just added and still empty exists only on screen: it is saved (as "Added …") once it has text,
     // and vanishes without a version if it is closed empty. Undo goes back to the tree from before it was added.
@@ -163,6 +171,7 @@ export function AgreementEditor({ blocks: initial, view, persistence, resetTo, c
         landed.current = moved ?? null;
         latest.current = next;
         setBlocks(next);
+        if (persistence) keepHistory(persistence.id, next, past.current, future.current);
     };
     const act: Act = (update, message, moved, kind) => {
         const current = latest.current;
@@ -462,6 +471,15 @@ export function AgreementEditor({ blocks: initial, view, persistence, resetTo, c
             <p role="status" className="sr-only">
                 {note}
             </p>
+            {!note && past.current.length > 0 && !editing && (
+                <p className="mb-4 text-sm text-ink-2">
+                    Last change: {past.current[past.current.length - 1].message}{' '}
+                    <TextButton onClick={undo} className="font-medium">
+                        Undo
+                    </TextButton>
+                    <span className="text-ink-3"> (⌘Z)</span>
+                </p>
+            )}
             {note && (
                 <p className="mb-4 text-sm text-ink-2">
                     {note}
@@ -925,7 +943,7 @@ function BlockText({
                 {number?.label && <span className="mr-2 font-semibold tabular-nums">{number.label}</span>}
                 {block.heading && (
                     <span data-heading className="mr-1 font-semibold">
-                        {block.heading}.
+                        {titled(block.heading)}
                     </span>
                 )}
                 {block.content.map((span, index) =>
@@ -1001,7 +1019,7 @@ function TermText({
     const names = [...alias.keys()].sort((a, b) => b.length - a.length);
     if (names.length === 0) return <>{text}</>;
 
-    const pattern = new RegExp(`(?<!")\\b(${names.map(escape).join('|')})\\b(?!")`, 'g');
+    const pattern = new RegExp(`(?<!["“])\\b(${names.map(escape).join('|')})\\b(?!["”])`, 'g');
     const parts = text.split(pattern);
 
     return (
@@ -1168,7 +1186,7 @@ function Printout({ blocks, numbers }: { blocks: Block[]; numbers: Record<string
     const lines = flatten(blocks).map((block) => {
         const number = numbers[block.id];
         const indent = '    '.repeat(Math.max(0, (number?.depth ?? 1) - 1));
-        const heading = block.heading ? `${block.heading}. ` : '';
+        const heading = block.heading ? `${titled(block.heading)} ` : '';
         return `${indent}${number?.label ? `${number.label} ` : ''}${heading}${plain(block.content, numbers)}`.trimEnd();
     });
 
@@ -1271,12 +1289,21 @@ function plain(content: Span[], numbers: Record<string, Numbered>) {
 }
 
 /** (ai) `"Term" means …` in a clause defines Term. */
-function definedTerms(blocks: Block[]) {
+/**
+ * (ai) The terms defined on screen and the clause defining each: the server's list (every way of defining one, as the
+ * Defined terms panel shows), plus a `"Term" means` just typed that it hasn't seen yet.
+ */
+function definedTerms(blocks: Block[], known: { term: string; section_id: string }[] = []) {
     const terms: Record<string, Block> = {};
-    for (const block of flatten(blocks)) {
-        const first = block.content[0];
-        const match = first?.type === 'text' ? /^"([^"]+)" means/.exec(first.text) : null;
-        if (match) terms[match[1]] = block;
+    const all = flatten(blocks);
+    const words = (block: Block) => block.content.map((span) => (span.type === 'text' ? span.text : '')).join('');
+    for (const { term, section_id } of known) {
+        const block = all.find((each) => each.id === section_id);
+        if (block && words(block).includes(term)) terms[term] = block;
+    }
+    for (const block of all) {
+        const match = /^["“]([^"”]+)["”] means/.exec(words(block));
+        if (match) terms[match[1]] ??= block;
     }
     return terms;
 }
@@ -1404,7 +1431,6 @@ function caretFromPoint(x: number, y: number): { node: Node; offset: number } | 
 }
 
 type DropTarget = { id: string; where: 'before' | 'after' | 'inside' };
-type Change = { blocks: Block[]; message: string; moved?: string };
 type Where = 'after' | 'first-child' | 'last-child';
 
 interface Clauses {
@@ -1602,5 +1628,7 @@ function describeEdit(blocks: Block[], id: string, content: Span[], heading: str
     const textChanged = JSON.stringify(block.content) !== JSON.stringify(content);
     if (before === heading || textChanged) return `Edited ${name}.`;
     if (!heading) return `Removed the heading of ${name}.`;
-    return before ? `Retitled ${name} “${heading}”.` : `Added the heading “${heading}” to ${name}.`;
+    // (ai) A heading with quotation marks of its own gets single ones inside ours.
+    const quoted = `“${heading.replace(/[“"](?=\S)/g, '‘').replace(/[”"]/g, '’')}”`;
+    return before ? `Retitled ${name} ${quoted}.` : `Added the heading ${quoted} to ${name}.`;
 }

@@ -635,7 +635,7 @@ pub async fn working_copy(team_id: Uuid, id: Uuid, user: &User) -> laravel::Resu
         .unwrap_or_else(|| "a section".to_string());
     let edit = kept.edit.0;
     let mut text = match (&edit.has_heading, &edit.heading) {
-        (true, Some(heading)) => format!("{heading}. "),
+        (true, Some(heading)) => format!("{} ", blocks::titled(heading)),
         _ => String::new(),
     };
     for span in &edit.content {

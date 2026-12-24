@@ -31,6 +31,15 @@ pub async fn original_of(document_id: Uuid) -> laravel::Result<Option<OriginalDt
     }))
 }
 
+/// (ai) Whether this agreement is a checked conversion: the record of an original contract, which stays as it is.
+pub async fn is_checked(document_id: Uuid) -> laravel::Result<bool> {
+    Ok(Original::query()
+        .filter(Original::document_id.eq(document_id))
+        .first()
+        .await?
+        .is_some_and(|original| original.checked_at.is_some()))
+}
+
 /// (ai) Which of the team's agreements were imported, and whether each conversion has been checked.
 pub async fn checked_for_team(team_id: Uuid) -> laravel::Result<std::collections::HashMap<Uuid, bool>> {
     Ok(Original::query()

@@ -7,7 +7,7 @@ import { Plugin } from '@tiptap/pm/state';
 import { Decoration, DecorationSet, type EditorView } from '@tiptap/pm/view';
 import { EditorContent, NodeViewWrapper, ReactNodeViewRenderer, useEditor, type NodeViewProps } from '@tiptap/react';
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
-import { MenuItem, ToolButton } from '../ui';
+import { MenuItem, titled, ToolButton } from '../ui';
 import { releaseKeys } from './keyBuffer';
 import { pastedClauses } from './pasteClauses';
 import { useKeeper } from './workingCopy';
@@ -579,7 +579,7 @@ export function ClauseEditor({
                         {heading ?? ''}
                     </span>
                     {/* (ai) A full stop typed at the end is dropped on save; until then, don't print a second one. */}
-                    {title.trimEnd().endsWith('.') ? '' : '.'}
+                    {/[.:?!]$/.test(title.trimEnd()) ? '' : '.'}
                 </span>
             )}
             <span
@@ -693,7 +693,7 @@ const DefinedTermsHighlight = Extension.create<{ terms: string[] }>({
             ]),
         ].sort((a, b) => b.length - a.length);
         if (names.length === 0) return [];
-        const pattern = new RegExp(`(?<!")\\b(${names.map(escapeRegex).join('|')})\\b(?!")`, 'g');
+        const pattern = new RegExp(`(?<!["“])\\b(${names.map(escapeRegex).join('|')})\\b(?!["”])`, 'g');
 
         return [
             new Plugin({
@@ -775,7 +775,7 @@ export function fromText(text: string, sections: PickableSection[]): Span[] {
 }
 
 function withHeading(heading: string | null | undefined, text: string) {
-    return heading ? `${heading}. ${text}` : text;
+    return heading ? `${titled(heading)} ${text}` : text;
 }
 
 /** (ai) The caret's character offset inside a plain-text field. */

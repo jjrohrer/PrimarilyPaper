@@ -65,7 +65,7 @@ export function Page({ title, eyebrow, aside, children }: Props) {
                         {eyebrow && <p className="text-sm text-ink-3">{eyebrow}</p>}
                         <h1 className="mt-1 text-3xl font-semibold tracking-tight break-words">{title}</h1>
                     </div>
-                    {aside}
+                    {aside && <div data-page-aside>{aside}</div>}
                 </div>
                 {children}
             </main>

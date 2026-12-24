@@ -9,7 +9,7 @@ use std::sync::LazyLock;
 use quick_xml::events::Event;
 use regex::Regex;
 
-use crate::domains::documents::blocks::{self, Block, BlockKind, Span};
+use crate::domains::documents::blocks::{self, Block, BlockKind, Span, titled};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Format {
@@ -707,7 +707,9 @@ fn flatten(blocks: Vec<Block>) -> Vec<Block> {
         let children = std::mem::take(&mut block.children);
         if block.kind != BlockKind::Title {
             let heading = block.heading.take();
-            let mut text = heading.map(|heading| format!("{heading}. ")).unwrap_or_default();
+            let mut text = heading
+                .map(|heading| format!("{} ", titled(&heading)))
+                .unwrap_or_default();
             for span in &block.content {
                 if let Span::Text { text: part } = span {
                     text.push_str(part);

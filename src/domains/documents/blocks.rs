@@ -477,6 +477,15 @@ const CHANGES_LEAD: &str =
     "Changes. Where they conflict, these Changes control over the Cover Page and the Standard Terms.\n\n";
 
 /// (ai) One block per paragraph, a blank line between blocks, four spaces of indent per nesting level.
+/// (ai) A section's heading as printed: a full stop follows it, unless it ends in its own punctuation ("Fees:").
+pub fn titled(heading: &str) -> String {
+    if heading.ends_with([':', '?', '!']) {
+        heading.to_string()
+    } else {
+        format!("{heading}.")
+    }
+}
+
 fn legal_text(sections: &[SectionDto]) -> String {
     let first_change = sections.iter().position(|section| section.kind == BlockKind::Change);
 
@@ -496,8 +505,8 @@ fn legal_text(sections: &[SectionDto]) -> String {
                         .to_string(),
                     None => format!("{label}. {text}"),
                 },
-                (_, Some(label), Some(heading)) if text.is_empty() => format!("{label} {heading}."),
-                (_, Some(label), Some(heading)) => format!("{label} {heading}. {text}"),
+                (_, Some(label), Some(heading)) if text.is_empty() => format!("{label} {}", titled(heading)),
+                (_, Some(label), Some(heading)) => format!("{label} {} {text}", titled(heading)),
                 (_, Some(label), None) => format!("{label} {text}"),
                 (_, None, _) => text,
             };

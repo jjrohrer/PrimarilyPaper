@@ -11,6 +11,7 @@ use super::{
     AuthorshipDto, DocumentKind, DocumentViewDto, EditRefusal, PublicationDto, TermRenameRefusal, status, terms,
     versionable,
 };
+use crate::domains::imports;
 use crate::domains::versioning::{self, NewVersionDto, PublishBump, PublishRefusal, VersionBump};
 use crate::models::User;
 
@@ -82,6 +83,9 @@ pub async fn revise_with(
     else {
         return Ok(None);
     };
+    if imports::status::is_checked(id).await? {
+        return Err(laravel::Error::new(422, EditRefusal::Original));
+    }
     let blocks = match status::published_top_level(id).await? {
         Some(published) => super::changes::keep_published(&published, blocks),
         None => blocks,
@@ -127,6 +131,9 @@ pub async fn save_edit_from(
     let Some(current) = status::current_in_team(team_id, id).await? else {
         return Ok(None);
     };
+    if imports::status::is_checked(id).await? {
+        return Ok(Some(Err(EditRefusal::Original)));
+    }
     if let Err(problems) = blocks::compile(&blocks) {
         return Ok(Some(Err(EditRefusal::Invalid(problems.to_string()))));
     }
@@ -173,9 +180,16 @@ pub async fn restore(
     base_version_id: Uuid,
     from_version_id: Uuid,
 ) -> laravel::Result<Option<Result<DocumentViewDto, EditRefusal>>> {
-    let Some(from) = status::version_of(id, from_version_id).await? else {
+    let (Some(from), Some(current)) = (
+        status::version_of(id, from_version_id).await?,
+        status::current_in_team(team_id, id).await?,
+    ) else {
         return Ok(None);
     };
+    // (ai) A restored version comes back exactly, never combined with edits saved meanwhile...
+    if current.version_id != base_version_id {
+        return Ok(Some(Err(EditRefusal::Stale(current.version))));
+    }
     let blocks: Vec<Block> = serde_json::from_value(from.snapshot)?;
 
     save_edit(
@@ -203,6 +217,9 @@ pub async fn rename_term(
     let Some(current) = status::current_in_team(team_id, id).await? else {
         return Ok(None);
     };
+    if current.version_id != base_version_id {
+        return Ok(Some(Err(EditRefusal::Stale(current.version).into())));
+    }
     if let Err(problem) = terms::check_rename(&current.sections, from, to) {
         return Ok(Some(Err(problem.into())));
     }

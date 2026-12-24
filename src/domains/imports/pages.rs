@@ -74,13 +74,26 @@ pub async fn update(
 ) -> laravel::Result<Redirect> {
     let team = documents::status::team_of_document(agreement).await?.or_abort(404)?;
     teams::status::role_in(&user, team).await?.or_abort(404)?;
-    ops::mark_checked(team, agreement, &user)
-        .await?
-        .then_some(())
-        .or_abort(404)?;
+    let version = ops::mark_checked(team, agreement, &user).await?.or_abort(404)?;
+    let version = version.strip_suffix(".0").unwrap_or(&version);
 
     Ok(Redirect::back().with(
         "status",
-        "Marked as checked and published as version 1.0, the record of the original. Start the new agreement from it.",
+        format!("Marked as checked: version {version} is the record of the original. Start the new agreement from it."),
+    ))
+}
+
+/// (ai) `DELETE /agreements/{agreement}/original/check`: a conversion error turned up after checking; edit it again.
+pub async fn destroy(
+    Authenticated(user): Authenticated<User>,
+    Params(agreement): Params<Uuid>,
+) -> laravel::Result<Redirect> {
+    let team = documents::status::team_of_document(agreement).await?.or_abort(404)?;
+    teams::status::role_in(&user, team).await?.or_abort(404)?;
+    ops::reopen(team, agreement).await?.then_some(()).or_abort(404)?;
+
+    Ok(Redirect::back().with(
+        "status",
+        "Open for corrections. Mark it as checked again when it matches the original.",
     ))
 }

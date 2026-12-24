@@ -221,6 +221,51 @@ async fn checking_the_conversion_publishes_it_as_the_original(app: Application) 
 }
 
 #[laravel::test]
+async fn a_checked_original_cannot_be_edited_until_it_is_opened_for_corrections(
+    app: Application,
+) -> laravel::Result<()> {
+    let mut owner = User::factory().create().await?;
+    let team = teams::ops::create_team(&mut owner, "Studio", true).await?;
+    let id = app::domains::imports::ops::import(&owner, team.id, "old.docx", word_file(), Some("Acme 2024"), None)
+        .await?
+        .unwrap();
+    let check = format!("/agreements/{id}/original");
+    app.put(&check).acting_as(&owner).await.assert_redirect();
+
+    let checked = documents::status::editor(team.id, id).await?.unwrap();
+    let mut edited = checked.blocks.clone();
+    edited[0].content = vec![Span::Text {
+        text: "Corrected title".to_string(),
+    }];
+    let save = async |base| {
+        documents::ops::save_edit(team.id, id, &owner, base, edited.clone(), "Edited the title")
+            .await
+            .map(Option::unwrap)
+    };
+    assert!(matches!(
+        save(checked.version_id).await?,
+        Err(documents::EditRefusal::Original)
+    ));
+    assert!(
+        documents::ops::rename_term(team.id, id, &owner, checked.version_id, "Client", "Customer")
+            .await?
+            .unwrap()
+            .is_err()
+    );
+
+    app.delete(format!("{check}/check"))
+        .acting_as(&owner)
+        .await
+        .assert_redirect();
+    save(checked.version_id).await?.unwrap();
+    app.put(&check).acting_as(&owner).await.assert_redirect();
+    let summary = documents::status::list_for_team(team.id).await?.remove(0);
+    assert_eq!(summary.published.as_deref(), Some("1.1"));
+
+    Ok(())
+}
+
+#[laravel::test]
 async fn a_pdf_with_real_text_imports(_app: Application) -> laravel::Result<()> {
     // (ai) The app's own printout is a real PDF with text: import it as if it were an old contract.
     let mut owner = User::factory().create().await?;

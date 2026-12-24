@@ -1,5 +1,6 @@
 use laravel::model::create;
 use laravel::str::Uuid;
+use laravel::time::Timestamp;
 
 use super::convert::{self, ConvertError};
 use super::models::Original;
@@ -70,25 +71,29 @@ pub async fn import(
     Ok(Ok(agreement.id))
 }
 
-/// (ai) Records that someone checked the converted agreement against its original, and publishes it as the next
-/// major version: the old contract as signed, so every later change is measured against it. Already-published
-/// conversions are only marked. False when the agreement has no original or isn't the team's.
-pub async fn mark_checked(team_id: Uuid, document_id: Uuid, checker: &User) -> laravel::Result<bool> {
+/// (ai) Records that someone checked the converted agreement against its original, and publishes it: 1.0, or the next
+/// minor version after a correction. It is then the record of the old contract and can't be edited (`reopen` undoes
+/// that). Returns the published version's number; None when the agreement has no original or isn't the team's.
+pub async fn mark_checked(team_id: Uuid, document_id: Uuid, checker: &User) -> laravel::Result<Option<String>> {
     let Some(original) = Original::query()
         .filter(Original::document_id.eq(document_id))
         .filter(Original::team_id.eq(team_id))
         .first()
         .await?
     else {
-        return Ok(false);
+        return Ok(None);
     };
     if original.checked_at.is_none() {
         let note = format!(
             "The original contract, converted from “{}” and checked against it.",
             original.file_name
         );
+        let bump = match documents::status::published_in_team(team_id, document_id).await? {
+            Some(_) => PublishBump::Minor,
+            None => PublishBump::Major,
+        };
         // (ai) "Nothing to publish" just means the newest version is already the checked text.
-        documents::ops::publish_with_note(team_id, document_id, PublishBump::Major, checker, Some(note)).await?;
+        documents::ops::publish_with_note(team_id, document_id, bump, checker, Some(note)).await?;
         Original::query()
             .filter(Original::id.eq(original.id))
             .update()
@@ -97,7 +102,23 @@ pub async fn mark_checked(team_id: Uuid, document_id: Uuid, checker: &User) -> l
             .await?;
     }
 
-    Ok(true)
+    let published = documents::status::published_in_team(team_id, document_id).await?;
+
+    Ok(Some(published.map(|view| view.version).unwrap_or_default()))
+}
+
+/// (ai) Opens a checked conversion for correction: it can be edited again and needs checking again. Versions already
+/// published stay as they are. False when the agreement has no original or isn't the team's.
+pub async fn reopen(team_id: Uuid, document_id: Uuid) -> laravel::Result<bool> {
+    let reopened = Original::query()
+        .filter(Original::document_id.eq(document_id))
+        .filter(Original::team_id.eq(team_id))
+        .update()
+        .checked_at(None::<Timestamp>)
+        .checked_by(None::<i64>)
+        .await?;
+
+    Ok(reopened > 0)
 }
 
 /// (ai) The uploaded name, for showing and downloading only: path parts and odd characters removed, the extension

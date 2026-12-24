@@ -13,8 +13,21 @@ import { CoverPage, withFields } from '../../../editor/CoverPage';
 import { StandardAgreement } from '../../../editor/StandardAgreement';
 import { TermIssues, type DefinedTerm, type TermIssue } from '../../../editor/TermIssues';
 import { ExplainerCarousel } from '../../../explainers/ExplainerCarousel';
-import { Button, Callout, CopyBox, jumpTo, Page, TextButton, WordDiff } from '../../../ui';
+import {
+    Button,
+    Callout,
+    Card,
+    ClauseText,
+    CopyBox,
+    jumpTo,
+    LinkButton,
+    Page,
+    TextButton,
+    titled,
+    WordDiff,
+} from '../../../ui';
 import { COMMIT_OPEN } from '../../../editor/ClauseEditor';
+import { noteChange } from '../../../editor/undoHistory';
 import { CopyModal } from '../../../editor/CopyModal';
 import { AlsoEditing, OthersProvider, usePresence, whoSaved, type Elsewhere } from '../../../editor/presence';
 import { OriginalNotice, type Original } from '../../../editor/OriginalNotice';
@@ -93,6 +106,8 @@ function Edit({
     signed_version: string | null;
 }) {
     const [view, setView] = useState<View>('editor');
+    // (ai) A checked conversion is the record of the old contract: shown, not edited.
+    const record = Boolean(original?.checked_at);
     const [copying, setCopying] = useState(false);
     const [state, setState] = useState<SaveState>({
         kind: 'opened',
@@ -133,8 +148,12 @@ function Edit({
 
     // (ai) The server's numbering of the newest saved tree, which the editor shows whenever its tree matches.
     const compiled = useMemo(
-        () => ({ blocks: editor.blocks.filter((block) => block.kind !== 'field'), sections: editor.sections }),
-        [editor.blocks, editor.sections],
+        () => ({
+            blocks: editor.blocks.filter((block) => block.kind !== 'field'),
+            sections: editor.sections,
+            terms: editor.defined_terms,
+        }),
+        [editor.blocks, editor.sections, editor.defined_terms],
     );
 
     useEffect(() => {
@@ -233,7 +252,9 @@ function Edit({
                 preserveScroll: true,
                 preserveState: true,
                 // (ai) `source` too: a copy's "N sections changed" since the previous agreement follows each save.
-                only: historyRef.current ? ['editor', 'history', 'source'] : ['editor', 'source'],
+                only: historyRef.current
+                    ? ['editor', 'history', 'source', 'original']
+                    : ['editor', 'source', 'original'],
                 onNetworkError: () => {
                     keep();
                     return false;
@@ -280,12 +301,19 @@ function Edit({
                         });
                         rebuild(saved);
                     } else {
+                        const before = known.current;
                         known.current = saved.blocks;
                         behind.current = false;
                         setState({ kind: 'saved', version: saved.version });
                         // (ai) A recovered edit was saved behind the editors' backs: show it in them.
                         if (rebuildAfterSave.current) {
                             rebuildAfterSave.current = false;
+                            noteChange(
+                                editor.id,
+                                before.filter((block) => block.kind !== 'field'),
+                                saved.blocks.filter((block) => block.kind !== 'field'),
+                                'Recovered unsaved typing.',
+                            );
                             rebuild(saved);
                         }
                     }
@@ -354,7 +382,7 @@ function Edit({
     const catchUp = () => {
         if (!idle() || !quiet()) return;
         router.reload({
-            only: ['editor', 'source'],
+            only: ['editor', 'source', 'original'],
             onSuccess: (page) => {
                 if (inFlight.current || !quiet()) return;
                 const saved = page.props.editor as EditorProps;
@@ -564,6 +592,7 @@ function Edit({
     };
 
     const persistence = {
+        id: editor.id,
         save: (blocks: Block[], summary: string) => {
             body.current = blocks;
             save(withFields(blocks, fieldsRef.current), summary);
@@ -587,22 +616,36 @@ function Edit({
             <KeeperProvider value={keeper}>
                 <Page
                     eyebrow={
-                        signed_version
-                            ? `Editing · ${signed_version} is signed`
-                            : editor.published
-                              ? `Editing · published ${editor.published}`
-                              : 'Editing · not yet published'
+                        record
+                            ? `Original contract · version ${editor.published ?? editor.version}`
+                            : signed_version
+                              ? `Editing · ${signed_version} is signed`
+                              : editor.published
+                                ? `Editing · published ${editor.published}`
+                                : 'Editing · not yet published'
                     }
                     title={editor.title}
                     aside={
                         <div className="flex flex-col items-end gap-2">
-                            <div className="flex flex-wrap items-center justify-end gap-2">
-                                <ViewToggle view={view} setView={setView} />
-                                <Button onClick={() => void toPublish()} disabled={leaving}>
-                                    {leaving ? 'Saving…' : editor.published ? 'Publish changes…' : 'Publish…'}
-                                </Button>
-                            </div>
-                            <SaveStatus state={state} offline={offline || typing === 'failed'} typing={typing} />
+                            {record ? (
+                                <LinkButton variant="secondary" href={`/agreements/${editor.id}/versions`}>
+                                    Versions
+                                </LinkButton>
+                            ) : (
+                                <>
+                                    <div className="flex flex-wrap items-center justify-end gap-2">
+                                        <ViewToggle view={view} setView={setView} />
+                                        <Button onClick={() => void toPublish()} disabled={leaving}>
+                                            {leaving ? 'Saving…' : editor.published ? 'Publish changes…' : 'Publish…'}
+                                        </Button>
+                                    </div>
+                                    <SaveStatus
+                                        state={state}
+                                        offline={offline || typing === 'failed'}
+                                        typing={typing}
+                                    />
+                                </>
+                            )}
                             <AlsoEditing people={people} reference={sectionName} />
                             {waiting && !clash && (
                                 <p role="status" className="max-w-xs text-right text-xs text-ink-2">
@@ -801,7 +844,9 @@ function Edit({
                         open={copying}
                         onClose={() => setCopying(false)}
                     />
-                    {editor.standard ? (
+                    {record ? (
+                        <ReadOnly sections={editor.sections} />
+                    ) : editor.standard ? (
                         <>
                             {view === 'editor' && <ExplainerCarousel />}
                             <StandardAgreement
@@ -835,7 +880,7 @@ function Edit({
                             />
                         </>
                     )}
-                    {view === 'editor' && (
+                    {view === 'editor' && !record && (
                         <TermIssues
                             issues={editor.term_issues}
                             onStandard={editor.standard !== null}
@@ -863,6 +908,21 @@ function Edit({
                 </Page>
             </KeeperProvider>
         </OthersProvider>
+    );
+}
+
+/** (ai) The agreement as it reads, with nothing to edit. */
+function ReadOnly({ sections }: { sections: Section[] }) {
+    return (
+        <Card>
+            <div className="space-y-3">
+                {sections.map((section) => (
+                    <div key={section.id} style={{ marginLeft: `${Math.max(0, section.depth - 1) * 1.5}rem` }}>
+                        <ClauseText section={section} />
+                    </div>
+                ))}
+            </div>
+        </Card>
     );
 }
 
@@ -951,7 +1011,7 @@ function putBack(blocks: Block[], typed: KeptTyping): Block[] {
 /** (ai) Kept typing as plain words, for the "recovered" note. */
 function editText(edit: WorkingEdit): string {
     const words = edit.content.map((span) => (span.type === 'text' ? span.text : '…')).join('');
-    return edit.has_heading && edit.heading ? `${edit.heading}. ${words}` : words;
+    return edit.has_heading && edit.heading ? `${titled(edit.heading)} ${words}` : words;
 }
 
 /** (ai) The tree with a clause added after the last top-level clause (before a closing signature block, if any). */

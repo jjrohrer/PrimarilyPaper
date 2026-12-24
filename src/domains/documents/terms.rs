@@ -161,7 +161,9 @@ pub fn check(sections: &[SectionDto]) -> Vec<TermIssueDto> {
         }
         let pattern = Regex::new(&format!(r"\b{}s?\b", regex::escape(&lower))).unwrap();
         for (index, text) in texts.iter().enumerate() {
-            if pattern.is_match(text) {
+            // (ai) The clause that defines a term often describes it in plain words first ("each statement of work (a
+            // "Statement of Work")"), so it isn't a slip there.
+            if index != defined[term] && pattern.is_match(text) {
                 let (section_id, reference) = where_is(index);
                 issues.push(TermIssueDto {
                     kind: TermIssueKind::Lowercase,

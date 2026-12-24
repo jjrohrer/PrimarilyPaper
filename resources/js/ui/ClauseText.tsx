@@ -1,4 +1,5 @@
 import { SectionRef } from './SectionRef';
+import { titled } from './titled';
 import type { Section } from './types';
 
 /** (ai) A clause as it reads on screen: its number, heading and text, with references as links. A Cover Page field
@@ -97,7 +98,7 @@ export function ClauseText({ section, titleLevel = 2 }: { section: Section; titl
                     className="font-semibold tabular-nums"
                 >
                     {/* (ai) One text node, so VoiceOver reads "1.3 User Accounts." in one go, not in pieces (A11Y-42). */}
-                    {`${[section.label, section.heading].filter(Boolean).join(' ')}.`}
+                    {titled([section.label, section.heading].filter(Boolean).join(' '))}
                 </span>
             ) : (
                 section.label && <span className="mr-1 font-semibold tabular-nums">{section.label}</span>

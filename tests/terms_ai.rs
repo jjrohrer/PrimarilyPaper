@@ -60,6 +60,18 @@ fn flags_unused_lowercase_and_undefined_terms() {
 }
 
 #[test]
+fn plain_words_in_the_defining_clause_are_not_a_slip() {
+    let found = issues(&[
+        clause(
+            "sow",
+            "Services are described in each statement of work signed by both parties (each, a \"Statement of Work\").",
+        ),
+        clause("use", "A Statement of Work may be changed in writing."),
+    ]);
+    assert_eq!(found, vec![]);
+}
+
+#[test]
 fn recognises_how_agreements_define_and_use_terms() {
     let found = issues(&[
         block("provider", BlockKind::Field, Some("Provider"), "Acme"),

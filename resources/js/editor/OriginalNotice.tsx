@@ -1,6 +1,8 @@
 import { router } from '@inertiajs/react';
 
-import { Button, Callout } from '../ui';
+import { useState } from 'react';
+
+import { Button, Callout, ConfirmModal, TextButton } from '../ui';
 
 export interface Original {
     file_name: string;
@@ -30,6 +32,7 @@ export function OriginalNotice({
     /** (ai) Opens "Start a new agreement from this". */
     onCopy: () => void;
 }) {
+    const [correcting, setCorrecting] = useState(false);
     const download = `/agreements/${agreement}/original`;
     const kind = original.format === 'application/pdf' ? 'PDF' : 'Word file';
 
@@ -39,14 +42,30 @@ export function OriginalNotice({
                 <p className="mt-1 text-sm">
                     Converted from the original {kind} “{original.file_name}”
                     {original.checked_by ? `, checked by ${original.checked_by}` : ''} on {day(original.checked_at)}.
-                    Start the new agreement from a copy, so this one stays as the record of the old contract.
+                    This is the record of the old contract, so it can’t be edited; start the new agreement from a copy.
                 </p>
                 <div className="mt-3 flex flex-wrap items-center gap-4">
                     <Button onClick={onCopy}>Start a new agreement from this</Button>
                     <a href={download} className="text-sm font-medium underline">
                         Download original
                     </a>
+                    <TextButton onClick={() => setCorrecting(true)} className="text-sm">
+                        Correct the conversion
+                    </TextButton>
                 </div>
+                <ConfirmModal
+                    open={correcting}
+                    title="Correct the conversion?"
+                    confirm="Open for corrections"
+                    onCancel={() => setCorrecting(false)}
+                    onConfirm={() => {
+                        setCorrecting(false);
+                        router.delete(`/agreements/${agreement}/original/check`, { preserveScroll: true });
+                    }}
+                >
+                    The text can be edited again until you mark it as checked, which publishes the corrected version.
+                    Agreements already started from it don’t change.
+                </ConfirmModal>
             </Callout>
         );
     }
@@ -56,8 +75,8 @@ export function OriginalNotice({
             <p className="mt-1 text-sm">
                 Converted from the original {kind} “{original.file_name}”
                 {original.uploaded_by ? `, uploaded by ${original.uploaded_by}` : ''} on {day(original.uploaded_at)}.
-                Correct any conversion errors, then mark it as checked. It is published as version 1.0, the record of
-                the original contract, and you can start the new agreement from it.
+                Correct any conversion errors, then mark it as checked. It is then published as the record of the
+                original contract, and you can start the new agreement from it.
             </p>
             <div className="mt-3 flex flex-wrap items-center gap-4">
                 <Button onClick={() => router.put(`/agreements/${agreement}/original`, {}, { preserveScroll: true })}>

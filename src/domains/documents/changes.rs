@@ -158,7 +158,7 @@ fn text(block: &Block, numbering: &CompiledDto, with_amends: bool) -> String {
     let mut text = block
         .heading
         .as_ref()
-        .map(|heading| format!("{heading}. "))
+        .map(|heading| format!("{} ", blocks::titled(heading)))
         .unwrap_or_default();
     if with_amends && let Some(amends) = &block.amends {
         let mut effect = amends.effect.words().to_string();
