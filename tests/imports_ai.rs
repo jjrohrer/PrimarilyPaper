@@ -590,3 +590,46 @@ async fn the_original_shows_beside_its_conversion_for_the_team_only(app: Applica
 
     Ok(())
 }
+
+// (ai) JJ, 2026-12-24: a PDF's bullets were run together into one paragraph. One sample draws its bullets as shapes
+// (as a browser does), the other types them: "•", "o", "–" and a plain "-".
+#[test]
+fn a_pdfs_bullets_stay_separate_and_change_no_clause_numbers() {
+    let item = |text: &str| (2, BlockKind::Paragraph, None, text.to_string());
+    for name in ["bullets-drawn.pdf", "bullets-typed.pdf"] {
+        let all = outline(&fixture(name));
+        let first = all.iter().position(|(_, _, _, text)| text.starts_with('•')).unwrap();
+        assert_eq!(
+            all[first..first + 6],
+            [
+                item(
+                    "• data engineering and pipeline work for the reporting platform, including any migration of the existing systems to the new platform;"
+                ),
+                item("• weekly status meetings"),
+                item("– agenda sent the day before"),
+                item("– notes sent after"),
+                item("• Documentation"),
+                item("These services may be changed by written agreement."),
+            ],
+            "{name}"
+        );
+        // (ai) 1.2 follows the list as the second clause of section 1.
+        assert_eq!(all[first + 6].0, 1, "{name}");
+        assert_eq!(all[first + 6].1, BlockKind::Clause, "{name}");
+        assert!(
+            all.iter()
+                .any(|(depth, _, _, text)| *depth == 1 && text == "• travel costs"),
+            "{name}: {all:#?}"
+        );
+
+        let lines = convert::original_lines(&std::fs::read(format!("tests/fixtures/imports/{name}")).unwrap()).unwrap();
+        assert!(lines.iter().any(|line| line.text == "– notes sent after"), "{name}");
+    }
+
+    let typed = outline(&fixture("bullets-typed.pdf"));
+    assert!(typed.iter().any(|(_, _, _, text)| text == "• taxis"), "{typed:#?}");
+    // (ai) A dash inside a sentence isn't a bullet, wherever the line wraps.
+    assert!(typed.iter().any(|(_, _, heading, text)| {
+        heading.as_deref() == Some("Term") && text.contains("one year – a period") && text.ends_with("was signed.")
+    }));
+}

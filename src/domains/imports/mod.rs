@@ -6,6 +6,7 @@ pub mod convert;
 mod models;
 pub mod ops;
 pub mod pages;
+mod pdf_text;
 pub mod status;
 
 use laravel::time::Timestamp;

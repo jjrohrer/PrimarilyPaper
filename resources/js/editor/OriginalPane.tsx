@@ -1,12 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 
-import { jumpTo, SegmentedControl, TextButton, titled, type Section } from '../ui';
-
-interface OriginalLine {
-    text: string;
-    /** (ai) A running header, footer or page number, which a conversion leaves out. */
-    margin: boolean;
-}
+import { jumpTo, SegmentedControl, TextButton, type Section } from '../ui';
+import { compareOriginal, type OriginalComparison, type OriginalLine } from './compareOriginal';
 
 /**
  * (ai) The original file beside its conversion, for checking one against the other. It marks what the original says
@@ -43,12 +38,12 @@ export function OriginalPane({
         return () => stop.abort();
     }, [agreement]);
 
-    const compared = useMemo(() => (Array.isArray(lines) ? compare(lines, sections) : null), [lines, sections]);
+    const compared = useMemo(() => (Array.isArray(lines) ? compareOriginal(lines, sections) : null), [lines, sections]);
 
     // (ai) After "Next difference", once the text view is showing: the next marked line, round again after the last.
     useEffect(() => {
         if (seeking === 0) return;
-        const marked = list.current?.querySelectorAll<HTMLElement>('[data-missing]') ?? [];
+        const marked = list.current?.querySelectorAll<HTMLElement>('[data-differs]') ?? [];
         if (marked.length === 0) return;
         at.current = (at.current + 1) % marked.length;
         marked[at.current].scrollIntoView({ block: 'center' });
@@ -83,26 +78,15 @@ export function OriginalPane({
                     {lines === 'failed' && (
                         <p className="text-ink-2">The text of the original couldn’t be read. Download it to compare.</p>
                     )}
-                    {compared &&
-                        (compared.missing.size === 0 ? (
-                            <p className="text-success-ink">All of the original’s text is in the agreement.</p>
-                        ) : (
-                            <p className="flex flex-wrap gap-x-3">
-                                <span>
-                                    {compared.missing.size}{' '}
-                                    {compared.missing.size === 1 ? 'passage differs' : 'passages differ'} from the
-                                    agreement
-                                </span>
-                                <TextButton
-                                    onClick={() => {
-                                        setShow('text');
-                                        setSeeking((count) => count + 1);
-                                    }}
-                                >
-                                    Next difference
-                                </TextButton>
-                            </p>
-                        ))}
+                    {compared && (
+                        <Verdict
+                            compared={compared}
+                            onNext={() => {
+                                setShow('text');
+                                setSeeking((count) => count + 1);
+                            }}
+                        />
+                    )}
                 </div>
                 {compared && compared.extra.length > 0 && (
                     <p className="flex flex-wrap gap-x-3">
@@ -135,15 +119,20 @@ export function OriginalPane({
                                 <p key={index} className="text-ink-3">
                                     {line.text} <span className="text-xs">(header or footer, left out)</span>
                                 </p>
-                            ) : compared?.missing.has(index) ? (
+                            ) : compared?.missing.has(index) || compared?.renumbered.has(index) ? (
                                 <p
                                     key={index}
-                                    data-missing
+                                    data-differs
                                     tabIndex={-1}
                                     className="rounded-sm bg-warning-soft px-1 text-warning-ink ring-1 ring-warning-line"
                                 >
-                                    <span className="sr-only">Differs from the agreement: </span>
+                                    {compared.missing.has(index) && (
+                                        <span className="sr-only">Differs from the agreement: </span>
+                                    )}
                                     {line.text}
+                                    {compared.renumbered.has(index) && (
+                                        <span className="text-xs font-medium"> ({numberNote(compared, index)})</span>
+                                    )}
                                 </p>
                             ) : (
                                 <p key={index}>{line.text}</p>
@@ -155,45 +144,49 @@ export function OriginalPane({
     );
 }
 
+function numberNote(compared: OriginalComparison, index: number) {
+    const place = compared.renumbered.get(index);
+    return place ? `numbered ${place} in the agreement` : 'this number isn’t in the agreement';
+}
+
+/** (ai) The result of the comparison. It never says more than was compared: numbers Word generates can't be read. */
+function Verdict({ compared, onNext }: { compared: OriginalComparison; onNext: () => void }) {
+    const { missing, renumbered, numbersCompared, numbersUnread } = compared;
+    const differences = [
+        missing.size > 0 &&
+            `${missing.size} ${missing.size === 1 ? 'passage differs' : 'passages differ'} from the agreement`,
+        renumbered.size > 0 &&
+            `${renumbered.size} clause ${renumbered.size === 1 ? 'number differs' : 'numbers differ'}`,
+    ].filter(Boolean);
+
+    return (
+        <>
+            {differences.length > 0 ? (
+                <p className="flex flex-wrap gap-x-3">
+                    <span>{differences.join(' · ')}</span>
+                    <TextButton onClick={onNext}>Next difference</TextButton>
+                </p>
+            ) : (
+                <p className="text-success-ink">
+                    {numbersCompared > 0 && numbersUnread === 0
+                        ? 'All of the original’s text is in the agreement, and the clause numbers match.'
+                        : 'All of the original’s text is in the agreement.'}
+                </p>
+            )}
+            {numbersUnread > 0 && (
+                <p className="text-ink-2">
+                    {numbersUnread === 1 ? '1 clause number wasn’t' : `${numbersUnread} clause numbers weren’t`}{' '}
+                    compared: the original’s text doesn’t include {numbersUnread === 1 ? 'it' : 'them'}, as with Word’s
+                    automatic numbering. Compare {numbersUnread === 1 ? 'it' : 'them'} with the original.
+                </p>
+            )}
+        </>
+    );
+}
+
 function nameOf(section: Section) {
     if (section.reference) return section.reference;
     if (section.kind === 'title') return 'Title';
     if (section.kind === 'table') return 'Table';
     return section.heading ?? `“${section.text.split(/\s+/).slice(0, 4).join(' ')}…”`;
-}
-
-/** (ai) Letters and digits only: spacing, quotation marks, dashes and capitals aren't conversion errors. */
-const letters = (text: string) =>
-    text
-        .normalize('NFKC')
-        .toLowerCase()
-        .replace(/[^\p{L}\p{N}]/gu, '');
-
-/** (ai) A clause's own number, which the agreement numbers for itself. */
-const NUMBER = /^(?:(?:(?:section|article|clause)\s+)?\d{1,3}(?:\.\d{1,3})*[.)]?|\([a-z]{1,5}\)|[a-z][.)])\s+/i;
-
-/**
- * (ai) Finds each line of the original in the agreement, longest first, using up the text it matches: a word said
- * twice in the original has to be there twice, and what's left over at the end isn't in the original.
- */
-function compare(lines: OriginalLine[], sections: Section[]) {
-    const left = sections.map((section) =>
-        letters(`${section.heading ? titled(section.heading) : ''} ${section.text}`),
-    );
-    const missing = new Set<number>();
-    const find = (wanted: string) => {
-        const where = left.findIndex((text) => text.includes(wanted));
-        if (where >= 0) left[where] = left[where].replace(wanted, () => '\n');
-        return where >= 0;
-    };
-    lines
-        .map((line, index) => ({ index, margin: line.margin, text: line.text, size: letters(line.text).length }))
-        .filter((line) => !line.margin && line.size > 0)
-        .sort((a, b) => b.size - a.size)
-        .forEach(({ index, text }) => {
-            const bare = letters(text.replace(NUMBER, ''));
-            if (!find(letters(text)) && !(bare && find(bare))) missing.add(index);
-        });
-
-    return { missing, extra: sections.filter((_, index) => left[index].replaceAll('\n', '') !== '') };
 }

@@ -9,7 +9,7 @@ use std::sync::LazyLock;
 use quick_xml::events::Event;
 use regex::Regex;
 
-use super::OriginalLineDto;
+use super::{OriginalLineDto, pdf_text};
 use crate::domains::documents::blocks::{self, Block, BlockKind, Span, titled};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -92,7 +92,7 @@ pub fn original_lines(bytes: &[u8]) -> Result<Vec<OriginalLineDto>, ConvertError
     match format_of(bytes).ok_or(ConvertError::Unrecognised)? {
         Format::Word => word_lines(bytes),
         Format::Pdf => {
-            let pages = pdf_extract::extract_text_from_mem_by_pages(bytes).map_err(|_| ConvertError::Unreadable)?;
+            let pages = pdf_text::pages(bytes)?;
             let running = running_lines(&pages);
             Ok(pages
                 .iter()
@@ -430,7 +430,7 @@ fn apply_style(paragraph: &mut Paragraph, name: &str) {
 }
 
 fn pdf_paragraphs(bytes: &[u8]) -> Result<Vec<Paragraph>, ConvertError> {
-    let pages = pdf_extract::extract_text_from_mem_by_pages(bytes).map_err(|_| ConvertError::Unreadable)?;
+    let pages = pdf_text::pages(bytes)?;
     Ok(paragraphs_from_lines(&without_running_lines(&pages)))
 }
 
@@ -493,7 +493,7 @@ fn page_number(line: &str) -> bool {
     PAGE_NUMBER.is_match(line.trim())
 }
 
-/// (ai) A PDF has lines, not paragraphs: a blank line ends one, and so does a line that starts a numbered item. A
+/// (ai) A PDF has lines, not paragraphs: a blank line ends one, and so does a line that starts a numbered or bulleted item. A
 /// short numbered line is a heading only when what follows is clearly separate (a blank line, another numbered line)
 /// or it reads like a heading ("2. Fees and Payment"); otherwise it's the first line of a wrapped sentence. A hyphen at
 /// a line end is kept ("non-" / "exclusive"). After "IN WITNESS WHEREOF" every line stands alone: a signature block.
@@ -528,7 +528,7 @@ fn paragraphs_from_lines(text: &str) -> Vec<Paragraph> {
             continue;
         }
         let numbered = numbering(line);
-        if numbered.is_some() || witness(line) {
+        if numbered.is_some() || witness(line) || line.starts_with(['•', '◦']) {
             close(&mut open, &mut paragraphs);
         }
         if !open.is_empty() && !open.ends_with('-') {
@@ -554,6 +554,14 @@ fn paragraphs_from_lines(text: &str) -> Vec<Paragraph> {
     paragraphs
 }
 
+/// (ai) A bulleted item. It stays a paragraph with its bullet: numbering it would change the numbers of the clauses
+/// after it.
+fn bulleted(text: &str) -> bool {
+    ['•', '◦', '–']
+        .iter()
+        .any(|sign| text.strip_prefix(*sign).is_some_and(|rest| rest.starts_with(' ')))
+}
+
 /// (ai) Short, with every longer word capitalised: "Fees and Payment", "Term", not "Consultant will provide the".
 fn reads_like_heading(text: &str) -> bool {
     text.split_whitespace().count() <= 6
@@ -575,7 +583,12 @@ fn tidy(text: &str) -> String {
         .replace('\u{FB03}', "ffi")
         .replace('\u{FB04}', "ffl")
         .replace(['\u{FB05}', '\u{FB06}'], "st");
-    SPLIT_CAPITAL.replace_all(&plain, "$1$2$3").into_owned()
+    let joined = SPLIT_CAPITAL.replace_all(&plain, "$1$2$3");
+    // (ai) The typeface used for printing has no hollow bullet, so a second-level item gets a dash.
+    match joined.strip_prefix('◦') {
+        Some(item) => format!("–{item}"),
+        None => joined.into_owned(),
+    }
 }
 
 fn tidy_title(text: &str) -> String {
@@ -775,7 +788,8 @@ fn structure(paragraphs: Vec<Paragraph>) -> (Option<String>, Vec<Block>) {
                 open.push((depth, path));
             }
             None => {
-                if let Some((_, path)) = open.last()
+                if !bulleted(&text)
+                    && let Some((_, path)) = open.last()
                     && let Some(clause) = at(&mut top, path)
                     && clause.heading.is_some()
                     && clause.content.is_empty()
