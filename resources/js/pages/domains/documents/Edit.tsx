@@ -285,7 +285,7 @@ function Edit({
     const recoveredOnce = useRef(false);
     // (ai) Changes this browser kept because the server never got them (the page was reloaded while offline): saved
     // now when the agreement hasn't changed since, else reported rather than overwriting newer work.
-    const [restoredLocal, setRestoredLocal] = useState<'saved' | 'stale' | null>(null);
+    const [restoredLocal, setRestoredLocal] = useState<'stale' | null>(null);
     // (ai) "Rename everywhere" is one server step, outside the editor's own undo, so it gets its own: a button, and
     // ⌘Z while nothing else is open, both restoring the draft from before the rename (ED-15).
     const [renamedFrom, setRenamedFrom] = useState<string | null>(null);
@@ -337,8 +337,25 @@ function Edit({
         if (from !== editor.version_id) return setRestoredLocal('stale');
         rebuildAfterSave.current = true;
         if (draft) {
-            save(typed ? putBack(draft.blocks, typed) : draft.blocks, 'Saved changes made while offline');
-            return setRestoredLocal('saved');
+            // (ai) Edits that never reached the server (made offline, then the tab closed): saved now, with the same
+            // "Recovered" note and Undo as typing put back, naming what came back (user test: it was easy to miss).
+            const tree = typed ? putBack(draft.blocks, typed) : draft.blocks;
+            const back = differingSections(tree, editor.blocks, editor);
+            save(tree, 'Saved changes made while offline');
+            if (back.length === 0) return;
+            const names = back.length === 1 ? back[0].reference : `${back[0].reference} and ${back.length - 1} more`;
+            return setRecovered({
+                kind: 'restored',
+                from: editor.version_id,
+                copy: {
+                    block_id: back[0].id,
+                    reference: names,
+                    base_version_id: draft.base,
+                    edit: { content: [], has_heading: false, heading: null },
+                    text: back.map((section) => section.text).join('\n'),
+                    saved_at: new Date().toISOString(),
+                },
+            });
         }
         if (!typed) return;
         // (ai) Typing this browser kept when the page closed: put back at once, where it was typed (the server's copy
@@ -470,12 +487,8 @@ function Edit({
                     </div>
                 )}
                 {restoredLocal && (
-                    <p
-                        className={`mb-4 rounded-md px-4 py-3 text-sm ring-1 ${restoredLocal === 'saved' ? 'bg-success-soft text-success-ink ring-success-line' : 'bg-warning-soft text-warning-ink ring-warning-line'}`}
-                    >
-                        {restoredLocal === 'saved'
-                            ? 'Changes you made while offline were kept in this browser and are now saved.'
-                            : 'Changes you made while offline couldn’t be saved: the agreement changed since.'}
+                    <p className="mb-4 rounded-md bg-warning-soft px-4 py-3 text-sm text-warning-ink ring-1 ring-warning-line">
+                        Changes you made while offline couldn’t be saved: the agreement changed since.
                     </p>
                 )}
                 {recovered?.kind === 'restored' && (
@@ -484,8 +497,10 @@ function Edit({
                             <div className="flex flex-wrap items-center justify-between gap-3">
                                 <span>
                                     What you were typing in{' '}
-                                    {editor.sections.find((section) => section.id === recovered.copy.block_id)
-                                        ?.reference ?? recovered.copy.reference}{' '}
+                                    {recovered.copy.reference.includes(' more')
+                                        ? recovered.copy.reference
+                                        : (editor.sections.find((section) => section.id === recovered.copy.block_id)
+                                              ?.reference ?? recovered.copy.reference)}{' '}
                                     at {at(recovered.copy)}, before the page closed, is back and saved as a draft.
                                 </span>
                                 <span className="flex gap-2">
