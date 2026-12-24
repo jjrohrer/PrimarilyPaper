@@ -45,6 +45,8 @@ pub struct DocumentSummaryDto {
     pub content_hash: String,
     /// (ai) The version readers see, once something has been published.
     pub published: Option<String>,
+    /// (ai) The engagement (client, employee, contractor) it's filed under, if any.
+    pub engagement_id: Option<Uuid>,
 }
 
 /// (ai) One published version, with the drafts it collapses and what it changed since the version before.

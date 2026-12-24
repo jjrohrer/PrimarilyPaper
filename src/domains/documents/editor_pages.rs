@@ -24,6 +24,8 @@ pub async fn show(
     let signed_version = crate::domains::signing::status::signed_version(agreement).await?;
     // (ai) Typing they hadn't committed when the page last closed, to recover.
     let working_copy = status::working_copy(team, agreement, &user).await?;
+    // (ai) An imported agreement names the file it came from until someone has checked the conversion.
+    let original = crate::domains::imports::status::original_of(agreement).await?;
 
     Ok(inertia::render(
         "domains/documents/Edit",
@@ -31,6 +33,7 @@ pub async fn show(
             editor,
             signed_version,
             working_copy,
+            original,
             history => inertia::optional(async move || match section {
                 Some(section) => status::section_history(team, agreement, &section).await,
                 None => Ok(None),

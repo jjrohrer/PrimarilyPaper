@@ -14,6 +14,7 @@ import { StandardAgreement } from '../../../editor/StandardAgreement';
 import { TermIssues, type DefinedTerm, type TermIssue } from '../../../editor/TermIssues';
 import { ExplainerCarousel } from '../../../explainers/ExplainerCarousel';
 import { Button, Callout, CopyBox, LinkButton, Page } from '../../../ui';
+import { OriginalNotice, type Original } from '../../../editor/OriginalNotice';
 import {
     KeeperProvider,
     typingKey,
@@ -65,8 +66,11 @@ export default function Edit({
     history,
     signed_version,
     working_copy,
+    original,
 }: {
     editor: EditorProps;
+    /** (ai) The file an imported agreement was converted from. */
+    original?: Original | null;
     working_copy?: WorkingCopy | null;
     history?: SectionRevision[] | null;
     /** (ai) The newest version everyone signed, if any. */
@@ -446,6 +450,7 @@ export default function Edit({
                         draft. Version {signed_version} remains in effect until a new version is signed.
                     </p>
                 )}
+                {original && <OriginalNotice agreement={editor.id} original={original} />}
                 {editor.standard ? (
                     <>
                         {view === 'editor' && <ExplainerCarousel />}

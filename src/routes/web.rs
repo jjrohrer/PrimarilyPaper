@@ -5,8 +5,8 @@ use laravel::rate_limit::Limit;
 
 use crate::domains::users::{admin, auth_pages, profile, session_pages, verification_pages};
 use crate::domains::{
-    access, counterparty, design_language, documents, inbox, legal, reviews, signing, suggestions, teams, templates,
-    verification,
+    access, counterparty, design_language, documents, engagements, imports, inbox, legal, reviews, signing,
+    suggestions, teams, templates, verification,
 };
 use crate::http::handlers::welcome;
 
@@ -135,6 +135,15 @@ pub fn routes(route: &mut Router) {
         .group(|route| {
             route.get("/agreements", documents::pages::index);
             route.get("/templates", templates::pages::index);
+            route.post("/imports", imports::pages::store);
+            route.get("/agreements/{agreement}/original", imports::pages::show);
+            route.put("/agreements/{agreement}/original", imports::pages::update);
+            route.post("/engagements", engagements::pages::store);
+            route.put("/engagements/{engagement}", engagements::pages::update);
+            route.put(
+                "/agreements/{agreement}/engagement",
+                engagements::placement_pages::update,
+            );
             route.get("/templates/{template}", templates::pages::show);
             route.post("/templates/{template}/agreements", templates::pages::store);
             route.get("/agreements/{agreement}/reviews", reviews::pages::index);

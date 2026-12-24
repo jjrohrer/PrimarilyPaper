@@ -15,6 +15,7 @@ pub(super) struct Document {
     pub archived_at: Option<Timestamp>,
     pub standard: Option<String>,
     pub standard_hash: Option<String>,
+    pub engagement_id: Option<Uuid>,
     pub created_at: Timestamp,
     pub updated_at: Timestamp,
 }

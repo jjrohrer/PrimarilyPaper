@@ -1,16 +1,18 @@
-import { Form, Link, router, usePage } from '@inertiajs/react';
-import { useState } from 'react';
+import { Form, Link, router, useForm, usePage } from '@inertiajs/react';
+import { useState, type ReactNode } from 'react';
 
 import {
     Badge,
     Button,
     Card,
+    FileDrop,
     LinkButton,
     MenuItem,
     Modal,
     ModalButtons,
     MoreMenu,
     Page,
+    Select,
     Table,
     TextButton,
     TextField,
@@ -24,6 +26,12 @@ interface Agreement {
     version: string;
     content_hash: string;
     published: string | null;
+    engagement_id: string | null;
+}
+
+interface Engagement {
+    id: string;
+    name: string;
 }
 
 type SigningState = 'open' | 'completed' | 'declined';
@@ -68,12 +76,15 @@ export default function AgreementsIndex({
     agreements,
     archived,
     signatures,
+    engagements,
     to_sign,
     to_review,
     shared,
 }: {
     agreements: Agreement[];
     archived: Agreement[];
+    /** (ai) The team's engagements (clients, employees, contractors), by name. */
+    engagements: Engagement[];
     /** (ai) Each agreement's newest signature request, by agreement id (withdrawn ones left out). */
     signatures: Record<string, { state: SigningState; version: string; title: string }>;
     /** (ai) Agreements waiting for the viewer's own signature, on any team. */
@@ -85,6 +96,10 @@ export default function AgreementsIndex({
     const [renaming, setRenaming] = useState<Agreement | null>(null);
     const [archiving, setArchiving] = useState<Agreement | null>(null);
     const [showArchived, setShowArchived] = useState(false);
+    const [importing, setImporting] = useState(false);
+    const [moving, setMoving] = useState<Agreement | null>(null);
+    // (ai) Naming an engagement: a new one (no id) or renaming one.
+    const [naming, setNaming] = useState<{ id?: string; name: string } | null>(null);
     // (ai) Something already listed as waiting for your signature isn't listed again under "Shared with you".
     const waiting = new Set([
         ...to_sign.map((each) => `/signatures/${each.signer_id}`),
@@ -110,9 +125,49 @@ export default function AgreementsIndex({
                 <Link href={`/agreements/${agreement.id}/suggestions`}>Suggestions</Link>
                 <Link href={`/agreements/${agreement.id}/reviews`}>AI reviews</Link>
                 <MenuItem onClick={() => setRenaming(agreement)}>Rename</MenuItem>
+                <MenuItem onClick={() => setMoving(agreement)}>Move to engagement…</MenuItem>
                 <MenuItem onClick={() => setArchiving(agreement)}>Archive</MenuItem>
             </MoreMenu>
         </>
+    );
+    const table = (list: Agreement[]) => (
+        <Table head={['Title', 'Published', '']}>
+            {list.map((agreement) => (
+                <tr key={agreement.id}>
+                    <td className="px-3 py-2 font-medium">
+                        {agreement.title}
+                        {signatures[agreement.id] && (
+                            <span className="ml-2 align-middle">
+                                <Badge tone={signingBadge[signatures[agreement.id].state].tone}>
+                                    {signingBadge[signatures[agreement.id].state].label}{' '}
+                                    {signatures[agreement.id].version}
+                                </Badge>
+                                {signatures[agreement.id].title !== agreement.title && (
+                                    <span className="ml-2 text-xs font-normal text-ink-3">
+                                        sent as “{signatures[agreement.id].title}”
+                                    </span>
+                                )}
+                            </span>
+                        )}
+                        {/* (ai) On a phone the actions sit under the title: a column beside it didn't fit. */}
+                        {/* (ai) Each action is at least 44px tall to tap; the menu button inside MoreMenu too. */}
+                        <span className="mt-1 flex flex-wrap items-center gap-x-4 text-sm font-normal sm:hidden [&_a]:inline-flex [&_a]:min-h-11 [&_a]:items-center [&_button]:min-h-11">
+                            {actions(agreement)}
+                        </span>
+                    </td>
+                    <td className="px-3 py-2 tabular-nums">
+                        {agreement.published ?? '—'}
+                        {agreement.published !== null && agreement.version !== `${agreement.published}.0` && (
+                            <span className="block text-xs text-ink-3">+ unpublished changes</span>
+                        )}
+                        {agreement.published === null && <span className="block text-xs text-ink-3">draft only</span>}
+                    </td>
+                    <td className="hidden space-x-4 px-3 py-2 text-right whitespace-nowrap sm:table-cell">
+                        {actions(agreement)}
+                    </td>
+                </tr>
+            ))}
+        </Table>
     );
     const visitor = archived.length === 0 && to_sign.length + to_review.length + shared.length > 0;
 
@@ -120,7 +175,16 @@ export default function AgreementsIndex({
         <Page
             eyebrow={current_team?.name}
             title="Agreements"
-            aside={agreements.length + archived.length > 0 && <LinkButton href="/templates">New agreement</LinkButton>}
+            aside={
+                <div className="flex flex-wrap justify-end gap-2">
+                    <Button variant="secondary" onClick={() => setImporting(true)}>
+                        Import a contract
+                    </Button>
+                    {agreements.length + archived.length > 0 && (
+                        <LinkButton href="/templates">New agreement</LinkButton>
+                    )}
+                </div>
+            }
         >
             {to_sign.length > 0 && (
                 <div className="mb-6">
@@ -233,45 +297,13 @@ export default function AgreementsIndex({
                     </Card>
                 </>
             ) : (
-                <Table head={['Title', 'Published', '']}>
-                    {agreements.map((agreement) => (
-                        <tr key={agreement.id}>
-                            <td className="px-3 py-2 font-medium">
-                                {agreement.title}
-                                {signatures[agreement.id] && (
-                                    <span className="ml-2 align-middle">
-                                        <Badge tone={signingBadge[signatures[agreement.id].state].tone}>
-                                            {signingBadge[signatures[agreement.id].state].label}{' '}
-                                            {signatures[agreement.id].version}
-                                        </Badge>
-                                        {signatures[agreement.id].title !== agreement.title && (
-                                            <span className="ml-2 text-xs font-normal text-ink-3">
-                                                sent as “{signatures[agreement.id].title}”
-                                            </span>
-                                        )}
-                                    </span>
-                                )}
-                                {/* (ai) On a phone the actions sit under the title: a column beside it didn't fit. */}
-                                {/* (ai) Each action is at least 44px tall to tap; the menu button inside MoreMenu too. */}
-                                <span className="mt-1 flex flex-wrap items-center gap-x-4 text-sm font-normal sm:hidden [&_a]:inline-flex [&_a]:min-h-11 [&_a]:items-center [&_button]:min-h-11">
-                                    {actions(agreement)}
-                                </span>
-                            </td>
-                            <td className="px-3 py-2 tabular-nums">
-                                {agreement.published ?? '—'}
-                                {agreement.published !== null && agreement.version !== `${agreement.published}.0` && (
-                                    <span className="block text-xs text-ink-3">+ unpublished changes</span>
-                                )}
-                                {agreement.published === null && (
-                                    <span className="block text-xs text-ink-3">draft only</span>
-                                )}
-                            </td>
-                            <td className="hidden space-x-4 px-3 py-2 text-right whitespace-nowrap sm:table-cell">
-                                {actions(agreement)}
-                            </td>
-                        </tr>
-                    ))}
-                </Table>
+                <Engagements
+                    agreements={agreements}
+                    engagements={engagements}
+                    table={table}
+                    onNew={() => setNaming({ name: '' })}
+                    onRename={(engagement) => setNaming(engagement)}
+                />
             )}
 
             {archived.length > 0 && (
@@ -385,6 +417,259 @@ export default function AgreementsIndex({
                     </div>
                 )}
             </Modal>
+
+            <ImportModal open={importing} onClose={() => setImporting(false)} engagements={engagements} />
+
+            <Modal open={moving !== null} onClose={() => setMoving(null)} title="Move to engagement">
+                {moving && (
+                    <Form
+                        action={`/agreements/${moving.id}/engagement`}
+                        method="put"
+                        onSuccess={() => setMoving(null)}
+                        className="space-y-4"
+                    >
+                        {({ errors, processing }) => (
+                            <>
+                                <p className="text-sm text-ink-2">{moving.title}</p>
+                                <EngagementPicker
+                                    engagements={engagements}
+                                    initial={moving.engagement_id ?? ''}
+                                    errors={errors}
+                                />
+                                <ModalButtons processing={processing} onCancel={() => setMoving(null)} label="Move" />
+                            </>
+                        )}
+                    </Form>
+                )}
+            </Modal>
+
+            <Modal
+                open={naming !== null}
+                onClose={() => setNaming(null)}
+                title={naming?.id ? 'Rename engagement' : 'New engagement'}
+            >
+                {naming && (
+                    <Form
+                        action={naming.id ? `/engagements/${naming.id}` : '/engagements'}
+                        method={naming.id ? 'put' : 'post'}
+                        onSuccess={() => setNaming(null)}
+                        className="space-y-4"
+                    >
+                        {({ errors, processing }) => (
+                            <>
+                                <TextField
+                                    label="Name"
+                                    name="name"
+                                    defaultValue={naming.name}
+                                    hint="The client, employee or contractor."
+                                    required
+                                    error={errors.name}
+                                />
+                                <ModalButtons
+                                    processing={processing}
+                                    onCancel={() => setNaming(null)}
+                                    label={naming.id ? 'Rename' : 'Create'}
+                                />
+                            </>
+                        )}
+                    </Form>
+                )}
+            </Modal>
         </Page>
+    );
+}
+
+/**
+ * (ai) The agreements grouped by engagement, each engagement under its name (empty ones too, so a new one shows),
+ * then the agreements in none. A team with no engagements sees one plain list.
+ */
+function Engagements({
+    agreements,
+    engagements,
+    table,
+    onNew,
+    onRename,
+}: {
+    agreements: Agreement[];
+    engagements: Engagement[];
+    table: (list: Agreement[]) => ReactNode;
+    onNew: () => void;
+    onRename: (engagement: Engagement) => void;
+}) {
+    if (engagements.length === 0) {
+        return (
+            <>
+                {table(agreements)}
+                <p className="mt-3 text-sm text-ink-2">
+                    <TextButton onClick={onNew}>New engagement</TextButton>
+                    <span className="text-ink-3"> · groups agreements by client, employee or contractor</span>
+                </p>
+            </>
+        );
+    }
+    const unfiled = agreements.filter(
+        (agreement) => !engagements.some((engagement) => engagement.id === agreement.engagement_id),
+    );
+
+    return (
+        <div className="space-y-8">
+            {engagements.map((engagement) => {
+                const filed = agreements.filter((agreement) => agreement.engagement_id === engagement.id);
+                return (
+                    <section key={engagement.id} aria-labelledby={`engagement-${engagement.id}`}>
+                        <div className="mb-2 flex items-center justify-between gap-3">
+                            <h2 id={`engagement-${engagement.id}`} className="text-lg font-semibold">
+                                {engagement.name}
+                                <span className="ml-2 text-sm font-normal text-ink-3">
+                                    {filed.length} {filed.length === 1 ? 'agreement' : 'agreements'}
+                                </span>
+                            </h2>
+                            <MoreMenu>
+                                <MenuItem onClick={() => onRename(engagement)}>Rename</MenuItem>
+                            </MoreMenu>
+                        </div>
+                        {filed.length > 0 ? (
+                            table(filed)
+                        ) : (
+                            <p className="text-sm text-ink-3">No agreements yet. Import one, or move one here.</p>
+                        )}
+                    </section>
+                );
+            })}
+            {unfiled.length > 0 && (
+                <section aria-labelledby="engagement-none">
+                    <h2 id="engagement-none" className="mb-2 text-lg font-semibold">
+                        Not in an engagement
+                    </h2>
+                    {table(unfiled)}
+                </section>
+            )}
+            <TextButton onClick={onNew}>New engagement</TextButton>
+        </div>
+    );
+}
+
+/** (ai) Choose an engagement, none, or name a new one, for a form that posts `engagement` and `new_engagement`. */
+function EngagementPicker({
+    engagements,
+    initial,
+    value,
+    onChange,
+    errors,
+}: {
+    engagements: Engagement[];
+    initial?: string;
+    value?: string;
+    onChange?: (field: 'engagement' | 'new_engagement', value: string) => void;
+    errors: Record<string, string | undefined>;
+}) {
+    const [chosen, setChosen] = useState(initial ?? value ?? '');
+    return (
+        <div className="space-y-3">
+            <Select
+                label="Engagement"
+                name="engagement"
+                value={chosen}
+                onChange={(event) => {
+                    setChosen(event.target.value);
+                    onChange?.('engagement', event.target.value);
+                }}
+                error={errors.engagement}
+            >
+                <option value="">None</option>
+                {engagements.map((engagement) => (
+                    <option key={engagement.id} value={engagement.id}>
+                        {engagement.name}
+                    </option>
+                ))}
+                <option value="new">New engagement…</option>
+            </Select>
+            {chosen === 'new' && (
+                <TextField
+                    label="New engagement name"
+                    name="new_engagement"
+                    hint="The client, employee or contractor."
+                    required
+                    onChange={(event) => onChange?.('new_engagement', event.target.value)}
+                    error={errors.new_engagement}
+                />
+            )}
+        </div>
+    );
+}
+
+/**
+ * (ai) Upload an old contract (Word or PDF). The file is kept exactly as uploaded; its text becomes a new agreement,
+ * opened in the editor to check against the original.
+ */
+function ImportModal({
+    open,
+    onClose,
+    engagements,
+}: {
+    open: boolean;
+    onClose: () => void;
+    engagements: Engagement[];
+}) {
+    const form = useForm<{ file: File | null; name: string; engagement: string; new_engagement: string }>({
+        file: null,
+        name: '',
+        engagement: '',
+        new_engagement: '',
+    });
+    const close = () => {
+        form.reset();
+        form.clearErrors();
+        onClose();
+    };
+
+    return (
+        <Modal open={open} onClose={close} title="Import a contract">
+            <form
+                className="space-y-4"
+                onSubmit={(event) => {
+                    event.preventDefault();
+                    form.post('/imports', { forceFormData: true, onSuccess: close });
+                }}
+            >
+                <div>
+                    <FileDrop
+                        accept=".docx,.pdf,application/pdf,application/vnd.openxmlformats-officedocument.wordprocessingml.document"
+                        onFile={(file) => form.setData('file', file)}
+                    >
+                        {form.data.file ? (
+                            <>
+                                <span className="font-medium text-ink">{form.data.file.name}</span>
+                                <span className="text-ink-3">Choose a different file</span>
+                            </>
+                        ) : (
+                            <>
+                                <span className="font-medium text-ink">Drop a Word file (.docx) or PDF here</span>
+                                <span className="text-ink-3">or click to choose one</span>
+                            </>
+                        )}
+                    </FileDrop>
+                    {form.errors.file && <p className="mt-1 text-sm text-danger-ink">{form.errors.file}</p>}
+                    <p className="mt-2 text-xs text-ink-3">
+                        The file is kept exactly as uploaded. Scanned PDFs need text recognition first.
+                    </p>
+                </div>
+                <TextField
+                    label="Name"
+                    name="name"
+                    value={form.data.name}
+                    onChange={(event) => form.setData('name', event.target.value)}
+                    hint="Leave blank to use the contract's own title."
+                    error={form.errors.name}
+                />
+                <EngagementPicker
+                    engagements={engagements}
+                    value={form.data.engagement}
+                    onChange={(field, value) => form.setData(field, value)}
+                    errors={form.errors}
+                />
+                <ModalButtons processing={form.processing} onCancel={close} label="Import" />
+            </form>
+        </Modal>
     );
 }

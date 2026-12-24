@@ -1,0 +1,126 @@
+use laravel::model::create;
+use laravel::str::Uuid;
+
+use super::convert::{self, ConvertError};
+use super::models::Original;
+use crate::domains::documents::blocks::{BlockKind, Span};
+use crate::domains::documents::{self, DocumentKind};
+use crate::domains::hashing;
+use crate::domains::versioning::PublishBump;
+use crate::models::User;
+
+/// (ai) Imports an old contract: converts the file into a new agreement (filed under `engagement` when given) and
+/// keeps the file itself, byte for byte, as its original. `name` defaults to the contract's own title line. Returns
+/// the new agreement's id, or why the file couldn't be converted.
+pub async fn import(
+    uploader: &User,
+    team_id: Uuid,
+    file_name: &str,
+    bytes: Vec<u8>,
+    name: Option<&str>,
+    engagement: Option<Uuid>,
+) -> laravel::Result<Result<Uuid, ConvertError>> {
+    let converted = match convert::convert(&bytes) {
+        Ok(converted) => converted,
+        Err(problem) => return Ok(Err(problem)),
+    };
+    let file_name = clean_file_name(file_name, converted.format);
+    let name = name
+        .map(str::trim)
+        .filter(|name| !name.is_empty())
+        .map(str::to_string)
+        .or(converted.title.clone())
+        .unwrap_or_else(|| stem(&file_name));
+    let mut blocks = converted.blocks;
+    if let Some(title) = blocks.iter_mut().find(|block| block.kind == BlockKind::Title) {
+        title.content = vec![Span::Text { text: name.clone() }];
+    }
+    let summary = format!("Converted from the original {} “{file_name}”", converted.format.words());
+
+    let agreement = documents::ops::create_with_summary(
+        uploader,
+        team_id,
+        DocumentKind::Agreement,
+        &name,
+        blocks,
+        &summary,
+        None,
+    )
+    .await?;
+    if engagement.is_some() {
+        documents::ops::set_engagement(team_id, agreement.id, engagement).await?;
+    }
+    create!(Original {
+        team_id,
+        document_id: agreement.id,
+        file_name,
+        format: converted.format.content_type(),
+        size: bytes.len() as i64,
+        sha256: hashing::sha256_bytes(&bytes),
+        contents: bytes,
+        uploaded_by: uploader.id,
+    })
+    .await?;
+
+    Ok(Ok(agreement.id))
+}
+
+/// (ai) Records that someone checked the converted agreement against its original, and publishes it as the next
+/// major version: the old contract as signed, so every later change is measured against it. Already-published
+/// conversions are only marked. False when the agreement has no original or isn't the team's.
+pub async fn mark_checked(team_id: Uuid, document_id: Uuid, checker: &User) -> laravel::Result<bool> {
+    let Some(original) = Original::query()
+        .filter(Original::document_id.eq(document_id))
+        .filter(Original::team_id.eq(team_id))
+        .first()
+        .await?
+    else {
+        return Ok(false);
+    };
+    if original.checked_at.is_none() {
+        let note = format!(
+            "The original contract, converted from “{}” and checked against it.",
+            original.file_name
+        );
+        // (ai) "Nothing to publish" just means the newest version is already the checked text.
+        documents::ops::publish_with_note(team_id, document_id, PublishBump::Major, checker, Some(note)).await?;
+        Original::query()
+            .filter(Original::id.eq(original.id))
+            .update()
+            .checked_at(Some(laravel::now()))
+            .checked_by(Some(checker.id))
+            .await?;
+    }
+
+    Ok(true)
+}
+
+/// (ai) The uploaded name, for showing and downloading only: path parts and odd characters removed, the extension
+/// matching what the file really is.
+fn clean_file_name(name: &str, format: convert::Format) -> String {
+    let base = name.rsplit(['/', '\\']).next().unwrap_or(name);
+    let cleaned: String = base
+        .chars()
+        .map(|c| {
+            if c.is_alphanumeric() || " .-_()".contains(c) {
+                c
+            } else {
+                '_'
+            }
+        })
+        .collect();
+    let stem = stem(cleaned.trim());
+    let stem = if stem.is_empty() { "original".to_string() } else { stem };
+    let extension = match format {
+        convert::Format::Word => "docx",
+        convert::Format::Pdf => "pdf",
+    };
+    format!("{}.{extension}", stem.chars().take(120).collect::<String>())
+}
+
+fn stem(name: &str) -> String {
+    match name.rsplit_once('.') {
+        Some((stem, _)) if !stem.is_empty() => stem.to_string(),
+        _ => name.to_string(),
+    }
+}

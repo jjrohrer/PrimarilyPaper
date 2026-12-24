@@ -53,6 +53,7 @@ async fn summaries(documents: Vec<Document>) -> laravel::Result<Vec<DocumentSumm
             version: version.number,
             content_hash: version.content_hash,
             published: published.map(|version| short(&version.number)),
+            engagement_id: document.engagement_id,
         });
     }
 

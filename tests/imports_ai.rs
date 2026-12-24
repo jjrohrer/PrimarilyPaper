@@ -1,0 +1,260 @@
+use std::io::Write;
+
+use app::domains::documents::blocks::{self, Block, BlockKind, Span};
+use app::domains::documents::{self, DocumentKind};
+use app::domains::imports::convert::{self, ConvertError, from_lines};
+use app::domains::versioning::PublishBump;
+use app::domains::{hashing, teams};
+use app::models::User;
+use laravel::http::client::Attachment;
+use laravel::testing::prelude::*;
+
+// (ai) Importing an old contract (JJ, 2026-12-24: "upload the old word document or PDF, and start working on a new
+// version", segregated into an engagement). The file is kept byte for byte as the original; the conversion is an
+// agreement the team edits; marking it checked publishes the old contract as the version later changes are measured
+// against.
+
+fn text(block: &Block) -> String {
+    block
+        .content
+        .iter()
+        .map(|span| match span {
+            Span::Text { text } => text.clone(),
+            Span::Ref { target } => target.clone(),
+        })
+        .collect()
+}
+
+#[test]
+fn decimal_numbering_nests_and_run_in_headings_split() {
+    let (title, blocks) = from_lines(
+        "SERVICES AGREEMENT\n\nThis agreement is between Acme and Me.\n\n1. Definitions. The following terms apply.\n1.1 \"Services\" means the work.\n(a) design;\n(b) build.\n2. Fees\nClient pays monthly.\n\n3\n",
+    );
+
+    assert_eq!(title.as_deref(), Some("SERVICES AGREEMENT"));
+    let top: Vec<(BlockKind, Option<&str>)> = blocks
+        .iter()
+        .map(|block| (block.kind, block.heading.as_deref()))
+        .collect();
+    assert_eq!(
+        top,
+        [
+            (BlockKind::Title, None),
+            (BlockKind::Paragraph, None),
+            (BlockKind::Clause, Some("Definitions")),
+            (BlockKind::Clause, Some("Fees")),
+        ]
+    );
+    assert_eq!(text(&blocks[2]), "The following terms apply.");
+    assert_eq!(blocks[2].children[0].children.len(), 2, "(a) and (b) sit under 1.1");
+    assert_eq!(
+        text(&blocks[3]),
+        "Client pays monthly.",
+        "a heading line takes the text under it"
+    );
+    assert!(blocks::compile(&blocks).is_ok());
+}
+
+#[test]
+fn a_sentence_starting_with_a_number_is_not_a_clause() {
+    let (_, blocks) =
+        from_lines("Agreement\n\n30 days after notice, either party may end it.\n\n2026 was a good year.\n");
+    assert!(blocks[1..].iter().all(|block| block.kind == BlockKind::Paragraph));
+}
+
+#[test]
+fn page_numbers_drop_and_broken_words_join() {
+    let (_, blocks) = from_lines("Agreement\n\n1. Term\nThe con-\ntract runs a year.\nPage 2 of 3\n- 4 -\n");
+    assert_eq!(blocks[1].heading.as_deref(), Some("Term"));
+    assert_eq!(text(&blocks[1]), "The contract runs a year.");
+    assert_eq!(blocks.len(), 2);
+}
+
+#[test]
+fn files_that_are_neither_word_nor_pdf_are_refused() {
+    assert_eq!(convert::convert(b"hello"), Err(ConvertError::Unrecognised));
+}
+
+/// (ai) A small Word file: a Title-styled line, a Heading 1, Word-numbered clauses at two levels, and plain text.
+fn word_file() -> Vec<u8> {
+    let paragraph = |style: Option<&str>, level: Option<u8>, text: &str| {
+        let style = style
+            .map(|style| format!("<w:pStyle w:val=\"{style}\"/>"))
+            .unwrap_or_default();
+        let numbering = level
+            .map(|level| format!("<w:numPr><w:ilvl w:val=\"{level}\"/><w:numId w:val=\"1\"/></w:numPr>"))
+            .unwrap_or_default();
+        format!("<w:p><w:pPr>{style}{numbering}</w:pPr><w:r><w:t xml:space=\"preserve\">{text}</w:t></w:r></w:p>")
+    };
+    let body = [
+        paragraph(Some("Title"), None, "Consulting Agreement"),
+        paragraph(None, None, "Between Acme Corp and Me."),
+        paragraph(Some("Heading1"), None, "Services"),
+        paragraph(None, Some(1), "Consultant will design the site."),
+        paragraph(None, Some(1), "Consultant will build the site &amp; host it."),
+        paragraph(None, Some(0), "Fees. Acme pays $10,000 a month."),
+    ]
+    .concat();
+    let document = format!(
+        "<?xml version=\"1.0\" encoding=\"UTF-8\" standalone=\"yes\"?><w:document xmlns:w=\"http://schemas.openxmlformats.org/wordprocessingml/2006/main\"><w:body>{body}</w:body></w:document>"
+    );
+    let styles = "<?xml version=\"1.0\"?><w:styles xmlns:w=\"http://schemas.openxmlformats.org/wordprocessingml/2006/main\"><w:style w:styleId=\"Title\"><w:name w:val=\"Title\"/></w:style><w:style w:styleId=\"Heading1\"><w:name w:val=\"heading 1\"/></w:style></w:styles>";
+
+    let mut bytes = std::io::Cursor::new(Vec::new());
+    let mut zip = zip::ZipWriter::new(&mut bytes);
+    let options = zip::write::SimpleFileOptions::default().compression_method(zip::CompressionMethod::Stored);
+    zip.start_file("word/document.xml", options).unwrap();
+    zip.write_all(document.as_bytes()).unwrap();
+    zip.start_file("word/styles.xml", options).unwrap();
+    zip.write_all(styles.as_bytes()).unwrap();
+    zip.finish().unwrap();
+    bytes.into_inner()
+}
+
+#[test]
+fn a_word_file_converts_by_its_styles_and_numbering() {
+    let converted = convert::convert(&word_file()).unwrap();
+
+    assert_eq!(converted.format, convert::Format::Word);
+    assert_eq!(converted.title.as_deref(), Some("Consulting Agreement"));
+    let blocks = converted.blocks;
+    assert_eq!(blocks[1].kind, BlockKind::Paragraph);
+    assert_eq!(blocks[2].heading.as_deref(), Some("Services"));
+    let services: Vec<String> = blocks[2].children.iter().map(text).collect();
+    assert_eq!(
+        services,
+        [
+            "Consultant will design the site.",
+            "Consultant will build the site & host it."
+        ]
+    );
+    assert_eq!(blocks[3].heading.as_deref(), Some("Fees"));
+    assert_eq!(text(&blocks[3]), "Acme pays $10,000 a month.");
+    assert!(blocks::compile(&blocks).is_ok());
+}
+
+#[laravel::test]
+async fn an_imported_contract_keeps_its_original_in_a_new_engagement(app: Application) -> laravel::Result<()> {
+    let mut owner = User::factory().create().await?;
+    let team = teams::ops::create_team(&mut owner, "Studio", true).await?;
+    let file = word_file();
+
+    let response = app
+        .post("/imports")
+        .acting_as(&owner)
+        .form([("name", ""), ("engagement", "new"), ("new_engagement", "Acme Corp")])
+        .attach("file", Attachment::from_data(file.clone(), "Acme consulting 2024.docx"))
+        .await;
+    response.assert_valid(&["file", "name", "engagement", "new_engagement"]);
+    let agreements = documents::status::list_for_team(team.id).await?;
+    let agreement = &agreements[0];
+    response.assert_redirect_to(format!("/agreements/{}/edit", agreement.id));
+    assert_eq!(
+        agreement.title, "Consulting Agreement",
+        "named from the contract's own title"
+    );
+
+    let engagements = app::domains::engagements::status::list_for_team(team.id).await?;
+    assert_eq!(engagements.len(), 1);
+    assert_eq!(engagements[0].name, "Acme Corp");
+    assert_eq!(agreement.engagement_id, Some(engagements[0].id));
+
+    let original = app::domains::imports::status::original_of(agreement.id).await?.unwrap();
+    assert_eq!(
+        original.sha256,
+        hashing::sha256_bytes(&file),
+        "fingerprinted as uploaded"
+    );
+    assert_eq!(original.file_name, "Acme consulting 2024.docx");
+    assert_eq!(original.checked_at, None);
+
+    let download = app
+        .get(format!("/agreements/{}/original", agreement.id))
+        .acting_as(&owner)
+        .await;
+    download.assert_ok().assert_download("Acme consulting 2024.docx");
+    assert_eq!(
+        download.text(),
+        String::from_utf8_lossy(&file),
+        "the file exactly as uploaded"
+    );
+
+    app.get(format!("/agreements/{}/edit", agreement.id))
+        .acting_as(&owner)
+        .await
+        .assert_inertia()
+        .equals("original.file_name", "Acme consulting 2024.docx");
+
+    let mut stranger = User::factory().create().await?;
+    teams::ops::create_team(&mut stranger, "Elsewhere", true).await?;
+    app.get(format!("/agreements/{}/original", agreement.id))
+        .acting_as(&stranger)
+        .await
+        .assert_not_found();
+
+    Ok(())
+}
+
+#[laravel::test]
+async fn checking_the_conversion_publishes_it_as_the_original(app: Application) -> laravel::Result<()> {
+    let mut owner = User::factory().create().await?;
+    let team = teams::ops::create_team(&mut owner, "Studio", true).await?;
+    let id = app::domains::imports::ops::import(&owner, team.id, "old.docx", word_file(), Some("Acme 2024"), None)
+        .await?
+        .unwrap();
+
+    app.put(format!("/agreements/{id}/original"))
+        .acting_as(&owner)
+        .await
+        .assert_redirect();
+
+    let summary = documents::status::list_for_team(team.id).await?.remove(0);
+    assert_eq!(summary.published.as_deref(), Some("1.0"));
+    let original = app::domains::imports::status::original_of(id).await?.unwrap();
+    assert_eq!(original.checked_by.as_deref(), Some(owner.name.as_str()));
+
+    Ok(())
+}
+
+#[laravel::test]
+async fn a_pdf_with_real_text_imports(_app: Application) -> laravel::Result<()> {
+    // (ai) The app's own printout is a real PDF with text: import it as if it were an old contract.
+    let mut owner = User::factory().create().await?;
+    let team = teams::ops::create_team(&mut owner, "Studio", true).await?;
+    let (_, blocks) =
+        from_lines("Old Agreement\n\n1. Term\nThis agreement lasts one year.\n2. Fees\nAcme pays monthly.\n");
+    let draft = documents::ops::create(&owner, team.id, DocumentKind::Agreement, "Old Agreement", blocks).await?;
+    let published = documents::ops::publish(team.id, draft.id, PublishBump::Minor, &owner)
+        .await?
+        .unwrap()
+        .unwrap();
+    let printout = app::domains::verification::status::printout(team.id, draft.id, published.version_id)
+        .await?
+        .unwrap();
+    let pdf = app::domains::verification::pdf::render(&printout)?;
+
+    let converted = convert::convert(&pdf).unwrap();
+    let all_text: String = converted
+        .blocks
+        .iter()
+        .map(|block| format!("{} {}", block.heading.clone().unwrap_or_default(), text(block)))
+        .collect();
+    assert!(all_text.contains("This agreement lasts one year."), "{all_text}");
+    assert!(all_text.contains("Acme pays monthly."), "{all_text}");
+
+    Ok(())
+}
+
+#[laravel::test]
+async fn a_file_that_is_not_a_contract_is_refused_with_a_reason(app: Application) -> laravel::Result<()> {
+    let mut owner = User::factory().create().await?;
+    teams::ops::create_team(&mut owner, "Studio", true).await?;
+
+    app.post("/imports")
+        .acting_as(&owner)
+        .attach("file", Attachment::from_data(b"not a contract".to_vec(), "notes.docx"))
+        .await
+        .assert_invalid(&["file"]);
+
+    Ok(())
+}

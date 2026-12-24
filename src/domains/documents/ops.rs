@@ -288,6 +288,19 @@ pub async fn rename(team_id: Uuid, id: Uuid, author: &User, name: &str) -> larav
     .await
 }
 
+/// (ai) Files an agreement under one of the team's engagements, or none. The caller checks the engagement is the
+/// team's. False when the agreement is missing or another team's.
+pub async fn set_engagement(team_id: Uuid, id: Uuid, engagement_id: Option<Uuid>) -> laravel::Result<bool> {
+    let changed = Document::query()
+        .filter(Document::id.eq(id))
+        .filter(Document::team_id.eq(team_id))
+        .update()
+        .engagement_id(engagement_id)
+        .await?;
+
+    Ok(changed > 0)
+}
+
 /// (ai) Archives or restores an agreement. False when it is missing or another team's.
 pub async fn set_archived(team_id: Uuid, id: Uuid, archived: bool) -> laravel::Result<bool> {
     let archived_at = archived.then(laravel::now);
