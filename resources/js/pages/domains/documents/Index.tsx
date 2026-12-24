@@ -185,14 +185,15 @@ export default function AgreementsIndex({
             eyebrow={current_team?.name}
             title="Agreements"
             aside={
-                <div className="flex flex-wrap justify-end gap-2">
-                    <Button variant="secondary" onClick={() => setImporting(true)}>
-                        Import a contract
-                    </Button>
-                    {agreements.length + archived.length > 0 && (
+                // (ai) With no agreements yet, the empty-page card offers both instead.
+                agreements.length + archived.length > 0 && (
+                    <div className="flex flex-wrap justify-end gap-2">
+                        <Button variant="secondary" onClick={() => setImporting(true)}>
+                            Import a contract
+                        </Button>
                         <LinkButton href="/templates">New agreement</LinkButton>
-                    )}
-                </div>
+                    </div>
+                )
             }
         >
             {to_sign.length > 0 && (
