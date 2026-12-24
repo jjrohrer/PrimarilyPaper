@@ -56,12 +56,35 @@ export function typingKey(agreement: string) {
     return `editor-typing:${agreement}`;
 }
 
-function remember(key: string, value: unknown) {
+/**
+ * (ai) This browser's copy of typing. Kept per tab (sessionStorage) on every pause, so a reload of this tab puts it back
+ * while another tab open on the agreement doesn't take it over; kept browser-wide (localStorage) only while sending
+ * fails, so a reload while offline doesn't lose it either. Null clears both.
+ */
+function remember(key: string, value: unknown, everywhere = false) {
     try {
-        if (value === null) window.localStorage.removeItem(key);
-        else window.localStorage.setItem(key, JSON.stringify(value));
+        if (value === null) {
+            window.localStorage.removeItem(key);
+            window.sessionStorage.removeItem(key);
+            return;
+        }
+        window.sessionStorage.setItem(key, JSON.stringify(value));
+        if (everywhere) window.localStorage.setItem(key, JSON.stringify(value));
     } catch {
         // (ai) Storage refused (private window): the on-screen warning still says it isn't saved.
+    }
+}
+
+/** (ai) Takes this browser's kept typing for an agreement: this tab's copy first, else one kept while offline. */
+export function takeKeptTyping(agreement: string): KeptTyping | null {
+    const key = typingKey(agreement);
+    try {
+        const kept = window.sessionStorage.getItem(key) ?? window.localStorage.getItem(key);
+        window.sessionStorage.removeItem(key);
+        window.localStorage.removeItem(key);
+        return JSON.parse(kept ?? 'null');
+    } catch {
+        return null;
     }
 }
 
@@ -86,7 +109,7 @@ export function useWorkingCopy(
     const failed = (next: { blockId: string; edit: WorkingEdit; place?: Place }) => {
         pending.current = pending.current ?? next;
         failing.current = true;
-        remember(typingKey(agreement), { ...pending.current, base: base(), saved_at: new Date().toISOString() });
+        remember(typingKey(agreement), { ...pending.current, base: base(), saved_at: new Date().toISOString() }, true);
         stateRef.current('failed');
     };
 
@@ -137,13 +160,11 @@ export function useWorkingCopy(
             report: (blockId, edit, place) => {
                 pending.current = { blockId, edit, place };
                 window.clearTimeout(timer.current);
-                remember(typingKey(agreement), {
-                    blockId,
-                    edit,
-                    place,
-                    base: base(),
-                    saved_at: new Date().toISOString(),
-                });
+                remember(
+                    typingKey(agreement),
+                    { blockId, edit, place, base: base(), saved_at: new Date().toISOString() },
+                    failing.current,
+                );
                 stateRef.current(failing.current ? 'failed' : 'pending');
                 timer.current = window.setTimeout(() => sendRef.current(), 1500);
             },

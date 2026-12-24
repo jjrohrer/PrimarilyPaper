@@ -19,7 +19,7 @@ import { CopyModal } from '../../../editor/CopyModal';
 import { OriginalNotice, type Original } from '../../../editor/OriginalNotice';
 import {
     KeeperProvider,
-    typingKey,
+    takeKeptTyping,
     useWorkingCopy,
     type KeptTyping,
     type TypingState,
@@ -148,6 +148,8 @@ function Edit({
     // (ai) "Publish…" leaves only once every edit has reached the server. The click itself commits a clause still
     // open in the editor (Esc keeps it open), so leaving at once loaded the versions page without that last change.
     const [leaving, setLeaving] = useState(false);
+    // (ai) Sections whose words a refused save would have changed: shown to copy, since the screen now shows the latest.
+    const [notSaved, setNotSaved] = useState<{ id: string; reference: string; text: string }[]>([]);
     const toPublish = async () => {
         setLeaving(true);
         document.dispatchEvent(new CustomEvent(COMMIT_OPEN));
@@ -224,10 +226,14 @@ function Edit({
                     // (ai) A refused save leaves the server's newest tree different from the one this tab sent
                     // (someone else saved first, or the tree was invalid), so compare trees, not version numbers.
                     if (saved.version_id === sentFrom || canonical(saved.blocks) !== expected) {
+                        // (ai) The newest words this tab has, which the latest version replaces on screen: keep them
+                        // to copy, so typing done here isn't simply lost (user test: a second tab saved first).
+                        const mine = pending.current?.blocks ?? blocks;
                         pending.current = null;
+                        setNotSaved(differingSections(mine, saved));
                         setState({
                             kind: 'refused',
-                            message: `Not saved: the agreement changed elsewhere. Showing the latest (${saved.version}).`,
+                            message: 'Not saved: the agreement changed elsewhere. Showing the latest version.',
                         });
                         rebuild(saved);
                     } else {
@@ -267,7 +273,10 @@ function Edit({
     // (ai) What became of typing kept from last time: put back as a draft (with an undo), or shown to copy when the
     // agreement changed since and putting it back could overwrite someone's work.
     const [recovered, setRecovered] = useState<
-        { kind: 'restored'; from: string; copy: WorkingCopy } | { kind: 'stale'; copy: WorkingCopy } | null
+        | { kind: 'restored'; from: string; copy: WorkingCopy }
+        | { kind: 'stale'; copy: WorkingCopy }
+        | { kind: 'elsewhere'; copy: WorkingCopy }
+        | null
     >(null);
     const recoveredOnce = useRef(false);
     // (ai) Changes this browser kept because the server never got them (the page was reloaded while offline): saved
@@ -314,9 +323,8 @@ function Edit({
         let typed: KeptTyping | null = null;
         try {
             draft = JSON.parse(window.localStorage.getItem(unsavedKey) ?? 'null');
-            typed = JSON.parse(window.localStorage.getItem(typingKey(editor.id)) ?? 'null');
+            typed = takeKeptTyping(editor.id);
             window.localStorage.removeItem(unsavedKey);
-            window.localStorage.removeItem(typingKey(editor.id));
         } catch {
             return;
         }
@@ -360,6 +368,15 @@ function Edit({
             (!copy.edit.has_heading || (block.heading ?? null) === copy.edit.heading);
         if (same) return keeper.done(true);
         if (copy.base_version_id !== editor.version_id) return setRecovered({ kind: 'stale', copy });
+        // (ai) Kept moments ago (this tab had no copy of its own): it may still be open in another tab or window, so
+        // ask before putting it back here rather than saving over that tab's typing.
+        if (Date.now() - new Date(copy.saved_at).getTime() < 120_000) return setRecovered({ kind: 'elsewhere', copy });
+        restoreFromServer(copy);
+        // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, []);
+
+    const restoreFromServer = (copy: WorkingCopy) => {
+        const block = findBlock(editor.blocks, copy.block_id);
         rebuildAfterSave.current = true;
         // (ai) Typing in a clause added just before the page closed: that clause was never saved, so it comes back as
         // a new clause after the last one.
@@ -374,8 +391,7 @@ function Edit({
               });
         save(recoveredTree, `Recovered unsaved typing in ${block ? copy.reference : 'a new clause'}`);
         setRecovered({ kind: 'restored', from: editor.version_id, copy });
-        // eslint-disable-next-line react-hooks/exhaustive-deps
-    }, []);
+    };
 
     const save = (blocks: Block[], summary: string) => {
         pending.current = { blocks, summaries: [...(pending.current?.summaries ?? []), summary] };
@@ -463,8 +479,10 @@ function Edit({
                         <Callout tone="success" title="Recovered your unsaved typing">
                             <div className="flex flex-wrap items-center justify-between gap-3">
                                 <span>
-                                    What you were typing in {recovered.copy.reference} at {at(recovered.copy)}, before
-                                    the page closed, is back and saved as a draft.
+                                    What you were typing in{' '}
+                                    {editor.sections.find((section) => section.id === recovered.copy.block_id)
+                                        ?.reference ?? recovered.copy.reference}{' '}
+                                    at {at(recovered.copy)}, before the page closed, is back and saved as a draft.
                                 </span>
                                 <span className="flex gap-2">
                                     <Button
@@ -487,6 +505,46 @@ function Edit({
                                         Dismiss
                                     </Button>
                                 </span>
+                            </div>
+                        </Callout>
+                    </div>
+                )}
+                {notSaved.length > 0 && (
+                    <div className="mb-4">
+                        <Callout tone="warning" title="Your latest changes weren’t saved">
+                            <p className="mb-2">
+                                The agreement was changed elsewhere (another tab or person) first, so the editor now
+                                shows that version. Your text is below; copy it back where you need it.
+                            </p>
+                            <div className="space-y-2">
+                                {notSaved.map((section) => (
+                                    <div key={section.id}>
+                                        <p className="text-sm font-medium">{section.reference}</p>
+                                        <CopyBox text={section.text} wrap name={section.reference} />
+                                    </div>
+                                ))}
+                            </div>
+                            <div className="mt-2 flex justify-end">
+                                <Button variant="secondary" onClick={() => setNotSaved([])}>
+                                    Dismiss
+                                </Button>
+                            </div>
+                        </Callout>
+                    </div>
+                )}
+                {recovered?.kind === 'elsewhere' && (
+                    <div className="mb-4">
+                        <Callout tone="warning" title={`Unsaved typing in ${recovered.copy.reference}`}>
+                            <p className="mb-2">
+                                Typed at {at(recovered.copy)} in another tab or window and not saved yet. If that tab is
+                                still open, finish there; otherwise put it back here.
+                            </p>
+                            <CopyBox text={recovered.copy.text} wrap name="Unsaved typing" />
+                            <div className="mt-2 flex justify-end gap-2">
+                                <Button variant="quiet" onClick={() => setRecovered(null)}>
+                                    Dismiss
+                                </Button>
+                                <Button onClick={() => restoreFromServer(recovered.copy)}>Put it back here</Button>
                             </div>
                         </Callout>
                     </div>
@@ -606,6 +664,33 @@ function Edit({
 }
 
 /** (ai) A block anywhere in the tree, by id. */
+/** (ai) The sections in `mine` whose words or heading differ from the server's latest tree, as copyable text. */
+function differingSections(mine: Block[], latest: EditorProps): { id: string; reference: string; text: string }[] {
+    const flat = (blocks: Block[]): Block[] => blocks.flatMap((block) => [block, ...flat(block.children)]);
+    const theirs = new Map(flat(latest.blocks).map((block) => [block.id, block]));
+    return flat(mine)
+        .filter((block) => {
+            const other = theirs.get(block.id);
+            return (
+                !other ||
+                JSON.stringify(other.content) !== JSON.stringify(block.content) ||
+                (other.heading ?? null) !== (block.heading ?? null)
+            );
+        })
+        .map((block) => ({
+            id: block.id,
+            reference:
+                latest.sections.find((section) => section.id === block.id)?.reference ??
+                (block.kind === 'title' ? 'The title' : 'A new section'),
+            text: editText({
+                content: block.content,
+                has_heading: block.heading !== undefined,
+                heading: block.heading ?? null,
+            }),
+        }))
+        .filter((section) => section.text.trim() !== '');
+}
+
 /**
  * (ai) The tree with kept typing put back: into its section, or, for a clause added just before the page closed (never
  * saved), as a new clause where it was typed: after the section it followed, else first under its parent, else after
