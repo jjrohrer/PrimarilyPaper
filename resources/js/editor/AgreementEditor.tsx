@@ -3,6 +3,7 @@ import { useEffect, useLayoutEffect, useMemo, useRef, useState, type Dispatch, t
 
 import { changedWords, ClauseEditor, diffWords, shortcut, type Move, type Span, type Start } from './ClauseEditor';
 import { holdKeys } from './keyBuffer';
+import { EditingHere } from './presence';
 import { KeeperProvider, useKeeper, type Place, type WorkingEdit } from './workingCopy';
 import {
     Badge,
@@ -747,6 +748,7 @@ function BlockRow({ block, ...props }: ListProps & { block: Block }) {
                         {persistence ? 'history' : `v${revisions.length}`}
                     </ToolButton>
                 )}
+                <EditingHere id={block.id} className="pointer-events-none absolute -top-2 right-2 z-10" />
                 <div className="min-w-0 flex-1">
                     {editing === block.id ? (
                         <ClauseEditor

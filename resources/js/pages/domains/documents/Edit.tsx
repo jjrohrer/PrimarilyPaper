@@ -13,9 +13,10 @@ import { CoverPage, withFields } from '../../../editor/CoverPage';
 import { StandardAgreement } from '../../../editor/StandardAgreement';
 import { TermIssues, type DefinedTerm, type TermIssue } from '../../../editor/TermIssues';
 import { ExplainerCarousel } from '../../../explainers/ExplainerCarousel';
-import { Button, Callout, CopyBox, Page } from '../../../ui';
+import { Button, Callout, CopyBox, jumpTo, Page, TextButton, WordDiff } from '../../../ui';
 import { COMMIT_OPEN } from '../../../editor/ClauseEditor';
 import { CopyModal } from '../../../editor/CopyModal';
+import { AlsoEditing, OthersProvider, usePresence, whoSaved, type Elsewhere } from '../../../editor/presence';
 import { OriginalNotice, type Original } from '../../../editor/OriginalNotice';
 import {
     KeeperProvider,
@@ -62,7 +63,8 @@ type SaveState =
 /**
  * (ai) The real block editor. Each change is saved straight away as the next draft: the whole tree, the version it
  * started from, and a one-line summary. Saves go one at a time; changes made while one is in flight are combined
- * into the next. If someone else saved first, the server refuses, and the editor reloads the latest version.
+ * into the next. If someone else saved first, the server combines the two when they touch different sections; when
+ * they changed the same one it refuses, and the editor shows the latest version with this tab's words to copy.
  */
 /**
  * (ai) A fresh editor for each agreement: moving from one agreement's editor to another's (starting a copy) must not
@@ -103,6 +105,14 @@ function Edit({
     const base = useRef(editor.version_id);
     // (ai) The tree of the version this tab last loaded or saved: what its own edits are measured against.
     const known = useRef<Block[]>(editor.blocks);
+    // (ai) The server has edits from elsewhere that this tab can't show yet (a section is open here). `known` then
+    // stays the tree this tab's text comes from, and goes with each save so the server can combine the two.
+    const behind = useRef(false);
+    const [openSection, setOpenSection] = useState<string | null>(null);
+    const openRef = useRef<string | null>(null);
+    // (ai) Edits from elsewhere waiting to be shown, and ones just shown.
+    const [waiting, setWaiting] = useState<Elsewhere | null>(null);
+    const [news, setNews] = useState<Elsewhere | null>(null);
     const pending = useRef<{ blocks: Block[]; summaries: string[] } | null>(null);
     const inFlight = useRef(false);
     // (ai) A draft save that didn't reach the server (offline, or a server error) is kept, retried, and copied to this
@@ -128,7 +138,12 @@ function Edit({
     );
 
     useEffect(() => {
-        if (!inFlight.current) base.current = editor.version_id;
+        // (ai) Only for the text this tab holds (it was published, say). A version with someone else's edits becomes
+        // the starting point when it's shown (`rebuild`), or the next save would undo them.
+        if (!inFlight.current && !behind.current && canonical(editor.blocks) === canonical(known.current)) {
+            base.current = editor.version_id;
+        }
+        // eslint-disable-next-line react-hooks/exhaustive-deps
     }, [editor.version_id]);
     // (ai) Published from elsewhere (marking an import checked): the status line follows, not "Unpublished changes".
     useEffect(() => {
@@ -140,7 +155,17 @@ function Edit({
 
     // (ai) Starts the editor again from a tree the server saved (after a refused save, or a rename it made itself).
     const rebuild = (saved: EditorProps) => {
+        const focused = document.activeElement?.id;
         known.current = saved.blocks;
+        base.current = saved.version_id;
+        behind.current = false;
+        setWaiting(null);
+        // (ai) Keyboard users keep their place: the same control in the rebuilt editor.
+        if (focused) {
+            window.setTimeout(() => {
+                if (document.activeElement === document.body) document.getElementById(focused)?.focus();
+            }, 50);
+        }
         body.current = saved.blocks.filter((block) => block.kind !== 'field');
         fieldsRef.current = saved.blocks.filter((block) => block.kind === 'field');
         setFields(fieldsRef.current);
@@ -198,6 +223,7 @@ function Edit({
             {
                 base_version_id: sentFrom,
                 blocks: sent,
+                ...(behind.current ? { ancestor: JSON.stringify(known.current) } : {}),
                 summary:
                     summaries.length === 1
                         ? summaries[0]
@@ -226,6 +252,20 @@ function Edit({
                         // (ai) Nothing to clear.
                     }
                     const saved = page.props.editor as EditorProps;
+                    const combined = page.flash?.combined as { elsewhere: Elsewhere | null } | undefined;
+                    if (combined) {
+                        // (ai) Saved together with edits from elsewhere: show them now, or once nothing is open here.
+                        known.current = blocks;
+                        base.current = saved.version_id;
+                        behind.current = true;
+                        setState({ kind: 'saved', version: saved.version });
+                        const theirs = combined.elsewhere ?? waitingRef.current;
+                        if (quiet()) {
+                            rebuild(saved);
+                            tell(theirs);
+                        } else if (theirs) setWaiting(theirs);
+                        return;
+                    }
                     // (ai) A refused save leaves the server's newest tree different from the one this tab sent
                     // (someone else saved first, or the tree was invalid), so compare trees, not version numbers.
                     if (saved.version_id === sentFrom || canonical(saved.blocks) !== expected) {
@@ -241,6 +281,7 @@ function Edit({
                         rebuild(saved);
                     } else {
                         known.current = saved.blocks;
+                        behind.current = false;
                         setState({ kind: 'saved', version: saved.version });
                         // (ai) A recovered edit was saved behind the editors' backs: show it in them.
                         if (rebuildAfterSave.current) {
@@ -272,7 +313,98 @@ function Edit({
         };
     }, []);
 
-    const keeper = useWorkingCopy(editor.id, () => base.current, setTyping);
+    // (ai) Nothing here that showing a newer version would interrupt or lose.
+    const quiet = () =>
+        openRef.current === null &&
+        !pending.current &&
+        !failing.current &&
+        !document.querySelector('dialog[open]') &&
+        !document.activeElement?.closest('input, textarea, select, [contenteditable="true"]');
+    const waitingRef = useRef(waiting);
+    waitingRef.current = waiting;
+    // (ai) Says what just changed on screen; edits that arrive before it's dismissed add to the same note.
+    const tell = (elsewhere: Elsewhere | null) => {
+        if (!elsewhere || elsewhere.changes.length === 0) return;
+        // (ai) Their undo goes back to a whole earlier version, which would now undo the other edits too.
+        setRecovered(null);
+        setRenamedFrom(null);
+        setNews((before) => ({
+            ...elsewhere,
+            names: [...new Set([...(before?.names ?? []), ...elsewhere.names])],
+            you: elsewhere.you || (before?.you ?? false),
+            changes: [
+                ...(before?.changes ?? []).filter(
+                    (old) => !elsewhere.changes.some((each) => each.section_id === old.section_id),
+                ),
+                ...elsewhere.changes,
+            ],
+        }));
+    };
+    const visiting = useRef(false);
+    useEffect(() => {
+        const started = router.on('start', () => void (visiting.current = true));
+        const finished = router.on('finish', () => void (visiting.current = false));
+        return () => {
+            started();
+            finished();
+        };
+    }, []);
+    const idle = () => !inFlight.current && !visiting.current;
+    // (ai) Shows the newest version, unless someone starts typing here before it arrives.
+    const catchUp = () => {
+        if (!idle() || !quiet()) return;
+        router.reload({
+            only: ['editor', 'source'],
+            onSuccess: (page) => {
+                if (inFlight.current || !quiet()) return;
+                const saved = page.props.editor as EditorProps;
+                const theirs = waitingRef.current;
+                if (canonical(saved.blocks) === canonical(known.current) && !behind.current) {
+                    base.current = saved.version_id;
+                    setWaiting(null);
+                    return;
+                }
+                rebuild(saved);
+                tell(theirs);
+                setState({ kind: 'opened', version: saved.version, published: saved.published });
+            },
+        });
+    };
+    const heard = (elsewhere: Elsewhere | null) => {
+        if (elsewhere) {
+            // (ai) The same text under a newer version (it was published): what's typed here carries on from that one.
+            if (elsewhere.same) base.current = elsewhere.version_id;
+            else {
+                waitingRef.current = elsewhere;
+                setWaiting(elsewhere);
+            }
+        }
+        if (elsewhere || behind.current) catchUp();
+    };
+    const people = usePresence({
+        agreement: editor.id,
+        section: openSection || null,
+        base: () => base.current,
+        idle,
+        onHeard: heard,
+    });
+    const sectionName = (id: string) => editor.sections.find((section) => section.id === id)?.reference ?? null;
+
+    const catchUpRef = useRef(catchUp);
+    catchUpRef.current = catchUp;
+    const keeper = useWorkingCopy(
+        editor.id,
+        () => base.current,
+        setTyping,
+        (blockId) => {
+            openRef.current = blockId;
+            setOpenSection(blockId);
+            // (ai) Closed without a change: show what was waiting. With one, the save's answer does.
+            if (blockId === null) {
+                window.setTimeout(() => (waitingRef.current || behind.current) && catchUpRef.current(), 50);
+            }
+        },
+    );
     const rebuildAfterSave = useRef(false);
     // (ai) What became of typing kept from last time: put back as a draft (with an undo), or shown to copy when the
     // agreement changed since and putting it back could overwrite someone's work.
@@ -444,245 +576,309 @@ function Edit({
         },
     };
 
+    // (ai) Someone saved the very section that's open here: the one case that can't be combined.
+    const clash = openSection
+        ? (waiting?.changes.find((change) => change.section_id === openSection && change.kind !== 'moved') ?? null)
+        : null;
     const at = (copy: WorkingCopy) => new Date(copy.saved_at).toLocaleTimeString([], { timeStyle: 'short' });
 
     return (
-        <KeeperProvider value={keeper}>
-            <Page
-                eyebrow={
-                    signed_version
-                        ? `Editing · ${signed_version} is signed`
-                        : editor.published
-                          ? `Editing · published ${editor.published}`
-                          : 'Editing · not yet published'
-                }
-                title={editor.title}
-                aside={
-                    <div className="flex flex-col items-end gap-2">
-                        <div className="flex flex-wrap items-center justify-end gap-2">
-                            <ViewToggle view={view} setView={setView} />
-                            <Button onClick={() => void toPublish()} disabled={leaving}>
-                                {leaving ? 'Saving…' : editor.published ? 'Publish changes…' : 'Publish…'}
-                            </Button>
+        <OthersProvider value={people}>
+            <KeeperProvider value={keeper}>
+                <Page
+                    eyebrow={
+                        signed_version
+                            ? `Editing · ${signed_version} is signed`
+                            : editor.published
+                              ? `Editing · published ${editor.published}`
+                              : 'Editing · not yet published'
+                    }
+                    title={editor.title}
+                    aside={
+                        <div className="flex flex-col items-end gap-2">
+                            <div className="flex flex-wrap items-center justify-end gap-2">
+                                <ViewToggle view={view} setView={setView} />
+                                <Button onClick={() => void toPublish()} disabled={leaving}>
+                                    {leaving ? 'Saving…' : editor.published ? 'Publish changes…' : 'Publish…'}
+                                </Button>
+                            </div>
+                            <SaveStatus state={state} offline={offline || typing === 'failed'} typing={typing} />
+                            <AlsoEditing people={people} reference={sectionName} />
+                            {waiting && !clash && (
+                                <p role="status" className="max-w-xs text-right text-xs text-ink-2">
+                                    {whoSaved(waiting)} changed{' '}
+                                    {changedSections(waiting)
+                                        .map((each) => each.name)
+                                        .slice(0, 3)
+                                        .join(', ')}
+                                    . Shown when you close this section.
+                                </p>
+                            )}
                         </div>
-                        <SaveStatus state={state} offline={offline || typing === 'failed'} typing={typing} />
-                    </div>
-                }
-            >
-                {renamedFrom && (
-                    <div className="mb-4">
-                        <Callout tone="success" title="Renamed everywhere">
-                            <div className="flex flex-wrap items-center justify-between gap-3">
-                                <span>The definition and every use were renamed, as one draft. ⌘Z also undoes it.</span>
-                                <span className="flex gap-2">
-                                    <Button variant="secondary" onClick={undoRename}>
-                                        Undo rename
-                                    </Button>
-                                    <Button variant="quiet" onClick={() => setRenamedFrom(null)}>
+                    }
+                >
+                    {clash && (
+                        <div className="fixed inset-x-4 bottom-4 z-40 mx-auto max-w-xl shadow-pop">
+                            <Callout tone="warning" title={`${whoSaved(waiting!)} changed the section you have open`}>
+                                <WordDiff words={clash.words} />
+                                <p>
+                                    Edits to the same section aren’t combined. If you change it too, their version stays
+                                    and your text is kept here to copy.
+                                </p>
+                            </Callout>
+                        </div>
+                    )}
+                    {news && (
+                        <div className="mb-4">
+                            <Callout tone="info" title={`${whoSaved(news)} made changes, now shown here`}>
+                                <div className="flex flex-wrap items-center justify-between gap-3">
+                                    <span className="flex flex-wrap gap-x-3 gap-y-1">
+                                        {changedSections(news).map((each) =>
+                                            each.removed ? (
+                                                <span key={each.id}>{each.name} (removed)</span>
+                                            ) : (
+                                                <TextButton key={each.id} onClick={() => jumpTo(each.id)}>
+                                                    {each.name}
+                                                </TextButton>
+                                            ),
+                                        )}
+                                    </span>
+                                    <Button variant="quiet" onClick={() => setNews(null)}>
                                         Dismiss
                                     </Button>
-                                </span>
-                            </div>
-                        </Callout>
-                    </div>
-                )}
-                {restoredLocal && (
-                    <p className="mb-4 rounded-md bg-warning-soft px-4 py-3 text-sm text-warning-ink ring-1 ring-warning-line">
-                        Changes you made while offline couldn’t be saved: the agreement changed since.
-                    </p>
-                )}
-                {recovered?.kind === 'restored' && (
-                    <div className="mb-4">
-                        <Callout tone="success" title="Recovered your unsaved typing">
-                            <div className="flex flex-wrap items-center justify-between gap-3">
-                                <span>
-                                    What you were typing in{' '}
-                                    {recovered.copy.reference.includes(' more')
-                                        ? recovered.copy.reference
-                                        : (editor.sections.find((section) => section.id === recovered.copy.block_id)
-                                              ?.reference ?? recovered.copy.reference)}{' '}
-                                    at {at(recovered.copy)}, before the page closed, is back and saved as a draft.
-                                </span>
-                                <span className="flex gap-2">
-                                    <Button
-                                        variant="secondary"
-                                        onClick={() => {
-                                            router.post(
-                                                `/agreements/${editor.id}/restores`,
-                                                { base_version_id: base.current, from_version_id: recovered.from },
-                                                {
-                                                    preserveScroll: true,
-                                                    onSuccess: (page) => rebuild(page.props.editor as EditorProps),
-                                                },
-                                            );
-                                            setRecovered(null);
-                                        }}
-                                    >
-                                        Undo
+                                </div>
+                            </Callout>
+                        </div>
+                    )}
+                    {renamedFrom && (
+                        <div className="mb-4">
+                            <Callout tone="success" title="Renamed everywhere">
+                                <div className="flex flex-wrap items-center justify-between gap-3">
+                                    <span>
+                                        The definition and every use were renamed, as one draft. ⌘Z also undoes it.
+                                    </span>
+                                    <span className="flex gap-2">
+                                        <Button variant="secondary" onClick={undoRename}>
+                                            Undo rename
+                                        </Button>
+                                        <Button variant="quiet" onClick={() => setRenamedFrom(null)}>
+                                            Dismiss
+                                        </Button>
+                                    </span>
+                                </div>
+                            </Callout>
+                        </div>
+                    )}
+                    {restoredLocal && (
+                        <p className="mb-4 rounded-md bg-warning-soft px-4 py-3 text-sm text-warning-ink ring-1 ring-warning-line">
+                            Changes you made while offline couldn’t be saved: the agreement changed since.
+                        </p>
+                    )}
+                    {recovered?.kind === 'restored' && (
+                        <div className="mb-4">
+                            <Callout tone="success" title="Recovered your unsaved typing">
+                                <div className="flex flex-wrap items-center justify-between gap-3">
+                                    <span>
+                                        What you were typing in{' '}
+                                        {recovered.copy.reference.includes(' more')
+                                            ? recovered.copy.reference
+                                            : (editor.sections.find((section) => section.id === recovered.copy.block_id)
+                                                  ?.reference ?? recovered.copy.reference)}{' '}
+                                        at {at(recovered.copy)}, before the page closed, is back and saved as a draft.
+                                    </span>
+                                    <span className="flex gap-2">
+                                        <Button
+                                            variant="secondary"
+                                            onClick={() => {
+                                                router.post(
+                                                    `/agreements/${editor.id}/restores`,
+                                                    { base_version_id: base.current, from_version_id: recovered.from },
+                                                    {
+                                                        preserveScroll: true,
+                                                        onSuccess: (page) => rebuild(page.props.editor as EditorProps),
+                                                    },
+                                                );
+                                                setRecovered(null);
+                                            }}
+                                        >
+                                            Undo
+                                        </Button>
+                                        <Button variant="quiet" onClick={() => setRecovered(null)}>
+                                            Dismiss
+                                        </Button>
+                                    </span>
+                                </div>
+                            </Callout>
+                        </div>
+                    )}
+                    {notSaved.length > 0 && (
+                        <div className="mb-4">
+                            <Callout tone="warning" title="Your latest changes weren’t saved">
+                                <p className="mb-2">
+                                    The same section was changed elsewhere (another tab or person) first, so the editor
+                                    now shows that version. Your text is below; copy it back where you need it.
+                                </p>
+                                <div className="space-y-2">
+                                    {notSaved.map((section) => (
+                                        <div key={section.id}>
+                                            <p className="text-sm font-medium">{section.reference}</p>
+                                            <CopyBox text={section.text} wrap name={section.reference} />
+                                        </div>
+                                    ))}
+                                </div>
+                                <div className="mt-2 flex justify-end">
+                                    <Button variant="secondary" onClick={() => setNotSaved([])}>
+                                        Dismiss
                                     </Button>
+                                </div>
+                            </Callout>
+                        </div>
+                    )}
+                    {recovered?.kind === 'elsewhere' && (
+                        <div className="mb-4">
+                            <Callout tone="warning" title={`Unsaved typing in ${recovered.copy.reference}`}>
+                                <p className="mb-2">
+                                    Typed at {at(recovered.copy)} in another tab or window and not saved yet. If that
+                                    tab is still open, finish there; otherwise put it back here.
+                                </p>
+                                <CopyBox text={recovered.copy.text} wrap name="Unsaved typing" />
+                                <div className="mt-2 flex justify-end gap-2">
                                     <Button variant="quiet" onClick={() => setRecovered(null)}>
                                         Dismiss
                                     </Button>
-                                </span>
-                            </div>
-                        </Callout>
-                    </div>
-                )}
-                {notSaved.length > 0 && (
-                    <div className="mb-4">
-                        <Callout tone="warning" title="Your latest changes weren’t saved">
-                            <p className="mb-2">
-                                The agreement was changed elsewhere (another tab or person) first, so the editor now
-                                shows that version. Your text is below; copy it back where you need it.
-                            </p>
-                            <div className="space-y-2">
-                                {notSaved.map((section) => (
-                                    <div key={section.id}>
-                                        <p className="text-sm font-medium">{section.reference}</p>
-                                        <CopyBox text={section.text} wrap name={section.reference} />
-                                    </div>
-                                ))}
-                            </div>
-                            <div className="mt-2 flex justify-end">
-                                <Button variant="secondary" onClick={() => setNotSaved([])}>
-                                    Dismiss
-                                </Button>
-                            </div>
-                        </Callout>
-                    </div>
-                )}
-                {recovered?.kind === 'elsewhere' && (
-                    <div className="mb-4">
-                        <Callout tone="warning" title={`Unsaved typing in ${recovered.copy.reference}`}>
-                            <p className="mb-2">
-                                Typed at {at(recovered.copy)} in another tab or window and not saved yet. If that tab is
-                                still open, finish there; otherwise put it back here.
-                            </p>
-                            <CopyBox text={recovered.copy.text} wrap name="Unsaved typing" />
-                            <div className="mt-2 flex justify-end gap-2">
-                                <Button variant="quiet" onClick={() => setRecovered(null)}>
-                                    Dismiss
-                                </Button>
-                                <Button onClick={() => restoreFromServer(recovered.copy)}>Put it back here</Button>
-                            </div>
-                        </Callout>
-                    </div>
-                )}
-                {recovered?.kind === 'stale' && (
-                    <div className="mb-4">
-                        <Callout tone="warning" title="Unsaved typing from last time">
-                            <p className="mb-2">
-                                You were typing in {recovered.copy.reference} at {at(recovered.copy)} and it wasn&apos;t
-                                saved. The agreement has changed since, so it wasn&apos;t put back. Copy it if you still
-                                need it:
-                            </p>
-                            <CopyBox text={recovered.copy.text} wrap name="Unsaved typing" />
-                            <div className="mt-2 flex justify-end">
-                                <Button
-                                    variant="secondary"
-                                    onClick={() => {
-                                        keeper.done(true);
-                                        setRecovered(null);
-                                    }}
-                                >
-                                    Discard it
-                                </Button>
-                            </div>
-                        </Callout>
-                    </div>
-                )}
-                {signed_version && (
-                    <p className="mb-4 rounded-md bg-warning-soft px-4 py-3 text-sm text-warning-ink ring-1 ring-warning-line">
-                        <span className="font-semibold">Version {signed_version} is signed.</span> Edits create a new
-                        draft. Version {signed_version} remains in effect until a new version is signed.
-                    </p>
-                )}
-                {original && (
-                    <OriginalNotice agreement={editor.id} original={original} onCopy={() => setCopying(true)} />
-                )}
-                {source && (
-                    <p className="mb-4 flex flex-wrap items-center gap-x-3 gap-y-1 text-sm text-ink-2">
-                        <span>
-                            Started from “{source.source_title}” version {source.source_version} ·{' '}
-                            {source.changes.length === 0
-                                ? 'no changes yet'
-                                : `${source.changes.length} ${source.changes.length === 1 ? 'section' : 'sections'} changed`}
-                        </span>
-                        <Link href={`/agreements/${editor.id}/comparison`} className="font-medium underline">
-                            Compare with the previous agreement
-                        </Link>
-                    </p>
-                )}
-                <CopyModal
-                    agreement={{ id: editor.id, title: editor.title }}
-                    open={copying}
-                    onClose={() => setCopying(false)}
-                />
-                {editor.standard ? (
-                    <>
-                        {view === 'editor' && <ExplainerCarousel />}
-                        <StandardAgreement
-                            key={generation}
-                            standard={editor.standard}
-                            fields={fields}
-                            changes={changes}
-                            sections={editor.sections}
-                            printout={view === 'printout'}
-                            publishedChanges={editor.published_changes}
-                            onFields={changeFields}
-                            onChanges={changeChanges}
-                        />
-                    </>
-                ) : (
-                    <>
-                        {fields.length > 0 && (
-                            <CoverPage
-                                key={generation}
-                                fields={fields}
-                                locked={view === 'printout'}
-                                onChange={changeFields}
-                            />
-                        )}
-                        <AgreementEditor
-                            key={generation}
-                            blocks={body.current}
-                            view={view}
-                            persistence={persistence}
-                            compiled={compiled}
-                        />
-                    </>
-                )}
-                {view === 'editor' && (
-                    <TermIssues
-                        issues={editor.term_issues}
-                        onStandard={editor.standard !== null}
-                        terms={editor.defined_terms}
-                        renaming={
-                            editor.standard
-                                ? undefined
-                                : {
-                                      agreement: editor.id,
-                                      base: editor.version_id,
-                                      ready: state.kind !== 'saving',
-                                      onRenamed: (page) => {
-                                          const saved = page.props.editor as EditorProps;
-                                          // (ai) The version the rename started from (the form sent it), not
-                                          // base.current, which the new page props may already have moved on.
-                                          setRenamedFrom(editor.version_id);
-                                          base.current = saved.version_id;
-                                          rebuild(saved);
-                                          setState({ kind: 'saved', version: saved.version });
-                                      },
-                                  }
-                        }
+                                    <Button onClick={() => restoreFromServer(recovered.copy)}>Put it back here</Button>
+                                </div>
+                            </Callout>
+                        </div>
+                    )}
+                    {recovered?.kind === 'stale' && (
+                        <div className="mb-4">
+                            <Callout tone="warning" title="Unsaved typing from last time">
+                                <p className="mb-2">
+                                    You were typing in {recovered.copy.reference} at {at(recovered.copy)} and it
+                                    wasn&apos;t saved. The agreement has changed since, so it wasn&apos;t put back. Copy
+                                    it if you still need it:
+                                </p>
+                                <CopyBox text={recovered.copy.text} wrap name="Unsaved typing" />
+                                <div className="mt-2 flex justify-end">
+                                    <Button
+                                        variant="secondary"
+                                        onClick={() => {
+                                            keeper.done(true);
+                                            setRecovered(null);
+                                        }}
+                                    >
+                                        Discard it
+                                    </Button>
+                                </div>
+                            </Callout>
+                        </div>
+                    )}
+                    {signed_version && (
+                        <p className="mb-4 rounded-md bg-warning-soft px-4 py-3 text-sm text-warning-ink ring-1 ring-warning-line">
+                            <span className="font-semibold">Version {signed_version} is signed.</span> Edits create a
+                            new draft. Version {signed_version} remains in effect until a new version is signed.
+                        </p>
+                    )}
+                    {original && (
+                        <OriginalNotice agreement={editor.id} original={original} onCopy={() => setCopying(true)} />
+                    )}
+                    {source && (
+                        <p className="mb-4 flex flex-wrap items-center gap-x-3 gap-y-1 text-sm text-ink-2">
+                            <span>
+                                Started from “{source.source_title}” version {source.source_version} ·{' '}
+                                {source.changes.length === 0
+                                    ? 'no changes yet'
+                                    : `${source.changes.length} ${source.changes.length === 1 ? 'section' : 'sections'} changed`}
+                            </span>
+                            <Link href={`/agreements/${editor.id}/comparison`} className="font-medium underline">
+                                Compare with the previous agreement
+                            </Link>
+                        </p>
+                    )}
+                    <CopyModal
+                        agreement={{ id: editor.id, title: editor.title }}
+                        open={copying}
+                        onClose={() => setCopying(false)}
                     />
-                )}
-            </Page>
-        </KeeperProvider>
+                    {editor.standard ? (
+                        <>
+                            {view === 'editor' && <ExplainerCarousel />}
+                            <StandardAgreement
+                                key={generation}
+                                standard={editor.standard}
+                                fields={fields}
+                                changes={changes}
+                                sections={editor.sections}
+                                printout={view === 'printout'}
+                                publishedChanges={editor.published_changes}
+                                onFields={changeFields}
+                                onChanges={changeChanges}
+                            />
+                        </>
+                    ) : (
+                        <>
+                            {fields.length > 0 && (
+                                <CoverPage
+                                    key={generation}
+                                    fields={fields}
+                                    locked={view === 'printout'}
+                                    onChange={changeFields}
+                                />
+                            )}
+                            <AgreementEditor
+                                key={generation}
+                                blocks={body.current}
+                                view={view}
+                                persistence={persistence}
+                                compiled={compiled}
+                            />
+                        </>
+                    )}
+                    {view === 'editor' && (
+                        <TermIssues
+                            issues={editor.term_issues}
+                            onStandard={editor.standard !== null}
+                            terms={editor.defined_terms}
+                            renaming={
+                                editor.standard
+                                    ? undefined
+                                    : {
+                                          agreement: editor.id,
+                                          base: editor.version_id,
+                                          ready: state.kind !== 'saving',
+                                          onRenamed: (page) => {
+                                              const saved = page.props.editor as EditorProps;
+                                              // (ai) The version the rename started from (the form sent it), not
+                                              // base.current, which the new page props may already have moved on.
+                                              setRenamedFrom(editor.version_id);
+                                              base.current = saved.version_id;
+                                              rebuild(saved);
+                                              setState({ kind: 'saved', version: saved.version });
+                                          },
+                                      }
+                            }
+                        />
+                    )}
+                </Page>
+            </KeeperProvider>
+        </OthersProvider>
     );
 }
 
-/** (ai) A block anywhere in the tree, by id. */
+/** (ai) The sections someone changed, each once, by the name a reader finds it under. */
+function changedSections(elsewhere: Elsewhere): { id: string; name: string; removed: boolean }[] {
+    const seen = new Map<string, { id: string; name: string; removed: boolean }>();
+    for (const change of elsewhere.changes) {
+        seen.set(change.section_id, {
+            id: change.section_id,
+            name: change.after ?? change.before ?? 'An unnumbered section',
+            removed: change.kind === 'removed',
+        });
+    }
+    return [...seen.values()];
+}
+
 /**
  * (ai) The sections this tab changed (its tree `mine` against `before`, the version it last loaded or saved), as
  * copyable text, numbered as in the latest version. Measured against this tab's own starting point, not the latest

@@ -1,9 +1,12 @@
 use laravel::db::{self, Json};
 use laravel::model::create;
+use laravel::prelude::ToSpan;
 use laravel::str::Uuid;
+use laravel::time::Dates;
 
 use super::blocks::{self, Block};
-use super::models::{Document, WorkingCopy};
+use super::merge;
+use super::models::{Document, EditorPresence, WorkingCopy};
 use super::{
     AuthorshipDto, DocumentKind, DocumentViewDto, EditRefusal, PublicationDto, TermRenameRefusal, status, terms,
     versionable,
@@ -93,8 +96,9 @@ pub async fn revise_with(
     Ok(Some(status::view(document, version)?))
 }
 
-/// (ai) Saves a person's edit from the editor as the next draft: the whole block tree as they now see it. Refused
-/// when someone saved since the version they started from, or when the tree is not a valid agreement.
+/// (ai) Saves a person's edit from the editor as the next draft: the whole block tree as they now see it. When someone
+/// saved since the version they started from, edits to different sections are combined (see `merge`). Refused when both
+/// changed the same thing, or when the tree is not a valid agreement.
 pub async fn save_edit(
     team_id: Uuid,
     id: Uuid,
@@ -103,14 +107,45 @@ pub async fn save_edit(
     blocks: Vec<Block>,
     summary: &str,
 ) -> laravel::Result<Option<Result<DocumentViewDto, EditRefusal>>> {
+    let saved = save_edit_from(team_id, id, author, base_version_id, None, blocks, summary).await?;
+
+    Ok(saved.map(|outcome| outcome.map(|(view, _)| view)))
+}
+
+/// (ai) Like `save_edit`, also saying whether someone else's edits were combined in. `ancestor` is the tree this edit
+/// started from when that isn't `base_version_id` itself: a tab still showing its own text after an earlier combined
+/// save.
+pub async fn save_edit_from(
+    team_id: Uuid,
+    id: Uuid,
+    author: &User,
+    base_version_id: Uuid,
+    ancestor: Option<Vec<Block>>,
+    blocks: Vec<Block>,
+    summary: &str,
+) -> laravel::Result<Option<Result<(DocumentViewDto, bool), EditRefusal>>> {
     let Some(current) = status::current_in_team(team_id, id).await? else {
         return Ok(None);
     };
-    if current.version_id != base_version_id {
-        return Ok(Some(Err(EditRefusal::Stale(current.version))));
-    }
     if let Err(problems) = blocks::compile(&blocks) {
         return Ok(Some(Err(EditRefusal::Invalid(problems.to_string()))));
+    }
+    let mut combined = false;
+    let mut blocks = blocks;
+    if ancestor.is_some() || current.version_id != base_version_id {
+        let ancestor = match ancestor {
+            Some(ancestor) => Some(ancestor),
+            None => match status::version_of(id, base_version_id).await? {
+                Some(version) => status::blocks_at(version.id).await?,
+                None => None,
+            },
+        };
+        let theirs = status::blocks_at(current.version_id).await?.unwrap_or_default();
+        let Some(merged) = ancestor.and_then(|ancestor| merge::merge(&ancestor, &blocks, &theirs)) else {
+            return Ok(Some(Err(EditRefusal::Stale(current.version))));
+        };
+        combined = merged != blocks;
+        blocks = merged;
     }
     if let Some(document) = Document::query().filter(Document::id.eq(id)).first().await?
         && let Some(refusal) = locked(&document, &blocks)
@@ -126,7 +161,7 @@ pub async fn save_edit(
         AuthorshipDto::person(author.id, summary),
     )
     .await?
-    .map(Ok))
+    .map(|view| Ok((view, combined))))
 }
 
 /// (ai) Makes an earlier version of the document the newest draft again (roll back to version X). Nothing is lost:
@@ -410,6 +445,55 @@ pub async fn clear_working_copy(id: Uuid, user: &User) -> laravel::Result<()> {
     WorkingCopy::query()
         .filter(WorkingCopy::document_id.eq(id))
         .filter(WorkingCopy::user_id.eq(user.id))
+        .delete()
+        .await?;
+    Ok(())
+}
+
+/// (ai) Notes that this editor tab is open on the document, and on which section. False when it isn't the team's.
+pub async fn keep_presence(
+    team_id: Uuid,
+    id: Uuid,
+    user: &User,
+    tab: Uuid,
+    block_id: Option<String>,
+) -> laravel::Result<bool> {
+    if status::team_of_document(id).await? != Some(team_id) {
+        return Ok(false);
+    }
+    // (ai) Tabs that closed without saying so are cleared as others report in...
+    EditorPresence::query()
+        .filter(EditorPresence::document_id.eq(id))
+        .filter(EditorPresence::updated_at.lt(laravel::now().minus(status::PRESENT_SECONDS.seconds())))
+        .delete()
+        .await?;
+    let mine = || {
+        EditorPresence::query()
+            .filter(EditorPresence::document_id.eq(id))
+            .filter(EditorPresence::user_id.eq(user.id))
+            .filter(EditorPresence::tab.eq(tab))
+    };
+    if mine().first().await?.is_some() {
+        mine().update().block_id(block_id).updated_at(laravel::now()).await?;
+    } else {
+        create!(EditorPresence {
+            document_id: id,
+            user_id: user.id,
+            tab,
+            block_id,
+        })
+        .await?;
+    }
+
+    Ok(true)
+}
+
+/// (ai) This editor tab closed, or was put in the background.
+pub async fn clear_presence(id: Uuid, user: &User, tab: Uuid) -> laravel::Result<()> {
+    EditorPresence::query()
+        .filter(EditorPresence::document_id.eq(id))
+        .filter(EditorPresence::user_id.eq(user.id))
+        .filter(EditorPresence::tab.eq(tab))
         .delete()
         .await?;
     Ok(())

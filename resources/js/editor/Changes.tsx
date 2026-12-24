@@ -16,6 +16,7 @@ import {
 import type { Section } from '../ui';
 import type { Block } from './AgreementEditor';
 import { ClauseEditor, editableText, fromText, type PickableSection, type Span } from './ClauseEditor';
+import { EditingHere } from './presence';
 import { holdKeys } from './keyBuffer';
 
 export type Effect = 'replaces' | 'adds_to' | 'removes';
@@ -343,7 +344,8 @@ function ChangeText({
 
     if (editing) {
         return (
-            <div className="mt-2 mb-8 rounded-md px-3 py-2 ring-1 ring-line">
+            <div className="relative mt-2 mb-8 rounded-md px-3 py-2 ring-1 ring-line">
+                <EditingHere id={id} className="pointer-events-none absolute -top-2 right-2 z-10" />
                 <ClauseEditor
                     blockId={id}
                     spans={content}
@@ -367,7 +369,8 @@ function ChangeText({
     return (
         // (ai) The text reads like a clause, so it's a box you click into; the references inside stay links of their
         // own. Keyboard and screen-reader users get a real "Edit" button beside it instead (A11Y-17).
-        <div className="group mt-2 flex items-start gap-2 rounded-md px-3 py-2 leading-relaxed ring-1 ring-line-soft hover:ring-line-strong">
+        <div className="group relative mt-2 flex items-start gap-2 rounded-md px-3 py-2 leading-relaxed ring-1 ring-line-soft hover:ring-line-strong">
+            <EditingHere id={id} className="pointer-events-none absolute -top-2 right-2 z-10" />
             <div
                 className="min-w-0 flex-1 cursor-text"
                 onClick={() => {

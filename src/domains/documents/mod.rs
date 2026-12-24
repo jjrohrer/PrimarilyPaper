@@ -10,9 +10,11 @@ pub mod diff;
 pub mod draft_pages;
 pub mod editor_pages;
 pub mod edits;
+pub mod merge;
 mod models;
 pub mod ops;
 pub mod pages;
+pub mod presence_pages;
 pub mod publication_pages;
 pub mod restore_pages;
 pub mod status;
@@ -289,4 +291,39 @@ pub struct WorkingCopyDto {
     /// (ai) The typing as plain text, to copy when it can't be put back (the agreement changed since).
     pub text: String,
     pub saved_at: laravel::time::Timestamp,
+}
+
+/// (ai) Another open editor on the same agreement: a teammate's, or this person's own second tab.
+#[derive(Clone, Debug, PartialEq, Serialize)]
+pub struct EditingDto {
+    pub tab: Uuid,
+    pub name: String,
+    pub you: bool,
+    /// (ai) The section they have open, if any.
+    pub block_id: Option<String>,
+}
+
+/// (ai) What was saved since the version an editor tab holds, and by whom.
+#[derive(Clone, Debug, PartialEq, Serialize)]
+pub struct ElsewhereDto {
+    pub version_id: Uuid,
+    /// (ai) Everyone else who saved, oldest first.
+    pub names: Vec<String>,
+    /// (ai) This person saved too, from another tab.
+    pub you: bool,
+    /// (ai) The text is as it was (it was only published, or a change was undone).
+    pub same: bool,
+    pub changes: Vec<NetChangeDto>,
+}
+
+#[derive(Clone, Debug, PartialEq, Serialize)]
+pub struct PresenceDto {
+    pub people: Vec<EditingDto>,
+    pub elsewhere: Option<ElsewhereDto>,
+}
+
+/// (ai) A save that had other edits combined in; `elsewhere` when they weren't already reported.
+#[derive(Clone, Debug, PartialEq, Serialize)]
+pub struct CombinedDto {
+    pub elsewhere: Option<ElsewhereDto>,
 }

@@ -35,3 +35,15 @@ pub(super) struct WorkingCopy {
     pub created_at: Timestamp,
     pub updated_at: Timestamp,
 }
+
+/// (ai) One editor tab open on a document (see `ops::keep_presence`).
+#[model]
+pub(super) struct EditorPresence {
+    pub id: Uuid,
+    pub document_id: Uuid,
+    pub user_id: i64,
+    pub tab: Uuid,
+    pub block_id: Option<String>,
+    pub created_at: Timestamp,
+    pub updated_at: Timestamp,
+}

@@ -158,7 +158,14 @@ export function ClauseEditor({
             heading: currentHeading(),
         });
     }
-    useEffect(() => () => keeperRef.current.done(false), []);
+    useEffect(() => {
+        // (ai) An editor for a section that doesn't exist yet still counts as open.
+        keeperRef.current.open(blockRef.current ?? '');
+        return () => {
+            keeperRef.current.done(false);
+            keeperRef.current.open(null);
+        };
+    }, []);
     const saveNow = useRef(() => {});
     saveNow.current = () => save();
     useEffect(() => {

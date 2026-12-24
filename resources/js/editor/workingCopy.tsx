@@ -31,9 +31,11 @@ interface Keeper {
     report: (blockId: string, edit: WorkingEdit, place?: Place) => void;
     /** (ai) The section editor closed: committing saves it as a draft; cancelling drops what was kept. */
     done: (cancelled: boolean) => void;
+    /** (ai) A section was opened for editing, or (null) closed: others are told where this person is. */
+    open: (blockId: string | null) => void;
 }
 
-const KeeperContext = createContext<Keeper>({ report: () => {}, done: () => {} });
+const KeeperContext = createContext<Keeper>({ report: () => {}, done: () => {}, open: () => {} });
 
 /** (ai) For the section editors: where to report typing that isn't committed yet. Does nothing outside the editor page. */
 export function useKeeper() {
@@ -42,7 +44,7 @@ export function useKeeper() {
 
 export const KeeperProvider = KeeperContext.Provider;
 
-function xsrf(): Record<string, string> {
+export function xsrf(): Record<string, string> {
     const token = document.cookie.match(/(?:^|; )XSRF-TOKEN=([^;]*)/)?.[1];
     return token ? { 'X-XSRF-TOKEN': decodeURIComponent(token) } : {};
 }
@@ -97,6 +99,7 @@ export function useWorkingCopy(
     agreement: string,
     base: () => string,
     onState: (state: TypingState) => void = () => {},
+    onOpen: (blockId: string | null) => void = () => {},
 ): Keeper {
     const url = `/agreements/${agreement}/working-copy`;
     const pending = useRef<{ blockId: string; edit: WorkingEdit; place?: Place } | null>(null);
@@ -104,6 +107,8 @@ export function useWorkingCopy(
     const failing = useRef(false);
     const stateRef = useRef(onState);
     stateRef.current = onState;
+    const openRef = useRef(onOpen);
+    openRef.current = onOpen;
 
     // (ai) Not sent: keep it to send again (unless newer typing replaced it), here and in this browser's storage.
     const failed = (next: { blockId: string; edit: WorkingEdit; place?: Place }) => {
@@ -157,6 +162,7 @@ export function useWorkingCopy(
 
     return useMemo(
         () => ({
+            open: (blockId) => openRef.current(blockId),
             report: (blockId, edit, place) => {
                 pending.current = { blockId, edit, place };
                 window.clearTimeout(timer.current);

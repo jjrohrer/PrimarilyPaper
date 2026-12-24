@@ -1,13 +1,14 @@
+use laravel::prelude::ToSpan;
 use laravel::str::Uuid;
 use laravel::time::Dates;
 
 use super::blocks::{self, Block, BlockKind, SectionDto};
 use super::changes;
-use super::models::{Document, WorkingCopy};
+use super::models::{Document, EditorPresence, WorkingCopy};
 use super::terms;
 use super::{
-    ComparisonDto, DocumentSummaryDto, DocumentViewDto, EditorDto, PendingDto, PublicationDto, PublicationsDto,
-    SectionRevisionDto, SourceComparisonDto, versionable,
+    ComparisonDto, DocumentSummaryDto, DocumentViewDto, EditingDto, EditorDto, ElsewhereDto, PendingDto,
+    PublicationDto, PublicationsDto, SectionRevisionDto, SourceComparisonDto, versionable,
 };
 use crate::domains::versioning::{self, PublishedDto, VersionDto};
 use crate::models::User;
@@ -659,5 +660,76 @@ pub async fn working_copy(team_id: Uuid, id: Uuid, user: &User) -> laravel::Resu
         edit,
         text,
         saved_at: kept.updated_at,
+    }))
+}
+
+/// (ai) An editor tab not heard from for this long is taken as closed. Tabs report every few seconds.
+pub(super) const PRESENT_SECONDS: i32 = 30;
+
+/// (ai) The other editor tabs open on this document right now, first come first.
+pub async fn others_editing(id: Uuid, user: &User, tab: Uuid) -> laravel::Result<Vec<EditingDto>> {
+    let here = EditorPresence::query()
+        .filter(EditorPresence::document_id.eq(id))
+        .filter(EditorPresence::updated_at.gt(laravel::now().minus(PRESENT_SECONDS.seconds())))
+        .order_by(EditorPresence::created_at.asc())
+        .get()
+        .await?;
+    let mut people = Vec::new();
+
+    for each in here {
+        let you = each.user_id == user.id;
+        if you && each.tab == tab {
+            continue;
+        }
+        if let Some(person) = User::find(each.user_id).await? {
+            people.push(EditingDto {
+                tab: each.tab,
+                name: person.name,
+                you,
+                block_id: each.block_id,
+            });
+        }
+    }
+
+    Ok(people)
+}
+
+/// (ai) What was saved to this document after `base`, and by whom. None when `base` is still the newest version (or
+/// isn't one of this document's).
+pub async fn changed_since(id: Uuid, user: &User, base: Uuid) -> laravel::Result<Option<ElsewhereDto>> {
+    let latest = versioning::status::latest(versionable(id)).await?;
+    if latest.is_none_or(|latest| latest.id == base) {
+        return Ok(None);
+    }
+    let versions = versioning::status::all(versionable(id)).await?;
+    let Some(at) = versions.iter().position(|version| version.id == base) else {
+        return Ok(None);
+    };
+    let (Some(from), Some(latest)) = (versions.get(at), versions.last()) else {
+        return Ok(None);
+    };
+    let mut names = Vec::new();
+    let mut you = false;
+    for version in &versions[at + 1..] {
+        match version.author_id {
+            Some(author) if author == user.id => you = true,
+            Some(author) => {
+                if let Some(person) = User::find(author).await?
+                    && !names.contains(&person.name)
+                {
+                    names.push(person.name);
+                }
+            }
+            None => {}
+        }
+    }
+    let (before, after) = (blocks_of(Some(from))?, blocks_of(Some(latest))?);
+
+    Ok(Some(ElsewhereDto {
+        version_id: latest.id,
+        names,
+        you,
+        same: before == after,
+        changes: changes::between(&before, &after),
     }))
 }

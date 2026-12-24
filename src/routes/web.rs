@@ -162,6 +162,14 @@ pub fn routes(route: &mut Router) {
                 "/agreements/{agreement}/working-copy",
                 documents::working_copy_pages::destroy,
             );
+            route.put(
+                "/agreements/{agreement}/presence/{tab}",
+                documents::presence_pages::update,
+            );
+            route.delete(
+                "/agreements/{agreement}/presence/{tab}",
+                documents::presence_pages::destroy,
+            );
             route.post("/agreements/{agreement}/restores", documents::restore_pages::store);
             route.post(
                 "/agreements/{agreement}/term-renames",

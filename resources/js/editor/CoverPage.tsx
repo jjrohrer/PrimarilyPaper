@@ -2,6 +2,7 @@ import { useState } from 'react';
 
 import type { Block } from './AgreementEditor';
 import { AddButton, Button, ConfirmModal, TextArea, TextField, ToolButton } from '../ui';
+import { EditingHere } from './presence';
 import { useKeeper } from './workingCopy';
 
 /** (ai) A field's value as plain text (fields hold text only; references belong in clauses). */
@@ -141,7 +142,9 @@ export function CoverPage({ fields, locked = false, bare = false, onChange }: Pr
             <dl className="space-y-3">
                 {fields.map((field) => (
                     <div key={field.id} className="grid gap-1 sm:grid-cols-[12rem_minmax(0,1fr)] sm:gap-4">
-                        <dt className="pt-2 text-sm font-medium text-ink-2">{field.heading}</dt>
+                        <dt className="pt-2 text-sm font-medium text-ink-2">
+                            {field.heading} <EditingHere id={field.id} />
+                        </dt>
                         <dd className="flex items-start gap-2">
                             {locked ? (
                                 <p className="pt-2 text-sm">
@@ -166,7 +169,11 @@ export function CoverPage({ fields, locked = false, bare = false, onChange }: Pr
                                                     heading: null,
                                                 })
                                             }
-                                            onBlur={(event) => set(field.id, event.target.value.trim())}
+                                            onFocus={() => keeper.open(field.id)}
+                                            onBlur={(event) => {
+                                                set(field.id, event.target.value.trim());
+                                                keeper.open(null);
+                                            }}
                                         />
                                         {/date/i.test(field.heading ?? '') && (
                                             <TextField
