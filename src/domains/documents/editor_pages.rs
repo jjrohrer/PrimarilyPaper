@@ -26,6 +26,8 @@ pub async fn show(
     let working_copy = status::working_copy(team, agreement, &user).await?;
     // (ai) An imported agreement names the file it came from until someone has checked the conversion.
     let original = crate::domains::imports::status::original_of(agreement).await?;
+    // (ai) A copy of a previous agreement says which, and how many sections differ from it so far.
+    let source = status::source_comparison(team, agreement).await?;
 
     Ok(inertia::render(
         "domains/documents/Edit",
@@ -34,6 +36,7 @@ pub async fn show(
             signed_version,
             working_copy,
             original,
+            source,
             history => inertia::optional(async move || match section {
                 Some(section) => status::section_history(team, agreement, &section).await,
                 None => Ok(None),

@@ -4,6 +4,8 @@
 pub mod archive_pages;
 pub mod blocks;
 pub mod changes;
+pub mod comparison_pages;
+pub mod copy_pages;
 pub mod diff;
 pub mod draft_pages;
 pub mod editor_pages;
@@ -67,6 +69,17 @@ pub struct PublicationDto {
     pub major: bool,
     /// (ai) The publisher's note on what changed and why.
     pub note: Option<String>,
+}
+
+/// (ai) An agreement against the one it was copied from: what has changed since the copy, newest draft included.
+#[derive(Clone, Debug, PartialEq, Serialize)]
+pub struct SourceComparisonDto {
+    pub source_id: Uuid,
+    pub source_title: String,
+    pub source_version: String,
+    /// (ai) This agreement's newest version, published or not.
+    pub version: String,
+    pub changes: Vec<NetChangeDto>,
 }
 
 /// (ai) A published version's note, for whoever reads what changed since they last looked.

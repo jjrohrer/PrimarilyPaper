@@ -258,3 +258,94 @@ async fn a_file_that_is_not_a_contract_is_refused_with_a_reason(app: Application
 
     Ok(())
 }
+
+// (ai) JJ's case end to end: import the old contract, check it, start the new agreement as a copy, change it, publish,
+// compare its versions and compare it with the previous agreement, then export the PDF.
+#[laravel::test]
+async fn the_next_contract_starts_from_the_imported_one_and_compares_with_it(app: Application) -> laravel::Result<()> {
+    let mut owner = User::factory().create().await?;
+    let team = teams::ops::create_team(&mut owner, "Studio", true).await?;
+    let old =
+        app::domains::imports::ops::import(&owner, team.id, "acme-2024.docx", word_file(), Some("Acme 2024"), None)
+            .await?
+            .unwrap();
+    app.put(format!("/agreements/{old}/original"))
+        .acting_as(&owner)
+        .await
+        .assert_redirect();
+
+    app.post(format!("/agreements/{old}/copies"))
+        .acting_as(&owner)
+        .form([("name", "Acme 2026")])
+        .await
+        .assert_redirect();
+    let new = documents::status::list_for_team(team.id)
+        .await?
+        .into_iter()
+        .find(|each| each.title == "Acme 2026")
+        .unwrap();
+    app.get(format!("/agreements/{}/edit", new.id))
+        .acting_as(&owner)
+        .await
+        .assert_inertia()
+        .equals("source.source_title", "Acme 2024")
+        .equals("source.source_version", "1.0");
+
+    // (ai) Raise the fee in the copy and publish it.
+    let latest = documents::status::current_in_team(team.id, new.id).await?.unwrap();
+    let mut blocks = documents::status::blocks_at(latest.version_id).await?.unwrap();
+    let fees = blocks
+        .iter_mut()
+        .find(|block| block.heading.as_deref() == Some("Fees"))
+        .unwrap();
+    fees.content = vec![Span::Text {
+        text: "Acme pays $12,000 a month.".into(),
+    }];
+    documents::ops::revise(team.id, new.id, app::domains::versioning::VersionBump::Build, blocks)
+        .await?
+        .unwrap();
+    let published = documents::ops::publish(team.id, new.id, PublishBump::Major, &owner)
+        .await?
+        .unwrap()
+        .unwrap();
+
+    let comparison = app
+        .get(format!("/agreements/{}/comparison", new.id))
+        .acting_as(&owner)
+        .await;
+    let page = comparison.assert_ok().assert_inertia();
+    page.component("domains/documents/Comparison")
+        .equals("comparison.source_title", "Acme 2024");
+    // (ai) Two differences: the new name in the title line, and the fee.
+    let changes = page.prop("comparison.changes").unwrap().to_string();
+    assert!(
+        changes.contains(r#"{"change":"removed","text":"10""#) && changes.contains(r#"{"change":"added","text":"12""#),
+        "{changes}"
+    );
+    assert!(changes.contains("2026"), "{changes}");
+    // (ai) The previous agreement is unchanged.
+    let old_latest = documents::status::current_in_team(team.id, old).await?.unwrap();
+    let old_fees = documents::status::blocks_at(old_latest.version_id).await?.unwrap();
+    assert!(format!("{old_fees:?}").contains("$10,000"));
+
+    let pdf = app
+        .get(format!("/agreements/{}/versions/{}/pdf", new.id, published.version_id))
+        .acting_as(&owner)
+        .await;
+    pdf.assert_ok().assert_header("content-type", "application/pdf");
+    assert!(pdf.text().starts_with("%PDF-"));
+
+    let mut stranger = User::factory().create().await?;
+    teams::ops::create_team(&mut stranger, "Elsewhere", true).await?;
+    app.post(format!("/agreements/{old}/copies"))
+        .acting_as(&stranger)
+        .form([("name", "Mine")])
+        .await
+        .assert_not_found();
+    app.get(format!("/agreements/{}/comparison", new.id))
+        .acting_as(&stranger)
+        .await
+        .assert_not_found();
+
+    Ok(())
+}

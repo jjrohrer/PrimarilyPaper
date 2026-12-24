@@ -7,7 +7,7 @@ use super::models::{Document, WorkingCopy};
 use super::terms;
 use super::{
     ComparisonDto, DocumentSummaryDto, DocumentViewDto, EditorDto, PendingDto, PublicationDto, PublicationsDto,
-    SectionRevisionDto, versionable,
+    SectionRevisionDto, SourceComparisonDto, versionable,
 };
 use crate::domains::versioning::{self, PublishedDto, VersionDto};
 use crate::models::User;
@@ -151,6 +151,39 @@ pub async fn blocks_at(version_id: Uuid) -> laravel::Result<Option<Vec<Block>>> 
         Some(version) => Ok(Some(serde_json::from_value(version.snapshot)?)),
         None => Ok(None),
     }
+}
+
+/// (ai) One of the team's agreements against the agreement it was copied from. None when it isn't a copy, or isn't
+/// the team's.
+pub async fn source_comparison(team_id: Uuid, id: Uuid) -> laravel::Result<Option<SourceComparisonDto>> {
+    let Some(document) = Document::query()
+        .filter(Document::id.eq(id))
+        .filter(Document::team_id.eq(team_id))
+        .first()
+        .await?
+    else {
+        return Ok(None);
+    };
+    let (Some(source_id), Some(source_version)) = (document.source_document_id, document.source_version_id) else {
+        return Ok(None);
+    };
+    let Some(source) = Document::find(source_id).await? else {
+        return Ok(None);
+    };
+    let Some(copied) = versioning::status::find(source_version).await? else {
+        return Ok(None);
+    };
+    let Some(latest) = versioning::status::latest(versionable(document.id)).await? else {
+        return Ok(None);
+    };
+
+    Ok(Some(SourceComparisonDto {
+        source_id,
+        source_title: source.title,
+        source_version: short(&copied.number),
+        version: latest.number.clone(),
+        changes: changes::between(&blocks_of(Some(&copied))?, &blocks_of(Some(&latest))?),
+    }))
 }
 
 /// (ai) Which team owns a document, so a page can check membership before showing it.

@@ -16,6 +16,9 @@ pub(super) struct Document {
     pub standard: Option<String>,
     pub standard_hash: Option<String>,
     pub engagement_id: Option<Uuid>,
+    /// (ai) The agreement this one was copied from, and the version copied.
+    pub source_document_id: Option<Uuid>,
+    pub source_version_id: Option<Uuid>,
     pub created_at: Timestamp,
     pub updated_at: Timestamp,
 }

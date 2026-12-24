@@ -1,4 +1,4 @@
-import { router } from '@inertiajs/react';
+import { Link, router } from '@inertiajs/react';
 import { useEffect, useMemo, useRef, useState } from 'react';
 
 import {
@@ -14,6 +14,7 @@ import { StandardAgreement } from '../../../editor/StandardAgreement';
 import { TermIssues, type DefinedTerm, type TermIssue } from '../../../editor/TermIssues';
 import { ExplainerCarousel } from '../../../explainers/ExplainerCarousel';
 import { Button, Callout, CopyBox, LinkButton, Page } from '../../../ui';
+import { CopyModal } from '../../../editor/CopyModal';
 import { OriginalNotice, type Original } from '../../../editor/OriginalNotice';
 import {
     KeeperProvider,
@@ -67,8 +68,11 @@ export default function Edit({
     signed_version,
     working_copy,
     original,
+    source,
 }: {
     editor: EditorProps;
+    /** (ai) The previous agreement this one was copied from, with the sections changed since. */
+    source?: { source_id: string; source_title: string; source_version: string; changes: unknown[] } | null;
     /** (ai) The file an imported agreement was converted from. */
     original?: Original | null;
     working_copy?: WorkingCopy | null;
@@ -77,6 +81,7 @@ export default function Edit({
     signed_version: string | null;
 }) {
     const [view, setView] = useState<View>('editor');
+    const [copying, setCopying] = useState(false);
     const [state, setState] = useState<SaveState>({
         kind: 'opened',
         version: editor.version,
@@ -450,7 +455,27 @@ export default function Edit({
                         draft. Version {signed_version} remains in effect until a new version is signed.
                     </p>
                 )}
-                {original && <OriginalNotice agreement={editor.id} original={original} />}
+                {original && (
+                    <OriginalNotice agreement={editor.id} original={original} onCopy={() => setCopying(true)} />
+                )}
+                {source && (
+                    <p className="mb-4 flex flex-wrap items-center gap-x-3 gap-y-1 text-sm text-ink-2">
+                        <span>
+                            Started from “{source.source_title}” version {source.source_version} ·{' '}
+                            {source.changes.length === 0
+                                ? 'no changes yet'
+                                : `${source.changes.length} ${source.changes.length === 1 ? 'section' : 'sections'} changed`}
+                        </span>
+                        <Link href={`/agreements/${editor.id}/comparison`} className="font-medium underline">
+                            Compare with the previous agreement
+                        </Link>
+                    </p>
+                )}
+                <CopyModal
+                    agreement={{ id: editor.id, title: editor.title }}
+                    open={copying}
+                    onClose={() => setCopying(false)}
+                />
                 {editor.standard ? (
                     <>
                         {view === 'editor' && <ExplainerCarousel />}

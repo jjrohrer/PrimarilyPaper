@@ -144,6 +144,8 @@ pub fn routes(route: &mut Router) {
                 "/agreements/{agreement}/engagement",
                 engagements::placement_pages::update,
             );
+            route.post("/agreements/{agreement}/copies", documents::copy_pages::store);
+            route.get("/agreements/{agreement}/comparison", documents::comparison_pages::show);
             route.get("/templates/{template}", templates::pages::show);
             route.post("/templates/{template}/agreements", templates::pages::store);
             route.get("/agreements/{agreement}/reviews", reviews::pages::index);

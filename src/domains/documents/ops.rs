@@ -288,6 +288,58 @@ pub async fn rename(team_id: Uuid, id: Uuid, author: &User, name: &str) -> larav
     .await
 }
 
+/// (ai) Starts a new agreement as a copy of one of the team's agreements: its newest published version (or its newest
+/// draft if nothing is published), renamed, in the same engagement, remembering what it was copied from. Block ids are
+/// kept, so the two can be compared section by section. None when the source is missing or another team's.
+pub async fn duplicate(
+    team_id: Uuid,
+    id: Uuid,
+    creator: &User,
+    name: &str,
+) -> laravel::Result<Option<DocumentViewDto>> {
+    let Some(source) = Document::query()
+        .filter(Document::id.eq(id))
+        .filter(Document::team_id.eq(team_id))
+        .first()
+        .await?
+    else {
+        return Ok(None);
+    };
+    let thing = versionable(source.id);
+    let Some(version) = (match versioning::status::latest_published(thing).await? {
+        Some(published) => Some(published),
+        None => versioning::status::latest(thing).await?,
+    }) else {
+        return Ok(None);
+    };
+    let mut blocks: Vec<Block> = serde_json::from_value(version.snapshot.clone())?;
+    if let Some(title) = blocks.iter_mut().find(|block| block.kind == blocks::BlockKind::Title) {
+        title.content = vec![blocks::Span::Text { text: name.to_string() }];
+    }
+    let number = version.number.strip_suffix(".0").unwrap_or(&version.number).to_string();
+    let summary = format!("Copied from “{}” version {number}", source.title);
+
+    let copy = create_with_summary(
+        creator,
+        team_id,
+        DocumentKind::Agreement,
+        name,
+        blocks,
+        &summary,
+        source.standard.as_deref(),
+    )
+    .await?;
+    Document::query()
+        .filter(Document::id.eq(copy.id))
+        .update()
+        .engagement_id(source.engagement_id)
+        .source_document_id(Some(source.id))
+        .source_version_id(Some(version.id))
+        .await?;
+
+    Ok(Some(copy))
+}
+
 /// (ai) Files an agreement under one of the team's engagements, or none. The caller checks the engagement is the
 /// team's. False when the agreement is missing or another team's.
 pub async fn set_engagement(team_id: Uuid, id: Uuid, engagement_id: Option<Uuid>) -> laravel::Result<bool> {

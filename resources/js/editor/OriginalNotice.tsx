@@ -20,21 +20,34 @@ const day = (at: string) => new Date(at).toLocaleDateString([], { dateStyle: 'me
  * file it asks for the check; marking it checked publishes the text as the original, so later edits are the new
  * version and every comparison starts from the contract as signed.
  */
-export function OriginalNotice({ agreement, original }: { agreement: string; original: Original }) {
+export function OriginalNotice({
+    agreement,
+    original,
+    onCopy,
+}: {
+    agreement: string;
+    original: Original;
+    /** (ai) Opens "Start a new agreement from this". */
+    onCopy: () => void;
+}) {
     const download = `/agreements/${agreement}/original`;
     const kind = original.format === 'application/pdf' ? 'PDF' : 'Word file';
 
     if (original.checked_at) {
         return (
-            <p className="mb-4 flex flex-wrap items-center gap-x-3 gap-y-1 text-sm text-ink-2">
-                <span>
+            <Callout tone="neutral" title="The original contract" className="mb-4">
+                <p className="mt-1 text-sm">
                     Converted from the original {kind} “{original.file_name}”
                     {original.checked_by ? `, checked by ${original.checked_by}` : ''} on {day(original.checked_at)}.
-                </span>
-                <a href={download} className="underline">
-                    Download original
-                </a>
-            </p>
+                    Start the new agreement from a copy, so this one stays as the record of the old contract.
+                </p>
+                <div className="mt-3 flex flex-wrap items-center gap-4">
+                    <Button onClick={onCopy}>Start a new agreement from this</Button>
+                    <a href={download} className="text-sm font-medium underline">
+                        Download original
+                    </a>
+                </div>
+            </Callout>
         );
     }
 
@@ -43,8 +56,8 @@ export function OriginalNotice({ agreement, original }: { agreement: string; ori
             <p className="mt-1 text-sm">
                 Converted from the original {kind} “{original.file_name}”
                 {original.uploaded_by ? `, uploaded by ${original.uploaded_by}` : ''} on {day(original.uploaded_at)}.
-                Correct any conversion errors, then mark it as checked. It is published as version 1.0, the original
-                contract; edits after that form the new version.
+                Correct any conversion errors, then mark it as checked. It is published as version 1.0, the record of
+                the original contract, and you can start the new agreement from it.
             </p>
             <p className="mt-1 font-mono text-xs break-all opacity-80">Original file: sha256 {original.sha256}</p>
             <div className="mt-3 flex flex-wrap items-center gap-4">

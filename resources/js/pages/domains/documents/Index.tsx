@@ -18,6 +18,7 @@ import {
     TextField,
 } from '../../../ui';
 import type { SharedProps } from '../../../ui';
+import { CopyModal } from '../../../editor/CopyModal';
 import { ExplainerCarousel } from '../../../explainers/ExplainerCarousel';
 
 interface Agreement {
@@ -98,6 +99,7 @@ export default function AgreementsIndex({
     const [showArchived, setShowArchived] = useState(false);
     const [importing, setImporting] = useState(false);
     const [moving, setMoving] = useState<Agreement | null>(null);
+    const [copying, setCopying] = useState<Agreement | null>(null);
     // (ai) Naming an engagement: a new one (no id) or renaming one.
     const [naming, setNaming] = useState<{ id?: string; name: string } | null>(null);
     // (ai) Something already listed as waiting for your signature isn't listed again under "Shared with you".
@@ -126,6 +128,7 @@ export default function AgreementsIndex({
                 <Link href={`/agreements/${agreement.id}/reviews`}>AI reviews</Link>
                 <MenuItem onClick={() => setRenaming(agreement)}>Rename</MenuItem>
                 <MenuItem onClick={() => setMoving(agreement)}>Move to engagement…</MenuItem>
+                <MenuItem onClick={() => setCopying(agreement)}>Start a new agreement from this…</MenuItem>
                 <MenuItem onClick={() => setArchiving(agreement)}>Archive</MenuItem>
             </MoreMenu>
         </>
@@ -417,6 +420,8 @@ export default function AgreementsIndex({
                     </div>
                 )}
             </Modal>
+
+            <CopyModal agreement={copying} open={copying !== null} onClose={() => setCopying(null)} />
 
             <ImportModal open={importing} onClose={() => setImporting(false)} engagements={engagements} />
 
