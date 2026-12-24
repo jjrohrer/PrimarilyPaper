@@ -25,10 +25,15 @@ const day = (at: string) => new Date(at).toLocaleDateString([], { dateStyle: 'me
 export function OriginalNotice({
     agreement,
     original,
+    beside,
+    onBeside,
     onCopy,
 }: {
     agreement: string;
     original: Original;
+    /** (ai) Whether the original is showing beside the text (`OriginalPane`). */
+    beside: boolean;
+    onBeside: () => void;
     /** (ai) Opens "Start a new agreement from this". */
     onCopy: () => void;
 }) {
@@ -46,6 +51,11 @@ export function OriginalNotice({
                 </p>
                 <div className="mt-3 flex flex-wrap items-center gap-4">
                     <Button onClick={onCopy}>Start a new agreement from this</Button>
+                    {!beside && (
+                        <TextButton onClick={onBeside} className="text-sm font-medium">
+                            Show the original beside it
+                        </TextButton>
+                    )}
                     <a href={download} className="text-sm font-medium underline">
                         Download original
                     </a>
@@ -82,6 +92,11 @@ export function OriginalNotice({
                 <Button onClick={() => router.put(`/agreements/${agreement}/original`, {}, { preserveScroll: true })}>
                     Mark as checked
                 </Button>
+                {!beside && (
+                    <TextButton onClick={onBeside} className="text-sm font-medium">
+                        Show the original beside it
+                    </TextButton>
+                )}
                 {/* (ai) A plain link: the file downloads rather than opening as a page. */}
                 <a href={download} className="text-sm font-medium underline">
                     Download original

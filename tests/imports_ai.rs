@@ -524,3 +524,68 @@ fn a_scan_is_refused_as_having_no_text() {
     let bytes = std::fs::read("tests/fixtures/imports/kestrel-2025-scanned.pdf").unwrap();
     assert_eq!(convert::convert(&bytes), Err(ConvertError::NoText));
 }
+
+#[test]
+fn the_original_is_read_line_by_line_with_its_margins_marked() {
+    for name in ["kestrel-2025-text.pdf", "kestrel-2025-auto-numbered.docx"] {
+        let lines = convert::original_lines(&std::fs::read(format!("tests/fixtures/imports/{name}")).unwrap()).unwrap();
+        let body: Vec<&str> = lines
+            .iter()
+            .filter(|line| !line.margin)
+            .map(|line| line.text.as_str())
+            .collect();
+        assert!(
+            body.iter().any(|line| line.contains("statement of work")),
+            "{name}: {body:#?}"
+        );
+        assert!(body.iter().any(|line| line.contains("$225")), "{name}: {body:#?}");
+        // (ai) Only the PDF sample has a footer.
+        assert_eq!(
+            lines.iter().any(|line| line.margin),
+            name.ends_with(".pdf"),
+            "{name}: {lines:#?}"
+        );
+    }
+}
+
+#[laravel::test]
+async fn the_original_shows_beside_its_conversion_for_the_team_only(app: Application) -> laravel::Result<()> {
+    let mut owner = User::factory().create().await?;
+    teams::ops::create_team(&mut owner, "Studio", true).await?;
+    let stranger = User::factory().create().await?;
+
+    for (name, shown) in [
+        ("kestrel-2025-text.pdf", true),
+        ("kestrel-2025-auto-numbered.docx", false),
+    ] {
+        let bytes = std::fs::read(format!("tests/fixtures/imports/{name}"))?;
+        let response = app
+            .post("/imports")
+            .acting_as(&owner)
+            .attach("file", Attachment::from_data(bytes, name))
+            .await;
+        let edit = response.header("location").unwrap().to_string();
+        let agreement = edit.trim_end_matches("/edit");
+        let view = app.get(format!("{agreement}/original/view")).acting_as(&owner).await;
+        if shown {
+            view.assert_ok()
+                .assert_header("content-disposition", "inline")
+                .assert_header("content-type", "application/pdf");
+        } else {
+            view.assert_not_found();
+        }
+        app.get(format!("{agreement}/original/lines"))
+            .acting_as(&owner)
+            .await
+            .assert_ok()
+            .assert_see("statement of work");
+        for page in ["view", "lines"] {
+            app.get(format!("{agreement}/original/{page}"))
+                .acting_as(&stranger)
+                .await
+                .assert_not_found();
+        }
+    }
+
+    Ok(())
+}

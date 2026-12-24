@@ -31,6 +31,7 @@ import { noteChange } from '../../../editor/undoHistory';
 import { CopyModal } from '../../../editor/CopyModal';
 import { AlsoEditing, OthersProvider, usePresence, whoSaved, type Elsewhere } from '../../../editor/presence';
 import { OriginalNotice, type Original } from '../../../editor/OriginalNotice';
+import { OriginalPane } from '../../../editor/OriginalPane';
 import {
     KeeperProvider,
     takeKeptTyping,
@@ -109,6 +110,8 @@ function Edit({
     // (ai) A checked conversion is the record of the old contract: shown, not edited.
     const record = Boolean(original?.checked_at);
     const [copying, setCopying] = useState(false);
+    // (ai) The original file showing beside its conversion.
+    const [beside, setBeside] = useState(false);
     const [state, setState] = useState<SaveState>({
         kind: 'opened',
         version: editor.version,
@@ -625,6 +628,7 @@ function Edit({
                                 : 'Editing · not yet published'
                     }
                     title={editor.title}
+                    wide={beside}
                     aside={
                         <div className="flex flex-col items-end gap-2">
                             {record ? (
@@ -824,7 +828,13 @@ function Edit({
                         </p>
                     )}
                     {original && (
-                        <OriginalNotice agreement={editor.id} original={original} onCopy={() => setCopying(true)} />
+                        <OriginalNotice
+                            agreement={editor.id}
+                            original={original}
+                            beside={beside}
+                            onBeside={() => setBeside(true)}
+                            onCopy={() => setCopying(true)}
+                        />
                     )}
                     {source && (
                         <p className="mb-4 flex flex-wrap items-center gap-x-3 gap-y-1 text-sm text-ink-2">
@@ -844,67 +854,79 @@ function Edit({
                         open={copying}
                         onClose={() => setCopying(false)}
                     />
-                    {record ? (
-                        <ReadOnly sections={editor.sections} />
-                    ) : editor.standard ? (
-                        <>
-                            {view === 'editor' && <ExplainerCarousel />}
-                            <StandardAgreement
-                                key={generation}
-                                standard={editor.standard}
-                                fields={fields}
-                                changes={changes}
+                    <div className={beside ? 'items-start gap-6 lg:grid lg:grid-cols-2' : ''}>
+                        {original && beside && (
+                            <OriginalPane
+                                agreement={editor.id}
+                                format={original.format}
                                 sections={editor.sections}
-                                printout={view === 'printout'}
-                                publishedChanges={editor.published_changes}
-                                onFields={changeFields}
-                                onChanges={changeChanges}
+                                onClose={() => setBeside(false)}
                             />
-                        </>
-                    ) : (
-                        <>
-                            {fields.length > 0 && (
-                                <CoverPage
-                                    key={generation}
-                                    fields={fields}
-                                    locked={view === 'printout'}
-                                    onChange={changeFields}
+                        )}
+                        <div className="min-w-0">
+                            {record ? (
+                                <ReadOnly sections={editor.sections} />
+                            ) : editor.standard ? (
+                                <>
+                                    {view === 'editor' && <ExplainerCarousel />}
+                                    <StandardAgreement
+                                        key={generation}
+                                        standard={editor.standard}
+                                        fields={fields}
+                                        changes={changes}
+                                        sections={editor.sections}
+                                        printout={view === 'printout'}
+                                        publishedChanges={editor.published_changes}
+                                        onFields={changeFields}
+                                        onChanges={changeChanges}
+                                    />
+                                </>
+                            ) : (
+                                <>
+                                    {fields.length > 0 && (
+                                        <CoverPage
+                                            key={generation}
+                                            fields={fields}
+                                            locked={view === 'printout'}
+                                            onChange={changeFields}
+                                        />
+                                    )}
+                                    <AgreementEditor
+                                        key={generation}
+                                        blocks={body.current}
+                                        view={view}
+                                        persistence={persistence}
+                                        compiled={compiled}
+                                    />
+                                </>
+                            )}
+                            {view === 'editor' && !record && (
+                                <TermIssues
+                                    issues={editor.term_issues}
+                                    onStandard={editor.standard !== null}
+                                    terms={editor.defined_terms}
+                                    renaming={
+                                        editor.standard
+                                            ? undefined
+                                            : {
+                                                  agreement: editor.id,
+                                                  base: editor.version_id,
+                                                  ready: state.kind !== 'saving',
+                                                  onRenamed: (page) => {
+                                                      const saved = page.props.editor as EditorProps;
+                                                      // (ai) The version the rename started from (the form sent it), not
+                                                      // base.current, which the new page props may already have moved on.
+                                                      setRenamedFrom(editor.version_id);
+                                                      base.current = saved.version_id;
+                                                      rebuild(saved);
+                                                      setState({ kind: 'saved', version: saved.version });
+                                                  },
+                                              }
+                                    }
                                 />
                             )}
-                            <AgreementEditor
-                                key={generation}
-                                blocks={body.current}
-                                view={view}
-                                persistence={persistence}
-                                compiled={compiled}
-                            />
-                        </>
-                    )}
-                    {view === 'editor' && !record && (
-                        <TermIssues
-                            issues={editor.term_issues}
-                            onStandard={editor.standard !== null}
-                            terms={editor.defined_terms}
-                            renaming={
-                                editor.standard
-                                    ? undefined
-                                    : {
-                                          agreement: editor.id,
-                                          base: editor.version_id,
-                                          ready: state.kind !== 'saving',
-                                          onRenamed: (page) => {
-                                              const saved = page.props.editor as EditorProps;
-                                              // (ai) The version the rename started from (the form sent it), not
-                                              // base.current, which the new page props may already have moved on.
-                                              setRenamedFrom(editor.version_id);
-                                              base.current = saved.version_id;
-                                              rebuild(saved);
-                                              setState({ kind: 'saved', version: saved.version });
-                                          },
-                                      }
-                            }
-                        />
-                    )}
+                        </div>
+                    </div>
                 </Page>
             </KeeperProvider>
         </OthersProvider>

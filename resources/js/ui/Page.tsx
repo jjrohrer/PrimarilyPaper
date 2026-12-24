@@ -11,6 +11,8 @@ interface Props {
     title: string;
     eyebrow?: string;
     aside?: ReactNode;
+    /** (ai) The whole width of the window, for two things side by side. */
+    wide?: boolean;
     children: ReactNode;
 }
 
@@ -18,7 +20,7 @@ interface Props {
  * (ai) The frame every signed-in screen sits in: the app bar (navigation, current team, inbox, account menu), a
  * floating note after actions, then one title with an optional line above it and an optional block beside it.
  */
-export function Page({ title, eyebrow, aside, children }: Props) {
+export function Page({ title, eyebrow, aside, wide = false, children }: Props) {
     const { viewer, current_team, teams, inbox_unread, session_minutes } = usePage<SharedProps>().props;
 
     return (
@@ -59,7 +61,11 @@ export function Page({ title, eyebrow, aside, children }: Props) {
             )}
             {!viewer && <PublicHeader />}
             <Toast />
-            <main id="main" tabIndex={-1} className="mx-auto max-w-6xl px-4 py-8 outline-none sm:px-6">
+            <main
+                id="main"
+                tabIndex={-1}
+                className={`mx-auto px-4 py-8 outline-none sm:px-6 ${wide ? '' : 'max-w-6xl'}`}
+            >
                 <div className="mb-8 flex flex-wrap items-start justify-between gap-6 border-b border-line-soft pb-6">
                     <div className="min-w-0">
                         {eyebrow && <p className="text-sm text-ink-3">{eyebrow}</p>}

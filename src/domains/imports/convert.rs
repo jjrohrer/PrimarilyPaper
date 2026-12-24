@@ -9,6 +9,7 @@ use std::sync::LazyLock;
 use quick_xml::events::Event;
 use regex::Regex;
 
+use super::OriginalLineDto;
 use crate::domains::documents::blocks::{self, Block, BlockKind, Span, titled};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -83,6 +84,113 @@ pub fn convert(bytes: &[u8]) -> Result<Converted, ConvertError> {
     let (title, blocks) = structure(paragraphs);
 
     Ok(Converted { format, title, blocks })
+}
+
+/// (ai) Every line of text in the file, for checking a conversion against it. Read separately from `convert`, on
+/// purpose: text the converter misses or leaves out still turns up here.
+pub fn original_lines(bytes: &[u8]) -> Result<Vec<OriginalLineDto>, ConvertError> {
+    match format_of(bytes).ok_or(ConvertError::Unrecognised)? {
+        Format::Word => word_lines(bytes),
+        Format::Pdf => {
+            let pages = pdf_extract::extract_text_from_mem_by_pages(bytes).map_err(|_| ConvertError::Unreadable)?;
+            let running = running_lines(&pages);
+            Ok(pages
+                .iter()
+                .flat_map(|page| page.lines())
+                .map(squeeze)
+                .filter(|line| !line.is_empty())
+                .map(|text| OriginalLineDto {
+                    margin: page_number(&text) || running.contains(&without_digits(&text)),
+                    text: tidy(&text),
+                })
+                .collect())
+        }
+    }
+}
+
+/// (ai) A Word file's paragraphs: headers first, then the body (a table's cells one by one, text boxes too), then
+/// footnotes, endnotes and footers.
+fn word_lines(bytes: &[u8]) -> Result<Vec<OriginalLineDto>, ConvertError> {
+    let mut archive = zip::ZipArchive::new(Cursor::new(bytes)).map_err(|_| ConvertError::Unreadable)?;
+    let mut names: Vec<String> = archive.file_names().map(str::to_string).collect();
+    names.sort();
+    let part = |prefix: &str| -> Vec<String> {
+        names
+            .iter()
+            .filter(|name| name.starts_with(prefix) && name.ends_with(".xml"))
+            .cloned()
+            .collect()
+    };
+    let mut parts: Vec<(String, bool)> = part("word/header").into_iter().map(|name| (name, true)).collect();
+    parts.push(("word/document.xml".to_string(), false));
+    parts.extend(part("word/footnotes").into_iter().map(|name| (name, false)));
+    parts.extend(part("word/endnotes").into_iter().map(|name| (name, false)));
+    parts.extend(part("word/footer").into_iter().map(|name| (name, true)));
+
+    let mut lines: Vec<OriginalLineDto> = Vec::new();
+    for (name, margin) in parts {
+        let Some(xml) = read_entry(&mut archive, &name) else {
+            continue;
+        };
+        for text in xml_paragraphs(&xml)? {
+            // (ai) First-page, odd and even headers often say the same.
+            if !(margin && lines.iter().any(|line| line.margin && line.text == text)) {
+                lines.push(OriginalLineDto { text, margin });
+            }
+        }
+    }
+
+    Ok(lines)
+}
+
+fn xml_paragraphs(xml: &str) -> Result<Vec<String>, ConvertError> {
+    let mut reader = quick_xml::Reader::from_str(xml);
+    // (ai) A paragraph can hold others (a text box), so each keeps its place in the list from where it starts.
+    let mut open: Vec<usize> = Vec::new();
+    let mut found: Vec<String> = Vec::new();
+    let mut in_text = false;
+    // (ai) Word repeats a text box in an older format under "Fallback".
+    let mut fallback = 0usize;
+    loop {
+        let event = reader.read_event().map_err(|_| ConvertError::Unreadable)?;
+        match &event {
+            Event::Eof => break,
+            Event::Start(tag) if tag.name().as_ref() == "mc:Fallback" => fallback += 1,
+            Event::End(tag) if tag.name().as_ref() == "mc:Fallback" => fallback = fallback.saturating_sub(1),
+            _ if fallback > 0 => {}
+            Event::Start(tag) if tag.name().as_ref() == "w:p" => {
+                open.push(found.len());
+                found.push(String::new());
+            }
+            Event::End(tag) if tag.name().as_ref() == "w:p" => {
+                open.pop();
+            }
+            Event::Start(tag) if tag.name().as_ref() == "w:t" => in_text = true,
+            Event::End(tag) if tag.name().as_ref() == "w:t" => in_text = false,
+            Event::Start(tag) | Event::Empty(tag) if matches!(tag.name().as_ref(), "w:tab" | "w:br") => {
+                if let Some(&at) = open.last() {
+                    found[at].push(' ');
+                }
+            }
+            Event::Text(text) if in_text => {
+                if let Some(&at) = open.last() {
+                    found[at].push_str(&text.clone().into_inner());
+                }
+            }
+            Event::GeneralRef(reference) if in_text => {
+                if let Some(&at) = open.last() {
+                    found[at].extend(character(&reference.clone().into_inner()));
+                }
+            }
+            _ => {}
+        }
+    }
+
+    Ok(found
+        .iter()
+        .map(|text| squeeze(text))
+        .filter(|text| !text.is_empty())
+        .collect())
 }
 
 /// (ai) One paragraph as the file has it, with what the file says about its role.
@@ -170,20 +278,7 @@ fn word_paragraphs(bytes: &[u8]) -> Result<Vec<Paragraph>, ConvertError> {
             }
             Ok(Event::GeneralRef(reference)) if in_text => {
                 if let Some(paragraph) = current.as_mut() {
-                    let name = reference.into_inner().to_string();
-                    let character = match name.as_str() {
-                        "amp" => Some('&'),
-                        "lt" => Some('<'),
-                        "gt" => Some('>'),
-                        "quot" => Some('"'),
-                        "apos" => Some('\''),
-                        numeric => numeric
-                            .strip_prefix("#x")
-                            .and_then(|hex| u32::from_str_radix(hex, 16).ok())
-                            .or_else(|| numeric.strip_prefix('#').and_then(|dec| dec.parse().ok()))
-                            .and_then(char::from_u32),
-                    };
-                    paragraph.text.extend(character);
+                    paragraph.text.extend(character(&reference.into_inner()));
                 }
             }
             Ok(Event::End(tag)) => match tag.name().as_ref() {
@@ -221,6 +316,22 @@ fn word_paragraphs(bytes: &[u8]) -> Result<Vec<Paragraph>, ConvertError> {
     }
 
     Ok(paragraphs)
+}
+
+/// (ai) The character an XML reference stands for ("amp", "#8217", "#x2019").
+fn character(name: &str) -> Option<char> {
+    match name {
+        "amp" => Some('&'),
+        "lt" => Some('<'),
+        "gt" => Some('>'),
+        "quot" => Some('"'),
+        "apos" => Some('\''),
+        numeric => numeric
+            .strip_prefix("#x")
+            .and_then(|hex| u32::from_str_radix(hex, 16).ok())
+            .or_else(|| numeric.strip_prefix('#').and_then(|dec| dec.parse().ok()))
+            .and_then(char::from_u32),
+    }
 }
 
 /// (ai) A table from the file, kept as a table; one with a single column is only a box around text, so it becomes
@@ -327,7 +438,26 @@ fn pdf_paragraphs(bytes: &[u8]) -> Result<Vec<Paragraph>, ConvertError> {
 /// another page, or sits beside the page number. Pages are then joined as one flow, so a paragraph broken by a page
 /// continues.
 fn without_running_lines(pages: &[String]) -> String {
-    let normal = |line: &str| line.chars().filter(|c| !c.is_ascii_digit()).collect::<String>();
+    let running = running_lines(pages);
+
+    pages
+        .iter()
+        .flat_map(|page| page.lines())
+        .filter(|line| {
+            let line = line.trim();
+            line.is_empty() || !(page_number(line) || running.contains(&without_digits(line)))
+        })
+        .collect::<Vec<_>>()
+        .join("\n")
+}
+
+/// (ai) How running lines are recognised from page to page, whatever page number they hold.
+fn without_digits(line: &str) -> String {
+    line.chars().filter(|c| !c.is_ascii_digit()).collect()
+}
+
+fn running_lines(pages: &[String]) -> std::collections::HashSet<String> {
+    let normal = without_digits;
     let mut running = std::collections::HashSet::new();
     let mut seen: HashMap<String, usize> = HashMap::new();
     for page in pages {
@@ -354,15 +484,7 @@ fn without_running_lines(pages: &[String]) -> String {
         running.extend(seen.into_iter().filter(|(_, count)| *count > 1).map(|(line, _)| line));
     }
 
-    pages
-        .iter()
-        .flat_map(|page| page.lines())
-        .filter(|line| {
-            let line = line.trim();
-            line.is_empty() || !(page_number(line) || running.contains(&normal(line)))
-        })
-        .collect::<Vec<_>>()
-        .join("\n")
+    running
 }
 
 fn page_number(line: &str) -> bool {

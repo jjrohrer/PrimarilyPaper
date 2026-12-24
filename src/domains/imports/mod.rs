@@ -11,6 +11,13 @@ pub mod status;
 use laravel::time::Timestamp;
 use serde::Serialize;
 
+/// (ai) A line of the original's text. `margin`: a running header, footer or page number, which a conversion leaves out.
+#[derive(Clone, Debug, PartialEq, Serialize)]
+pub struct OriginalLineDto {
+    pub text: String,
+    pub margin: bool,
+}
+
 /// (ai) What the agreement page says about the original it came from.
 #[derive(Clone, Debug, PartialEq, Serialize)]
 pub struct OriginalDto {

@@ -3,7 +3,8 @@ use laravel::prelude::*;
 use laravel::str::Uuid;
 use laravel::validation::invalid;
 
-use super::{ops, status};
+use super::convert::{self, Format};
+use super::{OriginalLineDto, ops, status};
 use crate::domains::engagements::{self, Choice};
 use crate::domains::{documents, teams};
 use crate::models::User;
@@ -65,6 +66,36 @@ pub async fn show(
     let (name, format, contents) = status::file_of(team, agreement).await?.or_abort(404)?;
 
     Ok(Download::new(name, contents).content_type(format))
+}
+
+/// (ai) `GET /agreements/{agreement}/original/view`: an original PDF shown in the page beside its conversion. A Word
+/// file can't be shown by a browser, so it isn't served here.
+pub async fn view(
+    Authenticated(user): Authenticated<User>,
+    Params(agreement): Params<Uuid>,
+) -> laravel::Result<Download> {
+    let team = documents::status::team_of_document(agreement).await?.or_abort(404)?;
+    teams::status::role_in(&user, team).await?.or_abort(404)?;
+    let (name, format, contents) = status::file_of(team, agreement).await?.or_abort(404)?;
+    if format != Format::Pdf.content_type() {
+        return Err(laravel::abort(404));
+    }
+
+    Ok(Download::new(name, contents)
+        .content_type(format)
+        .with_header("content-disposition", "inline"))
+}
+
+/// (ai) `GET /agreements/{agreement}/original/lines`: the original's text, line by line, to check a conversion against.
+pub async fn lines(
+    Authenticated(user): Authenticated<User>,
+    Params(agreement): Params<Uuid>,
+) -> laravel::Result<Json<Vec<OriginalLineDto>>> {
+    let team = documents::status::team_of_document(agreement).await?.or_abort(404)?;
+    teams::status::role_in(&user, team).await?.or_abort(404)?;
+    let (_, _, contents) = status::file_of(team, agreement).await?.or_abort(404)?;
+
+    Ok(Json(convert::original_lines(&contents).unwrap_or_default()))
 }
 
 /// (ai) `PUT /agreements/{agreement}/original`: marks the conversion as checked against the original.
