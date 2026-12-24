@@ -14,6 +14,7 @@ import { StandardAgreement } from '../../../editor/StandardAgreement';
 import { TermIssues, type DefinedTerm, type TermIssue } from '../../../editor/TermIssues';
 import { ExplainerCarousel } from '../../../explainers/ExplainerCarousel';
 import { Button, Callout, CopyBox, Page } from '../../../ui';
+import { COMMIT_OPEN } from '../../../editor/ClauseEditor';
 import { CopyModal } from '../../../editor/CopyModal';
 import { OriginalNotice, type Original } from '../../../editor/OriginalNotice';
 import {
@@ -126,6 +127,13 @@ function Edit({
     useEffect(() => {
         if (!inFlight.current) base.current = editor.version_id;
     }, [editor.version_id]);
+    // (ai) Published from elsewhere (marking an import checked): the status line follows, not "Unpublished changes".
+    useEffect(() => {
+        setState((now) =>
+            now.kind === 'saving' ? now : { kind: 'opened', version: editor.version, published: editor.published },
+        );
+        // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, [editor.published]);
 
     // (ai) Starts the editor again from a tree the server saved (after a refused save, or a rename it made itself).
     const rebuild = (saved: EditorProps) => {
@@ -138,13 +146,19 @@ function Edit({
 
     // (ai) "Publish…" leaves only once every edit has reached the server. The click itself commits a clause still
     // open in the editor (Esc keeps it open), so leaving at once loaded the versions page without that last change.
+    const [leaving, setLeaving] = useState(false);
     const toPublish = async () => {
+        setLeaving(true);
+        document.dispatchEvent(new CustomEvent(COMMIT_OPEN));
+        // (ai) A click-away save already under way lands after its Save flash (about a third of a second).
+        await new Promise((resolve) => window.setTimeout(resolve, 400));
         const started = Date.now();
-        await new Promise((resolve) => window.setTimeout(resolve, 50));
-        while ((inFlight.current || pending.current) && Date.now() - started < 15000) {
+        while ((inFlight.current || pending.current) && Date.now() - started < 20000) {
             flush();
             await new Promise((resolve) => window.setTimeout(resolve, 100));
         }
+        // (ai) Not through (offline, or the server refused): stay, and the status says why.
+        if (inFlight.current || pending.current || failing.current) return setLeaving(false);
         router.visit(`/agreements/${editor.id}/versions`);
     };
 
@@ -326,9 +340,20 @@ function Edit({
             JSON.stringify(block.content) === JSON.stringify(copy.edit.content) &&
             (!copy.edit.has_heading || (block.heading ?? null) === copy.edit.heading);
         if (same) return keeper.done(true);
-        if (!block || copy.base_version_id !== editor.version_id) return setRecovered({ kind: 'stale', copy });
+        if (copy.base_version_id !== editor.version_id) return setRecovered({ kind: 'stale', copy });
         rebuildAfterSave.current = true;
-        save(replaceBlock(editor.blocks, copy.block_id, copy.edit), `Recovered unsaved typing in ${copy.reference}`);
+        // (ai) Typing in a clause added just before the page closed: that clause was never saved, so it comes back as
+        // a new clause after the last one.
+        const recoveredTree = block
+            ? replaceBlock(editor.blocks, copy.block_id, copy.edit)
+            : withNewClause(editor.blocks, {
+                  id: copy.block_id,
+                  kind: 'clause',
+                  heading: copy.edit.has_heading ? (copy.edit.heading ?? undefined) : undefined,
+                  content: copy.edit.content,
+                  children: [],
+              });
+        save(recoveredTree, `Recovered unsaved typing in ${block ? copy.reference : 'a new clause'}`);
         setRecovered({ kind: 'restored', from: editor.version_id, copy });
         // eslint-disable-next-line react-hooks/exhaustive-deps
     }, []);
@@ -380,8 +405,8 @@ function Edit({
                     <div className="flex flex-col items-end gap-2">
                         <div className="flex flex-wrap items-center justify-end gap-2">
                             <ViewToggle view={view} setView={setView} />
-                            <Button onClick={() => void toPublish()}>
-                                {editor.published ? 'Publish changes…' : 'Publish…'}
+                            <Button onClick={() => void toPublish()} disabled={leaving}>
+                                {leaving ? 'Saving…' : editor.published ? 'Publish changes…' : 'Publish…'}
                             </Button>
                         </div>
                         <SaveStatus state={state} offline={offline || typing === 'failed'} typing={typing} />
@@ -562,6 +587,12 @@ function Edit({
 }
 
 /** (ai) A block anywhere in the tree, by id. */
+/** (ai) The tree with a clause added after the last top-level clause (before a closing signature block, if any). */
+function withNewClause(blocks: Block[], clause: Block): Block[] {
+    const last = blocks.map((block) => block.kind).lastIndexOf('clause');
+    return last < 0 ? [...blocks, clause] : [...blocks.slice(0, last + 1), clause, ...blocks.slice(last + 1)];
+}
+
 function findBlock(blocks: Block[], id: string): Block | undefined {
     for (const block of blocks) {
         if (block.id === id) return block;

@@ -493,9 +493,16 @@ export function AgreementEditor({ blocks: initial, view, persistence, resetTo, c
 
             <div className="mt-6 flex flex-wrap items-center gap-3 text-sm text-ink-2">
                 {view === 'editor' && (
-                    <Button variant="secondary" disabled={editing !== null} onClick={() => clauses.add(null, 'after')}>
+                    <Button
+                        variant="secondary"
+                        disabled={editing !== null}
+                        onClick={() => clauses.add(lastClauseBeforeClosing(latest.current), 'after')}
+                    >
                         Add a clause
                     </Button>
+                )}
+                {view === 'editor' && editing !== null && (
+                    <span className="text-xs text-ink-3">Save or close the open clause to add another.</span>
                 )}
                 <Badge>
                     {Object.keys(terms).length} defined term{Object.keys(terms).length === 1 ? '' : 's'}
@@ -1517,6 +1524,15 @@ function moveTo(blocks: Block[], id: string, target: DropTarget): Block[] | null
 
 function newId() {
     return `clause-${Math.random().toString(36).slice(2, 8)}`;
+}
+
+/**
+ * (ai) Where "Add a clause" goes: after the last top-level clause when plain paragraphs follow it (a signature block
+ * closing the contract), so the new clause doesn't land below the signatures. Null means the very end.
+ */
+function lastClauseBeforeClosing(blocks: Block[]): string | null {
+    const last = blocks.map((block) => block.kind).lastIndexOf('clause');
+    return last >= 0 && last < blocks.length - 1 ? blocks[last].id : null;
 }
 
 function insert(blocks: Block[], anchor: string | null, where: Where, block: Block): Block[] | null {

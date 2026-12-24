@@ -26,6 +26,12 @@ import { useKeeper } from './workingCopy';
  */
 
 export type Span = { type: 'text'; text: string } | { type: 'ref'; target: string };
+
+/**
+ * (ai) Dispatched on `document` to save whatever clause is open, at once (no Save flash): the page sends it before
+ * leaving for Publish, so an open clause's words are in the draft and not lost when the page changes.
+ */
+export const COMMIT_OPEN = 'editor:commit-open';
 export type Move = 'indent' | 'outdent' | 'up' | 'down';
 /** (ai) Where the cursor starts: an editor position, the end of the text, or the heading. */
 export type Start = number | 'end' | 'heading';
@@ -153,6 +159,13 @@ export function ClauseEditor({
         });
     }
     useEffect(() => () => keeperRef.current.done(false), []);
+    const saveNow = useRef(() => {});
+    saveNow.current = () => save();
+    useEffect(() => {
+        const onCommit = () => saveNow.current();
+        document.addEventListener(COMMIT_OPEN, onCommit);
+        return () => document.removeEventListener(COMMIT_OPEN, onCommit);
+    }, []);
 
     const matches = useMemo(() => {
         if (!query) return [];
