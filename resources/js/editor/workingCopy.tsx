@@ -10,9 +10,25 @@ export interface WorkingEdit {
     heading: string | null;
 }
 
+/** (ai) Where a section sits: its parent clause (null at the top level) and the section before it (null if first). */
+export interface Place {
+    parent: string | null;
+    after: string | null;
+}
+
+/** (ai) This browser's copy of typing in an open section, with where that section sits. */
+export interface KeptTyping {
+    base: string;
+    blockId: string;
+    edit: WorkingEdit;
+    place?: Place;
+    saved_at?: string;
+}
+
 interface Keeper {
-    /** (ai) Typing changed in this section: keep it (after a short pause). */
-    report: (blockId: string, edit: WorkingEdit) => void;
+    /** (ai) Typing changed in this section: keep it (after a short pause). `place` locates a section the server may
+     * not have yet (one added just now), so it can be put back where it was typed. */
+    report: (blockId: string, edit: WorkingEdit, place?: Place) => void;
     /** (ai) The section editor closed: committing saves it as a draft; cancelling drops what was kept. */
     done: (cancelled: boolean) => void;
 }
@@ -34,7 +50,8 @@ function xsrf(): Record<string, string> {
 /** (ai) Where typing in an open section stands: not yet sent, on the server, or not sent (offline or an error). */
 export type TypingState = 'idle' | 'pending' | 'kept' | 'failed';
 
-/** (ai) This browser's copy of typing the server hasn't got yet, so a reload while offline doesn't lose it (ED-1). */
+/** (ai) This browser's copy of typing in an open section, kept on every keystroke pause until the section closes. A
+ * reload reads it at once (the server's copy can still be on its way), and a reload while offline doesn't lose it. */
 export function typingKey(agreement: string) {
     return `editor-typing:${agreement}`;
 }
@@ -59,17 +76,17 @@ export function useWorkingCopy(
     onState: (state: TypingState) => void = () => {},
 ): Keeper {
     const url = `/agreements/${agreement}/working-copy`;
-    const pending = useRef<{ blockId: string; edit: WorkingEdit } | null>(null);
+    const pending = useRef<{ blockId: string; edit: WorkingEdit; place?: Place } | null>(null);
     const timer = useRef<number | undefined>(undefined);
     const failing = useRef(false);
     const stateRef = useRef(onState);
     stateRef.current = onState;
 
     // (ai) Not sent: keep it to send again (unless newer typing replaced it), here and in this browser's storage.
-    const failed = (next: { blockId: string; edit: WorkingEdit }) => {
+    const failed = (next: { blockId: string; edit: WorkingEdit; place?: Place }) => {
         pending.current = pending.current ?? next;
         failing.current = true;
-        remember(typingKey(agreement), { ...pending.current, base: base() });
+        remember(typingKey(agreement), { ...pending.current, base: base(), saved_at: new Date().toISOString() });
         stateRef.current('failed');
     };
 
@@ -90,7 +107,6 @@ export function useWorkingCopy(
                 // (ai) The server saw a signed-in request, so the session was renewed (the sign-out warning counts).
                 touchSession();
                 failing.current = false;
-                remember(typingKey(agreement), null);
                 if (!pending.current) stateRef.current('kept');
             })
             .catch(() => failed(next));
@@ -118,11 +134,16 @@ export function useWorkingCopy(
 
     return useMemo(
         () => ({
-            report: (blockId, edit) => {
-                pending.current = { blockId, edit };
+            report: (blockId, edit, place) => {
+                pending.current = { blockId, edit, place };
                 window.clearTimeout(timer.current);
-                // (ai) While failing, keep this browser's copy current, and keep saying it isn't saved.
-                if (failing.current) remember(typingKey(agreement), { blockId, edit, base: base() });
+                remember(typingKey(agreement), {
+                    blockId,
+                    edit,
+                    place,
+                    base: base(),
+                    saved_at: new Date().toISOString(),
+                });
                 stateRef.current(failing.current ? 'failed' : 'pending');
                 timer.current = window.setTimeout(() => sendRef.current(), 1500);
             },

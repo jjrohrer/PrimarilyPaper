@@ -3,6 +3,7 @@ import { useEffect, useLayoutEffect, useMemo, useRef, useState, type Dispatch, t
 
 import { changedWords, ClauseEditor, diffWords, shortcut, type Move, type Span, type Start } from './ClauseEditor';
 import { holdKeys } from './keyBuffer';
+import { KeeperProvider, useKeeper, type Place, type WorkingEdit } from './workingCopy';
 import {
     Badge,
     Button,
@@ -441,8 +442,19 @@ export function AgreementEditor({ blocks: initial, view, persistence, resetTo, c
         act(moved, `Moved ${name} ${place} ${numbers[target.id]?.reference ?? 'the section'} (drag).`, id);
     };
 
+    // (ai) The section editors' typing goes to the page's keeper with where the section sits.
+    const outerKeeper = useKeeper();
+    const placedKeeper = useMemo(
+        () => ({
+            ...outerKeeper,
+            report: (id: string, edit: WorkingEdit) => outerKeeper.report(id, edit, placeOf(latest.current, id)),
+        }),
+        // eslint-disable-next-line react-hooks/exhaustive-deps
+        [outerKeeper],
+    );
+
     return (
-        <>
+        <KeeperProvider value={placedKeeper}>
             {/* (ai) Which numbering is on screen, for checks: the server's, or the editor's guess while saving. */}
             <span hidden data-numbering={numbering} />
             {/* (ai) Always mounted, so each note (an indent, a move, an undo) is spoken (A11Y-46, ED-7 review). */}
@@ -517,7 +529,7 @@ export function AgreementEditor({ blocks: initial, view, persistence, resetTo, c
                     </Button>
                 )}
             </div>
-        </>
+        </KeeperProvider>
     );
 }
 
@@ -1278,6 +1290,16 @@ function escape(text: string) {
 }
 
 /** (ai) Finds the list that holds `id`, so siblings can be reordered; null when absent. */
+/** (ai) Where a section sits in the tree, for putting back typing in a clause that was never saved. */
+function placeOf(blocks: Block[], id: string): Place | undefined {
+    const found = locate(blocks, id);
+    if (!found) return undefined;
+    return {
+        parent: parentOf(blocks, id)?.id ?? null,
+        after: found.index > 0 ? found.list[found.index - 1].id : null,
+    };
+}
+
 function locate(blocks: Block[], id: string): { list: Block[]; index: number } | null {
     const index = blocks.findIndex((block) => block.id === id);
     if (index >= 0) return { list: blocks, index };

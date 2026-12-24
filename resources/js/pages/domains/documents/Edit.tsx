@@ -21,6 +21,7 @@ import {
     KeeperProvider,
     typingKey,
     useWorkingCopy,
+    type KeptTyping,
     type TypingState,
     type WorkingEdit,
 } from '../../../editor/workingCopy';
@@ -310,7 +311,7 @@ function Edit({
     }, [renamedFrom]);
     useEffect(() => {
         let draft: { base: string; blocks: Block[]; summaries: string[] } | null = null;
-        let typed: { base: string; blockId: string; edit: WorkingEdit } | null = null;
+        let typed: KeptTyping | null = null;
         try {
             draft = JSON.parse(window.localStorage.getItem(unsavedKey) ?? 'null');
             typed = JSON.parse(window.localStorage.getItem(typingKey(editor.id)) ?? 'null');
@@ -322,11 +323,29 @@ function Edit({
         if (!draft && !typed) return;
         const from = draft?.base ?? typed?.base;
         if (from !== editor.version_id) return setRestoredLocal('stale');
-        let blocks = draft?.blocks ?? editor.blocks;
-        if (typed && findBlock(blocks, typed.blockId)) blocks = replaceBlock(blocks, typed.blockId, typed.edit);
         rebuildAfterSave.current = true;
-        save(blocks, 'Saved changes made while offline');
-        setRestoredLocal('saved');
+        if (draft) {
+            save(typed ? putBack(draft.blocks, typed) : draft.blocks, 'Saved changes made while offline');
+            return setRestoredLocal('saved');
+        }
+        if (!typed) return;
+        // (ai) Typing this browser kept when the page closed: put back at once, where it was typed (the server's copy
+        // may still be on its way, and it doesn't know where a just-added clause sat), and not again from the server.
+        recoveredOnce.current = true;
+        const reference = editor.sections.find((section) => section.id === typed.blockId)?.reference ?? 'a new clause';
+        save(putBack(editor.blocks, typed), `Recovered unsaved typing in ${reference}`);
+        setRecovered({
+            kind: 'restored',
+            from: editor.version_id,
+            copy: {
+                block_id: typed.blockId,
+                reference,
+                base_version_id: typed.base,
+                edit: typed.edit,
+                text: editText(typed.edit),
+                saved_at: typed.saved_at ?? new Date().toISOString(),
+            },
+        });
         // eslint-disable-next-line react-hooks/exhaustive-deps
     }, []);
 
@@ -587,6 +606,46 @@ function Edit({
 }
 
 /** (ai) A block anywhere in the tree, by id. */
+/**
+ * (ai) The tree with kept typing put back: into its section, or, for a clause added just before the page closed (never
+ * saved), as a new clause where it was typed: after the section it followed, else first under its parent, else after
+ * the last clause.
+ */
+function putBack(blocks: Block[], typed: KeptTyping): Block[] {
+    if (findBlock(blocks, typed.blockId)) return replaceBlock(blocks, typed.blockId, typed.edit);
+    const clause: Block = {
+        id: typed.blockId,
+        kind: 'clause',
+        heading: typed.edit.has_heading ? (typed.edit.heading ?? undefined) : undefined,
+        content: typed.edit.content,
+        children: [],
+    };
+    const place = typed.place;
+    const tree = structuredClone(blocks);
+    const into = (list: Block[]): boolean => {
+        const at = place?.after ? list.findIndex((block) => block.id === place.after) : -1;
+        if (at >= 0) {
+            list.splice(at + 1, 0, clause);
+            return true;
+        }
+        for (const block of list) {
+            if (place?.parent && block.id === place.parent && !place.after) {
+                block.children.unshift(clause);
+                return true;
+            }
+            if (into(block.children)) return true;
+        }
+        return false;
+    };
+    return place && into(tree) ? tree : withNewClause(blocks, clause);
+}
+
+/** (ai) Kept typing as plain words, for the "recovered" note. */
+function editText(edit: WorkingEdit): string {
+    const words = edit.content.map((span) => (span.type === 'text' ? span.text : '…')).join('');
+    return edit.has_heading && edit.heading ? `${edit.heading}. ${words}` : words;
+}
+
 /** (ai) The tree with a clause added after the last top-level clause (before a closing signature block, if any). */
 function withNewClause(blocks: Block[], clause: Block): Block[] {
     const last = blocks.map((block) => block.kind).lastIndexOf('clause');
