@@ -1,4 +1,5 @@
 import { SectionRef } from './SectionRef';
+import { AgreementTable } from './AgreementTable';
 import { titled } from './titled';
 import type { Section } from './types';
 
@@ -56,6 +57,14 @@ function Spans({ section }: { section: Section }) {
 export function ClauseText({ section, titleLevel = 2 }: { section: Section; titleLevel?: number }) {
     if (section.kind === 'title') {
         return <h2 className="text-lg font-semibold">{section.text}</h2>;
+    }
+
+    if (section.kind === 'table') {
+        return (
+            <div id={`block-${section.id}`} className="scroll-mt-6">
+                <AgreementTable text={section.text} />
+            </div>
+        );
     }
 
     if (section.kind === 'field') {

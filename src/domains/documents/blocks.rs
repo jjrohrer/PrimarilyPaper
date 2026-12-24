@@ -21,6 +21,9 @@ pub enum BlockKind {
     /// One with no `amends` and no text is a published Change since deleted: it keeps its number and reads
     /// "Change 2. [Deleted]", so the Changes after it aren't renumbered (`changes::keep_published`).
     Change,
+    /// (ai) A table, such as a fee schedule. Its text is one line per row, the header row first, with cells separated
+    /// by "|" (`table_rows`); that is also how it reads in the hashed text. Unnumbered, like a paragraph.
+    Table,
 }
 
 /// (ai) How a Change affects its section.
@@ -137,6 +140,8 @@ pub enum Problem {
         "Change `{0}` must sit at the top level, name a numbered section of the terms, and have text unless it removes that section."
     )]
     BadChange(String),
+    #[error("Table `{0}` needs at least one filled cell and has no heading of its own.")]
+    BadTable(String),
 }
 
 #[derive(Debug, thiserror::Error)]
@@ -265,6 +270,10 @@ fn walk<'a>(
             problems.push(Problem::BadField(block.id.clone()));
         }
 
+        if block.kind == BlockKind::Table && (block.heading.is_some() || blank_table(&block.content)) {
+            problems.push(Problem::BadTable(block.id.clone()));
+        }
+
         let change = (block.kind == BlockKind::Change).then(|| {
             changes += 1;
             changes
@@ -386,6 +395,58 @@ fn resolve(entry: &Entry, references: &HashMap<&str, Option<String>>, problems: 
     }
 }
 
+/// (ai) A table's rows and cells from its text. Every row has as many cells as the longest one. A "|" that belongs to a
+/// cell is written "\|".
+pub fn table_rows(text: &str) -> Vec<Vec<String>> {
+    let mut rows: Vec<Vec<String>> = text
+        .lines()
+        .filter(|line| !line.trim().is_empty())
+        .map(|line| {
+            let mut cells = vec![String::new()];
+            let mut characters = line.chars().peekable();
+            while let Some(character) = characters.next() {
+                let cell = cells.last_mut().expect("(ai) never empty");
+                match character {
+                    '\\' if characters.peek() == Some(&'|') => cell.extend(characters.next()),
+                    '|' => cells.push(String::new()),
+                    other => cell.push(other),
+                }
+            }
+            cells.iter().map(|cell| cell.trim().to_string()).collect()
+        })
+        .collect();
+    let columns = rows.iter().map(Vec::len).max().unwrap_or(0);
+    for row in &mut rows {
+        row.resize(columns, String::new());
+    }
+
+    rows
+}
+
+/// (ai) Rows of cells as a table's text (the reverse of `table_rows`).
+pub fn table_text(rows: &[Vec<String>]) -> String {
+    rows.iter()
+        .map(|row| {
+            row.iter()
+                .map(|cell| {
+                    cell.split_whitespace()
+                        .collect::<Vec<_>>()
+                        .join(" ")
+                        .replace('|', "\\|")
+                })
+                .collect::<Vec<_>>()
+                .join(" | ")
+        })
+        .collect::<Vec<_>>()
+        .join("\n")
+}
+
+fn blank_table(content: &[Span]) -> bool {
+    content.iter().all(
+        |span| matches!(span, Span::Text { text } if text.chars().all(|c| c.is_whitespace() || c == '|' || c == '\\')),
+    )
+}
+
 fn blank(content: &[Span]) -> bool {
     content
         .iter()
@@ -498,6 +559,14 @@ fn legal_text(sections: &[SectionDto]) -> String {
             let text = section.text.split_whitespace().collect::<Vec<_>>().join(" ");
             let line = match (section.kind, &section.label, &section.heading) {
                 (BlockKind::Title, _, _) => format!("# {text}"),
+                // (ai) A line per row, indented alike, so rows stay rows in the text that is hashed.
+                (BlockKind::Table, _, _) => section
+                    .text
+                    .lines()
+                    .map(|row| row.split_whitespace().collect::<Vec<_>>().join(" "))
+                    .filter(|row| !row.is_empty())
+                    .collect::<Vec<_>>()
+                    .join(&format!("\n{indent}")),
                 (BlockKind::Field, _, Some(name)) => format!("{name}: {text}").trim_end().to_string(),
                 (BlockKind::Change, Some(label), _) => match &section.amends {
                     Some(amends) => format!("{label} ({} {}). {text}", amends.effect.words(), amends.reference)
@@ -603,7 +672,7 @@ pub fn standard_terms_fingerprint(canonical_text: &str) -> Option<String> {
 pub fn standard_fingerprint(blocks: &[Block]) -> String {
     let standard: Vec<&Block> = blocks
         .iter()
-        .filter(|block| matches!(block.kind, BlockKind::Clause | BlockKind::Paragraph))
+        .filter(|block| matches!(block.kind, BlockKind::Clause | BlockKind::Paragraph | BlockKind::Table))
         .collect();
 
     hashing::sha256(&serde_json::to_string(&standard).unwrap_or_default())

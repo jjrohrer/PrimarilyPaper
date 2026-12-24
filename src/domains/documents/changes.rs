@@ -141,6 +141,7 @@ fn cite(compiled: &CompiledDto, id: &str) -> Option<String> {
                     };
                     format!("{label} ({effect} {})", amends.reference)
                 }
+                (BlockKind::Table, ..) => "Table".to_string(),
                 (_, Some(heading), _, _) => heading.clone(),
                 _ => {
                     let words: Vec<&str> = section.text.split_whitespace().collect();
@@ -173,6 +174,10 @@ fn text(block: &Block, numbering: &CompiledDto, with_amends: bool) -> String {
                 text.push_str(&cite(numbering, target).unwrap_or_else(|| "a removed section".to_string()))
             }
         }
+    }
+    // (ai) Word diffs drop line breaks; this mark keeps a table's rows apart (`WordDiff` starts a new line there).
+    if block.kind == BlockKind::Table {
+        text = text.trim().replace('\n', " \u{21b5} ");
     }
     text
 }

@@ -199,7 +199,10 @@ pub fn check(sections: &[SectionDto]) -> Vec<TermIssueDto> {
     // or again in another section. A name written once ("Acme Widgets", "Microsoft Azure") is just a name.
     let mut candidates: BTreeMap<String, (usize, usize, bool, HashSet<usize>)> = BTreeMap::new();
     for (index, text) in texts.iter().enumerate() {
-        if matches!(sections[index].kind, BlockKind::Title | BlockKind::Field) {
+        if matches!(
+            sections[index].kind,
+            BlockKind::Title | BlockKind::Field | BlockKind::Table
+        ) {
             continue;
         }
         for (phrase, determined) in title_case_phrases(text) {

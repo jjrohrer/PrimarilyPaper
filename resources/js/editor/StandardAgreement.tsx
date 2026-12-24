@@ -36,7 +36,9 @@ export function StandardAgreement({
 }: Props) {
     const [reading, setReading] = useState<{ from: string; at?: string } | null>(null);
     const [as, setAs] = useState<'amended' | 'published'>('amended');
-    const terms = sections.filter((section) => section.kind === 'clause' || section.kind === 'paragraph');
+    const terms = sections.filter(
+        (section) => section.kind === 'clause' || section.kind === 'paragraph' || section.kind === 'table',
+    );
     const filled = fields.filter((field) => fieldValue(field).trim()).length;
 
     const read = (from: string, at?: string) => {

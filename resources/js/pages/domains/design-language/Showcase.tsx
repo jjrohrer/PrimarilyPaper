@@ -35,6 +35,7 @@ import {
     SegmentedControl,
     SiteFooter,
     StatusBanner,
+    AgreementTable,
     Table,
     TextField,
     VerifiedBadge,
@@ -230,6 +231,12 @@ export default function Showcase({ fingerprint }: { fingerprint: Fingerprint }) 
             >
                 <StatusBanner message="Profile saved." />
                 <StatusBanner message="Too many attempts. Please wait 18 seconds and try again." tone="warning" />
+            </Entry>
+            <Entry
+                name="AgreementTable"
+                use="A table that is part of an agreement (a fee schedule). Stored as text, a line per row."
+            >
+                <AgreementTable text={'Role | Hourly rate\nPrincipal consultant | $225\nAnalyst | $120'} />
             </Entry>
             <Entry name="Table" use="Plain data tables. Scrolls sideways on phones instead of squashing.">
                 <Table head={['Name', 'Role']}>

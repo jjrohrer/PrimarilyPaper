@@ -4,9 +4,11 @@ import { useEffect, useLayoutEffect, useMemo, useRef, useState, type Dispatch, t
 import { changedWords, ClauseEditor, diffWords, shortcut, type Move, type Span, type Start } from './ClauseEditor';
 import { holdKeys } from './keyBuffer';
 import { EditingHere } from './presence';
+import { TableEditor } from './TableEditor';
 import { keepHistory, readHistory, type Change } from './undoHistory';
 import { KeeperProvider, useKeeper, type Place, type WorkingEdit } from './workingCopy';
 import {
+    AgreementTable,
     Badge,
     Button,
     Card,
@@ -36,7 +38,7 @@ import type { Section, SharedProps, WordChange } from '../ui';
 
 export interface Block {
     id: string;
-    kind: 'title' | 'clause' | 'paragraph' | 'field' | 'change';
+    kind: 'title' | 'clause' | 'paragraph' | 'field' | 'change' | 'table';
     heading?: string | null;
     content: Span[];
     children: Block[];
@@ -257,8 +259,8 @@ export function AgreementEditor({ blocks: initial, view, persistence, resetTo, c
     const nameOf = (id: string) => numberAll(latest.current)[id]?.reference ?? 'the section';
     const clauses: Clauses = {
         isNew: (id) => tentative.current?.id === id,
-        add: (anchor, where) => {
-            const block: Block = { id: newId(), kind: 'clause', content: [], children: [] };
+        add: (anchor, where, kind = 'clause') => {
+            const block: Block = { id: newId(), kind, content: [], children: [] };
             const baseline = tentative.current?.before ?? latest.current;
             const next = insert(latest.current, anchor, where, block);
             if (!next) return;
@@ -532,8 +534,17 @@ export function AgreementEditor({ blocks: initial, view, persistence, resetTo, c
                         Add a clause
                     </Button>
                 )}
+                {view === 'editor' && (
+                    <Button
+                        variant="secondary"
+                        disabled={editing !== null}
+                        onClick={() => clauses.add(lastClauseBeforeClosing(latest.current), 'after', 'table')}
+                    >
+                        Add a table
+                    </Button>
+                )}
                 {view === 'editor' && editing !== null && (
-                    <span className="text-xs text-ink-3">Save or close the open clause to add another.</span>
+                    <span className="text-xs text-ink-3">Save or close the open section to add another.</span>
                 )}
                 <Badge>
                     {Object.keys(terms).length} defined term{Object.keys(terms).length === 1 ? '' : 's'}
@@ -649,15 +660,18 @@ function BlockRow({ block, ...props }: ListProps & { block: Block }) {
     const number = numbers[block.id];
     const descendants = countDescendants(block);
     const carrying = descendants > 0 ? ` with its ${descendants} sub-clause${descendants === 1 ? '' : 's'}` : '';
-    const name = number?.reference ?? (block.kind === 'title' ? 'the title' : 'this block');
+    const name =
+        number?.reference ??
+        (block.kind === 'title' ? 'the title' : block.kind === 'table' ? 'the table' : 'this block');
 
-    const actions: [string, () => void, string?][] = [
+    const every: [string, () => void, string?][] = [
         ['Move up', () => onChange(shift(all, block.id, -1), `Moved ${name}${carrying} up.`, block.id), '⌘⇧↑'],
         ['Move down', () => onChange(shift(all, block.id, 1), `Moved ${name}${carrying} down.`, block.id), '⌘⇧↓'],
         ['Indent', () => onChange(indent(all, block.id), `Indented ${name}${carrying}.`, block.id), '⌘]'],
         ['Outdent', () => onChange(outdent(all, block.id), `Outdented ${name}${carrying}.`, block.id), '⌘['],
         ['Add clause below', () => clauses.add(block.id, 'after'), 'Enter at the end'],
         ['Add sub-clause', () => clauses.add(block.id, 'last-child')],
+        ['Add table', () => clauses.add(block.id, 'last-child', 'table')],
         [
             block.heading ? 'Edit heading' : 'Add heading',
             () => {
@@ -680,6 +694,14 @@ function BlockRow({ block, ...props }: ListProps & { block: Block }) {
         ],
         ['Delete', () => onChange(remove(all, block.id), `Deleted ${name}${carrying}.`)],
     ];
+    // (ai) A table has no number, heading or sub-clauses, and its shortcuts would clash with typing in a cell.
+    const forTables = ['Move up', 'Move down', 'Indent', 'Outdent', 'Add clause below', 'Duplicate', 'Version history'];
+    const actions: typeof every =
+        block.kind === 'table'
+            ? every
+                  .filter(([label]) => forTables.includes(label) || label === 'Delete')
+                  .map(([label, run]) => [label, run])
+            : every;
 
     return (
         <li>
@@ -706,7 +728,7 @@ function BlockRow({ block, ...props }: ListProps & { block: Block }) {
                     />
                 )}
                 <div className="relative w-6 shrink-0">
-                    {block.kind === 'clause' && !locked && (
+                    {(block.kind === 'clause' || block.kind === 'table') && !locked && (
                         <ToolButton
                             tone="quiet"
                             id={`options-${block.id}`}
@@ -768,7 +790,28 @@ function BlockRow({ block, ...props }: ListProps & { block: Block }) {
                 )}
                 <EditingHere id={block.id} className="pointer-events-none absolute -top-2 right-2 z-10" />
                 <div className="min-w-0 flex-1">
-                    {editing === block.id ? (
+                    {editing === block.id && block.kind === 'table' ? (
+                        <TableEditor
+                            blockId={block.id}
+                            text={plain(block.content, numbers)}
+                            startAt={Number(startAt.current[block.id]) || 0}
+                            onSave={(text) => {
+                                closeEditing(block.id);
+                                if (!text && clauses.discard(block.id)) return;
+                                if (!text) return onChange(remove(all, block.id), 'Deleted the table.');
+                                const content: Span[] = [{ type: 'text', text }];
+                                onChange(
+                                    (current) => replaceContent(current, block.id, content),
+                                    clauses.isNew(block.id) ? 'Added a table.' : 'Edited the table.',
+                                );
+                            }}
+                            onCancel={() => {
+                                closeEditing(block.id);
+                                if (clauses.discard(block.id)) return select(null);
+                                select(block.id);
+                            }}
+                        />
+                    ) : editing === block.id ? (
                         <ClauseEditor
                             blockId={block.id}
                             key={Object.values(numbers)
@@ -932,6 +975,28 @@ function BlockText({
 
     if (block.kind === 'title') {
         return <h2 className="text-lg font-semibold">{plain(block.content, numbers)}</h2>;
+    }
+
+    if (block.kind === 'table') {
+        return (
+            <div className="flex items-start gap-3 py-1">
+                <div
+                    className="min-w-0 flex-1 cursor-text"
+                    onClick={(event) => {
+                        // (ai) Opens on the cell that was clicked, counted across then down.
+                        const cell = (event.target as HTMLElement).closest<HTMLTableCellElement>('td, th');
+                        const row = cell?.parentElement as HTMLTableRowElement | undefined;
+                        onEdit(cell && row ? row.rowIndex * row.cells.length + cell.cellIndex : 0);
+                    }}
+                >
+                    <AgreementTable text={plain(block.content, numbers)} />
+                </div>
+                {/* (ai) The way in by keyboard and screen reader; a click on the table opens it too. */}
+                <TextButton onClick={() => onEdit(0)} aria-label="Edit the table" className="text-sm font-medium">
+                    Edit
+                </TextButton>
+            </div>
+        );
     }
 
     return (
@@ -1186,6 +1251,12 @@ function Printout({ blocks, numbers }: { blocks: Block[]; numbers: Record<string
     const lines = flatten(blocks).map((block) => {
         const number = numbers[block.id];
         const indent = '    '.repeat(Math.max(0, (number?.depth ?? 1) - 1));
+        if (block.kind === 'table') {
+            return plain(block.content, numbers)
+                .split('\n')
+                .map((row) => indent + row)
+                .join('\n');
+        }
         const heading = block.heading ? `${titled(block.heading)} ` : '';
         return `${indent}${number?.label ? `${number.label} ` : ''}${heading}${plain(block.content, numbers)}`.trimEnd();
     });
@@ -1436,7 +1507,7 @@ type Where = 'after' | 'first-child' | 'last-child';
 interface Clauses {
     isNew: (id: string) => boolean;
     /** (ai) Adds an empty clause (after `anchor`, or inside it; at the end of the agreement when null) and opens it. */
-    add: (anchor: string | null, where: Where) => void;
+    add: (anchor: string | null, where: Where, kind?: 'clause' | 'table') => void;
     /** (ai) Removes a clause that was added and never given text; false when `id` is not such a clause. */
     discard: (id: string) => boolean;
     split: (id: string, head: Span[], tail: Span[], heading: string | null) => void;

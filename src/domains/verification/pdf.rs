@@ -19,14 +19,18 @@ use krilla::outline::{Outline, OutlineNode};
 use krilla::page::PageSettings;
 use krilla::paint::Fill;
 use krilla::surface::Surface;
-use krilla::tagging::{Artifact, ArtifactType, ContentTag, Identifier, SpanTag, Tag, TagGroup, TagKind, TagTree};
+use krilla::tagging::{
+    Artifact, ArtifactType, ContentTag, Identifier, SpanTag, TableHeaderScope, Tag, TagGroup, TagKind, TagTree,
+};
 use krilla::text::{Font, TextDirection};
 use krilla::{Data, Document, SerializeSettings};
 use laravel::time::{Dates, Timestamp};
 use std::num::NonZeroU16;
 
 use super::PrintoutDto;
-use crate::domains::documents::blocks::{BlockKind, CHANGES_INTRO, Effect, ResolvedSpan, SectionDto, titled};
+use crate::domains::documents::blocks::{
+    BlockKind, CHANGES_INTRO, Effect, ResolvedSpan, SectionDto, table_rows, titled,
+};
 use crate::domains::hashing::FingerprintDto;
 
 const WIDTH: f32 = 612.0;
@@ -134,6 +138,7 @@ const INK: Colour = (28, 25, 23);
 const MUTED: Colour = (120, 113, 108);
 const AMBER: Colour = (180, 83, 9);
 const RULE: Colour = (214, 211, 209);
+const SHADE: Colour = (245, 245, 244);
 
 enum Op {
     Text {
@@ -166,6 +171,12 @@ struct Word {
 enum Role {
     Heading(u16),
     Paragraph,
+    /// (ai) A table cell: which table and row it's in, and whether it heads its column.
+    Cell {
+        table: usize,
+        row: usize,
+        head: bool,
+    },
     Decoration,
 }
 
@@ -326,6 +337,175 @@ impl Pager {
             self.y += leading;
         }
     }
+}
+
+const CELL: f32 = 9.5;
+const CELL_PAD: f32 = 5.0;
+
+impl Pager {
+    /// (ai) A table across the space from `left` to the right margin: columns sized to their contents, text wrapped in
+    /// its cell, rows kept whole, and the header row repeated at the top of each page it runs onto.
+    fn table(&mut self, rows: &[Vec<String>], left: f32) {
+        let columns = rows.first().map_or(0, Vec::len);
+        if columns == 0 {
+            return;
+        }
+        let table = self.blocks.len();
+        let face = |row: usize| if row == 0 { Face::Strong } else { Face::Text };
+        let across = RIGHT - left;
+        let wanted: Vec<f32> = (0..columns)
+            .map(|column| {
+                let widest = rows
+                    .iter()
+                    .enumerate()
+                    .map(|(at, row)| face(at).width(&row[column], CELL))
+                    .fold(0.0, f32::max);
+                // (ai) A long column wraps rather than squeezing the short ones beside it...
+                (widest + 2.0 * CELL_PAD + 1.0).clamp(40.0, across * 0.6)
+            })
+            .collect();
+        let total: f32 = wanted.iter().sum();
+        let widths: Vec<f32> = wanted.iter().map(|width| width * across / total).collect();
+        let leading = CELL * 1.4;
+        let laid: Vec<Vec<Vec<String>>> = rows
+            .iter()
+            .enumerate()
+            .map(|(at, row)| {
+                row.iter()
+                    .zip(&widths)
+                    .map(|(cell, width)| wrap(cell, face(at), CELL, width - 2.0 * CELL_PAD))
+                    .collect()
+            })
+            .collect();
+        let height = |cells: &[Vec<String>], from: usize, lines: usize| {
+            let most = cells
+                .iter()
+                .map(|cell| cell.len().saturating_sub(from))
+                .max()
+                .unwrap_or(0);
+            most.min(lines).max(1) as f32 * leading + 2.0 * CELL_PAD
+        };
+        let header = height(&laid[0], 0, usize::MAX);
+        // (ai) The header never sits alone at the foot of a page.
+        self.room(header + laid.get(1).map_or(0.0, |row| height(row, 0, 4)));
+        self.start(Role::Decoration, "");
+        self.rule(left, across);
+        for (at, cells) in laid.iter().enumerate() {
+            let mut from = 0;
+            let most = cells.iter().map(Vec::len).max().unwrap_or(1).max(1);
+            while from < most {
+                let whole = height(cells, from, usize::MAX);
+                if self.y + whole > BOTTOM {
+                    self.new_page();
+                    self.start(Role::Decoration, "");
+                    self.rule(left, across);
+                    if at > 0 && header < (BOTTOM - TOP) / 3.0 {
+                        self.row(&laid[0], &widths, left, (0, usize::MAX), None, true);
+                    }
+                }
+                // (ai) Only a row taller than a page is split.
+                let fits = (((BOTTOM - self.y - 2.0 * CELL_PAD) / leading) as usize).max(1);
+                let lines = fits.min(most - from);
+                self.row(cells, &widths, left, (from, lines), Some((table, at)), at == 0);
+                from += lines;
+            }
+        }
+        self.y += 8.0;
+    }
+
+    /// (ai) One row: its cells' lines `part.0..` (at most `part.1`), a line under it and between its columns. `place`
+    /// is its table and row for the tag tree; None for a repeated header, which a screen reader skips.
+    fn row(
+        &mut self,
+        cells: &[Vec<String>],
+        widths: &[f32],
+        left: f32,
+        part: (usize, usize),
+        place: Option<(usize, usize)>,
+        head: bool,
+    ) {
+        let leading = CELL * 1.4;
+        let lines = cells
+            .iter()
+            .map(|cell| cell.len().saturating_sub(part.0).min(part.1))
+            .max()
+            .unwrap_or(0)
+            .max(1);
+        let height = lines as f32 * leading + 2.0 * CELL_PAD;
+        let top = self.y;
+        self.start(Role::Decoration, "");
+        if head {
+            self.push(Op::Rect {
+                x: left,
+                y: top,
+                w: widths.iter().sum(),
+                h: height,
+                colour: SHADE,
+            });
+        }
+        let mut x = left;
+        for width in std::iter::once(&0.0).chain(widths) {
+            x += width;
+            self.push(Op::Rect {
+                x: x - 0.25,
+                y: top,
+                w: 0.5,
+                h: height,
+                colour: RULE,
+            });
+        }
+        let mut x = left;
+        for (cell, width) in cells.iter().zip(widths) {
+            if let Some((table, row)) = place {
+                self.start(Role::Cell { table, row, head }, &cell.join(" "));
+            }
+            self.y = top + CELL_PAD;
+            for line in cell.iter().skip(part.0).take(part.1) {
+                let face = if head { Face::Strong } else { Face::Text };
+                self.text(x + CELL_PAD, face, CELL, INK, line);
+                self.y += leading;
+            }
+            x += width;
+        }
+        self.y = top + height;
+        self.start(Role::Decoration, "");
+        self.rule(left, widths.iter().sum());
+    }
+
+    fn rule(&mut self, left: f32, width: f32) {
+        let y = self.y;
+        self.push(Op::Rect {
+            x: left,
+            y: y - 0.25,
+            w: width,
+            h: 0.5,
+            colour: RULE,
+        });
+    }
+}
+
+/// (ai) Text cut into lines that fit `width`; a word wider than that is cut too.
+fn wrap(text: &str, face: Face, size: f32, width: f32) -> Vec<String> {
+    let mut lines: Vec<String> = Vec::new();
+    for word in text.split_whitespace() {
+        if let Some(line) = lines.last_mut()
+            && face.width(&format!("{line} {word}"), size) <= width
+        {
+            line.push(' ');
+            line.push_str(word);
+            continue;
+        }
+        lines.push(String::new());
+        for character in word.chars() {
+            let line = lines.last_mut().expect("(ai) just added");
+            if !line.is_empty() && face.width(&format!("{line}{character}"), size) > width {
+                lines.push(character.to_string());
+            } else {
+                line.push(character);
+            }
+        }
+    }
+    lines
 }
 
 /// (ai) Adds `more` to a line; punctuation that opens it (", signed …") sticks to the word before, with no space.
@@ -551,21 +731,38 @@ fn render_stating(printout: &PrintoutDto, file_bytes: usize) -> laravel::Result<
     }
     // (ai) The tag tree: every block in reading order, as a heading or a paragraph.
     let mut tree = TagTree::new().with_lang(Some("en".to_string()));
+    // (ai) Cells gather into their row, rows into their table, until something else follows.
+    let mut cells: Option<OpenTable> = None;
     for ((role, text), ids) in pager.blocks.iter().zip(leaves) {
+        if let Role::Cell { table, row, head } = *role {
+            if cells.as_ref().is_some_and(|open| open.table != table)
+                && let Some(done) = cells.take()
+            {
+                tree.push(done.finish());
+            }
+            cells.get_or_insert_with(|| OpenTable::new(table)).cell(row, head, ids);
+            continue;
+        }
         if ids.is_empty() {
             continue;
+        }
+        if let Some(done) = cells.take() {
+            tree.push(done.finish());
         }
         let tag: TagKind = match role {
             Role::Heading(level) => {
                 Tag::Hn(NonZeroU16::new(*level).unwrap_or(NonZeroU16::MIN), Some(text.clone())).into()
             }
-            Role::Paragraph | Role::Decoration => Tag::P.into(),
+            Role::Paragraph | Role::Cell { .. } | Role::Decoration => Tag::P.into(),
         };
         let mut group = TagGroup::new(tag);
         for id in ids {
             group.push(id);
         }
         tree.push(group);
+    }
+    if let Some(done) = cells.take() {
+        tree.push(done.finish());
     }
     document.set_tag_tree(tree);
     // (ai) Bookmarks for the title, each part and each page of the About section (PDF/UA asks for an outline).
@@ -625,6 +822,48 @@ fn render_stating(printout: &PrintoutDto, file_bytes: usize) -> laravel::Result<
     document
         .finish()
         .map_err(|error| laravel::Error::msg(format!("(ai) the PDF couldn't be written: {error:?}")))
+}
+
+/// (ai) A table's tags while its cells arrive in order.
+struct OpenTable {
+    table: usize,
+    rows: Vec<(usize, TagGroup)>,
+    group: TagGroup,
+}
+
+impl OpenTable {
+    fn new(table: usize) -> Self {
+        Self {
+            table,
+            rows: Vec::new(),
+            group: TagGroup::new(Tag::Table),
+        }
+    }
+
+    fn cell(&mut self, row: usize, head: bool, ids: Vec<Identifier>) {
+        if self.rows.last().is_none_or(|(last, _)| *last != row) {
+            self.rows.push((row, TagGroup::new(Tag::TR)));
+        }
+        let tag: TagKind = if head {
+            Tag::TH(TableHeaderScope::Column).into()
+        } else {
+            Tag::TD.into()
+        };
+        let mut cell = TagGroup::new(tag);
+        for id in ids {
+            cell.push(id);
+        }
+        if let Some((_, group)) = self.rows.last_mut() {
+            group.push(cell);
+        }
+    }
+
+    fn finish(mut self) -> TagGroup {
+        for (_, row) in self.rows {
+            self.group.push(row);
+        }
+        self.group
+    }
 }
 
 /// (ai) A page of signatures that stands on its own: the agreement and version they sign, then each signature. How
@@ -1072,6 +1311,10 @@ fn section_text(pager: &mut Pager, section: &SectionDto) {
             line.extend(words(section.label.as_deref().unwrap_or("Change"), Face::Strong, INK));
             line.extend(words(&format!("({effect} {}).", amends.reference), Face::Text, INK));
             line.extend(words(&section.text, Face::Text, INK));
+        }
+        BlockKind::Table => {
+            pager.table(&table_rows(&section.text), indent);
+            return;
         }
         _ => {
             if let Some(label) = &section.label {

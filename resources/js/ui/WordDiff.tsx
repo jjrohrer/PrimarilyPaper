@@ -17,23 +17,26 @@ export function WordDiff({ words }: { words: WordChange[] }) {
         else runs.push({ change: word.change, text: word.text, spaced });
     }
 
+    // (ai) "↵" marks the end of a table's row (`changes::text`): shown as a line break.
+    const lined = (text: string) => text.replace(/ ?↵ ?/g, '\n');
+
     return (
-        <p className="leading-relaxed">
+        <p className="leading-relaxed whitespace-pre-line">
             {runs.map((run, index) => (
                 <span key={index}>
                     {index > 0 && run.spaced && ' '}
-                    {run.change === 'same' && run.text}
+                    {run.change === 'same' && lined(run.text)}
                     {run.change === 'removed' && (
                         <del className="bg-danger-soft text-danger-ink decoration-danger-ink">
                             <span className="sr-only">[removed: </span>
-                            {run.text}
+                            {lined(run.text)}
                             <span className="sr-only">]</span>
                         </del>
                     )}
                     {run.change === 'added' && (
                         <ins className="bg-success-soft text-success-ink underline decoration-success-ink decoration-2 underline-offset-2">
                             <span className="sr-only">[added: </span>
-                            {run.text}
+                            {lined(run.text)}
                             <span className="sr-only">]</span>
                         </ins>
                     )}

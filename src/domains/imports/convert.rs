@@ -95,6 +95,8 @@ struct Paragraph {
     list: Option<usize>,
     /// (ai) Styled as the document's title.
     title: bool,
+    /// (ai) A whole table; `text` holds its rows (`blocks::table_text`).
+    table: bool,
 }
 
 fn word_paragraphs(bytes: &[u8]) -> Result<Vec<Paragraph>, ConvertError> {
@@ -221,8 +223,8 @@ fn word_paragraphs(bytes: &[u8]) -> Result<Vec<Paragraph>, ConvertError> {
     Ok(paragraphs)
 }
 
-/// (ai) A table as paragraphs. Each row is one line, its cells joined by " | " so a rate stays beside its role. A
-/// table right after "IN WITNESS WHEREOF" is a signature block laid out in columns, one per party: read down each
+/// (ai) A table from the file, kept as a table; one with a single column is only a box around text, so it becomes
+/// paragraphs. A table right after "IN WITNESS WHEREOF" is a signature block laid out in columns, one per party: read down each
 /// column instead, so each party's lines stay together.
 fn table_paragraphs(rows: &[Vec<String>], signatures: bool) -> Vec<Paragraph> {
     let line = |text: String| Paragraph {
@@ -239,17 +241,25 @@ fn table_paragraphs(rows: &[Vec<String>], signatures: bool) -> Vec<Paragraph> {
             .map(line)
             .collect();
     }
-    rows.iter()
-        .map(|row| {
-            row.iter()
-                .map(|cell| squeeze(cell))
-                .filter(|cell| !cell.is_empty())
-                .collect::<Vec<_>>()
-                .join(" | ")
-        })
-        .filter(|text| !text.is_empty())
-        .map(line)
-        .collect()
+    let filled: Vec<Vec<String>> = rows
+        .iter()
+        .filter(|row| row.iter().any(|cell| !cell.trim().is_empty()))
+        .cloned()
+        .collect();
+    if filled.iter().all(|row| row.len() <= 1) {
+        return filled
+            .iter()
+            .flatten()
+            .flat_map(|cell| cell.lines())
+            .map(|text| line(squeeze(text)))
+            .collect();
+    }
+
+    vec![Paragraph {
+        text: blocks::table_text(&filled),
+        table: true,
+        ..Paragraph::default()
+    }]
 }
 
 /// (ai) The line that opens a signature block.
@@ -556,10 +566,24 @@ fn structure(paragraphs: Vec<Paragraph>) -> (Option<String>, Vec<Block>) {
         let text = paragraph.text;
         let before_any_clause = open.is_empty() && top.iter().all(|block| block.kind != BlockKind::Clause);
         if title.is_none()
+            && !paragraph.table
             && before_any_clause
             && (paragraph.title || (index == 0 && text.split_whitespace().count() <= 12 && numbering(&text).is_none()))
         {
             title = Some(tidy_title(&clean_heading(&text)));
+            continue;
+        }
+        if paragraph.table {
+            let table = Block {
+                id: id(),
+                kind: BlockKind::Table,
+                heading: None,
+                content: text_spans(&text),
+                children: Vec::new(),
+                amends: None,
+            };
+            let under = open.last().map(|(_, path)| path.as_slice()).filter(|_| !signatures);
+            push(&mut top, under, table);
             continue;
         }
         // (ai) The signature block closes the contract: it and everything after it sit at the top level, after the
@@ -705,7 +729,7 @@ fn flatten(blocks: Vec<Block>) -> Vec<Block> {
     let mut out = Vec::new();
     for mut block in blocks {
         let children = std::mem::take(&mut block.children);
-        if block.kind != BlockKind::Title {
+        if !matches!(block.kind, BlockKind::Title | BlockKind::Table) {
             let heading = block.heading.take();
             let mut text = heading
                 .map(|heading| format!("{} ", titled(&heading)))

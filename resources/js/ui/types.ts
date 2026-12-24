@@ -18,7 +18,7 @@ export type ResolvedSpan = { type: 'text'; text: string } | { type: 'ref'; targe
 
 export interface Section {
     id: string;
-    kind: 'title' | 'clause' | 'paragraph' | 'field' | 'change';
+    kind: 'title' | 'clause' | 'paragraph' | 'field' | 'change' | 'table';
     depth: number;
     parent_id: string | null;
     label: string | null;

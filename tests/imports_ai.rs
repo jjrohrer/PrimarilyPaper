@@ -495,10 +495,11 @@ fn the_sample_contracts_convert_cleanly() {
 }
 
 #[test]
-fn a_word_table_keeps_each_row_on_one_line() {
+fn a_word_table_stays_a_table() {
     let all = outline(&fixture("kestrel-2025-auto-numbered.docx"));
     assert!(
-        all.iter().any(|(_, _, _, text)| text == "Principal consultant | $225"),
+        all.iter()
+            .any(|(_, _, _, text)| text.starts_with("Role | Hourly rate\nPrincipal consultant | $225\n")),
         "{all:#?}"
     );
     // (ai) The two-column signature table is read party by party.

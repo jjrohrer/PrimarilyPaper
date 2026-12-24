@@ -32,6 +32,7 @@ export { StatusBanner } from './StatusBanner';
 export { StickyNote } from './StickyNote';
 export { Table } from './Table';
 export { TextArea } from './TextArea';
+export { AgreementTable, tableRows, tableText } from './AgreementTable';
 export { titled } from './titled';
 export { TextButton } from './TextButton';
 export { TextField } from './TextField';
