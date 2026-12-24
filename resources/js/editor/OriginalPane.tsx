@@ -117,7 +117,7 @@ export function OriginalPane({
             </div>
             {show === 'file' ? (
                 <iframe
-                    src={`/agreements/${agreement}/original/view`}
+                    src={`/agreements/${agreement}/original/view#navpanes=0&view=FitH`}
                     title="Original contract, PDF"
                     className="min-h-0 w-full flex-1 rounded-b-lg"
                 />

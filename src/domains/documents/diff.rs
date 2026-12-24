@@ -21,10 +21,15 @@ pub struct WordChangeDto {
     pub space_before: bool,
 }
 
-/// (ai) Words and punctuation as separate tokens, each knowing whether a space came before it, so a comma added
+/// (ai) An amount or a decimal ("$10,000", "1.5%", "2.1") is one word: a changed fee reads as one amount for another,
+/// not as "$", an old number, a new one and ",000".
+///
+/// Words and punctuation as separate tokens, each knowing whether a space came before it, so a comma added
 /// after a word is shown as just the comma, not the word struck out and retyped (lawyer round 4, item 11).
-static TOKEN: std::sync::LazyLock<regex::Regex> =
-    std::sync::LazyLock::new(|| regex::Regex::new(r"[\p{L}\p{N}_’'-]+|[^\s\p{L}\p{N}]").expect("(ai) valid pattern"));
+static TOKEN: std::sync::LazyLock<regex::Regex> = std::sync::LazyLock::new(|| {
+    regex::Regex::new(r"[$€£]\d+(?:[.,]\d+)*%?|\d+(?:[.,]\d+)+%?|\d+%|[\p{L}\p{N}_’'-]+|[^\s\p{L}\p{N}]")
+        .expect("(ai) valid pattern")
+});
 
 fn tokens(text: &str) -> Vec<(&str, bool)> {
     let mut previous_end = 0;

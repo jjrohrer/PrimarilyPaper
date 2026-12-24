@@ -8,9 +8,9 @@ use super::models::{Document, EditorPresence, WorkingCopy};
 use super::terms;
 use super::{
     ComparisonDto, DocumentSummaryDto, DocumentViewDto, EditingDto, EditorDto, ElsewhereDto, PendingDto,
-    PublicationDto, PublicationsDto, SectionRevisionDto, SourceComparisonDto, versionable,
+    PublicationDto, PublicationsDto, RedlineDto, SectionRevisionDto, SourceComparisonDto, redline, versionable,
 };
-use crate::domains::versioning::{self, PublishedDto, VersionDto};
+use crate::domains::versioning::{self, PublishedDto, VersionDto, VersionStatus};
 use crate::models::User;
 
 /// (ai) The team's agreements, newest first, without archived ones.
@@ -167,6 +167,44 @@ pub async fn blocks_at(version_id: Uuid) -> laravel::Result<Option<Vec<Block>>> 
 /// (ai) One of the team's agreements against the agreement it was copied from. None when it isn't a copy, or isn't
 /// the team's.
 pub async fn source_comparison(team_id: Uuid, id: Uuid) -> laravel::Result<Option<SourceComparisonDto>> {
+    let Some(pair) = with_source(team_id, id).await? else {
+        return Ok(None);
+    };
+
+    Ok(Some(SourceComparisonDto {
+        source_id: pair.source.id,
+        source_title: pair.source.title,
+        source_version: short(&pair.copied.number),
+        version: pair.latest.number.clone(),
+        changes: changes::between(&blocks_of(Some(&pair.copied))?, &blocks_of(Some(&pair.latest))?),
+    }))
+}
+
+/// (ai) The same comparison as the whole agreement marked up.
+pub async fn source_redline(team_id: Uuid, id: Uuid) -> laravel::Result<Option<RedlineDto>> {
+    let Some(pair) = with_source(team_id, id).await? else {
+        return Ok(None);
+    };
+
+    Ok(Some(RedlineDto {
+        title: pair.document.title,
+        version: short(&pair.latest.number),
+        published: pair.latest.status == VersionStatus::Published,
+        at: pair.latest.created_at,
+        source_title: pair.source.title,
+        source_version: short(&pair.copied.number),
+        sections: redline::between(&blocks_of(Some(&pair.copied))?, &blocks_of(Some(&pair.latest))?),
+    }))
+}
+
+struct WithSource {
+    document: Document,
+    latest: VersionDto,
+    source: Document,
+    copied: VersionDto,
+}
+
+async fn with_source(team_id: Uuid, id: Uuid) -> laravel::Result<Option<WithSource>> {
     let Some(document) = Document::query()
         .filter(Document::id.eq(id))
         .filter(Document::team_id.eq(team_id))
@@ -188,12 +226,11 @@ pub async fn source_comparison(team_id: Uuid, id: Uuid) -> laravel::Result<Optio
         return Ok(None);
     };
 
-    Ok(Some(SourceComparisonDto {
-        source_id,
-        source_title: source.title,
-        source_version: short(&copied.number),
-        version: latest.number.clone(),
-        changes: changes::between(&blocks_of(Some(&copied))?, &blocks_of(Some(&latest))?),
+    Ok(Some(WithSource {
+        document,
+        latest,
+        source,
+        copied,
     }))
 }
 

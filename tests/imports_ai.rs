@@ -384,7 +384,8 @@ async fn the_next_contract_starts_from_the_imported_one_and_compares_with_it(app
     page.equals("comparison.changes.0.section_id", "imported-5");
     let changes = page.prop("comparison.changes").unwrap().to_string();
     assert!(
-        changes.contains(r#"{"change":"removed","text":"10""#) && changes.contains(r#"{"change":"added","text":"12""#),
+        changes.contains(r#"{"change":"removed","text":"$10,000""#)
+            && changes.contains(r#"{"change":"added","text":"$12,000""#),
         "{changes}"
     );
     assert!(!changes.contains("2026"), "{changes}");

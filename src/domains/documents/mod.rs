@@ -16,6 +16,7 @@ pub mod ops;
 pub mod pages;
 pub mod presence_pages;
 pub mod publication_pages;
+pub mod redline;
 pub mod restore_pages;
 pub mod status;
 pub mod term_rename_pages;
@@ -84,6 +85,19 @@ pub struct SourceComparisonDto {
     /// (ai) This agreement's newest version, published or not.
     pub version: String,
     pub changes: Vec<NetChangeDto>,
+}
+
+/// (ai) A whole agreement marked up against the one it was copied from, to print or send.
+#[derive(Clone, Debug, PartialEq)]
+pub struct RedlineDto {
+    pub title: String,
+    pub version: String,
+    /// (ai) Whether the marked-up version is published; a draft says so.
+    pub published: bool,
+    pub at: laravel::time::Timestamp,
+    pub source_title: String,
+    pub source_version: String,
+    pub sections: Vec<redline::MarkedSectionDto>,
 }
 
 /// (ai) A published version's note, for whoever reads what changed since they last looked.

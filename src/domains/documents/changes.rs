@@ -30,6 +30,11 @@ pub struct NetChangeDto {
     pub words: Vec<WordChangeDto>,
 }
 
+/// (ai) The sections in both versions that sit somewhere else in the newer one.
+pub(super) fn moved(older: &[Block], newer: &[Block]) -> HashSet<String> {
+    moved_ids(older, newer, &placed(older), &placed(newer))
+}
+
 struct Placed<'a> {
     block: &'a Block,
     parent: Option<String>,

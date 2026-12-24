@@ -7,6 +7,10 @@
 //! so is the signature record on a signed copy. The text fingerprint is also in the metadata (`sha256:…` and
 //! `verify:…` keywords), so the PDF can be checked on its own: by hand, on the verify page, or with `check_pdf.py`.
 
+mod redline;
+
+pub use redline::render as render_redline;
+
 use std::sync::LazyLock;
 
 use krilla::color::rgb;
@@ -159,10 +163,64 @@ enum Op {
 }
 
 /// (ai) A word in a paragraph and how it's set.
+#[derive(Clone)]
 struct Word {
     face: Face,
     colour: Colour,
     text: String,
+    mark: Mark,
+    /// (ai) No space before it (a comma added after a word, in a redline).
+    tight: bool,
+}
+
+/// (ai) How a redline marks a word; plain text has none.
+#[derive(Clone, Copy, PartialEq)]
+enum Mark {
+    None,
+    Added,
+    Removed,
+}
+
+/// (ai) Words as a screen reader or a search hears them.
+fn said(words: &[Word]) -> String {
+    let mut text = String::new();
+    for word in words {
+        if !text.is_empty() && !word.tight {
+            text.push(' ');
+        }
+        text.push_str(&word.text);
+    }
+    text
+}
+
+/// (ai) Words cut into lines `limit` wide, each word with its place in the line. Words with no space between them stay
+/// together, unless they're wider than a whole line.
+fn lay(words: &[Word], size: f32, limit: f32) -> Vec<Vec<(f32, &Word)>> {
+    let space = Face::Text.width(" ", size);
+    let mut lines: Vec<Vec<(f32, &Word)>> = Vec::new();
+    let mut end = 0.0;
+    for (at, word) in words.iter().enumerate() {
+        let own = word.face.width(&word.text, size);
+        let together = own
+            + words[at + 1..]
+                .iter()
+                .take_while(|next| next.tight)
+                .map(|next| next.face.width(&next.text, size))
+                .sum::<f32>();
+        let needed = if word.tight || together > limit { own } else { together };
+        let start = if word.tight { end } else { end + space };
+        match lines.last_mut() {
+            Some(line) if start + needed <= limit => {
+                line.push((start, word));
+                end = start + own;
+            }
+            _ => {
+                lines.push(vec![(0.0, word)]);
+                end = own;
+            }
+        }
+    }
+    lines
 }
 
 /// (ai) What a run of content is, for the PDF's tag tree (A11Y-38): the agreement's title, a heading, a paragraph,
@@ -263,13 +321,7 @@ impl Pager {
     /// are tagged as a heading of level `heading.0` and the rest as a paragraph, though they share a line, so a
     /// screen reader can move section by section (A11Y-38 follow-up).
     fn headed_paragraph(&mut self, words: Vec<Word>, heading: Option<(u16, usize)>, size: f32, left: f32, right: f32) {
-        let joined = |from: usize, to: usize| {
-            words[from.min(words.len())..to.min(words.len())]
-                .iter()
-                .map(|word| word.text.as_str())
-                .collect::<Vec<_>>()
-                .join(" ")
-        };
+        let joined = |from: usize, to: usize| said(&words[from.min(words.len())..to.min(words.len())]);
         let body_from = match heading {
             Some((level, count)) => {
                 self.leading = false;
@@ -287,54 +339,63 @@ impl Pager {
         };
         let body_text = body_from.map(|from| joined(from, words.len()));
         let mut body_started = false;
-        let space = Face::Text.width(" ", size);
         let leading = size * 1.45;
-        let mut line: Vec<(f32, &Word)> = Vec::new();
-        let mut x = left;
-        let mut lines: Vec<Vec<(f32, &Word)>> = Vec::new();
-        for word in &words {
-            let width = word.face.width(&word.text, size);
-            if !line.is_empty() && x + width > right {
-                lines.push(std::mem::take(&mut line));
-                x = left;
-            }
-            line.push((x, word));
-            x += width + space;
-        }
+        let lines = lay(&words, size, right - left);
         let mut index = 0;
-        if !line.is_empty() {
-            lines.push(line);
-        }
         // (ai) A short paragraph (a signature record, a checking step) stays on one page.
         if lines.len() <= 3 {
             self.room(leading * lines.len() as f32);
         }
         for line in lines {
             self.room(leading);
-            // (ai) Words set alike go out as one run with real spaces, so text copied or read aloud from the PDF has
-            // its spaces ("Acme, Inc.", not "Acme,Inc."; A11Y-38).
-            let mut runs: Vec<(f32, Face, Colour, String, bool)> = Vec::new();
-            for (x, word) in line {
-                let body = body_from.is_some_and(|from| index >= from);
-                index += 1;
-                match runs.last_mut() {
-                    Some((_, face, colour, text, in_body))
-                        if *face == word.face && *colour == word.colour && *in_body == body =>
-                    {
-                        text.push(' ');
-                        text.push_str(&word.text);
-                    }
-                    _ => runs.push((x, word.face, word.colour, word.text.clone(), body)),
-                }
-            }
-            for (x, face, colour, text, body) in runs {
-                if body && !body_started {
+            let count = line.len();
+            let split = body_from.map_or(0, |from| from.saturating_sub(index).min(count));
+            index += count;
+            self.runs(left, &line[..split], size);
+            if split < count {
+                if body_from.is_some() && !body_started {
                     body_started = true;
                     self.start(Role::Paragraph, body_text.as_deref().unwrap_or(""));
                 }
-                self.text(x, face, size, colour, &text);
+                self.runs(left, &line[split..], size);
             }
             self.y += leading;
+        }
+    }
+}
+
+impl Pager {
+    /// (ai) Part of a line. Words set alike go out as one run with real spaces, so text copied or read aloud from the PDF
+    /// has its spaces ("Acme, Inc.", not "Acme,Inc."; A11Y-38). A redline's added words are underlined and its removed
+    /// words struck through.
+    fn runs(&mut self, left: f32, line: &[(f32, &Word)], size: f32) {
+        let mut runs: Vec<(f32, Word)> = Vec::new();
+        for (x, word) in line {
+            match runs.last_mut() {
+                Some((_, run)) if run.face == word.face && run.colour == word.colour && run.mark == word.mark => {
+                    if !word.tight {
+                        run.text.push(' ');
+                    }
+                    run.text.push_str(&word.text);
+                }
+                _ => runs.push((*x, (*word).clone())),
+            }
+        }
+        for (x, run) in runs {
+            self.text(left + x, run.face, size, run.colour, &run.text);
+            let baseline = self.y + size;
+            let y = match run.mark {
+                Mark::None => continue,
+                Mark::Added => baseline + size * 0.12,
+                Mark::Removed => baseline - size * 0.3,
+            };
+            self.push(Op::Rect {
+                x: left + x,
+                y,
+                w: run.face.width(&run.text, size),
+                h: 0.7,
+                colour: run.colour,
+            });
         }
     }
 }
@@ -345,21 +406,22 @@ const CELL_PAD: f32 = 5.0;
 impl Pager {
     /// (ai) A table across the space from `left` to the right margin: columns sized to their contents, text wrapped in
     /// its cell, rows kept whole, and the header row repeated at the top of each page it runs onto.
-    fn table(&mut self, rows: &[Vec<String>], left: f32) {
+    fn table(&mut self, rows: &[Vec<Vec<Word>>], left: f32) {
         let columns = rows.first().map_or(0, Vec::len);
         if columns == 0 {
             return;
         }
         let table = self.blocks.len();
-        let face = |row: usize| if row == 0 { Face::Strong } else { Face::Text };
+        let space = Face::Text.width(" ", CELL);
+        let natural = |cell: &[Word]| {
+            cell.iter()
+                .map(|word| word.face.width(&word.text, CELL) + if word.tight { 0.0 } else { space })
+                .sum::<f32>()
+        };
         let across = RIGHT - left;
         let wanted: Vec<f32> = (0..columns)
             .map(|column| {
-                let widest = rows
-                    .iter()
-                    .enumerate()
-                    .map(|(at, row)| face(at).width(&row[column], CELL))
-                    .fold(0.0, f32::max);
+                let widest = rows.iter().map(|row| natural(&row[column])).fold(0.0, f32::max);
                 // (ai) A long column wraps rather than squeezing the short ones beside it...
                 (widest + 2.0 * CELL_PAD + 1.0).clamp(40.0, across * 0.6)
             })
@@ -367,17 +429,25 @@ impl Pager {
         let total: f32 = wanted.iter().sum();
         let widths: Vec<f32> = wanted.iter().map(|width| width * across / total).collect();
         let leading = CELL * 1.4;
-        let laid: Vec<Vec<Vec<String>>> = rows
+        let fitted: Vec<Vec<Vec<Word>>> = rows
             .iter()
-            .enumerate()
-            .map(|(at, row)| {
+            .map(|row| {
                 row.iter()
                     .zip(&widths)
-                    .map(|(cell, width)| wrap(cell, face(at), CELL, width - 2.0 * CELL_PAD))
+                    .map(|(cell, width)| fit(cell, width - 2.0 * CELL_PAD))
                     .collect()
             })
             .collect();
-        let height = |cells: &[Vec<String>], from: usize, lines: usize| {
+        let laid: Vec<Vec<Lines>> = fitted
+            .iter()
+            .map(|row| {
+                row.iter()
+                    .zip(&widths)
+                    .map(|(cell, width)| lay(cell, CELL, width - 2.0 * CELL_PAD))
+                    .collect()
+            })
+            .collect();
+        let height = |cells: &[Lines], from: usize, lines: usize| {
             let most = cells
                 .iter()
                 .map(|cell| cell.len().saturating_sub(from))
@@ -417,7 +487,7 @@ impl Pager {
     /// is its table and row for the tag tree; None for a repeated header, which a screen reader skips.
     fn row(
         &mut self,
-        cells: &[Vec<String>],
+        cells: &[Lines],
         widths: &[f32],
         left: f32,
         part: (usize, usize),
@@ -457,12 +527,23 @@ impl Pager {
         let mut x = left;
         for (cell, width) in cells.iter().zip(widths) {
             if let Some((table, row)) = place {
-                self.start(Role::Cell { table, row, head }, &cell.join(" "));
+                self.start(
+                    Role::Cell { table, row, head },
+                    &cell
+                        .iter()
+                        .map(|line| {
+                            line.iter()
+                                .map(|(_, word)| word.text.as_str())
+                                .collect::<Vec<_>>()
+                                .join(" ")
+                        })
+                        .collect::<Vec<_>>()
+                        .join(" "),
+                );
             }
             self.y = top + CELL_PAD;
             for line in cell.iter().skip(part.0).take(part.1) {
-                let face = if head { Face::Strong } else { Face::Text };
-                self.text(x + CELL_PAD, face, CELL, INK, line);
+                self.runs(x + CELL_PAD, line, CELL);
                 self.y += leading;
             }
             x += width;
@@ -484,28 +565,26 @@ impl Pager {
     }
 }
 
-/// (ai) Text cut into lines that fit `width`; a word wider than that is cut too.
-fn wrap(text: &str, face: Face, size: f32, width: f32) -> Vec<String> {
-    let mut lines: Vec<String> = Vec::new();
-    for word in text.split_whitespace() {
-        if let Some(line) = lines.last_mut()
-            && face.width(&format!("{line} {word}"), size) <= width
-        {
-            line.push(' ');
-            line.push_str(word);
+/// (ai) A cell's text, laid out line by line.
+type Lines<'a> = Vec<Vec<(f32, &'a Word)>>;
+
+/// (ai) A cell's words, any wider than the cell cut to fit.
+fn fit(cell: &[Word], width: f32) -> Vec<Word> {
+    let mut out: Vec<Word> = Vec::new();
+    for word in cell {
+        if word.face.width(&word.text, CELL) <= width {
+            out.push(word.clone());
             continue;
         }
-        lines.push(String::new());
-        for character in word.chars() {
-            let line = lines.last_mut().expect("(ai) just added");
-            if !line.is_empty() && face.width(&format!("{line}{character}"), size) > width {
-                lines.push(character.to_string());
-            } else {
-                line.push(character);
-            }
+        for (at, text) in split_long(&word.text, word.face, CELL, width).into_iter().enumerate() {
+            out.push(Word {
+                text,
+                tight: word.tight || at > 0,
+                ..word.clone()
+            });
         }
     }
-    lines
+    out
 }
 
 /// (ai) Adds `more` to a line; punctuation that opens it (", signed …") sticks to the word before, with no space.
@@ -534,17 +613,23 @@ fn extend(line: &mut Vec<Word>, more: Vec<Word>) {
 
 fn words(text: &str, face: Face, colour: Colour) -> Vec<Word> {
     text.split_whitespace()
-        .flat_map(|word| split_long(word, face))
-        .map(|text| Word { face, colour, text })
+        .flat_map(|word| split_long(word, face, BODY, RIGHT - LEFT - 40.0))
+        .map(|text| Word {
+            face,
+            colour,
+            text,
+            mark: Mark::None,
+            tight: false,
+        })
         .collect()
 }
 
 /// (ai) A "word" too wide for a line (a hash, a long URL) is cut into pieces that fit.
-fn split_long(word: &str, face: Face) -> Vec<String> {
+fn split_long(word: &str, face: Face, size: f32, width: f32) -> Vec<String> {
     let mut pieces = vec![String::new()];
     for c in word.chars() {
         let current = pieces.last_mut().expect("(ai) never empty");
-        if face.width(current, BODY) + face.width(&c.to_string(), BODY) > RIGHT - LEFT - 40.0 {
+        if !current.is_empty() && face.width(current, size) + face.width(&c.to_string(), size) > width {
             pieces.push(String::new());
         }
         pieces.last_mut().expect("(ai) never empty").push(c);
@@ -642,6 +727,52 @@ fn render_stating(printout: &PrintoutDto, file_bytes: usize) -> laravel::Result<
     }
     about_page(&mut pager, printout, file_bytes);
 
+    let mut files = vec![EmbeddedFile {
+        path: printout.text_name.clone(),
+        mime_type: MimeType::new("text/plain"),
+        description: Some(format!(
+            "The exact text of {}, version {}. Its SHA-256 is {}.",
+            printout.title, printout.version, printout.fingerprint.hash
+        )),
+        association_kind: AssociationKind::Source,
+        data: Data::from(printout.canonical_text.as_bytes().to_vec()),
+        modification_date: Some(date(printout.published_at)),
+        compress: Some(false),
+        location: None,
+    }];
+    if let Some((name, record)) = printout.signed.as_ref().and_then(|signed| signed.record_file.as_ref()) {
+        files.push(EmbeddedFile {
+            path: name.clone(),
+            mime_type: MimeType::new("text/plain"),
+            description: Some(format!(
+                "The signature record: who signed the text with SHA-256 {}, and when. Its own SHA-256 is in the agreement's signing log.",
+                printout.fingerprint.hash
+            )),
+            association_kind: AssociationKind::Supplement,
+            data: Data::from(record.as_bytes().to_vec()),
+            modification_date: printout.signed.as_ref().map(|signed| date(signed.completed_at)),
+            compress: Some(false),
+            location: None,
+        });
+    }
+
+    write(
+        pager,
+        &format!("{} \u{b7} version {}", printout.title, printout.version),
+        &format!("sha256 {}", printout.fingerprint.hash),
+        metadata(printout),
+        files,
+    )
+}
+
+/// (ai) The laid-out pages as a PDF, with `footer` (and `code` under it, in small type) on every page.
+fn write(
+    mut pager: Pager,
+    footer: &str,
+    code: &str,
+    metadata: Metadata,
+    files: Vec<EmbeddedFile>,
+) -> laravel::Result<Vec<u8>> {
     // (ai) PDF/UA-1: tagged (headings, paragraphs; decoration marked as such), and viewers show the document's title
     // rather than its file name (A11Y-38).
     let configuration = ConfigurationBuilder::new()
@@ -652,7 +783,7 @@ fn render_stating(printout: &PrintoutDto, file_bytes: usize) -> laravel::Result<
         configuration,
         ..SerializeSettings::default()
     });
-    document.set_metadata(metadata(printout));
+    document.set_metadata(metadata);
     let mut leaves: Vec<Vec<Identifier>> = vec![Vec::new(); pager.blocks.len()];
     let headings = std::mem::take(&mut pager.headings);
     let total = pager.pages.len();
@@ -688,7 +819,6 @@ fn render_stating(printout: &PrintoutDto, file_bytes: usize) -> laravel::Result<
         }
         surface.start_tagged(ContentTag::Artifact(Artifact::with_kind(ArtifactType::Footer)));
         let size = 7.0;
-        let first = format!("{} \u{b7} version {}", printout.title, printout.version);
         let page_number = format!("page {} of {total}", index + 1);
         let rule = Op::Rect {
             x: LEFT,
@@ -699,7 +829,7 @@ fn render_stating(printout: &PrintoutDto, file_bytes: usize) -> laravel::Result<
         };
         draw(&mut surface, &rule);
         for (x, face, text) in [
-            (LEFT, Face::Text, first),
+            (LEFT, Face::Text, footer.to_string()),
             (RIGHT - Face::Text.width(&page_number, size), Face::Text, page_number),
         ] {
             draw(
@@ -722,7 +852,7 @@ fn render_stating(printout: &PrintoutDto, file_bytes: usize) -> laravel::Result<
                 face: Face::Mono,
                 size: 6.5,
                 colour: MUTED,
-                text: format!("sha256 {}", printout.fingerprint.hash),
+                text: code.to_string(),
             },
         );
         surface.end_tagged();
@@ -789,34 +919,8 @@ fn render_stating(printout: &PrintoutDto, file_bytes: usize) -> laravel::Result<
         outline.push_child(done);
     }
     document.set_outline(outline);
-    document.embed_file(EmbeddedFile {
-        path: printout.text_name.clone(),
-        mime_type: MimeType::new("text/plain"),
-        description: Some(format!(
-            "The exact text of {}, version {}. Its SHA-256 is {}.",
-            printout.title, printout.version, printout.fingerprint.hash
-        )),
-        association_kind: AssociationKind::Source,
-        data: Data::from(printout.canonical_text.as_bytes().to_vec()),
-        modification_date: Some(date(printout.published_at)),
-        compress: Some(false),
-        location: None,
-    });
-
-    if let Some((name, record)) = printout.signed.as_ref().and_then(|signed| signed.record_file.as_ref()) {
-        document.embed_file(EmbeddedFile {
-            path: name.clone(),
-            mime_type: MimeType::new("text/plain"),
-            description: Some(format!(
-                "The signature record: who signed the text with SHA-256 {}, and when. Its own SHA-256 is in the agreement's signing log.",
-                printout.fingerprint.hash
-            )),
-            association_kind: AssociationKind::Supplement,
-            data: Data::from(record.as_bytes().to_vec()),
-            modification_date: printout.signed.as_ref().map(|signed| date(signed.completed_at)),
-            compress: Some(false),
-            location: None,
-        });
+    for file in files {
+        document.embed_file(file);
     }
 
     document
@@ -1313,7 +1417,15 @@ fn section_text(pager: &mut Pager, section: &SectionDto) {
             line.extend(words(&section.text, Face::Text, INK));
         }
         BlockKind::Table => {
-            pager.table(&table_rows(&section.text), indent);
+            let rows: Vec<Vec<Vec<Word>>> = table_rows(&section.text)
+                .iter()
+                .enumerate()
+                .map(|(at, row)| {
+                    let face = if at == 0 { Face::Strong } else { Face::Text };
+                    row.iter().map(|cell| words(cell, face, INK)).collect()
+                })
+                .collect();
+            pager.table(&rows, indent);
             return;
         }
         _ => {

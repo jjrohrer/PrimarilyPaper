@@ -73,7 +73,7 @@ fn a_changed_cell_shows_as_that_cell() {
         .filter(|word| word.change != documents::diff::Change::Same)
         .map(|word| word.text.as_str())
         .collect();
-    assert_eq!(changed, ["120", "150"]);
+    assert_eq!(changed, ["$120", "$150"]);
     assert_eq!(merge::merge(&old, &old, &new), Some(new));
 }
 

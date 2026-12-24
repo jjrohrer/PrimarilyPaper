@@ -21,6 +21,21 @@ pub async fn show(
     Ok(inertia::render("domains/verification/Printout", props! { printout }))
 }
 
+/// (ai) `GET /agreements/{agreement}/comparison/pdf`: the whole agreement marked up against the previous one. A working
+/// paper, not a copy of a version, so it isn't recorded as an issued file.
+pub async fn redline_pdf(
+    Authenticated(user): Authenticated<User>,
+    Params(agreement): Params<Uuid>,
+) -> laravel::Result<Download> {
+    let team = member_team(&user, agreement).await?;
+    let redline = documents::status::source_redline(team, agreement)
+        .await?
+        .or_abort(404)?;
+    let name = format!("{} {} redline.pdf", redline.title, redline.version).replace(['/', '\\'], "-");
+
+    Ok(Download::new(name, pdf::render_redline(&redline)?).content_type("application/pdf"))
+}
+
 /// (ai) A signed copy's printout, for the sender's team.
 pub async fn signed(
     Authenticated(user): Authenticated<User>,

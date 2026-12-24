@@ -149,6 +149,10 @@ pub fn routes(route: &mut Router) {
             );
             route.post("/agreements/{agreement}/copies", documents::copy_pages::store);
             route.get("/agreements/{agreement}/comparison", documents::comparison_pages::show);
+            route.get(
+                "/agreements/{agreement}/comparison/pdf",
+                verification::printout_pages::redline_pdf,
+            );
             route.get("/templates/{template}", templates::pages::show);
             route.post("/templates/{template}/agreements", templates::pages::store);
             route.get("/agreements/{agreement}/reviews", reviews::pages::index);

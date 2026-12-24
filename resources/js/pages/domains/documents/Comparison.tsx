@@ -22,9 +22,19 @@ export default function Comparison({ id, title, comparison }: Props) {
             eyebrow="Compared with the previous agreement"
             title={title}
             aside={
-                <Link href={`/agreements/${id}/edit`} className="text-sm font-medium underline">
-                    Back to editing
-                </Link>
+                <div className="flex flex-wrap items-center gap-4 text-sm font-medium">
+                    <Link href={`/agreements/${id}/edit`} className="underline">
+                        Back to editing
+                    </Link>
+                    {/* (ai) A plain link: the file downloads rather than opening as a page. */}
+                    <a
+                        href={`/agreements/${id}/comparison/pdf`}
+                        title="The whole agreement with every change marked, to print or send"
+                        className="rounded-md bg-action px-3 py-1.5 text-on-action hover:bg-action-hover"
+                    >
+                        Download redline (PDF)
+                    </a>
+                </div>
             }
         >
             <Card title={`Changes from “${comparison.source_title}” version ${comparison.source_version}`}>
