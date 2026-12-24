@@ -101,6 +101,8 @@ function Edit({
     // (ai) Bumped to rebuild the editor from the server's tree after a refused save.
     const [generation, setGeneration] = useState(0);
     const base = useRef(editor.version_id);
+    // (ai) The tree of the version this tab last loaded or saved: what its own edits are measured against.
+    const known = useRef<Block[]>(editor.blocks);
     const pending = useRef<{ blocks: Block[]; summaries: string[] } | null>(null);
     const inFlight = useRef(false);
     // (ai) A draft save that didn't reach the server (offline, or a server error) is kept, retried, and copied to this
@@ -138,6 +140,7 @@ function Edit({
 
     // (ai) Starts the editor again from a tree the server saved (after a refused save, or a rename it made itself).
     const rebuild = (saved: EditorProps) => {
+        known.current = saved.blocks;
         body.current = saved.blocks.filter((block) => block.kind !== 'field');
         fieldsRef.current = saved.blocks.filter((block) => block.kind === 'field');
         setFields(fieldsRef.current);
@@ -230,13 +233,14 @@ function Edit({
                         // to copy, so typing done here isn't simply lost (user test: a second tab saved first).
                         const mine = pending.current?.blocks ?? blocks;
                         pending.current = null;
-                        setNotSaved(differingSections(mine, saved));
+                        setNotSaved(differingSections(mine, known.current, saved));
                         setState({
                             kind: 'refused',
                             message: 'Not saved: the agreement changed elsewhere. Showing the latest version.',
                         });
                         rebuild(saved);
                     } else {
+                        known.current = saved.blocks;
                         setState({ kind: 'saved', version: saved.version });
                         // (ai) A recovered edit was saved behind the editors' backs: show it in them.
                         if (rebuildAfterSave.current) {
@@ -664,10 +668,18 @@ function Edit({
 }
 
 /** (ai) A block anywhere in the tree, by id. */
-/** (ai) The sections in `mine` whose words or heading differ from the server's latest tree, as copyable text. */
-function differingSections(mine: Block[], latest: EditorProps): { id: string; reference: string; text: string }[] {
+/**
+ * (ai) The sections this tab changed (its tree `mine` against `before`, the version it last loaded or saved), as
+ * copyable text, numbered as in the latest version. Measured against this tab's own starting point, not the latest
+ * version, so another tab's edit isn't offered back (copying it would undo that edit).
+ */
+function differingSections(
+    mine: Block[],
+    before: Block[],
+    latest: EditorProps,
+): { id: string; reference: string; text: string }[] {
     const flat = (blocks: Block[]): Block[] => blocks.flatMap((block) => [block, ...flat(block.children)]);
-    const theirs = new Map(flat(latest.blocks).map((block) => [block.id, block]));
+    const theirs = new Map(flat(before).map((block) => [block.id, block]));
     return flat(mine)
         .filter((block) => {
             const other = theirs.get(block.id);
