@@ -62,7 +62,15 @@ type SaveState =
  * started from, and a one-line summary. Saves go one at a time; changes made while one is in flight are combined
  * into the next. If someone else saved first, the server refuses, and the editor reloads the latest version.
  */
-export default function Edit({
+/**
+ * (ai) A fresh editor for each agreement: moving from one agreement's editor to another's (starting a copy) must not
+ * carry the first one's blocks and undo history across.
+ */
+export default function EditPage(props: Parameters<typeof Edit>[0]) {
+    return <Edit key={props.editor.id} {...props} />;
+}
+
+function Edit({
     editor,
     history,
     signed_version,
