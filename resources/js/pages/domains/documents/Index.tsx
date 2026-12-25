@@ -94,7 +94,7 @@ export default function AgreementsIndex({
                 agreements.length + archived.length + engagements.length > 0 && (
                     <div className="flex flex-wrap justify-end gap-2">
                         <Button variant="secondary" onClick={() => setImporting(true)}>
-                            Import a contract
+                            Import a contract…
                         </Button>
                         <LinkButton href="/templates">New agreement</LinkButton>
                     </div>
@@ -211,7 +211,7 @@ export default function AgreementsIndex({
                         <div className="flex flex-wrap gap-2">
                             <LinkButton href="/templates">New agreement</LinkButton>
                             <Button variant="secondary" onClick={() => setImporting(true)}>
-                                Import a contract
+                                Import a contract…
                             </Button>
                         </div>
                     </Card>
@@ -257,7 +257,7 @@ function Engagements({
             <>
                 {table(agreements)}
                 <p className="mt-3 text-sm text-ink-2">
-                    <TextButton onClick={onNew}>New engagement</TextButton>
+                    <TextButton onClick={onNew}>New engagement…</TextButton>
                     <span className="text-ink-3"> · groups agreements by client, employee or contractor</span>
                 </p>
             </>
@@ -283,7 +283,7 @@ function Engagements({
                                 </span>
                             </h2>
                             <MoreMenu>
-                                <MenuItem onClick={() => onRename(engagement)}>Rename</MenuItem>
+                                <MenuItem onClick={() => onRename(engagement)}>Rename…</MenuItem>
                             </MoreMenu>
                         </div>
                         {filed.length > 0 ? table(filed) : <p className="text-sm text-ink-3">No agreements yet.</p>}
@@ -298,7 +298,7 @@ function Engagements({
                     {table(unfiled)}
                 </section>
             )}
-            <TextButton onClick={onNew}>New engagement</TextButton>
+            <TextButton onClick={onNew}>New engagement…</TextButton>
         </div>
     );
 }

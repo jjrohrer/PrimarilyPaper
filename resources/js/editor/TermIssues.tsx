@@ -113,7 +113,7 @@ export function TermIssues({
                                         onClick={() => setRenamingTerm(term)}
                                         className="text-xs text-ink-2"
                                     >
-                                        Rename
+                                        Rename…
                                     </TextButton>
                                 </li>
                             ))}

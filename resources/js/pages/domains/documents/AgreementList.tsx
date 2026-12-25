@@ -70,10 +70,10 @@ export function AgreementList({
             <MoreMenu>
                 <Link href={`/agreements/${agreement.id}/suggestions`}>Suggestions</Link>
                 <Link href={`/agreements/${agreement.id}/reviews`}>AI reviews</Link>
-                <MenuItem onClick={() => setRenaming(agreement)}>Rename</MenuItem>
+                <MenuItem onClick={() => setRenaming(agreement)}>Rename…</MenuItem>
                 <MenuItem onClick={() => setMoving(agreement)}>Move to engagement…</MenuItem>
                 <MenuItem onClick={() => setCopying(agreement)}>Start a new agreement from this…</MenuItem>
-                <MenuItem onClick={() => setArchiving(agreement)}>Archive</MenuItem>
+                <MenuItem onClick={() => setArchiving(agreement)}>Archive…</MenuItem>
             </MoreMenu>
         </>
     );

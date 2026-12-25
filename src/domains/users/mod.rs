@@ -4,6 +4,7 @@
 
 pub mod admin;
 pub mod auth_pages;
+pub mod impersonation_pages;
 pub mod ops;
 pub mod profile;
 pub mod session_pages;

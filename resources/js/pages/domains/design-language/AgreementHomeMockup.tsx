@@ -165,7 +165,7 @@ function EngagementHome({ stage, onOpen }: { stage: Stage; onOpen: () => void })
             title="NurseHub"
             aside={
                 <div className="flex gap-2">
-                    <Button variant="secondary">Import a contract</Button>
+                    <Button variant="secondary">Import a contract…</Button>
                     <Button>New agreement</Button>
                 </div>
             }

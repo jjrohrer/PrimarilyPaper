@@ -50,7 +50,7 @@ export function OriginalNotice({
                     This is the record of the old contract, so it can’t be edited; start the new agreement from a copy.
                 </p>
                 <div className="mt-3 flex flex-wrap items-center gap-4">
-                    <Button onClick={onCopy}>Start a new agreement from this</Button>
+                    <Button onClick={onCopy}>Start a new agreement from this…</Button>
                     {!beside && (
                         <TextButton onClick={onBeside} className="text-sm font-medium">
                             Show the original beside it
@@ -60,7 +60,7 @@ export function OriginalNotice({
                         Download original
                     </a>
                     <TextButton onClick={() => setCorrecting(true)} className="text-sm">
-                        Correct the conversion
+                        Correct the conversion…
                     </TextButton>
                 </div>
                 <ConfirmModal

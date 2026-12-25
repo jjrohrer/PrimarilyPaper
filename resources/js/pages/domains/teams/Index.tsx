@@ -8,7 +8,7 @@ export default function TeamsIndex({ teams }: { teams: Team[] }) {
     const [creating, setCreating] = useState(false);
 
     return (
-        <Page title="Teams" aside={<Button onClick={() => setCreating(true)}>New team</Button>}>
+        <Page title="Teams" aside={<Button onClick={() => setCreating(true)}>New team…</Button>}>
             <div className="max-w-2xl">
                 <div className="space-y-3">
                     {teams.map((team) => (

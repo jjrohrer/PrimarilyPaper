@@ -1,6 +1,7 @@
 import { router, usePage } from '@inertiajs/react';
+import { useState } from 'react';
 
-import { Badge, Button, Page, Table } from '../../../ui';
+import { Badge, Button, ConfirmModal, MenuItem, MoreMenu, Page, Table } from '../../../ui';
 import type { SharedProps } from '../../../ui';
 
 interface Account {
@@ -12,7 +13,15 @@ interface Account {
     created_at: string;
 }
 
-export default function AdminIndex({ accounts }: { accounts: Account[] }) {
+export default function AdminIndex({
+    accounts,
+    can_impersonate,
+}: {
+    accounts: Account[];
+    /** (ai) Outside production, and not already impersonating someone. */
+    can_impersonate: boolean;
+}) {
+    const [impersonating, setImpersonating] = useState<Account | null>(null);
     const { viewer } = usePage<SharedProps>().props;
     const change = (account: Account, data: { disabled?: boolean; is_admin?: boolean }) =>
         router.put(`/admin/users/${account.id}`, data, { preserveScroll: true });
@@ -51,12 +60,27 @@ export default function AdminIndex({ accounts }: { accounts: Account[] }) {
                                     >
                                         {account.disabled ? 'Enable' : 'Disable'}
                                     </Button>
+                                    {can_impersonate && !account.disabled && (
+                                        <MoreMenu kebab label={`More actions for ${account.name}`}>
+                                            <MenuItem onClick={() => setImpersonating(account)}>Impersonate…</MenuItem>
+                                        </MoreMenu>
+                                    )}
                                 </div>
                             )}
                         </td>
                     </tr>
                 ))}
             </Table>
+            <ConfirmModal
+                open={impersonating !== null}
+                title={`Impersonate ${impersonating?.name ?? ''}?`}
+                confirm="Impersonate"
+                onCancel={() => setImpersonating(null)}
+                onConfirm={() => impersonating && router.post(`/admin/users/${impersonating.id}/impersonation`)}
+            >
+                You will be signed in as {impersonating?.email}. Anything you do is recorded as theirs. Sign out to
+                return to your own account.
+            </ConfirmModal>
         </Page>
     );
 }

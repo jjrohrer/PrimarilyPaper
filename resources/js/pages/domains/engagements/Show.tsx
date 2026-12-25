@@ -33,7 +33,7 @@ export default function EngagementShow({
     const start = (
         <>
             <Button variant="secondary" onClick={() => setImporting(true)}>
-                Import a contract
+                Import a contract…
             </Button>
             <LinkButton href="/templates">New agreement</LinkButton>
         </>
@@ -47,7 +47,7 @@ export default function EngagementShow({
                 <div className="flex flex-wrap items-center justify-end gap-2">
                     {agreements.length > 0 && start}
                     <MoreMenu>
-                        <MenuItem onClick={() => setNaming(engagement)}>Rename</MenuItem>
+                        <MenuItem onClick={() => setNaming(engagement)}>Rename…</MenuItem>
                     </MoreMenu>
                 </div>
             }

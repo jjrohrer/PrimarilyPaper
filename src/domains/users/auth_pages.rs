@@ -5,7 +5,7 @@ use laravel::prelude::*;
 use laravel::rate_limit::{self, Limit};
 use laravel::validation::{ValidRequest, invalid};
 
-use super::ops;
+use super::{impersonation_pages, ops};
 use crate::domains::{documents, templates};
 use crate::models::User;
 
@@ -63,7 +63,7 @@ pub async fn show_login() -> Page {
     inertia::render("domains/users/Login", props! {})
 }
 
-pub async fn login(auth: Auth<User>, login: ValidRequest<Login>) -> laravel::Result<Redirect> {
+pub async fn login(auth: Auth<User>, session: Session, login: ValidRequest<Login>) -> laravel::Result<Redirect> {
     let limit = Limit::per_minute(5);
     let key = format!("login:{}|{}", login.email, login.request().ip());
     rate_limit::check(&key, limit).await??;
@@ -77,6 +77,7 @@ pub async fn login(auth: Auth<User>, login: ValidRequest<Login>) -> laravel::Res
     }
 
     rate_limit::clear(&key).await?;
+    impersonation_pages::forget(&session);
     auth.login(&user).remember(login.remember).await?;
 
     Ok(Redirect::intended(documents::pages::index, ()))
@@ -111,7 +112,11 @@ pub async fn register(
     Ok(redirect!(super::verification_pages::notice))
 }
 
-pub async fn logout(auth: Auth<User>, inertia: Inertia) -> laravel::Result<Redirect> {
+pub async fn logout(auth: Auth<User>, session: Session, inertia: Inertia) -> laravel::Result<Redirect> {
+    if impersonation_pages::end(&auth, &session).await? {
+        inertia.clear_history();
+        return Ok(redirect!(super::admin::index).with("status", "Impersonation ended."));
+    }
     auth.logout().await?;
     inertia.clear_history();
 

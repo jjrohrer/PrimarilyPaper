@@ -44,6 +44,7 @@ import {
     TextArea,
     FileDrop,
     FoldedFingerprint,
+    ImpersonationBanner,
     MoreMenu,
     WordDiff,
     Wordmark,
@@ -78,7 +79,7 @@ function ViewThenEdit() {
             title="Your details"
             action={
                 <Button variant="secondary" onClick={() => setOpen(true)}>
-                    Edit
+                    Edit…
                 </Button>
             }
         >
@@ -120,13 +121,13 @@ function SegmentedDemo() {
 }
 
 function SlideOverDemo() {
-    const [open, setOpen] = useState(false);
+    const [showing, setShowing] = useState(false);
     return (
         <>
-            <Button variant="secondary" onClick={() => setOpen(true)}>
+            <Button variant="secondary" onClick={() => setShowing(true)}>
                 Open a panel
             </Button>
-            <SlideOver open={open} onClose={() => setOpen(false)} eyebrow="Section 2.2" title="Version history">
+            <SlideOver open={showing} onClose={() => setShowing(false)} eyebrow="Section 2.2" title="Version history">
                 <p className="text-sm text-ink-2">Each change to this section, newest first.</p>
             </SlideOver>
         </>
@@ -206,6 +207,12 @@ export default function Showcase({ fingerprint }: { fingerprint: Fingerprint }) 
                         Start an agreement
                     </LinkButton>
                 </div>
+            </Entry>
+            <Entry
+                name="ImpersonationBanner"
+                use="Across the top of every page while an admin is using the app as someone else. The app adds it."
+            >
+                <ImpersonationBanner name="Sam Lee" email="sam@example.com" />
             </Entry>
             <Entry
                 name="WorkspaceBar"
@@ -356,14 +363,17 @@ export default function Showcase({ fingerprint }: { fingerprint: Fingerprint }) 
             </Entry>
             <Entry
                 name="MoreMenu"
-                use="A row's less-used actions folded behind “More ▾”, so the row shows only what a newcomer needs."
+                use="A row's less-used actions folded behind “More ▾”, so the row shows only what a newcomer needs. Three dots (kebab) beside other buttons."
             >
                 <p className="space-x-4">
                     <span className="font-medium underline">Edit</span>
                     <span className="underline">Versions</span>
                     <MoreMenu>
-                        <MenuItem>Rename</MenuItem>
-                        <MenuItem>Archive</MenuItem>
+                        <MenuItem>Rename…</MenuItem>
+                        <MenuItem>Archive…</MenuItem>
+                    </MoreMenu>
+                    <MoreMenu kebab label="More actions">
+                        <MenuItem>Rename…</MenuItem>
                     </MoreMenu>
                 </p>
             </Entry>

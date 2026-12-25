@@ -79,7 +79,7 @@ export default function TemplatesIndex({ templates, preview }: { templates: Temp
                                                         setStarting({ slug: template.slug, title: template.title })
                                                     }
                                                 >
-                                                    Use this template
+                                                    Use this template…
                                                     <span className="sr-only">: {template.title}</span>
                                                 </Button>
                                                 <Button variant="secondary" onClick={() => open(template)}>
@@ -102,7 +102,7 @@ export default function TemplatesIndex({ templates, preview }: { templates: Temp
                             <p className="mt-1 text-sm text-ink-2">An empty agreement with no standard terms.</p>
                         </div>
                         <Button variant="secondary" onClick={() => setStarting({ slug: 'blank', title: '' })}>
-                            Start blank
+                            Start blank…
                         </Button>
                     </div>
                 </Card>
@@ -122,7 +122,7 @@ export default function TemplatesIndex({ templates, preview }: { templates: Temp
                                 setStarting({ slug: chosen.slug, title: chosen.title });
                             }}
                         >
-                            Use this template
+                            Use this template…
                         </Button>
                     )
                 }

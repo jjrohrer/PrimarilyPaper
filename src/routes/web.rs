@@ -3,7 +3,7 @@ use laravel::http::middleware::Throttle;
 use laravel::prelude::*;
 use laravel::rate_limit::Limit;
 
-use crate::domains::users::{admin, auth_pages, profile, session_pages, verification_pages};
+use crate::domains::users::{admin, auth_pages, impersonation_pages, profile, session_pages, verification_pages};
 use crate::domains::{
     access, counterparty, design_language, documents, engagements, imports, inbox, legal, reviews, signing,
     suggestions, teams, templates, verification,
@@ -338,6 +338,8 @@ pub fn routes(route: &mut Router) {
 
             route.get("/admin/users", admin::index);
             route.put("/admin/users/{account}", admin::update);
+            // (ai) Outside production only; the handler answers 404 in production.
+            route.post("/admin/users/{account}/impersonation", impersonation_pages::store);
             route.get("/admin/ui", design_language::show);
             route.get("/admin/ui/editor", design_language::editor_mockup::show);
             route.get("/admin/ui/agreement-home", design_language::agreement_home_mockup::show);

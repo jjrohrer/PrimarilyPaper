@@ -497,6 +497,7 @@ function Reviewing({ review }: Props) {
                                             }}
                                         >
                                             It&apos;s ready to sign
+                                            {decisions.some((decision) => decision.outcome === 'open') && '…'}
                                         </Button>
                                     )}
                                 </div>

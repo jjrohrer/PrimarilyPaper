@@ -24,12 +24,18 @@ impl inertia::Middleware for HandleInertiaRequests {
             None => None,
         };
 
+        let impersonating = match (&user, request.session()) {
+            (Some(user), Ok(session)) => users::impersonation_pages::is_active(session, user),
+            _ => false,
+        };
+
         Ok(props! {
             name => crate::config::product_name(),
             session_minutes => users::session_pages::session_minutes(),
             status => request.session().ok().and_then(|session| session.get::<String>("status")),
             warning => request.session().ok().and_then(|session| session.get::<String>("warning")),
             viewer => viewer,
+            impersonating => impersonating,
             current_team => current_team,
             teams => teams,
             workspace => workspace,

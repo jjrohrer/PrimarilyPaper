@@ -16,6 +16,7 @@ export { FileDrop } from './FileDrop';
 export { ClauseText } from './ClauseText';
 export { CopyBox } from './CopyBox';
 export { FoldedFingerprint, HashFingerprint } from './HashFingerprint';
+export { ImpersonationBanner } from './ImpersonationBanner';
 export { jumpTo, SECTION_GO } from './jumpTo';
 export { MenuItem } from './MenuItem';
 export { Modal, ModalButtons } from './Modal';

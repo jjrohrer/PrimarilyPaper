@@ -2,9 +2,18 @@ import React, { type ReactNode, useEffect, useLayoutEffect, useRef, useState } f
 
 /**
  * (ai) The less-used actions of a row, folded behind "More ▾", so a row shows only what a newcomer needs. Each item is
- * a link or a button; the menu closes on a choice, a click elsewhere, or Escape.
+ * a link or a button; the menu closes on a choice, a click elsewhere, or Escape. `kebab` draws the button as three dots,
+ * for a row that already has buttons; its label is then for screen readers and the tooltip.
  */
-export function MoreMenu({ label = 'More', children }: { label?: string; children: ReactNode }) {
+export function MoreMenu({
+    label = 'More',
+    kebab = false,
+    children,
+}: {
+    label?: string;
+    kebab?: boolean;
+    children: ReactNode;
+}) {
     const [open, setOpen] = useState(false);
     // (ai) Placed against the window, not its row: a table that scrolls sideways clips anything inside it (A11Y-33).
     // Once drawn, it's measured and kept 8px inside the window: right-aligned to the button when that fits, else
@@ -110,9 +119,25 @@ export function MoreMenu({ label = 'More', children }: { label?: string; childre
                         setOpen(true);
                     }
                 }}
-                className="cursor-pointer text-ink-3 underline hover:text-ink"
+                aria-label={kebab ? label : undefined}
+                title={kebab ? label : undefined}
+                className={
+                    kebab
+                        ? 'inline-flex size-9 cursor-pointer items-center justify-center rounded-md text-ink-2 hover:bg-surface-muted hover:text-ink'
+                        : 'cursor-pointer text-ink-3 underline hover:text-ink'
+                }
             >
-                {label} <span aria-hidden>▾</span>
+                {kebab ? (
+                    <svg aria-hidden viewBox="0 0 20 20" fill="currentColor" className="size-5">
+                        <circle cx="10" cy="4.5" r="1.5" />
+                        <circle cx="10" cy="10" r="1.5" />
+                        <circle cx="10" cy="15.5" r="1.5" />
+                    </svg>
+                ) : (
+                    <>
+                        {label} <span aria-hidden>▾</span>
+                    </>
+                )}
             </button>
             {open && place && (
                 <span

@@ -69,6 +69,8 @@ export interface SharedProps {
     /** (ai) A flashed note about something that didn't happen (a rate limit, an expired link). */
     warning: string | null;
     viewer: Viewer | null;
+    /** (ai) An admin is using the app as `viewer`. */
+    impersonating: boolean;
     current_team: Team | null;
     teams: Team[];
     /** (ai) The engagement being worked in; `engagement` is null on an agreement that isn't in one. */

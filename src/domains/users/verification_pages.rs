@@ -24,7 +24,7 @@ pub async fn notice(Authenticated(user): Authenticated<User>) -> Response {
 
 /// (ai) Outside production (a preview or staging copy, or a developer's machine), the environment's name, which also
 /// turns on "confirm without the email" for testing. None in production, where the emailed link is the only way.
-fn bypass_environment() -> Option<String> {
+pub(super) fn bypass_environment() -> Option<String> {
     bypass_for(laravel::config().app.env.as_str())
 }
 

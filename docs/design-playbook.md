@@ -132,6 +132,12 @@ Everything in the editor works from the keyboard:
   that opens the form in a modal, so nothing is edited by accident. Agreements are the exception: they are edited
   in place in the block editor.
 
+- A button or menu item that opens a dialog before anything happens ends in "…" ("Archive…", "Import a contract…").
+  The button inside the dialog that does it has none. A button that only sometimes asks first shows "…" only then.
+  Icon buttons say "(asks first)" in their tooltip. `tests/design_rules_ai.rs` checks this.
+- While an admin impersonates someone (preview only, from `/admin/users`), `ImpersonationBanner` stays at the top of
+  every page. Signing out, there or in the account menu, returns them to their own account.
+
 ## Starting an agreement
 
 - New agreements start from `/templates`: open-source standards (Common Paper, CC BY 4.0) or a blank page. The

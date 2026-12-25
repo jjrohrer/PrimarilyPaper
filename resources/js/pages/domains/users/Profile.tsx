@@ -38,7 +38,7 @@ export default function Profile({ profile, tokens, teams, mcp_url }: Props) {
                     title="Your details"
                     action={
                         <Button variant="secondary" onClick={() => setEditing('details')}>
-                            Edit
+                            Edit…
                         </Button>
                     }
                 >
@@ -64,7 +64,7 @@ export default function Profile({ profile, tokens, teams, mcp_url }: Props) {
                     title="Password"
                     action={
                         <Button variant="secondary" onClick={() => setEditing('password')}>
-                            Change
+                            Change…
                         </Button>
                     }
                 >
@@ -176,7 +176,7 @@ export default function Profile({ profile, tokens, teams, mcp_url }: Props) {
                 )}
 
                 <Button variant="secondary" onClick={() => setEditing('token')} className="mb-4">
-                    Create a token
+                    Create a token…
                 </Button>
                 <Modal open={editing === 'token'} onClose={() => setEditing(null)} title="Create a token">
                     <Form

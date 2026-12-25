@@ -319,7 +319,7 @@ function RollBack({ agreement, base, publication }: { agreement: string; base: s
                 onClick={() => setAsking(true)}
                 title={`Saves version ${publication.number}'s text as a new draft; publish it to make it official`}
             >
-                Roll back to {publication.number}
+                Roll back to {publication.number}…
             </Button>
             <ConfirmModal
                 open={asking}

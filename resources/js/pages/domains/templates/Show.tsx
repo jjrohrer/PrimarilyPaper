@@ -13,7 +13,7 @@ export default function TemplateShow({ preview }: { preview: Preview }) {
         <Page
             eyebrow={`Template · ${template.publisher}`}
             title={template.title}
-            aside={<Button onClick={() => setStarting(true)}>Use this template</Button>}
+            aside={<Button onClick={() => setStarting(true)}>Use this template…</Button>}
         >
             <TemplatePreview preview={preview} />
             <StartDialog

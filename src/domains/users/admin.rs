@@ -1,7 +1,7 @@
 use laravel::inertia::{self, Page, props};
 use laravel::prelude::*;
 
-use super::{ops, status};
+use super::{impersonation_pages, ops, status};
 use crate::models::User;
 
 #[laravel::input]
@@ -13,11 +13,16 @@ pub struct AccountChange {
     is_admin: Option<bool>,
 }
 
-pub async fn index(Authenticated(user): Authenticated<User>) -> laravel::Result<Page> {
+pub async fn index(Authenticated(user): Authenticated<User>, session: Session) -> laravel::Result<Page> {
     require_admin(&user)?;
     let accounts = status::all_accounts().await?;
 
-    Ok(inertia::render("domains/users/AdminIndex", props! { accounts }))
+    let can_impersonate = impersonation_pages::available() && !impersonation_pages::is_active(&session, &user);
+
+    Ok(inertia::render(
+        "domains/users/AdminIndex",
+        props! { accounts, can_impersonate },
+    ))
 }
 
 pub async fn update(

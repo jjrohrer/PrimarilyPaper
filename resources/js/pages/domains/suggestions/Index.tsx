@@ -257,6 +257,7 @@ function Decide({
                                 onClick={competing.length > 0 ? () => setClosing(true) : undefined}
                             >
                                 Accept{what}
+                                {competing.length > 0 && '…'}
                             </Button>
                         </>
                     )}

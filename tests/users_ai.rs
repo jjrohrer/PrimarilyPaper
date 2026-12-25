@@ -218,3 +218,69 @@ async fn sign_up_and_confirm(app: &Application, link: &str) -> String {
         .trim_start_matches(laravel::config().app.url.trim_end_matches('/'))
         .to_string()
 }
+
+#[laravel::test]
+async fn an_admin_can_impersonate_someone_and_signing_out_returns_them(app: Application) -> laravel::Result<()> {
+    let admin = User::factory().admin().create().await?;
+    let mut member = User::factory().create().await?;
+    teams::ops::create_team(&mut member, "Mine", true).await?;
+    let disabled = create!(User::factory() { disabled_at: laravel::now() }).await?;
+    let start = |account: &User| format!("/admin/users/{}/impersonation", account.id);
+
+    app.post(start(&admin)).acting_as(&member).await.assert_forbidden();
+    for refused in [&admin, &disabled] {
+        app.post(start(refused))
+            .from("/admin/users")
+            .acting_as(&admin)
+            .await
+            .assert_redirect_to("/admin/users");
+    }
+
+    let started = app.post(start(&member)).acting_as(&admin).await;
+    started
+        .assert_redirect_to("/agreements")
+        .assert_authenticated_as(&member);
+    let page = app.get("/agreements").with_cookies_from(&started).await;
+    page.assert_inertia()
+        .equals("impersonating", true)
+        .equals("viewer.id", member.id);
+    app.get("/admin/users")
+        .with_cookies_from(&started)
+        .await
+        .assert_forbidden();
+
+    let ended = app.post("/logout").with_cookies_from(&started).await;
+    ended.assert_redirect_to("/admin/users").assert_authenticated_as(&admin);
+    app.get("/agreements")
+        .with_cookies_from(&ended)
+        .await
+        .assert_inertia()
+        .equals("impersonating", false);
+    app.post("/logout")
+        .with_cookies_from(&ended)
+        .await
+        .assert_redirect_to("/")
+        .assert_guest();
+
+    Ok(())
+}
+
+#[laravel::test]
+async fn an_admin_who_lost_access_is_signed_out_when_impersonation_ends(app: Application) -> laravel::Result<()> {
+    let mut admin = User::factory().admin().create().await?;
+    let member = User::factory().create().await?;
+
+    let started = app
+        .post(format!("/admin/users/{}/impersonation", member.id))
+        .acting_as(&admin)
+        .await;
+    laravel::model::update!(admin { is_admin: false }).await?;
+
+    app.post("/logout")
+        .with_cookies_from(&started)
+        .await
+        .assert_redirect_to("/")
+        .assert_guest();
+
+    Ok(())
+}

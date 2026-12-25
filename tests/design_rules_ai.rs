@@ -308,3 +308,45 @@ fn all_files(dir: &Path, out: &mut Vec<PathBuf>) {
         }
     }
 }
+
+/// (ai) A button that opens a dialog says so with "…" (JJ, 2026-12-25). Finds each dialog's state in a screen, then the
+/// buttons that set it. Openers passed to another component as a callback aren't seen here.
+#[test]
+fn buttons_that_open_a_dialog_end_in_an_ellipsis() {
+    let dialog = Regex::new(
+        r"<(?:Modal|ConfirmModal|CopyModal|StartDialog|ImportModal|EngagementNameModal|RenameDialog)\b[^<]*?\b(?:open|naming|term)=\{(\w+)",
+    )
+    .unwrap();
+    let mut files = Vec::new();
+    all_files(Path::new(SCREENS), &mut files);
+
+    let mut missing = Vec::new();
+    for file in files
+        .iter()
+        .filter(|file| file.extension().is_some_and(|ext| ext == "tsx"))
+    {
+        let source = fs::read_to_string(file).unwrap();
+        for found in dialog.captures_iter(&source) {
+            let mut state = found[1].to_string();
+            state[..1].make_ascii_uppercase();
+            let opens = Regex::new(&format!(r"\bset{state}\((\w+|\{{|')")).unwrap();
+            for tag in ["Button", "TextButton", "MenuItem"] {
+                for (at, _) in source.match_indices(&format!("<{tag}")) {
+                    let button = &source[at..];
+                    let button = &button[..button.find(&format!("</{tag}>")).unwrap_or(0)];
+                    let opener = opens
+                        .captures_iter(button)
+                        .any(|set| !matches!(&set[1], "null" | "false" | "0"));
+                    if opener && !button.contains('…') {
+                        let line = source[..at].matches('\n').count() + 1;
+                        missing.push(format!("{}:{line}", file.display()));
+                    }
+                }
+            }
+        }
+    }
+    missing.sort();
+    missing.dedup();
+
+    assert!(missing.is_empty(), "end these labels in “…”:\n{}", missing.join("\n"));
+}

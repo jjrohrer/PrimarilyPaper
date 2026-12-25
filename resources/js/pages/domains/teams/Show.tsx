@@ -41,7 +41,7 @@ export default function TeamShow({
                 <div className="flex flex-wrap gap-2">
                     {isOwner && (
                         <Button variant={current ? 'primary' : 'secondary'} onClick={() => setInviting(true)}>
-                            Invite member
+                            Invite member…
                         </Button>
                     )}
                     {!current && <Button onClick={open}>Open its agreements</Button>}
@@ -63,7 +63,7 @@ export default function TeamShow({
                                 <td className="px-3 py-2 text-right">
                                     {isOwner && member.role !== 'owner' && (
                                         <TextButton tone="danger" onClick={() => setRemoving(member)}>
-                                            Remove<span className="sr-only"> {member.name}</span>
+                                            Remove<span className="sr-only"> {member.name}</span>…
                                         </TextButton>
                                     )}
                                 </td>
